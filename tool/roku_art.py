@@ -148,6 +148,27 @@ def tmdb_logo(width):
     return png(width, height, pixel)
 
 
+def flag_switch(sizes, rgb, on, lit, scale):
+    """The switch of flag_switch.dart."""
+    w, h = sizes["flag"]["w"], sizes["flag"]["h"]
+    line = rgb("surfaceRaised" if lit else "textMuted")
+    ground = rgb("onFocus" if lit else "accent")
+    ink = rgb("focus" if lit else "surface") if on else line
+    knob = sizes["flagOn" if on else "flagOff"] / 2
+    middle = w - h / 2 if on else h / 2
+
+    def pixel(x, y):
+        x, y = (x + .5) / scale, (y + .5) / scale
+        inside = h / 2 - math.hypot(x - min(max(x, h / 2), w - h / 2), y - h / 2)
+        share = lambda depth: min(1, max(0, depth * scale + .5))
+        dot = share(knob - math.hypot(x - middle, y - h / 2))
+        ring = share(inside) if on else share(inside) - share(inside - sizes["flagLine"])
+        whole = max(ring, dot)
+        tone = ground if on else line
+        return *(round(a * (1 - dot) + b * dot) for a, b in zip(tone, ink)), round(255 * whole)
+    return png(round(scale * w), round(scale * h), pixel)
+
+
 @lru_cache
 def pictures():
     data = look.read()
@@ -171,7 +192,7 @@ def pictures():
                 dy = r - y - .5 if side == "top" else y + .5
                 return *rgb("surface"), round(255 * min(1, max(0, r + .5 - math.hypot(dx, dy))))
             art[f"images/question-{side}-{suffix}.png"] = png(w, r, edge)
-        for key, width, high in (("chapter", "panelRow", "chapterRow"), ("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"), ("lookList", "lookList", "optionHeight"), ("queueRow", "panelRow", "songRow"),
+        for key, width, high in (("chapter", "panelRow", "chapterRow"), ("queueRow", "panelRow", "songRow"),
                                  *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow", "serverSide"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
@@ -220,6 +241,9 @@ def pictures():
         for key in ("signInCode", "aboutCode", "entryCode"):
             w = round(scale * sizes[key])
             art[f"images/{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
+        for state in ("on", "off"):
+            for lit in ("", "-lit"):
+                art[f"images/flag-{state}{lit}-{suffix}.png"] = flag_switch(sizes, rgb, state == "on", bool(lit), scale)
         w = round(scale * sizes["guestFace"])
         art[f"images/mask-guestFace-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
         for key in ("fins", "statusFins"):

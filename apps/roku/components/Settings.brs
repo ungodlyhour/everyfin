@@ -1,40 +1,97 @@
+' The names of the pages stand at the left with the one that is open beside them, as in settings_view.dart. The remote is
+' on the bar, on a name or on the page. What a page leads to is a page by itself.
 sub enterSettings()
-    m.options = {page:"main",plugin:m.plugin,index:-1,trail:[],busy:false,failed:false,subjects:settingSubjects(m.words,serverHere(),m.boot.version)}
+    m.options = {plugin:m.plugin,side:true,above:true,place:0,trail:[],busy:false,failed:false,subjects:settingSubjects(m.words)}
+    openSubject(0)
     drawSettings()
+end sub
+
+function isBeside() as boolean
+    return m.options.trail.count() = 0
+end function
+
+' The page of one of the names. Nobody has gone to it yet.
+sub openSubject(index as integer)
+    o = m.options
+    o.place = index
+    o.open = index
+    o.page = o.subjects[index].key
+    o.name = o.subjects[index].name
+    o.view = invalid
+    o.text = invalid
+    o.index = 0
+    askForPage()
+end sub
+
+' What the page that is open now needs from the server.
+sub askForPage()
+    o = m.options
+    o.failed = false
+    o.busy = false
+    m.turn++
+    if o.page = "playback" or o.page = "subtitles" then askLanguages()
+    if o.page = "libraries" then askViews()
+    if o.page = "combine" then askFolders()
+    if o.page = "display" or o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
 end sub
 
 sub drawSettings()
     newPage("settings")
     o = m.options
-    s = m.s
-    width = s.optionWidth
-    x = (s.canvas.w - width)/2
-    if o.page = "formats"
-        titleFace(m.page)
-        drawFormats()
-        o.rows = []
-        o.list = invalid
-        return
-    end if
-    if o.page = "main"
+    o.names = invalid
+    o.calm = invalid
+    if isBeside()
         drawNavigation()
-        y = s.topBar
-        o.extent = s.subjectHeight
-        shape = "subject"
+        drawNames()
+        o.pane = place(m.page,"Group",0,0)
     else
         titleFace(m.page)
-        o.extent = s.optionHeight
-        shape = "option"
-        if o.page = "subtitles"
-            shape = "lookList"
-            width = s.lookList
-            x = s.canvas.w - s.gutter - width
-            y = exampleBeside(x)
-        else if o.page = "profile"
-            y = profileHead(x)
-        else
-            y = settingsHead(x)
-        end if
+        o.pane = m.page
+    end if
+    drawPane()
+end sub
+
+sub drawNames()
+    o = m.options
+    s = m.s
+    list = {names:true,root:place(m.page,"Group",s.gutter-s.optionInset,s.topBar),slots:[]}
+    list.open = raisedBox(list.root,0,0,s.namesWidth,s.nameRow-s.smallGap,"surfaceRaised")
+    list.edges = raisedBox(list.root,0,0,s.namesWidth,s.nameRow-s.smallGap,"focus")
+    y = 0
+    for each subject in o.subjects
+        if subject.begins <> invalid then y += s.cardSpace
+        slot = {y:y+s.smallGap/2}
+        slot.glyph = label(list.root,chr(m.icons[subject.icon]),s.optionInset,y+(s.nameRow-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
+        x = s.optionInset+s.optionIcon+s.optionGap
+        slot.name = label(list.root,subject.name,x,y+(s.nameRow-m.t.label.height*m.t.label.fontSize)/2,s.namesWidth-x,m.t.label)
+        list.slots.push(slot)
+        y += s.nameRow
+    end for
+    o.names = list
+    o.calm = m.page.createChild("Timer")
+    o.calm.duration = s.namesCalm/1000
+    o.calm.observeField("fire","settingsCalm")
+end sub
+
+' Whoever goes through the names sees a page once they stay on it.
+sub settingsCalm()
+    o = m.options
+    if m.pageName <> "settings" or o = invalid or o.open = o.place or not isBeside() then return
+    openSubject(o.place)
+    drawPane()
+end sub
+
+' The page itself, in place of the one before.
+sub drawPane()
+    o = m.options
+    s = m.s
+    if isBeside() and o.pane.getChildCount() > 0 then o.pane.removeChildrenIndex(o.pane.getChildCount(),0)
+    o.list = invalid
+    o.agenda = invalid
+    o.rows = []
+    if o.page = "formats"
+        drawFormats()
+        return
     end if
     if o.page = "about" then o.sharing = sharingWords()
     o.mayChange = m.mayChange = true
@@ -44,25 +101,39 @@ sub drawSettings()
     o.bounds = m.look.limits
     o.facts = capabilities(m.info)
     o.kept = m.memory.kept
+    o.address = m.server
     now = CreateObject("roDateTime")
     now.toLocalTime()
     o.today = now.toISOString()
     o.languages = m.languages
-    o.agenda = invalid
-    if librariesThere(o)
-        o.rows = []
-        o.list = invalid
-        drawLibraries(x,y+s.overlap/2)
-        return
+    if isBeside()
+        x = s.gutter-s.optionInset+s.namesWidth+s.namesGap
+        if o.page = "subtitles"
+            ' The example stays while the settings go on below it.
+            y = settingsHead(o.pane,x,s.topBar)
+            y += subtitleExample(o.pane,x,y)
+            o.list = newCards(o.pane,x,y,s.optionWidth)
+        else
+            o.list = newCards(o.pane,x,s.topBar,s.optionWidth)
+            o.list.head = settingsHead(o.list.sheet,0,0)
+        end if
+    else
+        x = (s.canvas.w-s.optionWidth)/2
+        y = settingsHead(o.pane,x,s.settingsAlone)
+        if librariesThere(o)
+            drawLibraries(x,y+s.overlap/2)
+            return
+        end if
+        o.list = newCards(o.pane,x,y,s.optionWidth)
     end if
-    o.rows = settingsRows(o,m.current,m.libraries,m.words)
+    o.rows = settingsRows(o,m.current,m.words)
     if o.index >= o.rows.count() then o.index = 0
-    o.list = newOptions(m.page,x,y,shape,width,o.extent)
     if o.page = "combine" and o.folders <> invalid and o.folders.count() = 0
-        label(m.page,m.words.libraries_combine_none,x,y,s.optionWidth,m.t.heading)
+        label(o.list.sheet,m.words.libraries_combine_none,0,o.list.head,s.optionWidth,m.t.heading)
     else if o.rows.count() = 0 and o.page <> "privacy"
-        label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
+        label(o.list.sheet,m.words.connecting+"…",0,o.list.head,s.optionWidth,m.t.label)
     end if
+    fillCards(o.list,o.rows)
     paintSettings()
 end sub
 
@@ -93,61 +164,105 @@ function formatHeading(name as string, x as float, y as float) as float
     return y+m.t.heading.height*m.t.heading.fontSize+m.s.readingGap
 end function
 
-' What subtitles will look like, on a small screen beside the list. Says where the rows begin.
-function exampleBeside(x as float) as float
+' What subtitles will look like, on a small screen above the list. Says how much room it takes.
+function subtitleExample(parent as object, x as float, y as float) as float
     s = m.s
-    screen = picture(m.page,s.gutter,s.lookTop+s.exampleTop,s.example.w,s.example.h,"example-"+m.density)
+    screen = picture(parent,x,y,s.example.w,s.example.h,"example-"+m.density)
     drawn = screen.createChild("Group")
     drawn.scale = [s.example.w/s.canvas.w,s.example.w/s.canvas.w]
     drawSubtitles(drawn,{top:[],main:readWords(m.words.subtitle_example)},subtitleLook(m.current,m.look),{bottom:0,beside:false})
-    label(m.page,m.options.name,x+s.lookInset,s.lookTop,s.lookList-s.lookInset,m.t.title)
-    return s.lookTop+m.t.title.height*m.t.title.fontSize+s.lookBelow
+    return s.example.h+s.exampleBelow
 end function
 
 ' The title and what the page is about, as the head of SettingsPage in the client. Says where the rows begin.
-function settingsHead(x as float) as float
+function settingsHead(parent as object, x as float, y as float) as float
     o = m.options
     s = m.s
+    gap = s.settingsBelow
+    if isBeside() then gap = s.settingsGap
+    if o.page = "profile" then return profileHead(parent,x,y)+gap
     name = o.name
     if o.page = "about" then name = "Everyfin"
-    y = s.settingsTop
-    label(m.page,name,x,y,s.optionWidth,m.t.title)
+    if o.page = "server" then name = serverHere()
+    label(parent,name,x,y,s.optionWidth,m.t.title)
     y += m.t.title.height*m.t.title.fontSize
     if o.text <> invalid
-        y += s.settingsGap
-        y += drawParagraphs(m.page,[o.text],x,y,s.optionWidth)
+        y += gap
+        y += drawParagraphs(parent,[o.text],x,y,s.optionWidth)
     end if
     about = aboutWords(o.page,m.words,m.boot.version,capabilities(m.info))
     if about <> invalid
         for each detail in about.details
-            label(m.page,detail,x,y,s.optionWidth,m.t.small)
+            label(parent,detail,x,y,s.optionWidth,m.t.small)
             y += m.t.small.height*m.t.small.fontSize
         end for
-        y += s.settingsGap
-        high = drawParagraphs(m.page,[about.text],x,y,s.optionWidth-s.asideGap-s.aboutCode)
-        drawQr(m.page,x+s.optionWidth-s.aboutCode,y,"aboutCode","https://"+about.address)
+        y += gap
+        high = drawParagraphs(parent,[about.text],x,y,s.optionWidth-s.asideGap-s.aboutCode)
+        drawQr(parent,x+s.optionWidth-s.aboutCode,y,"aboutCode","https://"+about.address)
         if high < s.aboutCode then high = s.aboutCode
         y += high
         if about.notice <> invalid
-            y += s.settingsGap+s.noticeGap
+            y += gap+s.noticeGap
             high = s.logoWide*13/100
-            picture(m.page,x,y,s.logoWide,high,"tmdb-"+m.density)
+            picture(parent,x,y,s.logoWide,high,"tmdb-"+m.density)
             y += high+s.logoSpace
-            y += drawParagraphs(m.page,[about.notice],x,y,s.optionWidth,m.t.small)
+            y += drawParagraphs(parent,[about.notice],x,y,s.optionWidth,m.t.small)
         end if
     end if
-    return y+s.settingsGap-s.overlap/2
+    return y+gap
 end function
 
 sub paintSettings()
     o = m.options
-    if o.list = invalid then return
-    if o.page = "main"
+    if isBeside()
         active = -1
-        if o.index < 0 then active = m.nav.places.count()
+        if o.above then active = m.nav.places.count()
         focusNavigation(active)
+        paintNames()
     end if
-    paintOptions(o.list,o.rows,o.index)
+    if o.list = invalid then return
+    index = o.index
+    if isBeside() and o.side then index = -1
+    paintCards(o.list,index)
+end sub
+
+sub paintNames()
+    o = m.options
+    list = o.names
+    list.lit = o.side and not o.above
+    if list.lit then m.lit = list
+    lit = list.lit and m.menu = invalid
+    list.edges.visible = lit
+    list.edges.translation = [0,list.slots[o.place].y*m.scale]
+    list.open.visible = not (lit and o.open = o.place)
+    list.open.translation = [0,list.slots[o.open].y*m.scale]
+    for i = 0 to list.slots.count()-1
+        ink = m.c.text
+        if lit and i = o.place then ink = m.c.onFocus
+        list.slots[i].glyph.color = ink
+        list.slots[i].name.color = ink
+    end for
+end sub
+
+' From the names to the page beside them.
+sub goToPage()
+    o = m.options
+    if o.open <> o.place
+        openSubject(o.place)
+        drawPane()
+    end if
+    if o.rows.count() = 0 then return
+    o.above = false
+    o.side = false
+    paintSettings()
+end sub
+
+sub goToName(index as integer)
+    o = m.options
+    o.place = index
+    paintNames()
+    o.calm.control = "stop"
+    o.calm.control = "start"
 end sub
 
 sub settingsPage(row as object)
@@ -158,19 +273,14 @@ sub settingsPage(row as object)
     o.page = row.key
     o.name = row.name
     o.index = 0
-    o.failed = false
-    m.turn++
-    if o.page = "playback" or o.page = "subtitles" then askLanguages()
-    if o.page = "libraries" then askViews()
-    if o.page = "combine" then askFolders()
-    if o.page = "display" or o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
+    askForPage()
     drawSettings()
 end sub
 
 sub chooseSetting(row as object)
     o = m.options
     if chosenInProfile(row) then return
-    if row.key = "server"
+    if row.key = "address"
         openMenu(m.words.server_address,[{name:m.server}])
     else if row.key = "sharing"
         declineDebug()
@@ -279,28 +389,47 @@ function settingsKey(key as string) as boolean
         return menuKey(key)
     end if
     if librariesKey(key) then return true
-    if key = "back"
-        if o.trail.count() > 0
-            settingsBack()
-            drawSettings()
-        else if o.index >= 0
-            o.index = -1
+    if isBeside() and o.side then return namesKey(key)
+    if key = "back" or (key = "left" and isBeside())
+        if isBeside()
+            o.side = true
             paintSettings()
         else
-            openLibrary(1)
+            settingsBack()
+            drawSettings()
         end if
-        return true
-    end if
-    if key = "left" and o.index = -1
-        openLibrary(m.libraries.count()+2)
-    else if (key = "down" or (key = "OK" and o.index < 0)) and o.index+1 < o.rows.count()
+    else if key = "down" and o.index+1 < o.rows.count()
         o.index++
         paintSettings()
-    else if key = "up" and (o.index > 0 or (o.page = "main" and o.index = 0))
+    else if key = "up" and o.index > 0
         o.index--
         paintSettings()
     else if key = "OK" and o.index >= 0 and o.index < o.rows.count() and not o.busy
         chooseSetting(o.rows[o.index])
+    end if
+    return true
+end function
+
+' On the names, and on the bar above them.
+function namesKey(key as string) as boolean
+    o = m.options
+    if key = "back" and o.above
+        openLibrary(1)
+    else if key = "back" or (key = "up" and o.place = 0 and not o.above)
+        o.above = true
+        paintSettings()
+    else if o.above
+        if key = "left" then openLibrary(m.libraries.count()+2)
+        if key = "down" or key = "OK"
+            o.above = false
+            paintSettings()
+        end if
+    else if key = "up"
+        goToName(o.place-1)
+    else if key = "down" and o.place+1 < o.subjects.count()
+        goToName(o.place+1)
+    else if key = "right" or key = "OK"
+        goToPage()
     end if
     return true
 end function

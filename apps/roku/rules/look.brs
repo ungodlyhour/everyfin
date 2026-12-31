@@ -132,9 +132,26 @@ function clientLook() as object
             "readingGap": 24
             "formatName": 200
             "optionWidth": 680
-            "subjectHeight": 62
+            "settingsAlone": 60
+            "settingsBelow": 24
+            "namesWidth": 300
+            "namesGap": 56
+            "namesCalm": 120
+            "nameRow": 48
+            "cardRow": 54
+            "cardSide": 4
+            "cardSpace": 16
+            "cardTitle": 26
+            "cardsFoot": 24
+            "cardUnder": 8
+            "optionAir": 9
+            "optionArrow": 20
+            "flag": {"w": 46, "h": 28}
+            "flagOn": 20
+            "flagOff": 14
+            "flagLine": 2
             "optionIcon": 24
-            "optionGap": 16
+            "optionGap": 14
             "optionHeight": 62
             "optionInset": 16
             "listExtra": 34
@@ -334,13 +351,8 @@ function clientLook() as object
             "subtitleInset": 12
             "subtitlePad": 2
             "subtitleRadius": 4
-            "lookList": 560
-            "lookTop": 60
-            "lookGap": 40
-            "exampleTop": 62
-            "lookInset": 16
-            "lookBelow": 24
-            "example": {"w": 568, "h": 319.5}
+            "exampleBelow": 14
+            "example": {"w": 320, "h": 180}
             "guideRow": 56
             "guideHeader": 30
             "programmeBand": 118
@@ -431,6 +443,7 @@ function clientLook() as object
             "all": {"color": "#F1F4F9", "height": 1, "fontSize": 34, "fontWeight": 0}
             "planMark": {"color": "#E5484D", "height": 1, "fontSize": 22, "fontWeight": 0}
             "optionIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
+            "arrow": {"color": "#F1F4F9", "height": 1, "fontSize": 20, "fontWeight": 0}
             "missingSmall": {"color": "#9BA6B8", "height": 1, "fontSize": 28, "fontWeight": 0}
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
             "numberIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}

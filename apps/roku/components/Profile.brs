@@ -1,16 +1,16 @@
 ' Somebody's own account: their password, their picture, their other devices and leaving. profile_page.dart in the client.
-function profileHead(x as float) as float
+' Says where this head of the page ends.
+function profileHead(parent as object, x as float, y as float) as float
     s = m.s
-    top = s.settingsTop
-    showInitial(drawInitial(m.page,x,top,s.profileFace),m.current.serverId,m.user,m.current.name)
-    if m.face <> invalid then loadPicture(picture(m.page,x,top,s.profileFace,s.profileFace),"/UserImage?userId=" + m.user + "&tag=" + m.face + "&",true)
-    picture(m.page,x,top,s.profileFace,s.profileFace,"profileFace-" + m.density)
+    showInitial(drawInitial(parent,x,y,s.profileFace),m.current.serverId,m.user,m.current.name)
+    if m.face <> invalid then loadPicture(picture(parent,x,y,s.profileFace,s.profileFace),"/UserImage?userId=" + m.user + "&tag=" + m.face + "&",true)
+    picture(parent,x,y,s.profileFace,s.profileFace,"profileFace-" + m.density)
     x += s.profileFace + s.profileSpace
     name = m.t.title.height * m.t.title.fontSize
-    y = top + (s.profileFace - name - m.t.small.height * m.t.small.fontSize) / 2
-    label(m.page,m.current.name,x,y,s.optionWidth - s.profileFace - s.profileSpace,m.t.title)
-    label(m.page,serverHere(),x,y + name,s.optionWidth - s.profileFace - s.profileSpace,m.t.small)
-    return top + s.profileFace + s.settingsGap - s.overlap / 2
+    down = y + (s.profileFace - name - m.t.small.height * m.t.small.fontSize) / 2
+    label(parent,m.current.name,x,down,s.optionWidth - s.profileFace - s.profileSpace,m.t.title)
+    label(parent,serverHere(),x,down + name,s.optionWidth - s.profileFace - s.profileSpace,m.t.small)
+    return y + s.profileFace
 end function
 
 function serverHere() as string

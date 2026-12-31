@@ -271,9 +271,26 @@ def read(client=CLIENT):
         readingGap=measure("components/reading_page", r"this\.spacing = (\d+)", "space between paragraphs"),
         formatName=measure("screens/settings/device_formats", r"SizedBox\(width: (\d+), child: name\)", "name of a format"),
         optionWidth=measure("screens/settings/settings_page", r"static const width = (\d+)\.0;", "settings width"),
-        subjectHeight=measure("components/option_menu", r"defaultRowHeight = (\d+)\.0;", "settings step"),
+        settingsAlone=measure("screens/settings/settings_page", r"_buildHead\(top: (\d+), bottom: \d+\), if", "title of a page of settings by itself"),
+        settingsBelow=measure("screens/settings/settings_page", r"_buildHead\(top: \d+, bottom: (\d+)\), if", "space below that title"),
+        namesWidth=measure("screens/settings/settings_view", r"_listWidth = (\d+)\.0;", "names of the settings"),
+        namesGap=measure("screens/settings/settings_view", r"_between = (\d+)\.0;", "space beside the names of the settings"),
+        namesCalm=measure("screens/settings/settings_view", r"_calm = Duration\(milliseconds: (\d+)\)", "wait before a page of settings is shown"),
+        nameRow=measure("components/setting_list", r"names\((\d+)\)", "name of a page of settings"),
+        cardRow=measure("components/setting_list", r"cards\((\d+)\)", "setting on a card"),
+        cardSide=measure("components/option_menu", r"static const _side = (\d+)\.0;", "side of a card"),
+        cardSpace=measure("components/option_menu", r"/// Between two cards.\s+static const _gap = (\d+)\.0;", "space between cards"),
+        cardTitle=measure("components/option_menu", r"_titleGap = (\d+)\.0;", "space above the heading of a card"),
+        cardsFoot=measure("components/edges", r"static const space = (\d+)\.0;", "space below a list that goes on to the foot of the screen"),
+        cardUnder=measure("components/option_menu", r"_underTitle = (\d+)\.0;", "space below the heading of a card"),
+        optionAir=measure("components/option_menu", r"static const _air = (\d+)\.0;", "space above the words of a setting"),
+        optionArrow=measure("components/option_menu", r"_arrowSize = (\d+)\.0;", "arrow of a setting"),
+        flag=dict(w=measure("components/flag_switch", r"size = Size\((\d+),", "switch"), h=measure("components/flag_switch", r"size = Size\(\d+, (\d+)\)", "switch")),
+        flagOn=measure("components/flag_switch", r"_knobOn = (\d+)\.0;", "knob of a switch that is on"),
+        flagOff=measure("components/flag_switch", r"_knobOff = (\d+)\.0;", "knob of a switch that is off"),
+        flagLine=measure("components/flag_switch", r"static const _line = (\d+)\.0;", "edge of a switch"),
         optionIcon=measure("components/option_menu", r"static const iconSize = (\d+)\.0;", "option icon"),
-        optionGap=measure("components/option_menu", r"static const _gap = (\d+)\.0;", "option icon gap"),
+        optionGap=measure("components/option_menu", r"const inset = \d+\.0;\s+static const _gap = (\d+)\.0;", "option icon gap"),
         optionHeight=measure("components/option_menu", r"defaultRowHeight = (\d+)\.0;", "option height"),
         optionInset=measure("components/option_menu", r"const inset = (\d+)\.0;", "option inset"),
         listExtra=measure("components/row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)\)", "episode spacing"),
@@ -492,15 +509,10 @@ def read(client=CLIENT):
         subtitleInset=measure(words, r"padding: const EdgeInsets.symmetric\(horizontal: (\d+), vertical: \d+\)", "space beside subtitles"),
         subtitlePad=measure(words, r"padding: const EdgeInsets.symmetric\(horizontal: \d+, vertical: (\d+)\)", "space above subtitles"),
         subtitleRadius=measure(words, r"BorderRadius.circular\((\d+)\)", "corners of subtitles"),
-        lookList=measure(page, r"_listWidth = (\d+)\.0;", "settings of subtitles"),
-        lookTop=measure(page, r"copyWith\(top: (\d+)\)", "page of subtitles"),
-        lookGap=measure(page, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),", "space beside the example"),
-        exampleTop=measure(page, r"EdgeInsets.only\(top: (\d+)\), child: sample", "top of the example"),
-        lookInset=measure(page, r"EdgeInsets.only\(left: (\d+)\)", "title above the settings of subtitles"),
-        lookBelow=measure(page, r"const SizedBox\(height: (\d+)\),\s+Expanded", "space below that title"),
+        exampleBelow=measure("screens/settings/settings_page", r"only\(bottom: (\d+)\),\s+child: ConstrainedBox", "space below the example"),
     )
-    width = sizes["canvas"]["w"] - 2 * sizes["gutter"] - sizes["lookList"] - sizes["lookGap"]
-    sizes["example"] = dict(w=round(width), h=round(width * sizes["canvas"]["h"] / sizes["canvas"]["w"], 1))
+    share = measure("screens/settings/settings_page", r"_mostBeside = 0\.(\d\d);", "height of the example") / 100
+    sizes["example"] = dict((side, round(sizes["canvas"][side] * share)) for side in ("w", "h"))
     guide = "screens/live_tv/guide_painter"
     channels = "screens/live_tv/channel_list"
     rows = "screens/live_tv/programme_rows"
@@ -632,6 +644,7 @@ def read(client=CLIENT):
     typefaces["all"] = dict(typefaces["icon"], fontSize=sizes["allIcon"])
     typefaces["planMark"] = dict(typefaces["icon"], fontSize=sizes["planMark"], color=palette["recording"])
     typefaces["optionIcon"] = dict(typefaces["icon"], fontSize=sizes["optionIcon"])
+    typefaces["arrow"] = dict(typefaces["icon"], fontSize=sizes["optionArrow"])
     typefaces["missingSmall"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _smallest => min\(width \* 0\.55, (\d+)\)", "missing small picture icon"), color=palette["textMuted"])
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
     typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))

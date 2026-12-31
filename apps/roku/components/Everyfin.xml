@@ -106,6 +106,7 @@
   <script type="text/brightscript" uri="pkg:/rules/entries.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/arrangement.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Options.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Cards.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Entries.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Agenda.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/records.brs"/>

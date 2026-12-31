@@ -85,14 +85,18 @@ function convertingRows(facts as object, kept as dynamic, words as object, flags
     for each codec in madeSounds(facts)
         sounds.push({value:codec, name:codecName(codec)})
     end for
-    return [
-        hereRow("max_converted_width", invalid, words.max_width, kept, widths)
-        hereRow("max_width_for_all", invalid, words.max_width_for_all, kept, flags)
-        hereRow("max_audio_channels", invalid, words.audio_channels, kept, channels)
-        hereRow("max_audio_channels_for_all", invalid, words.audio_channels_for_all, kept, flags)
-        hereRow("converted_video_codec", invalid, words.converted_video, kept, pictures)
-        hereRow("converted_audio_codec", invalid, words.converted_audio, kept, sounds)
-    ]
+    rows = []
+    addGroup(rows,words.picture,[
+        hereRow("max_converted_width", words.max_width, kept, widths)
+        hereRow("max_width_for_all", words.max_width_for_all, kept, flags, onThisTv(words.max_width_for_all_about,words))
+        hereRow("converted_video_codec", words.converted_video, kept, pictures)
+    ])
+    addGroup(rows,words.audio,[
+        hereRow("max_audio_channels", words.audio_channels, kept, channels)
+        hereRow("max_audio_channels_for_all", words.audio_channels_for_all, kept, flags, onThisTv(words.audio_channels_for_all_about,words))
+        hereRow("converted_audio_codec", words.converted_audio, kept, sounds)
+    ])
+    return rows
 end function
 
 ' What this TV can play without help, for people who wonder why something is converted: device_formats.dart.

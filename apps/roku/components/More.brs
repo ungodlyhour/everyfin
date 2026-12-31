@@ -228,9 +228,9 @@ sub openLooks(index as integer)
     flags = [{value:"on", name:m.words.on}, {value:"off", name:m.words.off}]
     rows = subtitleLookRows(m.current, m.words, flags)
     choices = []
-    if canMoveWords() then choices.push({pick:"timing", icon:"timer", name:m.words.subtitle_timing, detail:shiftText(wordsMoved(), m.words)})
+    if canMoveWords() then choices.push({pick:"timing", name:m.words.subtitle_timing, chosen:shiftText(wordsMoved(), m.words), leadsOn:true})
     for i = 0 to rows.count() - 1
-        choices.push({pick:"look", value:i, row:rows[i], icon:rows[i].icon, name:rows[i].name, detail:rows[i].detail})
+        choices.push({pick:"look", value:i, row:rows[i], name:rows[i].name, chosen:rows[i].chosen, isOn:rows[i].isOn, leadsOn:rows[i].leadsOn})
         rows[i].place = choices.count() - 1
     end for
     openMenu(m.words.subtitle_look, choices)

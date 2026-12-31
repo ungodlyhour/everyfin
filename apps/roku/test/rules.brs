@@ -515,7 +515,7 @@ sub pinnedRules(words as object)
     for each choice in row.choices
         names.push(choice.name)
     end for
-    check(names.join("|") = "At the top|Under Continue watching|Under Next up|Under B|Remove from the home screen" and row.detail = "Collection","the settings say where it can go")
+    check(names.join("|") = "At the top|Under Continue watching|Under Next up|Under B|Remove from the home screen" and row.chosen = "Collection","the settings say where it can go")
     check(row.choices[2].value = 5 and orderOf(movedPin(rows,"a",row.choices[2].value)) = "0 1 2 3 4 5 A 6 7 8 9 B","and it goes there")
 end sub
 
@@ -846,9 +846,9 @@ sub wishChecks()
     check(names.join(" ") = "No preference German Catalan English","the likely languages come first, the others by name")
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     row = otherLanguageRows("ger","audio",who,languages,words)[0]
-    check(row.detail = "English" and row.text.instr("without audio in German") > 0,"the others say what they are for")
+    check(row.chosen = "English" and row.leadsOn and row.text.instr("without audio in German") > 0,"the others say what they are for")
     check(otherLanguageRows(invalid,"audio",who,languages,words).count() = 0,"without a first language there are none")
-    check(otherLanguagePage("audio",who,invalid,words)[0].detail = "eng","a language keeps its code until its name is known")
+    check(otherLanguagePage("audio",who,invalid,words)[0].chosen = "eng","a language keeps its code until its name is known")
 end sub
 
 sub choicesChecks()
@@ -902,6 +902,15 @@ function keysOf(list as object) as string
         if isMap(entry) then keys.push(entry.key) else keys.push(entry)
     end for
     return keys.join(" ")
+end function
+
+' What the groups on a page of settings are called. One without a name is "-".
+function headingsOf(rows as object) as string
+    headings = []
+    for each row in rows
+        if row.begins = "" then headings.push("-") else if row.begins <> invalid then headings.push(row.begins)
+    end for
+    return headings.join("|")
 end function
 
 function has(path as string, part as string) as boolean
@@ -1439,22 +1448,22 @@ sub dateChecks()
 
     o = {page:"display",here:{},kept:{},mayChange:true,configuration:{displayMissingEpisodes:false},today:"2026-12-31T08:00:00Z"}
     who = {settings:{}}
-    rows = settingsRows(o,who,[],words)
+    rows = settingsRows(o,who,words)
     names = []
     for each row in rows
         names.push(row.name)
     end for
     check(names.join("|") = [words.typeface,words.clock_format,words.date_format,words.clock_shown,words.backdrops,words.file_badges,words.missing_episodes,words.episode_pictures].join("|"),"the page has what the client has there")
-    check(rows[2].choices[2].name = "December 31, 2026" and rows[1].detail = words.as_on_device.replace("{device}",words.device_on_tv),"the orders are shown with today")
-    check(rows[6].detail = words.off and rows[7].detail = words.off and rows[7].turns,"neither missing episodes nor their pictures are there unasked")
+    check(rows[2].choices[2].name = "December 31, 2026" and rows[1].chosen = words.as_on_device.replace("{device}",words.device_on_tv),"the orders are shown with today")
+    check(not rows[6].isOn and not rows[7].isOn and rows[7].turns,"neither missing episodes nor their pictures are there unasked")
     o.kept = {useEpisodeImagesInNextUpAndResume:"true"}
     o.failed = true
     o.configuration = invalid
-    rows = settingsRows(o,who,[],words)
-    check(rows.count() = 8 and rows[6].detail = words.on and rows[7].key = "retry","without an answer of the server it can be asked again")
+    rows = settingsRows(o,who,words)
+    check(rows.count() = 8 and rows[6].isOn and rows[7].key = "retry","without an answer of the server it can be asked again")
     o.kept = invalid
     o.failed = false
-    check(settingsRows(o,who,[],words).count() = 6,"what is unknown cannot be changed")
+    check(settingsRows(o,who,words).count() = 6,"what is unknown cannot be changed")
 end sub
 
 sub agendaChecks()
@@ -1556,20 +1565,21 @@ sub settingsChecks()
     check(right(songStream("test","t","d","192000"),6) = "192000","music uses the selected rate")
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     o = {page:"home",failed:false,plugin:false}
-    rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
-    check(keysOf(rows) = "libraries next_up_days merged_next_up rewatching" and rows[1].detail = "Watched in the last 365 days","without the plugin the rows of Home are fixed")
+    rows = settingsRows(o,who,words)
+    check(keysOf(rows) = "merged_next_up next_up_days rewatching libraries" and rows[1].chosen = "Watched in the last 365 days","without the plugin the rows of Home are fixed")
     o.plugin = true
     o.configuration = {hidePlayedInLatest:true}
     o.mayChange = true
-    rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
-    check(keysOf(rows) = "rows libraries next_up_days merged_next_up rewatching field combine" and rows[5].detail = words.on,"Home has the choices of the client in its order")
+    rows = settingsRows(o,who,words)
+    check(keysOf(rows) = "rows field merged_next_up next_up_days rewatching libraries combine" and rows[1].isOn,"Home has the choices of the client in its order")
+    check(headingsOf(rows) = [words.home_screen,words.home_going_on,words.libraries].join("|"),"they stand in groups that say what they are about")
     o.failed = true
-    for each row in settingsRows(o,who,[{id:"a",name:"A"}],words)
+    for each row in settingsRows(o,who,words)
         check(row.key <> "combine" and row.key <> "field","a failed read cannot expose what it was before")
     end for
-    check(settingsRows(o,who,[],words).peek().key = "retry","a failed read offers another try")
+    check(settingsRows(o,who,words).peek().key = "retry","a failed read offers another try")
     o.page = "libraries"
-    check(settingsRows(o,who,[{id:"a",name:"A"}],words)[0].key = "retry","Libraries itself can recover from a failed read")
+    check(settingsRows(o,who,words)[0].key = "retry","Libraries itself can recover from a failed read")
     arrangementChecks(words)
     check(resumeTicks(25000000&,"10") = 10000000& and resumeTicks(500000000&,"10") = 400000000& and resumeTicks(0&,"10") = 0,"resuming earlier never leads to the very beginning, where trailers come first")
 end sub
@@ -2143,7 +2153,7 @@ sub aboutChecks()
     for each licence in licences()
         check(readAsciiFile("pkg:/tool/fonts/" + licence.file + ".txt") <> "","there is a licence for " + licence.name)
     end for
-    rows = settingsRows({page:"about"},{},[],words)
+    rows = settingsRows({page:"about"},{},words)
     check(rows.count() = 3 and rows[1].detail = privacy.address and rows[2].key = "licences","both are on the page")
 end sub
 
@@ -2496,19 +2506,19 @@ sub qualityChecks()
     check(withinWidth("/a",file,{width:1280}) = "/a?MaxWidth=720&MaxHeight=1280","a film from a phone stands upright")
 
     o = {page:"playback",here:{max_bitrate_away:"3000000"},bounds:look.limits,facts:facts,mayChange:false}
-    rows = settingsRows(o,{},[],words)
-    check(rows[0].name = "Quality at home" and rows[0].detail = "Best for this TV" and rows[1].detail = "Up to 3 Mbps" and rows[2].key = "converting" and rows.peek().key = "formats","the page for playback begins with the quality")
+    rows = settingsRows(o,{},words)
+    check(rows[0].name = "Quality at home" and rows[0].chosen = "Best for this TV" and rows[1].chosen = "Up to 3 Mbps" and keysOf(rows).startsWith("here here converting formats "),"the page for playback begins with the quality")
     o.converts = false
-    check(settingsRows(o,{},[],words)[0].here = invalid,"not where the server converts nothing")
+    check(settingsRows(o,{},words)[0].key = "formats","not where the server converts nothing")
     o.page = "converting"
-    rows = settingsRows(o,{},[],words)
+    rows = settingsRows(o,{},words)
     names = []
     for each entry in rows[0].choices
         names.push(entry.name)
     end for
-    check(names.join(" ") = "As in the file 4K 1080p 720p 480p 360p" and codesOf(rows[4].choices) = " h264 hevc" and codesOf(rows[5].choices) = " aac ac3 eac3","what the server makes can be chosen among what plays")
+    check(names.join(" ") = "As in the file 4K 1080p 720p 480p 360p" and codesOf(rows[2].choices) = " h264 hevc" and codesOf(rows[5].choices) = " aac ac3 eac3","what the server makes can be chosen among what plays")
     o.page = "music"
-    check(codesOf(settingsRows(o,{},[],words)[0].choices) = "none automatic 256000 192000 128000 96000 64000" and songRate("none") = "320000" and songRate("96000") = "96000","a song has no more than its MP3")
+    check(codesOf(settingsRows(o,{},words)[0].choices) = "none automatic 256000 192000 128000 96000 64000" and songRate("none") = "320000" and songRate("96000") = "96000","a song has no more than its MP3")
     formats = deviceFormats(facts,words)
     check(formats.videos.count() = 2 and formats.videos[1].text = "Up to 3840 × 2160  ·  10 bits  ·  HDR" and formats.sounds = "AAC  ·  AC3  ·  EAC3  ·  MP3","what the TV can play stands in words")
 end sub
@@ -2567,9 +2577,9 @@ sub offerMendChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     facts = {video:{h264:true,hevc:false},audio:{aac:2},main10:false,uhd:false}
     o = {page:"playback",failed:true,bounds:clientLook().limits,facts:facts,mayChange:false}
-    check(settingsRows(o,{},[],words).peek().key = "retry","when the profile could not be read, Playback offers another try")
+    check(settingsRows(o,{},words).peek().key = "retry","when the profile could not be read, Playback offers another try")
     o.failed = false
-    check(settingsRows(o,{},[],words).peek().key = "formats","otherwise not")
+    check(settingsRows(o,{},words).peek().key = "resume_step_back","otherwise not")
 end sub
 
 sub speedChecks()
@@ -2698,21 +2708,21 @@ sub arrangementChecks(words as object)
     lists = {id:"p",name:"Playlists",type:"ManualPlaylistsFolder",collectionType:"playlists"}
     config = {MyMediaExcludes:["b"],LatestItemsExcludes:["f"],GroupedFolders:["one"]}
     o = {page:"library",view:films,views:[films,tele,books,lists],mayChange:true,configuration:config,kept:{}}
-    rows = settingsRows(o,{},[],words)
-    check(keysOf(rows) = "move listed listed shared" and rows[1].detail = words.off and rows[2].detail = words.on and rows[3].detail = words.films and rows[3].choices.count() = 7,"a library can be moved, hidden, left out and open elsewhere")
+    rows = settingsRows(o,{},words)
+    check(keysOf(rows) = "move listed listed shared" and not rows[1].isOn and rows[2].isOn and rows[3].chosen = words.films and rows[3].choices.count() = 7,"a library can be moved, hidden, left out and open elsewhere")
     o.view = tele
-    rows = settingsRows(o,{},[],words)
-    check(keysOf(rows) = "move listed shared" and rows[2].shared = "landing-livetv" and rows[2].detail = words.guide and rows[2].choices[5].value = "seriestimers","live TV opens on one of its own places and has nothing that is new")
+    rows = settingsRows(o,{},words)
+    check(keysOf(rows) = "move listed shared" and rows[2].shared = "landing-livetv" and rows[2].chosen = words.guide and rows[2].choices[5].value = "seriestimers","live TV opens on one of its own places and has nothing that is new")
     o.view = books
-    check(keysOf(settingsRows(o,{},[],words)) = "move listed listed","what has no page here has no tabs to choose from")
+    check(keysOf(settingsRows(o,{},words)) = "move listed listed","what has no page here has no tabs to choose from")
     o.view = lists
-    check(keysOf(settingsRows(o,{},[],words)) = "move listed shared","nothing is new in playlists")
+    check(keysOf(settingsRows(o,{},words)) = "move listed shared","nothing is new in playlists")
     o.mayChange = false
-    check(keysOf(settingsRows(o,{},[],words)) = "shared","who may not change the profile chooses what is only kept for the apps")
+    check(keysOf(settingsRows(o,{},words)) = "shared","who may not change the profile chooses what is only kept for the apps")
     o.mayChange = true
     o.views = [films]
     o.view = films
-    check(settingsRows(o,{},[],words)[0].key = "listed","a single library has nowhere to go")
+    check(settingsRows(o,{},words)[0].key = "listed","a single library has nowhere to go")
     check(libraryDetail(books,config,{},words) = words.library_hidden and libraryDetail(films,config,{f:1},words) = words.library_left_out and libraryDetail(tele,config,{},words) = "","the list says what is unusual")
     kept = parseJson("{""landing-f"":""suggestions"",""landing-livetv"":""programs""}")
     check(libraryDetail(films,config,kept,words) = "Opens on Suggestions · "+words.library_left_out and libraryDetail(tele,config,kept,words) = "Opens on Programmes","also where it opens")
@@ -2721,8 +2731,8 @@ sub arrangementChecks(words as object)
     check(orderedIds(o.views,{first:0,last:0}).join("") = "f" and orderedIds([films,tele,books],{first:0,last:2}).join("") = "tbf" and orderedIds([films,tele,books],{first:2,last:0}).join("") = "bft","one is taken from its place and put into another")
     o.page = "combine"
     o.folders = [{id:"one",name:"One"},{id:"two",name:"Two"},{}]
-    rows = settingsRows(o,{},[],words)
-    check(rows.count() = 2 and rows[0].detail = words.on and rows[1].detail = words.off and rows[1].field = "GroupedFolders","folders are combined one by one")
+    rows = settingsRows(o,{},words)
+    check(rows.count() = 2 and rows[0].isOn and not rows[1].isOn and rows[1].field = "GroupedFolders","folders are combined one by one")
     check(viewIcon(films) = "movie" and viewIcon({}) = "folder" and viewIcon(tele) = "liveTv","each kind has its sign")
     who = {settings:{next_up_days:["30",1],rewatching:["on",1]}}
     check(homePath({}) = "/everyfin/api/home/1?nextUpDays=365&rewatching=false" and homePath(who) = "/everyfin/api/home/1?nextUpDays=30&rewatching=true","the plugin hears what somebody wants of Next up")

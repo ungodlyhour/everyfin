@@ -56,10 +56,10 @@ function libraryDetail(view as object, configuration as object, kept as dynamic,
     return facts.join(" · ")
 end function
 
-function listedRow(field as string, id as string, icon as dynamic, name as string, configuration as object, flags as object) as object
+function listedRow(field as string, id as string, name as string, configuration as object, flags as object) as object
     value = "off"
     if listedIn(configuration,field,id) then value = "on"
-    row = choiceRow("listed",icon,name,value,flags)
+    row = choiceRow("listed",name,value,flags)
     row.field = field
     row.listed = id
     return row
@@ -69,12 +69,12 @@ function libraryRows(o as object, words as object, flags as object) as object
     rows = []
     view = o.view
     if o.mayChange
-        if o.views.count() > 1 then rows.push({key:"move",icon:"move",name:words.move})
-        rows.push(listedRow("MyMediaExcludes",view.id,"hidePicture",words.library_hide,o.configuration,flags))
-        if hasNews(view) then rows.push(listedRow("LatestItemsExcludes",view.id,"home",words.library_leave_out,o.configuration,flags))
+        if o.views.count() > 1 then rows.push({key:"move",name:words.move,detail:words.library_move_about})
+        rows.push(listedRow("MyMediaExcludes",view.id,words.library_hide,o.configuration,flags))
+        if hasNews(view) then rows.push(listedRow("LatestItemsExcludes",view.id,words.library_leave_out,o.configuration,flags))
     end if
     choices = landingChoices(view,words)
-    if isMap(o.kept) and choices.count() > 1 then rows.push(sharedRow(landingKey(view),"look",words.library_start,o.kept,choices[0].value,choices))
+    if isMap(o.kept) and choices.count() > 1 then rows.push(sharedRow(landingKey(view),words.library_start,o.kept,choices[0].value,choices))
     return rows
 end function
 
@@ -82,7 +82,7 @@ end function
 function combineRows(folders as dynamic, configuration as object, flags as object) as object
     rows = []
     for each folder in itemsOf(folders)
-        if isMap(folder) and usableText(folder.id) then rows.push(listedRow("GroupedFolders",folder.id,invalid,folder.name,configuration,flags))
+        if isMap(folder) and usableText(folder.id) then rows.push(listedRow("GroupedFolders",folder.id,folder.name,configuration,flags))
     end for
     return rows
 end function

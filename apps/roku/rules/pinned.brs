@@ -142,10 +142,8 @@ end sub
 ' In the settings: what it is, and where it can go.
 function pinnedRow(pin as object, who as object, sections as object, options as object, words as object) as object
     kinds = {BoxSet:words.collection, Playlist:words.playlist}
-    icons = {BoxSet:"collection", Playlist:"playlist"}
-    row = {key:"pinned", pin:pin.id, name:pin.name, icon:icons[pin.type], detail:kinds[pin.type], index:-1}
-    if row.detail = invalid then row.detail = words.genre
-    if row.icon = invalid then row.icon = "look"
+    row = {key:"pinned", pin:pin.id, name:pin.name, chosen:kinds[pin.type], leadsOn:true, index:-1}
+    if row.chosen = invalid then row.chosen = words.genre
     row.choices = [{name:words.home_place_top, value:-1, icon:"moveToTop"}]
     order = wholeOrder(unpinned(pinnedRows(who), pin.id))
     for i = 0 to order.count() - 1

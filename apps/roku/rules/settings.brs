@@ -53,17 +53,30 @@ function resumeTicks(ticks as longinteger, seconds as string) as longinteger
     return ticks
 end function
 
-function settingSubjects(words as object, server as string, version as string) as object
+' The pages of the settings in the groups in which they stand, as in settings_view.dart.
+function settingSubjects(words as object) as object
     return [
-        {key:"profile",icon:"person",name:words.profile,detail:words.profile_detail}
-        {key:"display",icon:"display",name:words.display,detail:words.roku_display}
-        {key:"home",icon:"home",name:words.home,detail:words.home_detail}
-        {key:"playback",icon:"play",name:words.playback,detail:words.roku_playback}
-        {key:"subtitles",icon:"subtitles",name:words.subtitles,detail:words.subtitle_mode}
-        {key:"music",icon:"music",name:words.music,detail:words.music_quality}
-        {key:"server",icon:"server",name:words.server,detail:server}
-        {key:"about",icon:"star",name:words.about+" Everyfin",detail:words.about_version.replace("{version}",version).replace("{name}","Roku")}
+        {key:"profile",icon:"person",name:words.profile}
+        {key:"home",icon:"home",name:words.home,begins:""}
+        {key:"display",icon:"display",name:words.display}
+        {key:"playback",icon:"play",name:words.playback,begins:""}
+        {key:"subtitles",icon:"subtitles",name:words.subtitles}
+        {key:"music",icon:"music",name:words.music}
+        {key:"server",icon:"server",name:words.server,begins:""}
+        {key:"about",icon:"info",name:words.about+" Everyfin",begins:""}
     ]
+end function
+
+' Settings about one thing stand on one card, with a heading that says what it is. An empty one is no heading, and nothing
+' at all makes no card.
+sub addGroup(rows as object, heading as string, group as object)
+    if group.count() = 0 then return
+    group[0].begins = heading
+    rows.append(group)
+end sub
+
+function onThisTv(text as string, words as object) as string
+    return text.replace("{device}",words.device_on_tv)
 end function
 
 ' What stands above the rows of a page about the app, as in about_page.dart.
@@ -91,20 +104,27 @@ function licences() as object
     return [{name:"Atkinson Hyperlegible Next",file:"atkinson"},{name:"Figtree",file:"figtree"},{name:"Material Icons",file:"apache-2.0"}]
 end function
 
-function choiceRow(key as string, icon as dynamic, name as string, value as string, choices as object) as object
-    row = {key:key,icon:icon,name:name,choices:choices,value:value,detail:value,index:0}
+' What says yes or no is a switch, and everything else leads to its choices.
+function choiceRow(key as string, name as string, value as string, choices as object, about = invalid as dynamic) as object
+    row = {key:key,name:name,choices:choices,value:value,chosen:value,detail:about,index:0}
     for i = 0 to choices.count()-1
         if choices[i].value = value
-            row.detail = choices[i].name
+            row.chosen = choices[i].name
             row.index = i
         end if
     end for
     row.turns = choices[0].value = "on" or choices[0].value = "true"
+    if row.turns
+        row.isOn = row.index = 0
+        row.chosen = invalid
+    else
+        row.leadsOn = true
+    end if
     return row
 end function
 
 ' One that the profile on the server keeps. Yes and no are texts here as everywhere in the settings, and nothing is an empty one.
-function fieldRow(field as string, icon as dynamic, name as string, configuration as object, choices as object) as object
+function fieldRow(field as string, name as string, configuration as object, choices as object, about = invalid as dynamic) as object
     value = configuration.lookupCI(field)
     text = ""
     if isYesOrNo(value)
@@ -113,7 +133,7 @@ function fieldRow(field as string, icon as dynamic, name as string, configuratio
     else if usableText(value)
         text = value
     end if
-    row = choiceRow("field",icon,name,text,choices)
+    row = choiceRow("field",name,text,choices,about)
     row.field = field
     return row
 end function
@@ -125,10 +145,10 @@ function fieldValue(row as object, value as string) as dynamic
 end function
 
 ' One that the official apps share, where everything is a text.
-function sharedRow(name as string, icon as dynamic, caption as string, kept as object, usual as string, choices as object) as object
+function sharedRow(name as string, caption as string, kept as object, usual as string, choices as object, about = invalid as dynamic) as object
     value = kept[name]
     if not usableText(value) then value = usual
-    row = choiceRow("shared",icon,caption,value,choices)
+    row = choiceRow("shared",caption,value,choices,about)
     row.shared = name
     return row
 end function
@@ -144,8 +164,8 @@ function hereSetting(kept as dynamic, key as string) as string
     return hereDefaults()[key]
 end function
 
-function hereRow(name as string, icon as dynamic, caption as string, kept as dynamic, choices as object) as object
-    row = choiceRow("here",icon,caption,hereSetting(kept,name),choices)
+function hereRow(name as string, caption as string, kept as dynamic, choices as object, about = invalid as dynamic) as object
+    row = choiceRow("here",caption,hereSetting(kept,name),choices,about)
     row.here = name
     return row
 end function
@@ -198,9 +218,8 @@ end function
 
 ' Until the server has told their names there are only codes.
 function languageRow(row as object, languages as dynamic) as object
-    row.icon = "language"
     row.language = true
-    if row.value <> "" and row.detail = row.value then row.detail = nameOfLanguage(row.value,languages)
+    if row.value <> "" and row.chosen = row.value then row.chosen = nameOfLanguage(row.value,languages)
     return row
 end function
 
@@ -211,12 +230,12 @@ function otherLanguageRows(first as dynamic, kind as string, who as object, lang
     for each code in otherLanguages(who,kind)
         if code <> "" then names.push(nameOfLanguage(code,languages))
     end for
-    row = {key:kind+"_languages",icon:"language",name:words.other_audio_languages,detail:words.no_preference,text:words.other_audio_languages_text}
+    row = {key:kind+"_languages",leadsOn:true,name:words.other_audio_languages,chosen:words.no_preference,text:words.other_audio_languages_text}
     if kind = "subtitle"
         row.name = words.other_subtitle_languages
         row.text = words.other_subtitle_languages_text
     end if
-    if names.count() > 0 then row.detail = names.join(", ")
+    if names.count() > 0 then row.chosen = names.join(", ")
     row.text = row.text.replace("{language}",nameOfLanguage(first,languages))
     return [row]
 end function
@@ -226,28 +245,33 @@ function otherLanguagePage(kind as string, who as object, languages as dynamic, 
     captions = [words.second_language,words.third_language,words.fourth_language]
     for i = 0 to 2
         key = kind+"_language_"+(i+2).toStr()
-        rows.push(languageRow(choiceRow(key,invalid,captions[i],setting(who,key),[{value:"",name:words.no_preference}]),languages))
+        rows.push(languageRow(choiceRow(key,captions[i],setting(who,key),[{value:"",name:words.no_preference}]),languages))
     end for
     return rows
 end function
 
 function displayRows(o as object, who as object, words as object, flags as object) as object
-    usual = {value:"automatic",name:words.as_on_device.replace("{device}",words.device_on_tv)}
+    usual = {value:"automatic",name:onThisTv(words.as_on_device,words)}
     clocks = [usual,{value:"hours24",name:"18:30"},{value:"hours12",name:words.time_pm.replace("{time}","6:30")}]
     orders = [usual]
     for each order in ["dayFirst","monthFirst","yearFirst"]
         orders.push({value:order,name:releaseDate(o.today,words,order)})
     end for
-    rows = [
-        choiceRow("typeface","typeface",words.typeface,setting(who,"typeface"),[{value:"ordinary",name:words.typeface_ordinary},{value:"readable",name:words.typeface_readable}])
-        choiceRow("clock","timer",words.clock_format,setting(who,"clock"),clocks)
-        choiceRow("dates","date",words.date_format,setting(who,"dates"),orders)
-        choiceRow("clock_shown","schedule",words.clock_shown,setting(who,"clock_shown"),flags)
-        choiceRow("backdrops","photo",words.backdrops,setting(who,"backdrops"),flags)
-        choiceRow("file_badges","quality",words.file_badges,setting(who,"file_badges"),flags)
-    ]
-    if o.mayChange and o.configuration <> invalid then rows.push(fieldRow("DisplayMissingEpisodes","visibility",words.missing_episodes,o.configuration,flags))
-    if isMap(o.kept) then rows.push(sharedRow("useEpisodeImagesInNextUpAndResume","movie",words.episode_pictures,o.kept,"false",[{name:words.on,value:"true"},{name:words.off,value:"false"}]))
+    rows = []
+    addGroup(rows,words.display_text,[choiceRow("typeface",words.typeface,setting(who,"typeface"),[{value:"ordinary",name:words.typeface_ordinary},{value:"readable",name:words.typeface_readable}])])
+    addGroup(rows,words.display_time,[
+        choiceRow("clock",words.clock_format,setting(who,"clock"),clocks)
+        choiceRow("dates",words.date_format,setting(who,"dates"),orders)
+        choiceRow("clock_shown",words.clock_shown,setting(who,"clock_shown"),flags)
+    ])
+    addGroup(rows,words.display_titles,[
+        choiceRow("backdrops",words.backdrops,setting(who,"backdrops"),flags,words.backdrops_about)
+        choiceRow("file_badges",words.file_badges,setting(who,"file_badges"),flags,words.file_badges_about)
+    ])
+    episodes = []
+    if o.mayChange and o.configuration <> invalid then episodes.push(fieldRow("DisplayMissingEpisodes",words.missing_episodes,o.configuration,flags,words.missing_episodes_about))
+    if isMap(o.kept) then episodes.push(sharedRow("useEpisodeImagesInNextUpAndResume",words.episode_pictures,o.kept,"false",[{name:words.on,value:"true"},{name:words.off,value:"false"}],words.episode_pictures_about))
+    addGroup(rows,words.episodes,episodes)
     return rows
 end function
 
@@ -256,7 +280,7 @@ function skipRows(kept as object, words as object) as object
     for each length in ["5","10","15","20","25","30"]
         lengths.push({value:length+"000",name:words.seconds_other.replace("{count}",length)})
     end for
-    return [sharedRow("skipBackLength","schedule",words.skip_back,kept,"10000",lengths),sharedRow("skipForwardLength","schedule",words.skip_forward,kept,"30000",lengths)]
+    return [sharedRow("skipBackLength",words.skip_back,kept,"10000",lengths),sharedRow("skipForwardLength",words.skip_forward,kept,"30000",lengths)]
 end function
 
 ' How subtitles look, for the page of settings as well as during a video.
@@ -276,12 +300,12 @@ function subtitleLookRows(who as object, words as object, flags as object) as ob
     end for
     heights.append([{value:"50",name:words.position_middle},{value:"100",name:words.position_top}])
     return [
-        choiceRow("subtitle_size","zoomIn",words.subtitle_size,setting(who,"subtitle_size"),sizes)
-        choiceRow("subtitle_color","edit",words.subtitle_color,setting(who,"subtitle_color"),colors)
-        choiceRow("subtitle_background","photo",words.subtitle_background,setting(who,"subtitle_background"),grounds)
-        choiceRow("subtitle_edge","filter",words.subtitle_edge,setting(who,"subtitle_edge"),edges)
-        choiceRow("subtitle_bold","edit",words.subtitle_bold,setting(who,"subtitle_bold"),flags)
-        choiceRow("subtitle_height","sort",words.subtitle_position,setting(who,"subtitle_height"),heights)
+        choiceRow("subtitle_size",words.subtitle_size,setting(who,"subtitle_size"),sizes)
+        choiceRow("subtitle_color",words.subtitle_color,setting(who,"subtitle_color"),colors)
+        choiceRow("subtitle_background",words.subtitle_background,setting(who,"subtitle_background"),grounds)
+        choiceRow("subtitle_edge",words.subtitle_edge,setting(who,"subtitle_edge"),edges)
+        choiceRow("subtitle_bold",words.subtitle_bold,setting(who,"subtitle_bold"),flags)
+        choiceRow("subtitle_height",words.subtitle_position,setting(who,"subtitle_height"),heights)
     ]
 end function
 
@@ -291,50 +315,63 @@ function skippingRows(who as object, words as object) as object
     rows = []
     for each kind in partKinds()
         key = partSetting(kind)
-        rows.push(choiceRow(key,invalid,names[kind],setting(who,key),actions))
+        rows.push(choiceRow(key,names[kind],setting(who,key),actions))
     end for
     return rows
 end function
 
 function playbackRows(o as object, who as object, words as object, flags as object) as object
     rows = []
+    files = []
     if o.converts <> false
         for each line in [{key:"max_bitrate", name:words.quality_home}, {key:"max_bitrate_away", name:words.quality_away}]
-            rows.push(hereRow(line.key, "quality", line.name, o.here, qualityChoices(words, o.bounds.qualitySteps, hereSetting(o.here, line.key))))
+            files.push(hereRow(line.key, line.name, o.here, qualityChoices(words, o.bounds.qualitySteps, hereSetting(o.here, line.key))))
         end for
-        rows.push({key:"converting", icon:"settings", name:words.converting})
+        files.push({key:"converting", leadsOn:true, name:words.converting, detail:onThisTv(words.converting_about,words)})
     end if
-    if o.mayChange and o.configuration <> invalid then rows.push(fieldRow("EnableNextEpisodeAutoPlay","play",words.autoplay,o.configuration,flags))
-    rows.push(choiceRow("offer_next","next",words.offer_next,setting(who,"offer_next"),flags))
+    files.push({key:"formats", leadsOn:true, name:onThisTv(words.device_formats,words), detail:words.device_formats_about})
+    addGroup(rows,words.quality,files)
+
+    going = []
+    if o.mayChange and o.configuration <> invalid then going.push(fieldRow("EnableNextEpisodeAutoPlay",words.autoplay,o.configuration,flags))
+    going.push(choiceRow("offer_next",words.offer_next,setting(who,"offer_next"),flags,words.offer_next_about))
     limits = [{value:"never",name:words.never}]
     minutes = silentMinutes()
     for each limit in ["short","medium","long","veryLong"]
         limits.push({value:limit,name:words.after_time.replace("{time}",words.minutes_other.replace("{count}",minutes[limit].toStr()))})
     end for
-    rows.push(choiceRow("still_watching","visibility",words.ask_still_watching,setting(who,"still_watching"),limits))
-    rows.push(choiceRow("cinema_mode","movie",words.cinema_mode,setting(who,"cinema_mode"),flags))
-    rows.push({key:"skipping",icon:"schedule",name:words.skipping})
+    going.push(choiceRow("still_watching",words.ask_still_watching,setting(who,"still_watching"),limits,words.ask_still_watching_about))
+    addGroup(rows,words.next_episode,going)
+
+    sound = []
     if o.configuration <> invalid
         if o.mayChange
             fixed = [{value:"",name:words.no_preference},{value:"OriginalLanguage",name:words.original_language}]
-            rows.push(languageRow(fieldRow("AudioLanguagePreference",invalid,words.audio_language,o.configuration,fixed),o.languages))
+            sound.push(languageRow(fieldRow("AudioLanguagePreference",words.audio_language,o.configuration,fixed),o.languages))
         end if
-        rows.append(otherLanguageRows(o.configuration.audioLanguagePreference,"audio",who,o.languages,words))
+        sound.append(otherLanguageRows(o.configuration.audioLanguagePreference,"audio",who,o.languages,words))
         if o.mayChange
-            rows.push(fieldRow("PlayDefaultAudioTrack","audio",words.play_default_audio,o.configuration,flags))
-            rows.push(fieldRow("RememberAudioSelections","audio",words.remember_audio,o.configuration,flags))
+            sound.push(fieldRow("PlayDefaultAudioTrack",words.play_default_audio,o.configuration,flags,words.play_default_audio_about))
+            sound.push(fieldRow("RememberAudioSelections",words.remember_audio,o.configuration,flags))
         end if
     end if
-    if isMap(o.kept) then rows.append(skipRows(o.kept,words))
-    row = choiceRow("pause_step_back","pause",words.pause_step_back,setting(who,"pause_step_back"),flags)
-    row.detail += "  ·  "+words.pause_step_back_about.replace("{time}",words.seconds_other.replace("{count}","10"))
-    rows.push(row)
-    steps = [{value:"0",name:words.off}]
+    addGroup(rows,words.audio,sound)
+
+    skips = [
+        choiceRow("cinema_mode",words.cinema_mode,setting(who,"cinema_mode"),flags,words.cinema_mode_about)
+        {key:"skipping",leadsOn:true,name:words.skipping,detail:words.skipping_about}
+    ]
+    if isMap(o.kept) then skips.append(skipRows(o.kept,words))
+    addGroup(rows,words.playback_skipping,skips)
+
+    delays = [{value:"0",name:words.off}]
     for each delay in ["5","10","30"]
-        steps.push({value:delay,name:words.seconds_other.replace("{count}",delay)})
+        delays.push({value:delay,name:words.seconds_other.replace("{count}",delay)})
     end for
-    rows.push(choiceRow("resume_step_back","replay",words.resume_step_back,setting(who,"resume_step_back"),steps))
-    rows.push({key:"formats", icon:"display", name:words.device_formats.replace("{device}", "TV")})
+    addGroup(rows,words.playback_resuming,[
+        choiceRow("pause_step_back",words.pause_step_back,setting(who,"pause_step_back"),flags,words.pause_step_back_about.replace("{time}",words.seconds_other.replace("{count}","10")))
+        choiceRow("resume_step_back",words.resume_step_back,setting(who,"resume_step_back"),delays)
+    ])
     return rows
 end function
 
@@ -345,128 +382,163 @@ end function
 
 function profileRows(o as object, words as object, flags as object) as object
     rows = []
+    own = []
     if o.mayChange
-        rows.push({key:"password", icon:"password", name:words.password_change})
+        own.push({key:"password", leadsOn:true, name:words.password_change})
         ' The server never lets an administrator go without one.
-        if not o.account.administers then rows.push({key:"passwordless", icon:"lockOpen", name:words.password_remove})
-        if o.account.face <> invalid then rows.push({key:"pictureless", icon:"hidePicture", name:words.picture_remove})
+        if not o.account.administers then own.push({key:"passwordless", name:words.password_remove})
+        if o.account.face <> invalid then own.push({key:"pictureless", name:words.picture_remove})
     end if
-    rows.push({key:"approve", icon:"devices", name:words.approve_device, detail:words.approve_device_detail})
-    rows.push({key:"people", icon:"group", name:words.manage_people})
-    if o.account.count > 1 then rows.push(hereRow("ask_who", "switchPerson", words.ask_who, o.here, flags))
-    if o.mayChange then rows.push({key:"elsewhere", icon:"signOutAll", name:words.sign_out_elsewhere})
-    rows.push({key:"leave", icon:"signOut", name:words.sign_out})
+    addGroup(rows,words.profile_own,own)
+    here = [{key:"people", leadsOn:true, name:words.manage_people, detail:words.manage_people_about}]
+    if o.account.count > 1 then here.push(hereRow("ask_who", words.ask_who, o.here, flags))
+    addGroup(rows,onThisTv(words.this_device,words),here)
+    others = [{key:"approve", leadsOn:true, name:words.approve_device, detail:words.approve_device_detail}]
+    if o.mayChange then others.push({key:"elsewhere", leadsOn:true, name:words.sign_out_elsewhere, detail:words.sign_out_elsewhere_about})
+    addGroup(rows,words.profile_elsewhere,others)
+    addGroup(rows,"",[{key:"leave", name:words.sign_out}])
     return rows
 end function
 
 function retryRow(words as object) as object
-    return {key:"retry",icon:"refresh",name:words.try_again,detail:words.error_server_unreachable}
+    return {key:"retry",name:words.try_again,detail:words.error_server_unreachable,begins:""}
 end function
 
-function settingsRows(o as object, who as object, libraries as object, words as object) as object
-    flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
-    if o.page = "main" then return o.subjects
-    if o.page = "profile" then return profileRows(o,words,flags)
-    if o.page = "privacy" then return []
-    if o.page = "about"
-        rows = [
-            {key:"report",icon:"send",name:words.report_send,detail:words.report_send_detail}
-            {key:"privacy",icon:"lock",name:words.privacy,detail:"everyfin.org/privacy"}
-            {key:"licences",icon:"book",name:words.licences,detail:words.licences_detail}
-        ]
-        if usableText(o.sharing) then rows.unshift({key:"sharing",icon:"send",name:o.sharing,detail:words.debug_off_here})
-        return rows
-    end if
-    if o.page = "licences"
-        rows = []
-        for each licence in licences()
-            rows.push({key:"licence",name:licence.name,file:licence.file})
-        end for
-        return rows
-    end if
-    if o.page = "display"
-        rows = displayRows(o,who,words,flags)
-        if o.failed = true then rows.push(retryRow(words))
-        return rows
-    end if
-    if o.page = "playback"
-        rows = playbackRows(o,who,words,flags)
-        if o.failed = true then rows.push(retryRow(words))
-        return rows
-    end if
-    if o.page = "converting" then return convertingRows(o.facts,o.here,words,flags)
-    if o.page = "formats" then return []
-    if o.page = "skipping" then return skippingRows(who,words)
-    if o.page = "audio_languages" or o.page = "subtitle_languages" then return otherLanguagePage(o.page.split("_")[0],who,o.languages,words)
-    if o.page = "music"
-        ' Songs come as MP3, which has no more than this.
-        return [hereRow("max_music_bitrate","quality",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000))]
-    end if
+function homeSettings(o as object, who as object, words as object, flags as object) as object
     rows = []
-    if o.page = "home"
-        ' Without our plugin the rows are fixed.
-        if o.plugin = true then rows.push({key:"rows",name:words.home_rows,icon:"look"})
-        rows.push({key:"libraries",name:words.libraries,icon:"folder",detail:words.libraries_detail})
-        lengths = []
-        for each days in ["30","90","180","365"]
-            lengths.push({value:days,name:words.next_up_within.replace("{time}",words.days_other.replace("{count}",days))})
-        end for
-        lengths.push({value:"0",name:words.next_up_always})
-        rows.push(choiceRow("next_up_days","next",words.next_up_days,setting(who,"next_up_days"),lengths))
-        rows.push(choiceRow("merged_next_up","collection",words.home_merged,setting(who,"merged_next_up"),flags))
-        rows.push(choiceRow("rewatching","replay",words.next_up_rewatching,setting(who,"rewatching"),flags))
+    screen = []
+    ' Without our plugin the rows are fixed.
+    if o.plugin = true then screen.push({key:"rows",leadsOn:true,name:words.home_rows,detail:words.home_rows_about,text:words.home_rows_text})
+    mayChange = o.mayChange = true and o.configuration <> invalid
+    if mayChange then screen.push(fieldRow("HidePlayedInLatest",words.latest_hides_watched,o.configuration,flags))
+    addGroup(rows,words.home_screen,screen)
+    lengths = []
+    for each days in ["30","90","180","365"]
+        lengths.push({value:days,name:words.next_up_within.replace("{time}",words.days_other.replace("{count}",days))})
+    end for
+    lengths.push({value:"0",name:words.next_up_always})
+    addGroup(rows,words.home_going_on,[
+        choiceRow("merged_next_up",words.home_merged,setting(who,"merged_next_up"),flags)
+        choiceRow("next_up_days",words.next_up_days,setting(who,"next_up_days"),lengths)
+        choiceRow("rewatching",words.next_up_rewatching,setting(who,"rewatching"),flags,words.next_up_rewatching_about)
+    ])
+    places = [{key:"libraries",leadsOn:true,name:words.libraries_arrange,detail:words.libraries_detail}]
+    if mayChange then places.push({key:"combine",leadsOn:true,name:words.libraries_combine,detail:words.libraries_combine_about,text:words.libraries_combine_text})
+    addGroup(rows,words.libraries,places)
+    return rows
+end function
+
+function subtitleRows(o as object, who as object, words as object, flags as object) as object
+    rows = []
+    modes = [
+        {value:"Default",name:words.subtitle_mode_default}
+        {value:"Smart",name:words.subtitle_mode_smart}
+        {value:"OnlyForced",name:words.subtitle_mode_forced}
+        {value:"Always",name:words.subtitle_mode_always}
+        {value:"None",name:words.subtitle_mode_none}
+    ]
+    choice = []
+    if o.mayChange
+        choice.push(fieldRow("SubtitleMode",words.subtitle_mode,o.configuration,modes))
+        choice.push(languageRow(fieldRow("SubtitleLanguagePreference",words.subtitle_language,o.configuration,[{value:"",name:words.no_preference}]),o.languages))
     end if
-    if o.failed
-        rows.push(retryRow(words))
-    else if o.page = "rows" and o.sections <> invalid
-        options = [
-            {value:"none",name:words.home_row_none}
-            {value:"resume",name:words.continue_watching}
-            {value:"resumeaudio",name:words.continue_listening}
-            {value:"resumebook",name:words.continue_reading}
-            {value:"livetv",name:words.on_now}
-            {value:"nextup",name:words.next_up}
-            {value:"latestmedia",name:words.home_row_latest}
-        ]
-        for each entry in wholeOrder(pinnedRows(who))
-            if entry.pin <> invalid
-                rows.push(pinnedRow(entry.pin,who,o.sections,options,words))
-                continue for
-            end if
-            row = choiceRow("section","look",words.home_row.replace("{number}",(entry.slot+1).toStr()),sectionAt(o.sections,entry.slot),options)
-            row.slot = entry.slot
-            rows.push(row)
-        end for
-    else if o.configuration <> invalid
-        if o.page = "home"
-            if o.mayChange
-                rows.push(fieldRow("HidePlayedInLatest","watched",words.latest_hides_watched,o.configuration,flags))
-                rows.push({key:"combine",icon:"collection",name:words.libraries_combine,text:words.libraries_combine_text})
-            end if
-        else if o.page = "library"
-            rows = libraryRows(o,words,flags)
-        else if o.page = "combine"
-            rows = combineRows(o.folders,o.configuration,flags)
-        else if o.page = "subtitles"
-            modes = [
-                {value:"Default",name:words.subtitle_mode_default}
-                {value:"Smart",name:words.subtitle_mode_smart}
-                {value:"OnlyForced",name:words.subtitle_mode_forced}
-                {value:"Always",name:words.subtitle_mode_always}
-                {value:"None",name:words.subtitle_mode_none}
-            ]
-            if o.mayChange
-                rows.push(fieldRow("SubtitleMode","subtitles",words.subtitle_mode,o.configuration,modes))
-                rows.push(languageRow(fieldRow("SubtitleLanguagePreference",invalid,words.subtitle_language,o.configuration,[{value:"",name:words.no_preference}]),o.languages))
-            end if
-            rows.append(otherLanguageRows(o.configuration.subtitleLanguagePreference,"subtitle",who,o.languages,words))
-            if o.mayChange then rows.push(fieldRow("RememberSubtitleSelections","replay",words.remember_subtitles,o.configuration,flags))
-            rows.append(subtitleLookRows(who,words,flags))
-            if o.converts <> false
-                drawn = [{value:"pictures",name:words.drawn_in_pictures},{value:"styled",name:words.drawn_in_styled},{value:"all",name:words.drawn_in_all}]
-                rows.push(hereRow("drawn_in_subtitles","server",words.drawn_in_subtitles,o.here,drawn))
-            end if
+    choice.append(otherLanguageRows(o.configuration.subtitleLanguagePreference,"subtitle",who,o.languages,words))
+    if o.mayChange then choice.push(fieldRow("RememberSubtitleSelections",words.remember_subtitles,o.configuration,flags))
+    addGroup(rows,words.subtitles_when,choice)
+    addGroup(rows,words.subtitles_look,subtitleLookRows(who,words,flags))
+    if o.converts <> false
+        drawn = [{value:"pictures",name:words.drawn_in_pictures},{value:"styled",name:words.drawn_in_styled},{value:"all",name:words.drawn_in_all}]
+        addGroup(rows,words.from_server,[hereRow("drawn_in_subtitles",words.drawn_in_subtitles,o.here,drawn,onThisTv(words.drawn_in_subtitles_about,words))])
+    end if
+    return rows
+end function
+
+function aboutRows(o as object, words as object) as object
+    rows = []
+    help = [{key:"report",name:words.report_send,detail:words.report_send_detail}]
+    if usableText(o.sharing) then help.unshift({key:"sharing",name:o.sharing,detail:words.debug_off_here})
+    addGroup(rows,words.about_help,help)
+    addGroup(rows,words.about_papers,[
+        {key:"privacy",leadsOn:true,name:words.privacy,detail:"everyfin.org/privacy"}
+        {key:"licences",leadsOn:true,name:words.licences,detail:words.licences_detail}
+    ])
+    return rows
+end function
+
+' The rows of the home screen: what stands where.
+function sectionRows(o as object, who as object, words as object) as object
+    rows = []
+    options = [
+        {value:"none",name:words.home_row_none}
+        {value:"resume",name:words.continue_watching}
+        {value:"resumeaudio",name:words.continue_listening}
+        {value:"resumebook",name:words.continue_reading}
+        {value:"livetv",name:words.on_now}
+        {value:"nextup",name:words.next_up}
+        {value:"latestmedia",name:words.home_row_latest}
+    ]
+    for each entry in wholeOrder(pinnedRows(who))
+        if entry.pin <> invalid
+            rows.push(pinnedRow(entry.pin,who,o.sections,options,words))
+            continue for
         end if
+        row = choiceRow("section",words.home_row.replace("{number}",(entry.slot+1).toStr()),sectionAt(o.sections,entry.slot),options)
+        row.slot = entry.slot
+        rows.push(row)
+    end for
+    return rows
+end function
+
+' Everything on the page that is open, from the top. Without what the server has to say there is less of it.
+function settingsRows(o as object, who as object, words as object) as object
+    flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
+    if o.failed = true
+        ' What is still there from an earlier page may be another by now.
+        known = o
+        o = {}
+        o.append(known)
+        o.configuration = invalid
     end if
+    page = o.page
+    rows = []
+    if page = "profile"
+        rows = profileRows(o,words,flags)
+    else if page = "about"
+        rows = aboutRows(o,words)
+    else if page = "display"
+        rows = displayRows(o,who,words,flags)
+    else if page = "playback"
+        rows = playbackRows(o,who,words,flags)
+    else if page = "home"
+        rows = homeSettings(o,who,words,flags)
+    else if page = "server"
+        addGroup(rows,words.server_connection,[{key:"address",name:words.server_address,detail:o.address}])
+    else if page = "converting"
+        rows = convertingRows(o.facts,o.here,words,flags)
+    else if page = "music"
+        ' Songs come as MP3, which has no more than this.
+        addGroup(rows,"",[hereRow("max_music_bitrate",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000))])
+    else if page = "licences"
+        files = []
+        for each licence in licences()
+            files.push({key:"licence",name:licence.name,file:licence.file})
+        end for
+        addGroup(rows,"",files)
+    else if page = "skipping"
+        addGroup(rows,"",skippingRows(who,words))
+    else if page = "audio_languages" or page = "subtitle_languages"
+        addGroup(rows,"",otherLanguagePage(page.split("_")[0],who,o.languages,words))
+    else if o.failed = true
+        return [retryRow(words)]
+    else if page = "rows" and o.sections <> invalid
+        addGroup(rows,"",sectionRows(o,who,words))
+    else if page = "library" and o.configuration <> invalid
+        addGroup(rows,"",libraryRows(o,words,flags))
+    else if page = "combine" and o.configuration <> invalid
+        addGroup(rows,"",combineRows(o.folders,o.configuration,flags))
+    else if page = "subtitles" and o.configuration <> invalid
+        rows = subtitleRows(o,who,words,flags)
+    end if
+    if o.failed = true and (page = "display" or page = "playback" or page = "home") then rows.push(retryRow(words))
     return rows
 end function

@@ -1028,8 +1028,8 @@ sub rowChoiceChecks()
     m.sync = {serial:77}
     for each value in ["smalllibrarytiles","librarybuttons","activerecordings","future","none"]
         m.top = {}
-        m.options = {page:"rows",failed:false,sections:{id:"display",customPrefs:{homesection0:value}}}
-        row = settingsRows(m.options,{},[],m.words)[0]
+        m.options = {page:"rows",trail:[{}],failed:false,sections:{id:"display",customPrefs:{homesection0:value}}}
+        row = settingsRows(m.options,{},m.words)[0]
         m.menu = {setting:row,choices:row.choices,index:0,root:{}}
         settingsKey("OK")
         check((m.top.request <> invalid) = (value <> "none"),"choosing Nothing clears "+value+" only when it is different")
@@ -1104,7 +1104,7 @@ sub preferenceChecks()
 end sub
 
 sub configurationChecks()
-    m.options = {page:"home",configuration:{hidePlayedInLatest:true,subtitleMode:"Smart"}}
+    m.options = {page:"home",name:"Home",index:0,trail:[{}],configuration:{hidePlayedInLatest:true,subtitleMode:"Smart"}}
     saveOption({field:"HidePlayedInLatest",turns:true},"off")
     check(m.top.request.body = invalid,"a save reads the current server document before posting an edit")
     d = {documents:[m.top.request]}
@@ -1181,7 +1181,7 @@ sub configurationChecks()
 end sub
 
 sub sectionChecks()
-    m.options = {page:"rows",sections:{id:"display",customPrefs:{homesection0:"old"}}}
+    m.options = {page:"rows",name:"Rows",index:0,trail:[{}],sections:{id:"display",customPrefs:{homesection0:"old"}}}
     saveOption({key:"section",slot:0},"nextup")
     d = {documents:[parseJson(formatJson(m.top.request))]}
     get = nextDocument(d)
@@ -2578,7 +2578,7 @@ sub debugChecks()
     check(m.top.request.kind = invalid,"nothing goes while a video opens")
     m.playItem = invalid
     m.pageName = "settings"
-    m.options = {page:"about",name:"About",index:0,trail:[],busy:false,failed:false}
+    m.options = {page:"about",name:"About",index:0,trail:[{}],busy:false,failed:false}
     aboutReplied(debugAnswer("p",90000))
     m.debug.watch.now = 20999
     check(sharing() <> invalid and instr(1,sharingWords(),"2 January 2026") > 0,"the page about the app says until when")
@@ -3475,6 +3475,14 @@ function settingNamed(name as string) as object
     return {}
 end function
 
+function settingKeys() as string
+    keys = []
+    for each row in m.options.rows
+        keys.push(row.key)
+    end for
+    return keys.join(" ")
+end function
+
 ' OK on a row of the settings, and on a choice in the menu that opens.
 sub sets(name as string, choice = "" as string)
     for i = 0 to m.options.rows.count()-1
@@ -3486,6 +3494,17 @@ sub sets(name as string, choice = "" as string)
         if m.menu.choices[i].name = choice then m.menu.index = i
     end for
     settingsKey("OK")
+end sub
+
+' Goes down the names to one of the pages, and over to it.
+sub visits(page as string)
+    m.plugin = m.plugin = true
+    enterSettings()
+    settingsKey("down")
+    while m.options.subjects[m.options.place].key <> page
+        settingsKey("down")
+    end while
+    settingsKey("right")
 end sub
 
 sub displayPageChecks()
@@ -3500,8 +3519,7 @@ sub displayPageChecks()
     data.configuration.displayMissingEpisodes = false
     knowPerson(data)
     m.refresh = false
-    m.options = {page:"main",plugin:false,index:1,trail:[],busy:false,failed:false,rows:[],subjects:[]}
-    settingsPage({key:"display",name:"Display"})
+    visits("display")
     check(m.top.request.document = "configuration","the page asks whether missing episodes are wanted")
     m.options.busy = false
     sets("Show episodes you don't have")
@@ -3543,17 +3561,16 @@ sub playbackPageChecks()
     data.policy = {enableUserPreferenceAccess:true}
     data.configuration.audioLanguagePreference = "ger"
     knowPerson(data)
-    m.options = {page:"main",plugin:false,index:3,trail:[],busy:false,failed:false,rows:[],subjects:[]}
-    settingsPage({key:"playback",name:"Playback"})
+    visits("playback")
     check(m.top.request.document = "configuration" and m.options.busy = false,"what is known already can be changed at once")
-    check(settingNamed("Preferred audio language").detail = "ger","a language has its code")
+    check(settingNamed("Preferred audio language").chosen = "ger","a language has its code")
     onReplyOf("cultures",[{threeLetterISOLanguageName:"ger",displayName:"German"},{threeLetterISOLanguageName:"eng",displayName:"English"}],7)
-    check(settingNamed("Preferred audio language").detail = "German","until the server has told its name")
+    check(settingNamed("Preferred audio language").chosen = "German","until the server has told its name")
     sets("Play the next episode by itself")
     check(m.menu = invalid and m.top.request.edit.name = "EnableNextEpisodeAutoPlay" and m.top.request.edit.value = false,"yes and no change without a menu")
     m.options.busy = false
     sets("Offer the next episode before the end")
-    check(setting(m.current,"offer_next") = "off" and settingNamed("Offer the next episode before the end").detail = "Off","those of our own at once")
+    check(setting(m.current,"offer_next") = "off" and not settingNamed("Offer the next episode before the end").isOn,"those of our own at once")
     sets("Ask whether I'm still watching","After 60 minutes")
     check(setting(m.current,"still_watching") = "short","a time can be chosen")
     sets("Skip back","5 seconds")
@@ -3566,7 +3583,7 @@ sub playbackPageChecks()
     sets("Second language","English")
     check(setting(m.current,"audio_language_2") = "eng" and m.wishes.audio.languages.join(" ") = "de en","which counts for the next video")
     settingsKey("back")
-    check(m.options.page = "playback" and m.options.text = invalid and settingNamed("Other audio languages").detail = "English","and says so on the page before")
+    check(m.options.page = "playback" and m.options.text = invalid and settingNamed("Other audio languages").chosen = "English","and says so on the page before")
     sets("Intros, credits and adverts")
     sets("Credits","Skip")
     check(setting(m.current,"segment_outro") = "skip","every part has its own choice")
@@ -4837,7 +4854,7 @@ sub moreMenuChecks()
     takes("Subtitle timing and style")
     takes("Size")
     takes("140 %")
-    check(setting(m.current,"subtitle_size") = "140" and m.menu.title = "Subtitle timing and style" and m.menu.index = 0 and m.menu.choices[0].detail = "140 %","the look changes under the open list")
+    check(setting(m.current,"subtitle_size") = "140" and m.menu.title = "Subtitle timing and style" and m.menu.index = 0 and m.menu.choices[0].chosen = "140 %","the look changes under the open list")
     takes("Bold")
     check(setting(m.current,"subtitle_bold") = "off" and m.menu.index = 4,"yes and no need no list")
     closeMenu()
@@ -4930,7 +4947,7 @@ sub wordTimeChecks()
     reaches(10)
     playerAction("more")
     takes("Subtitle timing and style")
-    check(m.menu.choices[0].name = "Subtitle timing" and m.menu.choices[0].detail = "As in the file","the timing comes first")
+    check(m.menu.choices[0].name = "Subtitle timing" and m.menu.choices[0].chosen = "As in the file","the timing comes first")
     takes("Subtitle timing")
     check(m.menu = invalid and m.timing <> invalid and captionText() = "","a box over the video")
     for i = 1 to 10
@@ -5000,11 +5017,8 @@ sub libraryPageChecks()
     m.configuration = data.configuration
     m.mayChange = true
     data.policy = {isAdministrator:true}
-    enterSettings()
-    m.options.trail = [{page:"main",index:2}]
-    settingsPage({key:"home",name:"Home"})
-    m.options.index = 1
-    chooseSetting(m.options.rows[1])
+    visits("home")
+    sets(m.words.libraries_arrange)
     check(m.options.page = "libraries" and m.options.agenda = invalid,"the libraries are asked for")
     onReplyOf("arrangement",{items:[{id:"f",name:"Films",type:"CollectionFolder",collectionType:"movies",imageTags:{primary:"p"}},{id:"s",name:"Series",type:"CollectionFolder",collectionType:"tvshows"},{id:"b",name:"Books",type:"CollectionFolder",collectionType:"books"}]})
     list = m.options.agenda
@@ -5040,7 +5054,7 @@ sub libraryPageChecks()
     settingsKey("OK")
     m.menu.index = 1
     settingsKey("OK")
-    check(m.memory.kept["landing-s"] = "suggestions" and m.options.rows[3].detail = m.words.suggestions,"and open on another tab")
+    check(m.memory.kept["landing-s"] = "suggestions" and m.options.rows[3].chosen = m.words.suggestions,"and open on another tab")
     settingsKey("back")
     check(m.options.page = "libraries" and m.options.agenda.slots[0].detail.text = "Opens on Suggestions","which the list says")
     settingsKey("back")
@@ -5770,23 +5784,21 @@ sub profilePageChecks()
     m.administers = false
     m.guest = invalid
     m.own = invalid
-    enterSettings()
-    m.options.index = 0
-    settingsKey("OK")
-    check(m.pageName = "settings" and m.options.page = "profile","the profile has a page of its own")
+    visits("profile")
+    check(m.pageName = "settings" and m.options.page = "profile" and not m.options.side,"the profile has a page of its own")
     names = []
     for each row in m.options.rows
         names.push(row.name)
     end for
-    check(names.join(", ") = "Change password, Remove password, Remove picture, Sign in another device, Manage people, Ask who is watching at the start, Sign out on other devices, Sign out","with what the client has there")
+    check(names.join(", ") = "Change password, Remove password, Remove picture, Manage people, Ask who is watching at the start, Sign in another device, Sign out on other devices, Sign out","with what the client has there")
     m.administers = true
     m.face = invalid
     m.people.pop()
     drawSettings()
-    check(m.options.rows.count() = 5 and m.options.rows[1].key = "approve","an administrator keeps the password, and nobody asks a single person who they are")
+    check(settingKeys() = "password people approve elsewhere leave","an administrator keeps the password, and nobody asks a single person who they are")
     m.mayChange = false
     drawSettings()
-    check(m.options.rows.count() = 3 and m.options.rows[0].key = "approve","who may change nothing sees nothing of it")
+    check(settingKeys() = "people approve leave","who may change nothing sees nothing of it")
     m.mayChange = true
 
     ' A new password.
@@ -5860,11 +5872,10 @@ sub profilePageChecks()
     check(m.top.request.kind = "ownPicture" and m.top.request.method = "DELETE" and asked().endsWith("/UserImage?userId=one"),"a picture goes after a question")
     m.top.reply = {kind:"ownPicture",turn:m.turn,status:204,index:0}
     onReply()
-    check(m.face = invalid and m.current.face = invalid and m.options.rows[2].key = "approve","and its row with it")
+    check(m.face = invalid and m.current.face = invalid and settingNamed("Remove picture").count() = 0,"and its row with it")
 
     ' Another device.
-    m.options.index = 2
-    settingsKey("OK")
+    sets("Sign in another device")
     check(m.top.request.kind = "ownApproval","the server has to allow it")
     onReplyOf("ownApproval",false)
     check(m.pageName = "settings" and m.menu <> invalid,"where it does not, the page says so")

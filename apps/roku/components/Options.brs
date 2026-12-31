@@ -58,6 +58,10 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         slot.tick.visible = first+i = selected or row.ticked = true
         width = list.width-leftEdge-s.optionInset
         if slot.tick.visible then width -= s.optionIcon+s.optionGap
+        if row.chosen <> invalid or row.isOn <> invalid or row.leadsOn = true or slot.ended = true
+            slot.ended = true
+            width -= paintEnd(slot,row,list.width,list.extent-s.smallGap,first+i = lit)
+        end if
         height = m.t.label.height*m.t.label.fontSize
         write(slot.name, row.name)
         slot.name.width = width*m.scale
@@ -108,6 +112,13 @@ sub paintLit()
     lit = m.lit
     if lit = invalid then return
     if lit.lit <> true then return
+    if lit.names = true
+        paintNames()
+        return
+    else if lit.cards = true
+        paintCards(lit,lit.index)
+        return
+    end if
     if lit.area <> invalid
         lit.edges.visible = m.menu = invalid
         if lit.songs <> invalid then inkSongs(lit)
