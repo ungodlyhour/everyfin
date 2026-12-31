@@ -3061,12 +3061,49 @@ sub cardMenuChecks()
     m.shelves = []
     check(m.hold = invalid,"another page forgets what was held")
 
+    m.rows = [{kind:"latest_in",title:"New",shape:"poster",column:1,first:0,items:[{id:"x",type:"Movie",name:"X"},{id:"y",type:"Movie",name:"Y"}]}]
+    m.user = "one"
+    m.item = invalid
+    m.administers = true
+    drawHome()
+    holds()
+    full = {id:"y",type:"Movie",name:"Y",canDelete:true,userData:{},mediaSources:[{id:"y"},{id:"z"}]}
+    m.top.reply = {kind:"cardFacts",turn:m.turn,status:200,index:m.menu.serial,data:full}
+    onReply()
+    check(m.menu.choices.peek().name = "Delete" and m.menu.choices[m.menu.choices.count() - 2].name = "Refresh information","what changes the server comes last")
+    picks("Refresh information")
+    check(m.menu.choices.count() = 4,"it asks how thoroughly the server is to look")
+    picks("Find what is missing")
+    check(m.top.request.method = "POST" and asked().instr("/Items/y/Refresh?metadataRefreshMode=FullRefresh") > 0 and asked().instr("replaceAllMetadata=false") > 0,"the server looks")
+    hears("cardRefresh")
+    holds()
+    m.top.reply = {kind:"cardFacts",turn:m.turn,status:200,index:m.menu.serial,data:full}
+    onReply()
+    picks("Delete")
+    m.top.request = {}
+    check(m.menu.index = 0 and m.menu.answers.count() = 2,"it asks first, with the light on Keep")
+    menuKey("OK")
+    check(m.menu = invalid and m.top.request.kind = invalid,"Keep keeps it")
+    askToDelete(full)
+    menuKey("right")
+    menuKey("OK")
+    check(m.top.request.method = "DELETE" and asked() = "http://nas:8096/Items/y","the other one deletes it")
+    hears("cardGone",403)
+    check(m.rows[0].items.count() = 2,"it stays when the server refuses")
+    askToDelete(full)
+    menuKey("right")
+    menuKey("OK")
+    hears("cardGone")
+    check(m.rows[0].items.count() = 1 and m.rows[0].column = 0,"it goes from every row")
+    m.administers = false
+    check(lossWords(full,m.words).instr("2 versions") > 0 and lossWords({id:"s",type:"Season",name:"One",childCount:1},m.words) = m.words.delete_detail_episodes_one and lossWords({id:"p",type:"Playlist",name:"P"},m.words) = m.words.delete_detail_list,"it says what is lost")
+
     m.features = invalid
-    choices = cardChoices(film,{page:"",playing:false,pinned:false,keepsPlaces:false,isWatching:true,collects:true},m.words)
+    choices = cardChoices(film,{page:"",playing:false,pinned:false,keepsPlaces:false,isWatching:true,collects:true,administers:false},m.words)
     check(choices[5].act = "forget","without the plugin only the place can be forgotten")
-    check(choiceNames(cardChoices(film,{page:"film",playing:false,pinned:false,keepsPlaces:true,isWatching:true,collects:true},m.words)) = "Remove from Continue watching, Add to a playlist, Add to a collection","its own page has buttons for the rest")
-    check(choiceNames(cardChoices({id:"r",type:"MusicAlbum",name:"Record",albumArtists:[{id:"a",name:"Artist"}]},{page:"",playing:true,pinned:false,keepsPlaces:true,isWatching:false,collects:true},m.words)) = "Play, Shuffle, Play next, Add to the queue, Instant mix, Details, Add to favourites, Add to a playlist, Add to a collection, Go to Artist","an album joins what plays")
-    check(choiceNames(cardChoices({id:"b",type:"BoxSet",name:"Set"},{page:"",playing:false,pinned:true,keepsPlaces:true,isWatching:false,collects:true},m.words)) = "Play, Shuffle, Details, Mark as watched, Add to favourites, Remove from the home screen, Add to a playlist, Add to a collection","a collection can be on Home")
+    check(choiceNames(cardChoices(film,{page:"film",playing:false,pinned:false,keepsPlaces:true,isWatching:true,collects:true,administers:false},m.words)) = "Remove from Continue watching, Add to a playlist, Add to a collection","its own page has buttons for the rest")
+    check(choiceNames(cardChoices({id:"r",type:"MusicAlbum",name:"Record",albumArtists:[{id:"a",name:"Artist"}]},{page:"",playing:true,pinned:false,keepsPlaces:true,isWatching:false,collects:true,administers:false},m.words)) = "Play, Shuffle, Play next, Add to the queue, Instant mix, Details, Add to favourites, Add to a playlist, Add to a collection, Go to Artist","an album joins what plays")
+    check(choiceNames(cardChoices({id:"b",type:"BoxSet",name:"Set"},{page:"",playing:false,pinned:true,keepsPlaces:true,isWatching:false,collects:true,administers:false},m.words)) = "Play, Shuffle, Details, Mark as watched, Add to favourites, Remove from the home screen, Add to a playlist, Add to a collection","a collection can be on Home")
     check(not hasCardMenu({id:"p",type:"Program",name:"News"}) and not hasCardMenu({id:"f",type:"Folder",name:"F",folder:true}) and not hasCardMenu(invalid),"others have none")
     m.user = "one"
     m.item = {id:"film",type:"Movie",name:"Film"}

@@ -65,6 +65,7 @@ end function
 
 ' Whether a title can come or go in a list when it is marked. Rows of suggestions follow what was watched.
 function dependsOn(grid as object, field as string) as boolean
+    if field = "deleted" then return true
     section = grid.sections[grid.section]
     if section.rows = true then return section.key = "suggestions"
     status = itemsOf(grid.left.choices.status)

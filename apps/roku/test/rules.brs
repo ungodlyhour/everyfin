@@ -1741,7 +1741,7 @@ sub recordRules()
     song = songs[0]
     song.albumId = "x"
     song.userData = {isFavorite:true}
-    facts = {page:"x",playing:false,pinned:false,keepsPlaces:true,isWatching:false,collects:true}
+    facts = {page:"x",playing:false,pinned:false,keepsPlaces:true,isWatching:false,collects:true,administers:false}
     check(cardChoices(song,facts,words).count() = 5,"the menu of a song leads anywhere but to its own page")
     facts.page = "a"
     facts.playing = true

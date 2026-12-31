@@ -240,7 +240,7 @@ end sub
 
 function menuKey(key as string) as boolean
     menu = m.menu
-    if menu.card <> invalid and (key = "OK" or key = "play") then return cardMenuKey(key)
+    if menu.card <> invalid and (key = "OK" or key = "play" or menu.answers <> invalid) then return cardMenuKey(key)
     if key = "back"
         closeMenu()
     else if menu.lines <> invalid

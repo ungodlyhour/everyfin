@@ -45,14 +45,13 @@ sub openCardMenu(card as object, page = "" as string, special = invalid as dynam
     openMenu(card.name,cardChoices(card,facts,m.words))
     m.menu.card = card
     m.menu.facts = facts
-    ' What has a page of its own there is known already.
+    ' Some of it, such as whether there is a file, takes a request. Of what the page is about it is known already.
     if card.id = page then return
-    ' Some of it, such as whether there is a file, takes a request.
     if card.type <> "Audio" then ask("cardFacts","/Items/" + card.id + "?userId=" + m.user,invalid,m.menu.serial)
 end sub
 
 function menuFacts(card as object, page as string, special as dynamic) as object
-    facts = {page:page, special:special, collects:m.collects = true, playing:m.song <> invalid, pinned:pinAt(pinnedRows(m.current),card.id) >= 0}
+    facts = {page:page, special:special, collects:m.collects = true, administers:m.administers = true, playing:m.song <> invalid, pinned:pinAt(pinnedRows(m.current),card.id) >= 0}
     facts.keepsPlaces = isMap(m.features) and m.features.watching <> invalid
     facts.isWatching = inWatching(m.rows,card.id)
     return facts
@@ -75,6 +74,7 @@ end sub
 
 function cardMenuKey(key as string) as boolean
     menu = m.menu
+    if menu.answers <> invalid then return deleteKey(key)
     if key <> "OK" and key <> "play" then return menuKey(key)
     closeMenu()
     choice = menu.choices[menu.index]
@@ -110,6 +110,12 @@ sub useCard(choice as object, card as object)
         changeCard("cardDrop","/everyfin/api/watching/1/removed/" + choice.id,invalid,{id:choice.id},{method:"PUT",key:"watched"})
     else if act = "forget"
         changeCard("cardForget","/UserItems/" + choice.id + "/UserData?userId=" + m.user,{PlaybackPositionTicks:0},{card:card},{method:"POST",key:"watched"})
+    else if act = "refresh"
+        offerRefresh(card)
+    else if act = "refreshing"
+        refreshTitle(card,choice)
+    else if act = "delete"
+        askToDelete(card)
     else if act = "file"
         tellInPanel(m.words.media_info,fileLines(card,m.words))
     end if
@@ -149,7 +155,13 @@ sub cardChanged(reply as object, ok as boolean)
         notify(failureWords(reply.status,m.words))
         return
     end if
-    if reply.kind = "cardJoin"
+    if reply.kind = "cardGone"
+        titleGone(about.card,about.page)
+        return
+    else if reply.kind = "cardRefresh"
+        notify(m.words.refresh_started)
+        return
+    else if reply.kind = "cardJoin"
         notify(m.words.added_to.replace("{name}",about.name))
         listGrew(about.list)
         return

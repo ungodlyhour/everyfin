@@ -92,9 +92,13 @@ function cardFacts(item as object, words as object) as object
 end function
 
 function counted(count as integer, one as string, other as string) as object
+    return shortFact(countText(count, one, other))
+end function
+
+function countText(count as integer, one as string, other as string) as string
     text = other
     if count = 1 then text = one
-    return shortFact(text.replace("{count}", count.toStr()))
+    return text.replace("{count}", count.toStr())
 end function
 
 ' On the page of a title. "ending" is when it would end, and with "badges" those say what the file is like.

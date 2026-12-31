@@ -37,6 +37,7 @@
   <script type="text/brightscript" uri="pkg:/rules/actions.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Actions.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Joining.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Editing.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Related.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/pinned.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pinned.brs"/>

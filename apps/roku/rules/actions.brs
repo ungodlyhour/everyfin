@@ -34,6 +34,8 @@ function cardChoices(item as object, facts as object, words as object) as object
     choices.append(joinChoices(item,facts.collects,words))
     choices.append(linkChoices(item,facts.page,words))
     if itemsOf(item.mediaSources).count() > 0 then choices.push({act:"file",name:words.media_info,icon:"info"})
+    if facts.administers and item.growing <> true then choices.push({act:"refresh",name:words.refresh,icon:"refresh"})
+    if item.canDelete = true then choices.push({act:"delete",name:words.delete,icon:"delete"})
     return choices
 end function
 
@@ -148,3 +150,49 @@ function failureWords(status as integer, words as object) as string
     if status <= 0 then return words.error_server_unreachable
     return words.error_unexpected
 end function
+
+function wholeName(item as object) as string
+    names = []
+    if usableText(item.seriesName) then names.push(item.seriesName)
+    if item.type = "Episode" and seasonPart(item) <> "" then names.push(seasonPart(item))
+    names.push(item.name)
+    return names.join(" · ")
+end function
+
+function lossWords(item as object, words as object) as string
+    if item.type = "Playlist" or item.type = "BoxSet" then return words.delete_detail_list
+    if seriesTitle(item)
+        count = item.recursiveItemCount
+        if count = invalid then count = item.childCount
+        if count = invalid then count = 0
+        return countText(count,words.delete_detail_episodes_one,words.delete_detail_episodes_other)
+    end if
+    if item.isFolder = true then return words.delete_detail_folder
+    return countText(intAtLeast(itemsOf(item.mediaSources).count(),1),words.delete_detail_versions_one,words.delete_detail_versions_other)
+end function
+
+function refreshChoices(words as object) as object
+    full = "metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh"
+    return [
+        {act:"refreshing",name:words.refresh_new_files,how:"metadataRefreshMode=Default&imageRefreshMode=Default&replaceAllMetadata=false&replaceAllImages=false"}
+        {act:"refreshing",name:words.refresh_missing,how:full + "&replaceAllMetadata=false&replaceAllImages=false"}
+        {act:"refreshing",name:words.refresh_replace_text,how:full + "&replaceAllMetadata=true&replaceAllImages=false"}
+        {act:"refreshing",name:words.refresh_replace_all,how:full + "&replaceAllMetadata=true&replaceAllImages=true"}
+    ]
+end function
+
+' Takes a title and everything of it out of the rows, and rows that are empty then.
+sub dropCards(rows as object, id as string)
+    for i = rows.count() - 1 to 0 step -1
+        items = rows[i].items
+        if items = invalid or items.count() = 0 then continue for
+        for j = items.count() - 1 to 0 step -1
+            if items[j].id = id or items[j].seriesId = id or items[j].seasonId = id then items.delete(j)
+        end for
+        if items.count() = 0
+            rows.delete(i)
+        else if rows[i].column <> invalid
+            rows[i].column = lesser(rows[i].column,items.count() - 1)
+        end if
+    end for
+end sub

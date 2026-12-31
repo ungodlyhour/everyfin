@@ -2,7 +2,7 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
     request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
     if extra <> invalid
-        if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" then libraryChanging(m.grid,extra.key,kind,m.turn)
+        if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardGone" then libraryChanging(m.grid,extra.key,kind,m.turn)
         request.method = extra.method
         request.tag = extra.tag
         request.dial = extra.dial
@@ -42,6 +42,7 @@ sub signedIn(account as object)
     m.gathering = invalid
     m.features = invalid
     m.collects = false
+    m.administers = false
     m.joining = invalid
     m.changing = {}
     m.face = account.face
@@ -202,7 +203,7 @@ sub onReply()
         cardFactsReply(reply,ok)
         return
     end if
-    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin"
+    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh"
         cardChanged(reply,ok)
         return
     end if
