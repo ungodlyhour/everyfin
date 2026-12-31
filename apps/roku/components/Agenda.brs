@@ -66,6 +66,7 @@ sub paintAgenda(list as object, active as boolean)
         slot = list.slots[i mod list.slots.count()]
         slot.root.visible = true
         entry = agendaEntry(list,i)
+        if entry.serial = invalid then numberEntry(entry)
         carried = list.carried <> invalid and i = list.carried.last
         if slot.index = i and slot.entry <> invalid and slot.entry = entry.serial and slot.carried = carried then continue for
         slot.index = i

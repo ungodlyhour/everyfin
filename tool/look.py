@@ -471,6 +471,8 @@ def read(client=CLIENT):
         iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
         queueStill=dict(w=measure(songs, r"_still = Size\((\d+), \d+\)", "picture in the queue"), h=measure(songs, r"_still = Size\(\d+, (\d+)\)", "height of a picture in the queue")),
         queueTop=measure("screens/music/queue_panel", r"fromLTRB\(SongRow.inset, 0, SongRow.inset, (\d+)\)", "space below the heading of the queue"),
+        queueEnd=measure("screens/music/queue_panel", r"padding: const EdgeInsets.only\(bottom: (\d+)\),", "space below the last song of the queue"),
+        songStageGap=measure("screens/music/now_playing_screen", r"SizedBox\(height: (\d+)\),\s+SizedBox\(width: _timelineWidth", "space above the timeline of a song"),
         queueCount=measure("screens/music/queue_panel", r"spacing: (\d+),\s+children: \[\s+Text\(t\('queue'\)", "space beside the heading of the queue"),
         infoEdge=measure("screens/player/playback_info", r": const EdgeInsets.all\((\d+)\),", "place of the playback information"),
         infoWidth=measure("screens/player/playback_info", r"static const _width = (\d+)\.0;", "playback information"),
@@ -615,6 +617,7 @@ def read(client=CLIENT):
     sizes.update(
         albumSongs=dict(row, x=start, w=end - start),
         songRows=dict(row, x=sizes["gutter"] - sizes["songInset"], w=end - sizes["gutter"] + sizes["songInset"]),
+        queueList=dict(row, x=sizes["gutter"] + sizes["songSide"] + sizes["lyricSpace"], w=right - sizes["gutter"] - sizes["songSide"] - sizes["lyricSpace"]),
     )
     subtitles = {}
     for kind, name, value in re.findall(r"Subtitle(Color|Background)\.(\w+): (Color\(0x\w+\))", (client / (words + ".dart")).read_text()):

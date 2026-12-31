@@ -15,6 +15,7 @@ end sub
 sub hideSong()
     if m.nowPlaying = invalid then return
     m.top.removeChild(m.nowPlaying.root)
+    if m.lit <> invalid and m.lit.ofSong = true then m.lit = m.nowPlaying.behind
     m.nowPlaying = invalid
     m.song.sign.visible = true
     ' More has other choices while something plays.
@@ -42,7 +43,7 @@ sub showSong()
     root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
     root.color = m.c.background
     coverGlow(root,song.item)
-    view = {root:root,asks:false,button:4,last:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
+    view = {root:root,asks:false,button:4,last:4,behind:m.lit,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
     m.nowPlaying = view
     frame = "Group"
     if m.smooth then frame = "MaskGroup"
@@ -68,6 +69,7 @@ sub showSong()
     end for
     y = s.canvas.h-s.playerBottom-s.songMain-s.songMain/2-s.smallGap
     x = (s.canvas.w-s.songTimeline)/2
+    view.floor = y-m.t.label.fontSize*m.t.label.height/2-s.songStageGap
     view.before = label(root,"",x,y-s.factHeight/2,s.navWidth,m.t.label)
     view.after = label(root,"",s.canvas.w-x-s.navWidth,y-s.factHeight/2,s.navWidth,m.t.label)
     view.after.horizAlign = "right"
@@ -111,6 +113,8 @@ sub resumeSong(before as dynamic)
     if before.side = "queue" then songSide("queue")
     if before.browsing and before.side = "queue"
         v.browsing = true
+        v.queue.held = before.queue.held
+        v.queue.list.index = before.queue.list.index
     else if before.browsing
         v.button = v.last
     end if
@@ -136,8 +140,11 @@ sub songSide(side as string)
     v.album.visible = wide
     v.record.visible = not wide
     for each line in v.lines
-        line.visible = not wide
+        line.visible = false
     end for
+    if v.queue <> invalid then v.root.removeChild(v.queue.root)
+    v.queue = invalid
+    if side = "queue" then newSongQueue()
     if wide
         w = s.songCover
         x = (s.canvas.w-s.songWidth-w-s.songSpace)/2
@@ -161,8 +168,7 @@ sub songSide(side as string)
         v.record.translation = [x*m.scale,(base+s.songMain-s.smallGap)*m.scale]
         v.sound.translation = [x*m.scale,(base+s.songMain+s.factHeight-s.smallGap)*m.scale]
         v.sound.width = s.songBeside*m.scale
-        v.line = m.mix.index
-        if side = "lyrics" then v.line = sungLine(m.song.lines,m.song.position)
+        v.line = sungLine(m.song.lines,m.song.position)
     end if
     beside = textWidth(v.sound.text,m.t.small)+s.songNoteGap
     v.unnoted.translation = [v.sound.translation[0]+beside*m.scale,v.sound.translation[1]+(m.t.small.fontSize*m.t.small.height-s.icon)/2*m.scale]
@@ -226,13 +232,22 @@ sub paintSong()
     v.fill.width = fraction*v.width*m.scale
     v.dot.visible = v.button = -1 and not v.browsing and not v.asks
     v.dot.translation = [v.fill.translation[0]+v.fill.width-s.playerDot*m.scale,v.fill.translation[1]-s.playerDot*m.scale]
-    if v.side = "" then return
-    if v.side = "lyrics" and (not v.browsing or v.watch.totalMilliseconds() >= 8000)
+    if v.side = "queue"
+        paintSongQueue()
+    else if v.side = "lyrics"
+        paintLyrics()
+    end if
+end sub
+
+sub paintLyrics()
+    v = m.nowPlaying
+    song = m.song
+    s = m.s
+    if not v.browsing or v.watch.totalMilliseconds() >= 8000
         v.line = sungLine(song.lines,song.position)
         v.browsing = false
     end if
-    lyric = v.side = "lyrics"
-    timed = lyric and song.lines.count() > 0 and song.lines[0].at <> invalid
+    timed = song.lines.count() > 0 and song.lines[0].at <> invalid
     height = m.t.verse.fontSize*m.t.verse.height
     advance = height+2*s.lyricGap
     start = intAtLeast(v.line-3,0)
@@ -244,11 +259,7 @@ sub paintSong()
         write(line, "")
         line.opacity = 1
         line.color = m.c.text
-        if lyric
-            if index < song.lines.count() then write(line, song.lines[index].text)
-        else
-            if index < mix.items.count() then write(line, mix.items[index].name)
-        end if
+        if index < song.lines.count() then write(line, song.lines[index].text)
         line.visible = line.text <> "" and y+height < s.canvas.h-m.look.sizes.songSide/2
         if not line.visible then continue for
         line.translation = [line.translation[0],y*m.scale]
@@ -259,8 +270,6 @@ sub paintSong()
         else if timed
             line.opacity = .62-.13*abs(index-v.line)
             if line.opacity < .25 then line.opacity = .25
-        else if not lyric
-            line.color = m.c.textMuted
         end if
         y += line.height/m.scale+2*s.lyricGap
     end for
@@ -312,7 +321,6 @@ sub songButton(index as integer)
         songSide(side)
     else if index = 2
         mixSongs()
-        if v.side = "queue" then v.line = mix.index
     else if index = 3 or index = 5
         skipSong(index-4)
     else if index = 4 or index = -1
@@ -335,7 +343,6 @@ sub useSongWay(way as string, song as object)
         saveQueue()
     else if way = "clear"
         keepOnlyCurrent(m.mix)
-        if m.nowPlaying.side = "queue" then songSide("queue")
         paintSong()
     else if way = "sleep"
         openMore("sleep")
@@ -400,6 +407,9 @@ sub warnOverMusic()
         m.sleep.said = true
         v.card = {root:place(v.root,"Group",0,0),buttons:[],index:0}
         drawSleep(v.card)
+        for each action in v.card.buttons
+            action.ofSong = true
+        end for
         v.card.root.translation = [(m.s.canvas.w-m.s.gutter-v.card.width)*m.scale,m.s.songTop*m.scale]
         if v.asked <> true
             v.asks = true
@@ -441,6 +451,11 @@ function sleepKey(key as string) as boolean
     return true
 end function
 
+function atTop(view as object) as boolean
+    if view.side = "queue" then return view.queue.list.index = 0
+    return view.line = 0
+end function
+
 function songKey(key as string) as boolean
     v = m.nowPlaying
     ' There these keys are for the letters.
@@ -460,29 +475,25 @@ function songKey(key as string) as boolean
     if key = "back"
         hideSong()
         return true
-    else if key = "up" and v.card <> invalid and ((v.browsing and v.line = 0) or (v.button < 0 and v.side = ""))
+    else if key = "up" and v.card <> invalid and ((v.browsing and atTop(v)) or (v.button < 0 and v.side = ""))
         v.browsing = false
         v.asks = true
         warnOverMusic()
+    else if v.browsing and v.side = "queue" and key <> "options"
+        return queueKey(key)
     else if v.browsing
         v.watch.mark()
-        count = m.mix.items.count()
-        if v.side = "lyrics" then count = m.song.lines.count()
         if key = "up" and v.line > 0 then v.line--
         if key = "down"
-            if v.line+1 < count then v.line++ else v.browsing = false
+            if v.line+1 < m.song.lines.count() then v.line++ else v.browsing = false
         end if
         if key = "left"
             v.browsing = false
             v.button = v.last
         end if
-        if key = "OK"
-            if v.side = "queue"
-                playSong(v.line,true)
-            else if m.song.lines[v.line].at <> invalid
-                songSeek(m.song.lines[v.line].at)
-                v.browsing = false
-            end if
+        if key = "OK" and m.song.lines[v.line].at <> invalid
+            songSeek(m.song.lines[v.line].at)
+            v.browsing = false
         end if
     else if key = "up"
         if v.button >= 0

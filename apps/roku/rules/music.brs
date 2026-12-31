@@ -55,6 +55,16 @@ function queueRunsOut(queue as object) as boolean
     return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.source.at
 end function
 
+' Where an entry of the queue is by now. A song can be in it more than once.
+function nearestEntry(items as object, serial as dynamic, near as integer) as integer
+    found = -1
+    if serial = invalid then return found
+    for i = 0 to items.count()-1
+        if items[i].serial <> invalid and items[i].serial = serial and (found < 0 or abs(i-near) < abs(found-near)) then found = i
+    end for
+    return found
+end function
+
 ' Only what plays now is left. Parts that are still on their way belong to the queue as it was.
 sub keepOnlyCurrent(queue as object)
     queue.items = [queue.items[queue.index]]

@@ -90,8 +90,6 @@ sub queueReply(reply as object, ok as boolean)
             return
         end if
     end if
-    v = m.nowPlaying
-    if v <> invalid and v.side = "queue" and not v.browsing then v.line = m.mix.index
     paintSong()
 end sub
 

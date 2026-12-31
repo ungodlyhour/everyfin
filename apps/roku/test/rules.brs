@@ -2803,6 +2803,7 @@ sub qualityChecks()
     end for
     check(changed = "","the usual size changes nothing:" + changed)
     check(large.songList.w = 522 and large.songList.x + large.songList.w = 968 and large.libraryList.x = 172 and small.songList.w = 1098 and small.scheduleList.w = 1280,"lists go to the right edge")
+    check(large.queueList.x = 470 and large.queueList.w = 498 and small.queueList.x = 650 and small.queueList.w = 894,"the queue of songs stands beside their cover")
     check(look.sizes.canvas.w = 1280 and look.sizes.backdrop.w = 960,"the usual ones stay as they are")
     check(steps.count() = 14 and look.limits.musicQualitySteps.peek() = 64000,"the steps are those of the client")
     check(qualityName("none",words) = "Best for this TV" and qualityName("automatic",words) = words.quality_automatic and qualityName("4000000",words) = "Up to 4 Mbps","every quality has its name")

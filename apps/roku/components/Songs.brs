@@ -101,6 +101,7 @@ sub inkSongs(list as object)
         if not slot.root.visible then continue for
         lit = list.lit and m.menu = invalid and slot.index = list.index
         plays = m.song <> invalid and m.song.item.id = slot.id
+        if list.playing <> invalid then plays = slot.index = list.playing
         tone = "plain"
         if plays then tone = "plays"
         if lit then tone += "-lit"

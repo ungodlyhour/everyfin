@@ -117,6 +117,7 @@ sub main()
     screensaverChecks()
     songOverScreenChecks()
     songMenuChecks()
+    songQueueChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -6874,6 +6875,74 @@ sub songMenuChecks()
     picks("Go to the album")
     check(m.tv = invalid and m.nowPlaying = invalid and m.song <> invalid and m.pageName = "loading" and instr(1,asked(),"/Items/record") > 0,"its album is opened below it, and no guide stays behind that")
     stopSong()
+end sub
+
+' The queue beside the cover.
+sub songQueueChecks()
+    playsSongs(12)
+    m.mix.items[1].artists = ["Ann"]
+    m.lit = {mark:"below"}
+    showsAgain()
+    songButton(1)
+    list = queueShown()
+    check(list <> invalid and list.entries.count() = 12 and m.nowPlaying.queue.note.text = "1 of 12","the queue says where in it this is")
+    check(list.playing = 0 and not list.lit and list.slots[1].detail.text = "Ann","with who made each song")
+    songKeys("up up down down down")
+    check(m.nowPlaying.browsing and list.index = 3 and list.lit and m.mix.index = 0,"the remote goes through it")
+    onKeyEvent("OK",true)
+    letGo("OK")
+    check(m.mix.index = 3 and m.nowPlaying.browsing and queueShown().index = 3 and m.nowPlaying.queue.note.text = "4 of 12","OK plays the one that is lit, and the remote stays there")
+    skipSong(1)
+    check(queueShown().playing = 4 and queueShown().index = 3,"the next one does not take the highlight along")
+    onKeyEvent("left",true)
+    check(not queueShown().lit,"Left leads out of it")
+    skipSong(1)
+    check(queueShown().index = 5,"and then it goes with the music")
+    songButton(2)
+    paintSong()
+    check(queueShown().index = 0 and queueShown().playing = 0,"to the first one when they are mixed")
+    songButton(2)
+    paintSong()
+    check(queueShown().index = 5 and m.mix.index = 5,"and back to its place in the order of its own")
+    songKeys("up up")
+    for i = 1 to 6
+        onKeyEvent("down",true)
+    end for
+    check(m.nowPlaying.browsing and queueShown().index = 11,"down to the last one")
+    onKeyEvent("down",true)
+    check(not m.nowPlaying.browsing and m.nowPlaying.button = -1,"and from there to the line")
+    hideSong()
+    check(m.lit.mark = "below","the page below has its highlight back")
+
+    ' Of a long queue, what is long gone makes room.
+    playsSongs(300,{path:"/Songs?a=b",next:300,total:400})
+    songButton(1)
+    playSong(200,true)
+    songKeys("up up up")
+    held = m.mix.items[199].id
+    m.mix.serial = 7
+    queueReply({index:7,data:songsFixture(50)},true)
+    check(m.mix.items.count() = 250 and m.mix.items[queueShown().index].id = held,"the highlight stays on its song")
+    stopSong()
+end sub
+
+sub songKeys(keys as string)
+    for each key in keys.split(" ")
+        onKeyEvent(key,true)
+    end for
+end sub
+
+function queueShown() as dynamic
+    if m.nowPlaying.queue = invalid then return invalid
+    return m.nowPlaying.queue.list
+end function
+
+' The page as it is with what is lit now behind it.
+sub showsAgain()
+    behind = m.lit
+    hideSong()
+    m.lit = behind
+    showSong()
 end sub
 
 ' The screensaver while songs come and go.

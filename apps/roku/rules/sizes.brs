@@ -68,5 +68,7 @@ function sizesAt(usual as object, percent as integer) as object
             sizes[key] = area
         end if
     end for
+    sizes.queueList.x = usual.gutter + sizes.songBeside + usual.lyricSpace
+    sizes.queueList.w = sizes.canvas.w - usual.gutter - sizes.queueList.x
     return sizes
 end function

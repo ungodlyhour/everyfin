@@ -253,7 +253,7 @@ def pictures():
         w = round(scale * sizes["artistPhoto"])
         art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
         art[f"images/artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, black, black)
-        for key in ("albumSongs", "songRows"):
+        for key in ("albumSongs", "songRows", "queueList"):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[key]["w"]), round(scale * sizes[key]["h"]), scale * sizes["radius"], 0, white, None)
         art[f"images/music-sign-{suffix}.png"] = rounded(

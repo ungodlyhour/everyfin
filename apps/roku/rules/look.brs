@@ -317,6 +317,8 @@ function clientLook() as object
             "iconInset": 13
             "queueStill": {"w": 75, "h": 42}
             "queueTop": 10
+            "queueEnd": 20
+            "songStageGap": 18
             "queueCount": 14
             "infoEdge": 40
             "infoWidth": 560
@@ -429,6 +431,7 @@ function clientLook() as object
             "libraryList": {"x": 300.0, "w": 680, "inset": 0, "extent": 106, "h": 96}
             "albumSongs": {"inset": 0, "extent": 58, "h": 54, "x": 446.0, "w": 794.0}
             "songRows": {"inset": 0, "extent": 58, "h": 54, "x": 40.0, "w": 1200.0}
+            "queueList": {"inset": 0, "extent": 58, "h": 54, "x": 470.0, "w": 754.0}
             "gridButton": 43
         }
         styles: {
