@@ -28,7 +28,7 @@ sub partReply(reply as object, ok as boolean)
     part.rows = []
     if not ok
         g.failed++
-        m.catalog.status = reply.status
+        g.status = reply.status
     else if part.kind = "genres"
         part.rows = genreRows(reply.data,g.view,m.user,m.words)
     else if part.kind = "upcoming"
@@ -106,7 +106,7 @@ sub paintRows()
         if key = "suggestions" then message = m.words.suggestions_empty
         if key = "upcoming" then message = m.words.upcoming_empty
     end if
-    if g.rows <> invalid and g.rows.count() = 0 and g.failed > 0 then quietFailure(shelf) else quietMessage(shelf,message,"")
+    if g.rows <> invalid and g.rows.count() = 0 and g.failed > 0 then quietFailure(shelf,g.status) else quietMessage(shelf,message,"")
     lightMessage(shelf,g.focus = "cards")
     count = 0
     if g.rows <> invalid then count = g.rows.count()

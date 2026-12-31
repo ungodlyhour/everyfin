@@ -122,7 +122,7 @@ sub paintLiveRows(view as object)
         if view.remaining > 0
             quietMessage(view,m.words.connecting,"")
         else if view.failed
-            quietFailure(view)
+            quietFailure(view,view.status)
         else if m.tv.tab = "programmes"
             quietMessage(view,m.words.programmes_empty,"")
         else
@@ -235,8 +235,8 @@ sub quietMessage(view as object, message as string, icon as string, action = "" 
 end sub
 
 ' Why it did not come, and a way to ask again.
-sub quietFailure(view as object)
-    quietMessage(view,loadWords(view.status,m.words),"error",m.words.try_again)
+sub quietFailure(view as object, status as integer)
+    quietMessage(view,loadWords(status,m.words),"error",m.words.try_again)
 end sub
 
 ' With nothing to do here, the message itself shows whether the remote is on it.

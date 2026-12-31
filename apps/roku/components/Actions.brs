@@ -16,7 +16,7 @@ function cardHere() as dynamic
         if page.shuffling = true then return invalid
         if m.item.type = "Season"
             if page.inList then row = page.episodes
-        else if page.section > 0 and not inSongs(page) and (page.section > 1 or page.tabs = invalid)
+        else if page.section > 0 and page.said = invalid and not inSongs(page) and (page.section > 1 or page.tabs = invalid)
             row = page.rows[page.section - 1]
             if row.book <> invalid then return gridCard(row.book,row.book.index)
         end if

@@ -50,7 +50,7 @@ sub paintPlans(view as object)
         if view.remaining > 0
             words = m.words.connecting
         else if view.failed = true
-            quietFailure(view)
+            quietFailure(view,view.status)
             lightMessage(view,m.tv.focus = "cells")
             return
         else
@@ -171,6 +171,7 @@ end sub
 
 sub awaitRule(page as object)
     s = m.s
+    page.side = true
     clearNote(page)
     drawFins(page.note,(s.canvas.w-s.fins)/2,(s.canvas.h-s.fins)/2,"fins")
     askRule(page)
@@ -343,6 +344,7 @@ sub sideKey(page as object, key as string)
         page.side = true
     else if key = "OK"
         cell = page.list.entries[page.list.index]
+        if cell = invalid then return
         if page.kind = "channel" then openShowing(cell) else openPlanned(cell)
         return
     else

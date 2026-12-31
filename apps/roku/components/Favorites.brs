@@ -36,7 +36,7 @@ end sub
 sub favoriteReply(reply as object, ok as boolean)
     g = m.grid
     if ok then g.parts[reply.index].items = reply.data.items else g.failed = true
-    if not ok then m.catalog.status = reply.status
+    if not ok then g.status = reply.status
     g.remaining--
     nextFavorite()
     if g.remaining > 0 then return
@@ -57,7 +57,7 @@ sub paintFavorites()
     else if g.remaining <> 0
         quietMessage(m.catalog,m.words.connecting,"")
     else if g.failed
-        quietFailure(m.catalog)
+        quietFailure(m.catalog,g.status)
     else
         quietMessage(m.catalog,m.words.favorites_hint_on_tv,"")
     end if

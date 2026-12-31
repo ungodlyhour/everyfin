@@ -304,8 +304,7 @@ sub refreshLibrary()
     page = g.pages[pageKey(g,g.index)]
     hasFailed = page <> invalid and page.failed = true
     if hasFailed
-        shelf.status = page.status
-        quietFailure(shelf)
+        quietFailure(shelf,page.status)
     else if g.total = 0
         message = m.words.library_empty
         if isNarrowed(g)

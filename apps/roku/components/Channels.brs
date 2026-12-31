@@ -244,7 +244,7 @@ sub listingMenuKey(key as string)
         return
     end if
     if questionKey(key) then return
-    if key <> "OK"
+    if key <> "OK" or menu.lines <> invalid
         menuKey(key)
         return
     end if
