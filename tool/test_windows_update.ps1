@@ -304,8 +304,8 @@ function Test-Update([string] $case) {
         if (!$loader) { throw 'Setup finished too soon' }
         $null = $loader.Handle
         if ($interrupt) {
-          $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($loader.Id)" |
-            ForEach-Object { Get-Process -Id $_.ProcessId })
+          # The part that unpacks. Asking Windows for the children by their parent can take longer than Setup waits for the file.
+          $children = @(Get-Process -Name setup.tmp -ErrorAction SilentlyContinue)
           if (!$children.Count) { throw 'Setup has no child process' }
           foreach ($child in $children) { $null = $child.Handle }
           Write-Host "[$case] Stopping only the helper while Setup is unpacking"
