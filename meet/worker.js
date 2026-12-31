@@ -7,7 +7,7 @@
 
 const names = /^\/[0-9a-f]{32}$/;
 const mostBytes = 16 * 1024;
-// How long the device has to say that it could read a letter.
+// How long the device has to say whether it could read a letter.
 const answerLimit = 3000;
 // Whoever still waits after this long is asked to come again, with a new name.
 const waitLimit = 60 * 60 * 1000;
@@ -19,6 +19,8 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; sandbox",
 };
+// A letter that no device can read, and each says so.
+const nothing = new Uint8Array(1);
 // How a device that is a page makes sure that the line stays.
 const beat = '{}';
 
@@ -59,8 +61,16 @@ export class Meeting {
   }
 
   async wait() {
-    // Only one device has the name. When it comes again, its line before is a dead one.
-    this.end(1000);
+    // Only one device has the name, and whoever has read its code knows that as well. So it keeps its place for as long as it
+    // answers. When it comes again itself, its line before is a dead one.
+    let device;
+    while ((device = this.findDevice())) {
+      if ((await this.ask(device, nothing)) !== undefined) {
+        return say(409);
+      }
+      device.close(1000);
+    }
+
     const { 0: outside, 1: inside } = new WebSocketPair();
     // The meeting sleeps meanwhile, and the line stays.
     this.state.acceptWebSocket(inside);
@@ -70,22 +80,30 @@ export class Meeting {
 
   async handOn(request) {
     const letter = new Uint8Array(await request.arrayBuffer());
-    const [device] = this.state.getWebSockets();
+    const device = this.findDevice();
     if (letter.length === 0 || letter.length > mostBytes || !device) {
       return say(404);
     }
 
+    const written = await this.ask(device, letter);
+    return written ? say(written.length ? 200 : 204, written.length ? written : null) : say(404);
+  }
+
+  findDevice() {
+    return this.state.getWebSockets().find((line) => line.readyState === WebSocket.READY_STATE_OPEN);
+  }
+
+  // Returns what the device writes back, null when it could not read the letter, and undefined when it says nothing.
+  async ask(device, letter) {
     const id = crypto.randomUUID();
-    const answer = new Promise((tell) => {
-      this.answers.set(id, tell);
-      setTimeout(tell, answerLimit);
-    });
     try {
-      device.send(JSON.stringify({ id, letter: btoa(String.fromCharCode(...letter)) }));
-      const written = await answer;
-      return written ? say(written.length ? 200 : 204, written.length ? written : null) : say(404);
+      return await new Promise((tell) => {
+        this.answers.set(id, tell);
+        setTimeout(tell, answerLimit);
+        device.send(JSON.stringify({ id, letter: btoa(String.fromCharCode(...letter)) }));
+      });
     } catch {
-      return say(404);
+      return undefined;
     } finally {
       this.answers.delete(id);
     }
