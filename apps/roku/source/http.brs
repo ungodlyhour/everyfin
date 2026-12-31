@@ -130,5 +130,6 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
     end if
     if scene = invalid or call.kind = "alive" then return
     if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)
+    if call.kind = "colours" then answer = coloursIn(answer)
     scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong, off: call.off, auth: call.auth}
 end sub

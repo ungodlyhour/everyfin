@@ -48,6 +48,7 @@ sub signedIn(account as object)
     m.libraries = []
     m.grid = invalid
     m.memory = {lists:account.lists}
+    forgetColours()
     m.gathering = invalid
     m.features = invalid
     m.policy = invalid
@@ -261,6 +262,10 @@ sub onReply()
     end if
     if kind = "cardFacts"
         cardFactsReply(reply,ok)
+        return
+    end if
+    if kind = "colours"
+        coloursReply(reply,ok)
         return
     end if
     if kind = "found"

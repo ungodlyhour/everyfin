@@ -353,6 +353,13 @@ sub factRules(words as object)
     check(textsOf(cardFacts(card,words)).join(" | ") = "S1 E2 | 2019 | 40m | 8.1 | 4K | Dolby Vision","a card has the year and no critics")
     check(textsOf(cardFacts({id:"s",name:"S",type:"Series",productionYear:2013,runTimeTicks:24000000000&},words)).join(" | ") = "2013","how long an episode takes says nothing of a series")
     check(textsOf(cardFacts({id:"f",name:"F",type:"Movie",productionYear:2019,width:1280,height:720},words)).join(" | ") = "2019 | 720p","the plugin only says how large a picture is")
+    check(textsOf(cardFacts({id:"f",name:"F",type:"Movie",width:3840,height:1600,videoRangeType:"HDR10"},words)).join(" | ") = "4K | HDR10","its colours stand behind, once Jellyfin has said them")
+    rows = [{items:[{id:"a",width:3840},{id:"b",width:1920},{id:"live"}]},{items:[{id:"c",width:1920},{id:"d",width:1920,mediaStreams:[video]}]},{items:[{id:"e",width:1920}]}]
+    check(unknownColours(rows,0,{}).join(",") = "a,b,c","the colours of this row and the next are asked for, where nobody has said them")
+    check(unknownColours(rows,1,{c:{}}).join(",") = "e" and unknownColours(rows,2,{e:{}}).count() = 0,"each of them once")
+    colours = coloursIn({items:[{id:"a",mediaStreams:[{type:"Audio"},{type:"Video",videoRange:"HDR",videoRangeType:"HLG"},{type:"Video",videoRangeType:"SDR"}]},{id:"b"},{name:"C"},7]})
+    check(colours.count() = 2 and colours.a.videoRangeType = "HLG" and colours.b.count() = 0,"of an answer only the colours of the first picture are kept")
+    check(coloursIn(invalid).count() = 0 and coloursIn({items:7}).count() = 0,"and none of an answer that is no list")
 end sub
 
 sub badgeRules(words as object)

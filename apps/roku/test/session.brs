@@ -127,6 +127,7 @@ sub main()
     songQueueChecks()
     videoQueueChecks()
     stayingChecks()
+    colourChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -10037,4 +10038,41 @@ sub againInLiveChecks()
     lose("showing",topPage().serial)
     check(topPage().isAway and topPage().gone <> true and askedAgain() = "showing","and that of a programme")
     m.tv = invalid
+end sub
+
+sub colourChecks()
+    blankSession()
+    film = {id:"a",type:"Movie",name:"A",width:3840,height:1600}
+    m.pageName = "home"
+    m.rows = [{column:0,items:[film]},{column:0,items:[{id:"b",type:"Movie",name:"B",width:1920,height:800}]},{column:0,items:[{id:"c",type:"Movie",name:"C",width:1920,height:800}]}]
+    m.facts = factsLine(anyNode(),0,0,1000)
+    forgetColours()
+    askColours()
+    check(m.top.request.kind = "colours" and asked().instr("/Items?ids=a,b&userId=one&fields=MediaStreams&") > 0,"Home asks how the films of two rows are coloured")
+    m.top.request = {}
+    m.row = 1
+    askColours()
+    check(asked() = "","one request at a time")
+    m.row = 0
+    onReplyOf("colours",{a:{videoRangeType:"DOVI"}},m.colours.serial)
+    check(m.facts.before.text = "4K     Dolby Vision","and the line under the name says so")
+    check(asked() = "","one that the server does not have is not asked for again")
+    m.row = 1
+    askColours()
+    check(asked().instr("ids=c&") > 0,"the next row follows")
+    onReplyOf("colours",invalid,m.colours.serial)
+    m.top.request = {}
+    askColours()
+    check(asked().instr("ids=c&") > 0,"what did not come is asked for again with the next move")
+    before = m.colours.serial
+    forgetColours()
+    askColours()
+    m.top.request = {}
+    onReplyOf("colours",{b:{videoRangeType:"HLG"}},before)
+    check(m.colours.known.count() = 0 and m.colours.asked <> invalid,"an answer for the person before changes nothing")
+    m.pageName = "title"
+    m.facts = invalid
+    onReplyOf("colours",{b:{videoRangeType:"HLG"}},m.colours.serial)
+    check(m.colours.known.b.videoRangeType = "HLG" and asked() = "","behind another page the colours are only kept")
+    blankSession()
 end sub

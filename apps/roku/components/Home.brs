@@ -136,18 +136,12 @@ sub describeCard(item as object)
     write(m.heading, item.name)
     write(m.subheading, "")
     extra = 0
-    facts = []
     if item.type = "Episode"
         if item.seriesName <> invalid then write(m.heading, item.seriesName)
         write(m.subheading, item.name)
         extra = m.s.episodeGap
     end if
-    if item.type = "Program"
-        addKnown(facts, airing(item))
-        addKnown(facts, item.channelName)
-    end if
-    facts.append(cardFacts(item, m.words))
-    tellFacts(m.facts, facts)
+    tellFacts(m.facts, homeFacts(item))
     y = m.s.topBar + m.s.headGap + extra
     m.facts.root.translation = [m.s.gutter * m.scale, (y + m.s.factsTop) * m.scale]
     ' The rows begin higher with everything larger.
@@ -265,6 +259,7 @@ sub refreshHome(change = 0 as integer)
     if change <> 0 then glide(m.stack, m.scroll, 0, dy)
     row = m.rows[m.row]
     describeCard(row.items[row.column])
+    askColours()
 end sub
 
 sub navigate(key as string)

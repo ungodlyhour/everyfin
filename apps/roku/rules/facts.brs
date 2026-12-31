@@ -72,6 +72,18 @@ function coloursOf(video as object) as string
     return ""
 end function
 
+' The films in this row and the next whose colours nobody has said. The next is likely to be lit soon.
+function unknownColours(rows as object, row as integer, known as object) as object
+    ids = []
+    for each index in [row,row + 1]
+        if index >= rows.count() then exit for
+        for each item in rows[index].items
+            if item.width <> invalid and firstVideo(item) = invalid and not known.doesExist(item.id) then ids.push(item.id)
+        end for
+    end for
+    return ids
+end function
+
 sub addPicture(facts as object, video as dynamic, words as object)
     if video = invalid then return
     for each text in [quality(video, words.filter_is_sd), coloursOf(video)]
@@ -92,8 +104,8 @@ function cardFacts(item as object, words as object) as object
     addKnown(facts, item.officialRating)
     addRatings(facts, item, words)
     video = firstVideo(item)
-    ' The plugin says only how large the picture is.
-    if video = invalid and item.width <> invalid then video = {width:item.width, height:item.height}
+    ' The plugin says only how large the picture is. Its colours come after (unknownColours).
+    if video = invalid and item.width <> invalid then video = item
     addPicture(facts, video, words)
     return facts
 end function

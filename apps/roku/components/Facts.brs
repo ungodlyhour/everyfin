@@ -8,6 +8,51 @@ function factsLine(parent as object, x as float, y as float, width as float) as 
     return line
 end function
 
+sub forgetColours()
+    serial = 0
+    if m.colours <> invalid then serial = m.colours.serial + 1
+    m.colours = {known:{},asked:invalid,serial:serial}
+end sub
+
+' One request at a time, however fast somebody goes through the rows.
+sub askColours()
+    if m.colours.asked <> invalid or m.rows.count() = 0 then return
+    ids = unknownColours(m.rows,m.row,m.colours.known)
+    if ids.count() = 0 then return
+    m.colours.asked = ids
+    ask("colours","/Items?ids=" + ids.join(",") + "&userId=" + m.user + "&fields=MediaStreams&enableImages=false&enableUserData=false&enableTotalRecordCount=false",invalid,m.colours.serial)
+end sub
+
+sub coloursReply(reply as object, ok as boolean)
+    if reply.index <> m.colours.serial then return
+    asked = m.colours.asked
+    m.colours.asked = invalid
+    if not ok then return
+    for each id in asked
+        found = reply.data[id]
+        ' One that is gone from the server is not asked for again.
+        if found = invalid then found = {}
+        m.colours.known[id] = found
+    end for
+    if m.pageName <> "home" or m.rows.count() = 0 then return
+    row = m.rows[m.row]
+    item = row.items[row.column]
+    if reply.data.doesExist(item.id) then tellFacts(m.facts,homeFacts(item))
+    askColours()
+end sub
+
+function homeFacts(item as object) as object
+    facts = []
+    if item.type = "Program"
+        addKnown(facts,airing(item))
+        addKnown(facts,item.channelName)
+    end if
+    colours = m.colours.known[item.id]
+    if colours <> invalid then item.append(colours)
+    facts.append(cardFacts(item,m.words))
+    return facts
+end function
+
 sub tellFacts(line as object, facts as object)
     before = ""
     after = ""

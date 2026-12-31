@@ -235,6 +235,8 @@ The [plugin](../../plugin/Everyfin/Home/README.md) sends the person's first rows
 answer, with the image tags, short facts and ordered places in the bar. Older versions
 and plain Jellyfin use `/UserViews` for the bar. Jellyfin alone supplies a fixed set of rows.
 The fallback asks for no total counts and can show the other rows before Next up arrives.
+The plugin does not say which kind of HDR a film has. `askColours` in `components/Facts.brs`
+asks Jellyfin for that once Home is there, for the row that is lit and the next.
 
 [Roku lists PNG, JPEG, GIF and BMP](https://developer.roku.com/dev/docs/media) and supports
 WebP from OS 9.4 after a version check. We ask Jellyfin for JPEG at display size and
@@ -301,7 +303,7 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,colours,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Broadcasts,LiveBack,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
