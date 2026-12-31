@@ -419,6 +419,7 @@ def read(client=CLIENT):
         songAfter=measure(transport, r"_buildRow\(style, gap: \d+, before: \d+, after: (\d+)\)", "rest of a song"),
         songLine=measure(transport, r"thickness: isLit \? \d+ : (\d+)", "line of a song"),
         songLineLit=measure(transport, r"thickness: isLit \? (\d+) : \d+", "line of a song with the remote on it"),
+        songKnob=measure(transport, r"_knob = (\d+)\.0;", "mark on the line of a song"),
         songGap=measure(transport, r"_usualGap = (\d+)\.0;", "transport spacing"),
         songMain=measure(transport, r"mainSize = (\d+)\.0;", "pause button"),
         songButton=measure(transport, r"usualSize = (\d+)\.0;", "song buttons"),

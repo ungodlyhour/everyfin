@@ -8265,7 +8265,13 @@ sub songQueueChecks()
     paintSong()
     check(v.fins = invalid and v.buttons[4].icon.visible and v.before.color = m.c.textMuted,"until it plays")
     onKeyEvent("up",true)
-    check(v.before.color = m.c.text and v.base.height = m.s.songLineLit*m.scale,"the line is thicker with the remote on it")
+    check(v.before.color = m.c.text and v.rail.ahead.height = m.s.songLineLit*m.scale and instr(1,v.rail.first.uri,"songLineLit-left") > 0,"the line is thicker with the remote on it")
+    check(v.dot.visible and v.dot.width = m.s.songKnob and v.dot.translation[0] = v.track.x*m.scale,"and has a mark that stays within it")
+    check(v.rail.first.blendColor = m.c.ahead and v.rail.last.blendColor = m.c.ahead,"its round ends are still to come")
+    m.song.length = 200
+    m.song.position = 100
+    paintSong()
+    check(v.rail.first.blendColor = m.c.accent and v.rail.last.blendColor = m.c.ahead,"the first one is over soon")
     stopSong()
 
     ' Mixed while a part is on its way.
@@ -8779,6 +8785,11 @@ sub videoQueueChecks()
     heldOK()
     picks("Move")
     check(m.menu.note.text = m.words.move_help_on_tv and m.menu.choices[1].moved,"or one is moved")
+    slot = m.menu.list.slots[1]
+    check(slot.tick.visible and slot.tick.text = chr(m.icons.move) and slot.tick.color = m.c.onFocus,"with a sign")
+    check(slot.tick.width = m.s.songHeart and slot.tick.translation[0] = m.s.panelRow - m.s.songInset - m.s.songHeart,"where the heart of a song is")
+    check(slot.name.width = (slot.tick.translation[0] - m.s.songInset - m.s.queueStill.w - m.s.songWords) * m.scale,"which the name leaves room for")
+    check(slot.detail.color = m.c.surfaceRaised,"on the highlight a detail is as dark as in the other apps")
     videoKeys("down down down")
     check(m.menu.index = 3 and m.menu.choices[3].name = "e1" and seriesQueued() = "(e2) e4 e3 e1" and m.controls.following.id = "e4","along with the remote, and counts at once")
     videoKeys("OK")

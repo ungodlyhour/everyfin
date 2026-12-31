@@ -1773,6 +1773,14 @@ sub musicChecks()
     q.index = 2
     check(nextSongIndex(q,1,true) = 2 and nextSongIndex(q,-1) = 1 and nextSongIndex(q,1) = -1,"repeat one still lets the listener go back, and goes round no more than without it")
     lines = songLines({lyrics:[invalid,{text:"first",start:0},{text:"next",start:20000000}]})
+    line = roundLine(100,8,0)
+    check(line.cap = 4 and line.over = 0 and line.ahead = 92 and line.first = "ahead" and line.last = "ahead","a song that begins has the whole line to come, between two round ends")
+    line = roundLine(100,8,.5)
+    check(line.over = 46 and line.ahead = 46 and line.first = "accent" and line.last = "ahead","half of it is over from its round beginning on")
+    line = roundLine(100,5,1)
+    check(line.cap = 3 and line.over = 94 and line.ahead = 0 and line.last = "accent","at the end the round one is over as well")
+    line = roundLine(100,8,.03)
+    check(line.over = 0 and line.first = "accent" and roundLine(100,8,.01).first = "ahead","no end shows more than is over")
     check(lines.count() = 2 and sungLine(lines,1) = 0 and sungLine(lines,2) = 1,"lyrics move on the beat supplied by Jellyfin")
 end sub
 

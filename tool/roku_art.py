@@ -258,7 +258,14 @@ def pictures():
                 round(scale * sizes[key]["w"]), round(scale * sizes[key]["h"]), scale * sizes["radius"], 0, white, None)
         art[f"images/music-sign-{suffix}.png"] = rounded(
             round(scale * sizes["songSign"]), round(scale * sizes["corner"]), scale * sizes["radius"], 0, rgb("surface"), None)
-        for key in ("songMain", "songButton"):
+        for key in ("songLine", "songLineLit"):
+            high = round(scale * sizes[key])
+            for side in ("left", "right"):
+                def line_end(x, y):
+                    dx = high / 2 - x - .5 if side == "left" else x + .5 - high % 2 / 2
+                    return *white, round(255 * min(1, max(0, high / 2 + .5 - math.hypot(max(0, dx), y + .5 - high / 2))))
+                art[f"images/{key}-{side}-{suffix}.png"] = png(math.ceil(high / 2), high, line_end)
+        for key in ("songMain", "songButton", "songKnob"):
             diameter = round(scale * sizes[key])
             art[f"images/{key}-{suffix}.png"] = rounded(diameter, diameter, diameter / 2, 0, white, None)
         diameter = int(scale * sizes["playerDot"] * 2)

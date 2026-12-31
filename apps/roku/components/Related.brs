@@ -307,7 +307,7 @@ sub openMenu(title as string, choices as object, selected = -1 as integer)
     if selected > 0 then menu.index = selected
     if choices.count() > 0 and choices[0].pick = "entry"
         menu.list = newOptions(drawer, s.panelInset, y - s.sectionGap + s.queueTop, "queueRow", s.panelRow, s.songRow)
-        menu.list.append({picture:"queueStill", beside:s.songWords, apart:0})
+        menu.list.append({picture:"queueStill", beside:s.songWords, apart:0, carries:true})
     else if choices.count() > 0 and choices[0].picture <> invalid
         menu.list = newOptions(drawer, s.panelInset, y, "chapter", s.panelRow, s.chapterRow)
         menu.list.append({picture:"chapterPicture", beside:s.optionGap, apart:s.smallGap})

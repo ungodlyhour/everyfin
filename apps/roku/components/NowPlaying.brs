@@ -63,11 +63,10 @@ sub showSong()
     view.after.horizAlign = "right"
     x += s.songBefore+s.songTimeGap
     view.track = {x:x,y:y,width:s.canvas.w-x-(s.canvas.w-s.songTimeline)/2-s.songAfter-s.songTimeGap}
-    view.base = panel(root,x,y,view.track.width,s.songLine)
-    view.base.color = m.c.ahead
-    view.fill = panel(root,x,y,0,s.songLine)
-    view.fill.color = m.c.accent
-    view.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
+    view.rail = {ahead:panel(root,x,y,1,1),over:panel(root,x,y,1,1),first:picture(root,x,y,1,1),last:picture(root,x,y,1,1)}
+    view.rail.ahead.color = m.c.ahead
+    view.rail.over.color = m.c.accent
+    view.dot = picture(root,0,0,s.songKnob,s.songKnob,"songKnob-"+m.density)
     y = middle
     view.note = label(root,"",0,y+s.songMain/2+s.songNameGap,s.songName,m.t.small)
     view.note.horizAlign = "center"
@@ -271,27 +270,39 @@ sub paintSong()
     if song.length > 0 then fraction = song.position/song.length
     if fraction > 1 then fraction = 1
     lit = v.button = -1 and not v.browsing and not v.asks
-    height = s.songLine
     ink = m.c.textMuted
-    if lit
-        height = s.songLineLit
-        ink = m.c.text
-    end if
+    if lit then ink = m.c.text
     v.before.color = ink
     v.after.color = ink
-    v.base.height = height*m.scale
-    v.fill.height = height*m.scale
-    v.base.translation = [v.base.translation[0],(v.track.y-height/2)*m.scale]
-    v.fill.translation = v.base.translation
-    v.fill.width = fraction*v.track.width*m.scale
-    v.dot.visible = lit
-    knob = s.playerDot+(v.track.width-2*s.playerDot)*fraction
-    v.dot.translation = [(v.track.x+knob-s.playerDot)*m.scale,(v.track.y-s.playerDot)*m.scale]
+    paintSongLine(fraction,lit)
     if v.side = "queue"
         paintSongQueue()
     else if v.side = "lyrics"
         paintLyrics()
     end if
+end sub
+
+' In whole pixels, because its round ends would show where they meet what is between them.
+sub paintSongLine(fraction as double, lit as boolean)
+    v = m.nowPlaying
+    s = m.s
+    shape = "songLine"
+    if lit then shape = "songLineLit"
+    height = int(s[shape]*m.scale+.5)
+    line = roundLine(int(v.track.width*m.scale+.5),height,fraction)
+    x = int(v.track.x*m.scale+.5)
+    y = int(v.track.y*m.scale-height/2+.5)
+    for each part in [[v.rail.ahead,line.cap+line.over,line.ahead],[v.rail.over,line.cap,line.over],[v.rail.first,0,line.cap],[v.rail.last,line.cap+line.over+line.ahead,line.cap]]
+        part[0].translation = [x+part[1],y]
+        part[0].width = part[2]
+        part[0].height = height
+    end for
+    v.rail.first.uri = "pkg:/images/"+shape+"-left-"+m.density+".png"
+    v.rail.last.uri = "pkg:/images/"+shape+"-right-"+m.density+".png"
+    v.rail.first.blendColor = m.c[line.first]
+    v.rail.last.blendColor = m.c[line.last]
+    v.dot.visible = lit
+    v.dot.translation = [(v.track.x+(v.track.width-s.songKnob)*fraction)*m.scale,(v.track.y-s.songKnob/2)*m.scale]
 end sub
 
 sub paintLyrics()

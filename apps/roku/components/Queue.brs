@@ -184,10 +184,23 @@ sub showQueue(lit = invalid as dynamic)
     m.menu.index = m.earlier.count()
     if lit <> invalid then m.menu.index = lesser(intAtLeast(lit, 0), rows.count() - 1)
     paintMenu()
+    noteInQueue(queuePlace(moreWays(), m.words))
+end sub
+
+' Beside the title, over two lines where it needs them.
+sub noteInQueue(text as string)
+    s = m.s
+    menu = m.menu
+    if menu.note <> invalid then menu.root.removeChild(menu.note.root)
     x = s.canvas.w - s.channelPanel + s.panelInset + s.optionInset + textWidth(m.words.queue, m.t.title) + s.queueCount
-    y = s.panelTop + m.t.title.fontSize * m.t.title.height / 2 - m.t.small.fontSize * m.t.small.height
-    m.menu.note = label(m.menu.root, "", x, y, s.canvas.w - s.panelInset - s.optionInset - x, m.t.small, 2)
-    m.menu.note.text = queuePlace(moreWays(), m.words)
+    width = s.canvas.w - s.panelInset - s.optionInset - x
+    lead = m.t.small.fontSize * m.t.small.height
+    lines = storyLines(text, width, 2, m.t.small)
+    y = s.panelTop + (m.t.title.fontSize * m.t.title.height - lines.count() * lead) / 2
+    menu.note = {text:text, root:place(menu.root, "Group", x, y)}
+    for i = 0 to lines.count() - 1
+        label(menu.note.root, lines[i], 0, i * lead, width, m.t.small)
+    end for
 end sub
 
 ' OK acts when it is let go, because holding it opens the menu of an entry. The star belongs to the Roku here.
@@ -237,7 +250,7 @@ sub useQueuedVideo(way as object)
     else
         showQueue(at)
         m.menu.carried = {first:at, last:at}
-        m.menu.note.text = m.words.move_help_on_tv
+        noteInQueue(m.words.move_help_on_tv)
         m.menu.choices[at].moved = true
         paintMenu()
     end if

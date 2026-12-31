@@ -22,7 +22,14 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         slot.lines = place(root,"Group",0,0)
         slot.name = label(slot.lines,"",0,0,list.width,m.t.label)
         slot.detail = label(slot.lines,"",0,m.t.label.height*m.t.label.fontSize,list.width,m.t.small)
-        slot.tick = label(root,chr(m.icons.check),list.width-s.optionInset-s.optionIcon,(list.extent-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
+        endStyle = m.t.optionIcon
+        endWidth = s.optionIcon
+        if list.carries = true
+            endStyle = m.t.heart
+            endWidth = s.songHeart
+        end if
+        slot.tick = label(root,"",list.width-s.optionInset-endWidth,(list.extent-endStyle.fontSize)/2,endWidth,endStyle)
+        slot.tick.horizAlign = "center"
         list.slots.push(slot)
     end while
     visible = list.slots.count()
@@ -68,7 +75,11 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         slot.tick.text = chr(m.icons.check)
         if row.moved = true then slot.tick.text = chr(m.icons.move)
         width = list.width-leftEdge-s.optionInset
-        if slot.tick.visible then width -= s.optionIcon+s.optionGap
+        if slot.tick.visible and list.carries = true
+            width -= s.songHeart
+        else if slot.tick.visible
+            width -= s.optionIcon+s.optionGap
+        end if
         if row.chosen <> invalid or row.isOn <> invalid or row.leadsOn = true or slot.ended = true
             slot.ended = true
             width -= paintEnd(slot,row,list.width,list.extent-s.smallGap,first+i = lit)
@@ -89,7 +100,7 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         slot.tick.color = m.c.accent
         if first+i = lit
             slot.name.color = m.c.onFocus
-            slot.detail.color = m.c.surface
+            slot.detail.color = m.c.surfaceRaised
             slot.tick.color = m.c.onFocus
         end if
         slot.glyph.color = slot.name.color

@@ -274,6 +274,7 @@ function clientLook() as object
             "songAfter": 82
             "songLine": 5
             "songLineLit": 9
+            "songKnob": 18
             "songGap": 14
             "songMain": 72
             "songButton": 54

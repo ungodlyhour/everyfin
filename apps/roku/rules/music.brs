@@ -197,6 +197,18 @@ function nextSongIndex(queue as object, by as integer, automatic = false as bool
     return (target+count) mod count
 end function
 
+' A line with round ends as _TrackPainter in transport.dart draws it, in pixels: how wide an end is, how much between the ends is over
+' and how much is still to come, and the colour of either end.
+function roundLine(width as integer, height as integer, share as double) as object
+    cap = int((height+1)/2)
+    played = width*share
+    over = lesser(intAtLeast(int(played+.5)-cap,0),width-2*cap)
+    line = {cap:cap,over:over,ahead:width-2*cap-over,first:"ahead",last:"ahead"}
+    if played*2 >= cap then line.first = "accent"
+    if (width-played)*2 <= cap then line.last = "accent"
+    return line
+end function
+
 sub shuffleSongs(queue as object)
     if queue.original <> invalid
         queue.index = queue.order[queue.index]
