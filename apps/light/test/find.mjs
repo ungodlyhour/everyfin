@@ -716,9 +716,10 @@ async function resized() {
   page = await openBrowser(browser, server.origin);
   server.followed = sizes('largest', 'readable');
   await signIn();
-  await see('.home .card.selected');
-  await wait("getComputedStyle(document.querySelector('.home .card.selected')).fontFamily.includes('atkinson')");
+  // The page names the typeface as it asks for the letters, and Home is drawn anew once they are there.
+  await wait("document.querySelector('#screen').offsetWidth === 1024 && !!document.querySelector('.home .card.selected')");
   assert.equal(await scale(), 1.875, 'Home that is there already is drawn anew');
+  assert.match(await run("getComputedStyle(document.querySelector('.home .card.selected')).fontFamily"), /atkinson/);
   await leave(true);
   server.followed = sizes('80', 'readable');
   await leave(false);
