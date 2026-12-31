@@ -12,6 +12,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Drawing;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.TV;
+using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -151,6 +152,51 @@ public sealed class HomeFeatureTests
         Assert.DoesNotContain(asked, query => query.EnableRewatching);
         Assert.Equal(3, await Count("?nextUpDays=0"));
         Assert.Equal(3, await Count(""));
+    }
+
+    [Fact]
+    public async Task An_episode_brings_the_pictures_of_its_series()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Series" };
+        var show = new Show { Id = Guid.NewGuid(), Name = "Show" };
+        var watched = new Part { Id = Guid.NewGuid(), SeriesId = show.Id, Name = "Watched" };
+        var next = new Part { Id = Guid.NewGuid(), SeriesId = show.Id, Name = "Next", ImageInfos = [new ItemImageInfo { Type = ImageType.Primary, Path = "/" }] };
+        await using var server = new WebServer([typeof(HomeFeature)], configure: services => services
+            .AddSingleton(JellyfinStub.Create<IMediaSourceManager>())
+            .AddSingleton(JellyfinStub.Create<IImageProcessor>(("GetImageCacheTag", given => ((BaseItem)given[0]!).Name + ((ItemImageInfo)given[1]!).Type)))
+            .AddSingleton(JellyfinStub.Create<IUserDataManager>(("GetUserData", _ => null)))
+            .AddSingleton(JellyfinStub.Create<IDisplayPreferencesManager>(("GetDisplayPreferences", _ => new DisplayPreferences(Guid.NewGuid(), Guid.Empty, "emby"))))
+            .AddSingleton(JellyfinStub.Create<IUserViewManager>(("GetUserViews", _ => new[] { folder })))
+            .AddSingleton(JellyfinStub.Create<ILibraryManager>(
+                ("GetUserRootFolder", _ => new Root(folder)),
+                ("GetItemById", given => given[0]!.Equals(show.Id) ? show : null),
+                ("GetItemList", given => ((InternalItemsQuery)given[0]!).IsPlayed == true ? new BaseItem[] { watched } : [])))
+            .AddSingleton(JellyfinStub.Create<ITVSeriesManager>(("GetNextUp", _ => new QueryResult<BaseItem>([next])))));
+        var who = server.AddAccount("Reader");
+        await server.InitializeAsync();
+
+        async Task<JsonNode> Card()
+        {
+            var answer = await server.AskAs(who, "/everyfin/api/home/1");
+            return Assert.Single(Assert.Single(answer.Says!["rows"]!.AsArray(), row => (string?)row!["kind"] == "next_up")!["items"]!.AsArray())!;
+        }
+
+        var plain = await Card();
+        Assert.Equal("NextPrimary", (string?)plain["primary"]);
+        Assert.Null(plain["parentThumbItemId"]);
+        Assert.Null(plain["parentThumbImageTag"]);
+
+        show.ImageInfos = [new ItemImageInfo { Type = ImageType.Primary, Path = "/" }, new ItemImageInfo { Type = ImageType.Thumb, Path = "/" }, new ItemImageInfo { Type = ImageType.Backdrop, Path = "/" }];
+        var card = await Card();
+        Assert.Equal("ShowPrimary", (string?)card["seriesPrimary"]);
+        Assert.Equal(show.Id.ToString("N"), (string?)card["parentThumbItemId"]);
+        Assert.Equal("ShowThumb", (string?)card["parentThumbImageTag"]);
+        Assert.Equal("ShowBackdrop", (string?)card["backdrop"]);
+    }
+
+    private sealed class Show : Series
+    {
+        public override bool IsVisibleStandalone(User user) => true;
     }
 
     private sealed class Part : Episode

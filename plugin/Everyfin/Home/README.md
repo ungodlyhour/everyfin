@@ -31,7 +31,8 @@ Other fields are optional. The heading uses the series and episode numbers, year
 picture dimensions, up to 200 characters of the summary and, for programmes, times, `channelId` and `channelName` when visible.
 The user's mark gives position and watched state. Ask Jellyfin for the pictures at display size with the
 supplied tags (`primary`, `thumb`, `backdrop`, `seriesPrimary` and the person's `face`). A parent backdrop
-uses `parentBackdropItemId`. A grouped card opens `seriesId` when the person can see the series, even
+uses `parentBackdropItemId`, and the wide picture of an episode's series `parentThumbItemId` with
+`parentThumbImageTag`. A grouped card opens `seriesId` when the person can see the series, even
 when there is no series poster. Play uses the episode's `id`. Read the full title and position when it opens.
 
 The plugin stores no extra settings for this answer. The client's pinned and merged rows and the six places

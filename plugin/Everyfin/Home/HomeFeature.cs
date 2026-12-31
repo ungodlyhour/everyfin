@@ -64,6 +64,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
         var parent = episode is not null && library.GetItemById(episode.SeriesId) is Series show && show.IsVisibleStandalone(user) ? show : null;
         var parentImage = parent?.GetImageInfo(ImageType.Backdrop, 0);
         var seriesImage = parent?.GetImageInfo(ImageType.Primary, 0);
+        var seriesThumb = parent?.GetImageInfo(ImageType.Thumb, 0);
         var mark = programme is null ? marks.GetUserData(user, file) : null;
         var summary = item.Overview;
         if (summary?.Length > 200)
@@ -91,6 +92,8 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
             backdrop = parentImage is null ? Tag(ImageType.Backdrop) : pictures.GetImageCacheTag(parent!, parentImage),
             parentBackdropItemId = parentImage is null ? null : parent!.Id.ToString("N"),
             seriesPrimary = seriesImage is null ? null : pictures.GetImageCacheTag(parent!, seriesImage),
+            parentThumbItemId = seriesThumb is null ? null : parent!.Id.ToString("N"),
+            parentThumbImageTag = seriesThumb is null ? null : pictures.GetImageCacheTag(parent!, seriesThumb),
             seriesId = parent?.Id.ToString("N"),
             count = count > 1 ? (int?)count : null,
             userData = mark is null ? null : new { mark.PlaybackPositionTicks, mark.Played },
