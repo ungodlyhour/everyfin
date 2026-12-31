@@ -46,7 +46,7 @@ class _ComicReaderState extends State<ComicReader> {
   static const _closer = 2;
 
   /// Pages one press passes, by how long the key has been held.
-  static const _strides = [1, 2, 5];
+  final _strides = Strides(const [1, 2, 5]);
 
   late final Books _books = SessionScope.of(context).books;
   late final ReadingReport _report = _books.report(widget.item, isFinished: () => _isReadUpTo && _reading.isAtEnd);
@@ -76,7 +76,6 @@ class _ComicReaderState extends State<ComicReader> {
 
   /// The page someone has got to while the key is held. Nothing loads until it is let go.
   int? _rushTo;
-  int _held = 0;
   Timer? _rest;
   Timer? _retry;
   int _attempt = 0;
@@ -219,14 +218,13 @@ class _ComicReaderState extends State<ComicReader> {
 
   /// Shows only the numbers, until the key is let go.
   void _rush(int direction) {
-    _held++;
-    final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
+    final stride = _strides.take(isRepeat: true);
     setState(() => _rushTo = ((_rushTo ?? _place.page) + direction * stride).clamp(0, _reading.pageCount - 1));
     _rest?.cancel();
     _rest = Timer(restDelay, () {
       final page = _rushTo!;
       setState(() => _rushTo = null);
-      _held = 0;
+      _strides.rest();
       _jump(page);
     });
   }

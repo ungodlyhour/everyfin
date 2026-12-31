@@ -1,6 +1,6 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../constants.dart';
 import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
@@ -47,10 +47,9 @@ class StepRow extends StatefulWidget {
 
 class _StepRowState extends State<StepRow> {
   /// How many steps a held key takes at once, the longer the more.
-  static const _strides = [1, 2, 4];
+  final _strides = Strides(const [1, 2, 4]);
 
   bool _hasFocus = false;
-  int _held = 0;
 
   void _step(int by) {
     if (widget.valueAt(by.sign) != null) {
@@ -59,8 +58,7 @@ class _StepRowState extends State<StepRow> {
   }
 
   bool _onPress(RemotePress press) {
-    _held = press.isRepeat ? _held + 1 : 0;
-    final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
+    final stride = _strides.take(isRepeat: press.isRepeat);
     switch (press.key) {
       case RemoteKey.left:
         _step(-stride);

@@ -13,7 +13,6 @@ import '../../components/item_card.dart';
 import '../../components/kept.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
@@ -52,8 +51,7 @@ class _PhotoGridState extends State<PhotoGrid> {
   /// Focused tiles grow past the edge of the first row.
   static const _topSpace = 10.0;
 
-  /// Rows one press covers, by how long the key has been held.
-  static const _strides = [1, 2, 4, 8];
+  final _walk = PhotoWalk();
 
   /// Keeps one row in view above the highlighted one.
   late final _scroll = HighlightScroll(
@@ -65,7 +63,6 @@ class _PhotoGridState extends State<PhotoGrid> {
   int? _pointed;
   int _columns = _onTv;
   bool _hasFocus = false;
-  int _held = 0;
 
   int get _total => widget.items.total ?? 0;
 
@@ -100,28 +97,15 @@ class _PhotoGridState extends State<PhotoGrid> {
 
   bool _onPress(RemotePress press) {
     _pointed = null;
-    _held = press.isRepeat ? _held + 1 : 0;
-    final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
-    final column = _index % _columns;
-    final lastRow = (_total - 1) ~/ _columns;
-    final row = _index ~/ _columns;
     switch (press.key) {
-      case RemoteKey.left when column > 0:
-        _highlight(_index - 1);
-      case RemoteKey.right when column < _columns - 1 && _index < _total - 1:
-        _highlight(_index + 1);
-      case RemoteKey.left || RemoteKey.right:
-        break;
-      case RemoteKey.up when row > 0:
-        _highlight(_index - _columns * stride.clamp(1, row));
-      case RemoteKey.up when press.isRepeat:
-        // Holding the key stops at the top rather than run on into the buttons above.
-        break;
-      case RemoteKey.down when row < lastRow:
-        // The last row may be shorter.
-        _highlight((_index + _columns * stride.clamp(1, lastRow - row)).clamp(0, _total - 1));
+      case RemoteKey.left:
+        return _step(press, right: -1);
+      case RemoteKey.right:
+        return _step(press, right: 1);
+      case RemoteKey.up:
+        return _step(press, down: -1);
       case RemoteKey.down:
-        return press.isRepeat;
+        return _step(press, down: 1);
       case RemoteKey.select when !press.isRepeat:
         widget.items[_index] == null ? unawaited(widget.items.retry(_index)) : widget.onSelect(_index);
       case RemoteKey.select:
@@ -130,6 +114,21 @@ class _PhotoGridState extends State<PhotoGrid> {
         return false;
     }
     return true;
+  }
+
+  bool _step(RemotePress press, {int right = 0, int down = 0}) {
+    final next = _walk.step(
+      _index,
+      total: _total,
+      columns: _columns,
+      right: right,
+      down: down,
+      isRepeat: press.isRepeat,
+    );
+    if (next != null && next != _index) {
+      _highlight(next);
+    }
+    return next != null;
   }
 
   void _highlight(int index) {

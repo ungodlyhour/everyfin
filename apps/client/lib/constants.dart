@@ -82,8 +82,6 @@ const runSpeed = 45;
 const runPause = Duration(milliseconds: 1200);
 const runReturn = Duration(milliseconds: 500);
 
-/// How many repeats of a held key it takes to move in larger steps.
-const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
 
 /// How long after the start what is on the device is read, so that nothing comes before the first page. And how often the

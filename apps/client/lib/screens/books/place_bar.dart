@@ -1,7 +1,7 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
-import '../../constants.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
@@ -29,12 +29,11 @@ class PlaceBar extends StatefulWidget {
 
 class _PlaceBarState extends State<PlaceBar> {
   /// Steps one press takes, by how long the key has been held.
-  static const _strides = [1, 2, 5, 10];
+  final _strides = Strides(const [1, 2, 5, 10]);
   static const _height = 26.0;
 
   bool _hasFocus = false;
   bool _isPointed = false;
-  int _held = 0;
 
   /// Null until the mark is moved.
   int? _target;
@@ -58,8 +57,7 @@ class _PlaceBarState extends State<PlaceBar> {
   }
 
   void _move(int direction, RemotePress press) {
-    _held = press.isRepeat ? _held + 1 : 0;
-    final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
+    final stride = _strides.take(isRepeat: press.isRepeat);
     setState(() => _target = ((_target ?? _places.current) + direction * stride).clamp(0, _last));
   }
 

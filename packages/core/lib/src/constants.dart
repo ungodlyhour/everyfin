@@ -972,6 +972,9 @@ const quietSaveInterval = Duration(seconds: 20);
 /// How many are asked for at once when only their IDs matter.
 const idPageSize = 500;
 
+/// How many repeats of a held key it takes to move in larger steps.
+const repeatsPerStride = 6;
+
 /// Measurements of the server's clock before following a group, and how many of the latest are kept.
 const clockStartMeasurements = 3;
 const clockMeasurements = 8;
