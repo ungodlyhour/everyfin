@@ -369,6 +369,13 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
     return notify
 end function
 
+' What a page hears of a channel that did not come. An answer without a stream may say why.
+function openingStatus(status as integer, answer as dynamic) as integer
+    if status < 200 or status >= 300 then return status
+    if isMap(answer) and usableText(answer.errorCode) and lcase(answer.errorCode) = "notallowed" then return 403
+    return 502
+end function
+
 ' A master can contain a signed query. Only follow a path on this server.
 function liveList(text as string, url as string) as object
     result = {length:0,first:0}

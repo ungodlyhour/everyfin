@@ -118,7 +118,7 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
     end if
     if call.sentAt <> invalid
         if not tunerAnswer(delivery,call,status,answer,tunerNow()) then return
-        if call.failed = true then status = 502
+        if call.failed = true then status = openingStatus(status,answer)
     end if
     if call.kind = "progress"
         if not reportSettled(delivery, status, delivery.clock.totalMilliseconds()) then return

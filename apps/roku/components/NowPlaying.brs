@@ -63,9 +63,7 @@ sub showSong()
     view.after.horizAlign = "right"
     x += s.songBefore+s.songTimeGap
     view.track = {x:x,y:y,width:s.canvas.w-x-(s.canvas.w-s.songTimeline)/2-s.songAfter-s.songTimeGap}
-    view.rail = {ahead:panel(root,x,y,1,1),over:panel(root,x,y,1,1),first:picture(root,x,y,1,1),last:picture(root,x,y,1,1)}
-    view.rail.ahead.color = m.c.ahead
-    view.rail.over.color = m.c.accent
+    view.rail = newRail(root)
     view.dot = picture(root,0,0,s.songKnob,s.songKnob,"songKnob-"+m.density)
     y = middle
     view.note = label(root,"",0,y+s.songMain/2+s.songNameGap,s.songName,m.t.small)
@@ -282,27 +280,43 @@ sub paintSong()
     end if
 end sub
 
-' In whole pixels, because its round ends would show where they meet what is between them.
 sub paintSongLine(fraction as double, lit as boolean)
     v = m.nowPlaying
     s = m.s
     shape = "songLine"
     if lit then shape = "songLineLit"
-    height = int(s[shape]*m.scale+.5)
-    line = roundLine(int(v.track.width*m.scale+.5),height,fraction)
-    x = int(v.track.x*m.scale+.5)
-    y = int(v.track.y*m.scale-height/2+.5)
-    for each part in [[v.rail.ahead,line.cap+line.over,line.ahead],[v.rail.over,line.cap,line.over],[v.rail.first,0,line.cap],[v.rail.last,line.cap+line.over+line.ahead,line.cap]]
+    paintRail(v.rail,v.track,shape,fraction)
+    v.dot.visible = lit
+    v.dot.translation = [(v.track.x+(v.track.width-s.songKnob)*fraction)*m.scale,(v.track.y-s.songKnob/2)*m.scale]
+end sub
+
+' A line with round ends, which says how far something is.
+function newRail(parent as object) as object
+    rail = {root:place(parent,"Group",0,0)}
+    rail.ahead = panel(rail.root,0,0,1,1)
+    rail.ahead.color = m.c.ahead
+    rail.over = panel(rail.root,0,0,1,1)
+    rail.over.color = m.c.accent
+    rail.first = picture(rail.root,0,0,1,1)
+    rail.last = picture(rail.root,0,0,1,1)
+    return rail
+end function
+
+' In whole pixels, because its round ends would show where they meet what is between them.
+sub paintRail(rail as object, track as object, shape as string, fraction as double)
+    height = int(m.s[shape]*m.scale+.5)
+    line = roundLine(int(track.width*m.scale+.5),height,fraction)
+    x = int(track.x*m.scale+.5)
+    y = int(track.y*m.scale-height/2+.5)
+    for each part in [[rail.ahead,line.cap+line.over,line.ahead],[rail.over,line.cap,line.over],[rail.first,0,line.cap],[rail.last,line.cap+line.over+line.ahead,line.cap]]
         part[0].translation = [x+part[1],y]
         part[0].width = part[2]
         part[0].height = height
     end for
-    v.rail.first.uri = "pkg:/images/"+shape+"-left-"+m.density+".png"
-    v.rail.last.uri = "pkg:/images/"+shape+"-right-"+m.density+".png"
-    v.rail.first.blendColor = m.c[line.first]
-    v.rail.last.blendColor = m.c[line.last]
-    v.dot.visible = lit
-    v.dot.translation = [(v.track.x+(v.track.width-s.songKnob)*fraction)*m.scale,(v.track.y-s.songKnob/2)*m.scale]
+    rail.first.uri = "pkg:/images/"+shape+"-left-"+m.density+".png"
+    rail.last.uri = "pkg:/images/"+shape+"-right-"+m.density+".png"
+    rail.first.blendColor = m.c[line.first]
+    rail.last.blendColor = m.c[line.last]
 end sub
 
 sub paintLyrics()

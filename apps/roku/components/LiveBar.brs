@@ -1,7 +1,8 @@
 sub buildStrip()
     s = m.s
-    root = m.page.createChild("Group")
-    bar = {root:root,buttons:[]}
+    bar = {root:m.page.createChild("Group"),buttons:[]}
+    root = bar.root.createChild("Group")
+    bar.body = root
     m.tv.player.bar = bar
     bar.y = s.canvas.h-s.playerBottom-s.playerButtons
     y = bar.y-s.playerGap-s.playerLine/2
@@ -29,6 +30,7 @@ sub buildStrip()
     bar.available.visible = false
     bar.fill = panel(root,bar.x,y-s.playerThickness/2,bar.width,s.playerThickness)
     bar.fill.color = m.c.accent
+    bar.plain = newRail(root)
     bar.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
     bar.row = root.createChild("Group")
 end sub
@@ -103,7 +105,10 @@ sub updateStrip()
         end if
     end for
     if p.message <> "" then write(bar.next, p.message)
-    if p.error then write(bar.next, m.words.player_error_channel)
+    if paintFailure(cell)
+        paintOffer()
+        return
+    end if
     behind = not p.pending and (p.behind > 1 or p.paused)
     if behind then bar.after.text = "-" + clockLabel(int(p.behind))
     bar.sign.text = chr(m.icons.play)
@@ -148,7 +153,6 @@ sub updateStrip()
     bar.dot.translation = [(bar.x+bar.width*fraction-s.playerDot)*m.scale,(bar.middle-s.playerDot)*m.scale]
     choices = [{key:"list",icon:"channels",label:m.words.channels},{key:"number",icon:"number",label:""}]
     if growing then choices = []
-    if p.error then choices.unshift({key:"retry",icon:"refresh",label:m.words.try_again})
     if behind then choices.unshift({key:"live",icon:"now",label:m.words.go_to_live})
     if not growing and p.previous <> invalid then choices.push({key:"last",icon:"lastChannel",label:p.previous.name})
     if onRecorder(cell,tv.now) and p.recording = invalid then choices.push({key:"begin",icon:"replay",label:m.words.watch_from_start})
@@ -231,8 +235,6 @@ sub stationAction(key as string)
     else if key = "live"
         goLive()
         p.button = -1
-    else if key = "retry"
-        toggleStation()
     else if key = "audio" and p.plan <> invalid
         openMenu(m.words.audio,p.sounds,placeIn(p.sounds,p.plan.heard))
     else if key = "subtitles" and p.plan <> invalid
@@ -243,6 +245,15 @@ sub stationAction(key as string)
     showStrip()
 end sub
 
+' The list beside the picture. The buttons are about the channel that is on, and not about the one that was lit there.
+sub closeSide()
+    tv = m.tv
+    if tv.side = invalid then return
+    m.page.removeChild(tv.side.root)
+    tv.side = invalid
+    tv.row = stationIndex(tv.channels,tv.player.station.id)
+end sub
+
 sub watchKey(key as string)
     tv = m.tv
     p = tv.player
@@ -251,9 +262,7 @@ sub watchKey(key as string)
         if key = "up" and tv.row > 0 then tv.row--
         if key = "down" and tv.row+1 < tv.channels.count() then tv.row++
         if key = "back"
-            m.page.removeChild(tv.side.root)
-            tv.side = invalid
-            tv.row = stationIndex(tv.channels,p.station.id)
+            closeSide()
             showStrip()
         else if key = "OK" or key = "play"
             watchSelection(key = "play")
@@ -262,7 +271,7 @@ sub watchKey(key as string)
         end if
         return
     end if
-    if offerKey(key) then return
+    if failureKey(key) or offerKey(key) then return
     if key = "back"
         if p.seek <> invalid
             p.seek = invalid
@@ -284,7 +293,7 @@ sub watchKey(key as string)
             p.seekAt = 0
             return
         end if
-        if (p.bar.root.visible and p.active = true) or p.error or p.sleeping = true
+        if (p.bar.root.visible and p.active = true) or p.sleeping = true
             if p.button >= 0
                 stationAction(p.bar.buttons[p.button].key)
                 return

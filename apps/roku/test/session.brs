@@ -112,6 +112,7 @@ sub main()
     wordTimeChecks()
     insightPanelChecks()
     liveMoreChecks()
+    unopenedChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -6561,6 +6562,139 @@ sub wordTimeChecks()
     check(m.timing = invalid,"the box goes with the video")
 end sub
 
+' The channel that is asked for does not come, however often. Without a list the server has opened it.
+sub failsToCome(status as integer, kind = "liveOpen" as string)
+    p = m.tv.player
+    for i = 0 to 3
+        if p.failure <> invalid then return
+        if kind = "liveList" then channelOpens("empty")
+        m.top.reply = {kind:kind,turn:m.turn,status:status,index:p.ticket,data:invalid}
+        onReply()
+        if p.retry <> invalid
+            m.tv.watch.now = p.retry
+            watchTick(p.retry)
+        end if
+    end for
+end sub
+
+function failureNames() as string
+    return keysOf(m.tv.player.failure.buttons)
+end function
+
+sub unopenedChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.menu = invalid
+    m.policy = {}
+    p = channelOn()
+    m.tv.channels.push({number:"3",id:"three",name:"Three",favorite:false})
+    watchKey("down")
+    watchTick(m.tv.watch.now+1000)
+    check(p.failure = invalid and p.station.id = "two","another channel is on its way")
+    stationAction("list")
+    liveKey("down")
+    failsToCome(500)
+    check(p.failure.message = m.words.player_error_channel and failureNames() = "again way report","a channel that does not come says so in the middle, with what can be done about it")
+    check(p.bar.root.visible and p.bar.body.visible and p.bar.station.text = "2   Two" and p.bar.next.text <> m.words.player_error_channel,"and the strip still says which one it is")
+    check(not p.bar.row.visible and not p.bar.sign.visible and p.bar.clock.text = "","but has nothing to press")
+    check(m.tv.side = invalid and p.failure.index = 0,"what lay over it goes, so that it can be answered")
+    check(m.tv.channels[m.tv.row].id = "two","and what was lit there with it")
+    was = m.tuneNumber
+    liveKey("right")
+    check(p.failure.index = 1 and m.tuneNumber = was,"Right goes among its buttons")
+    liveKey("OK")
+    check(menuNames() = m.words.automatic+", "+m.words.music_converted,"another way is one that the server makes")
+    check(p.failure.buttons[1].caption.color = m.c.text,"while nothing behind the panel is lit")
+    liveKey("back")
+    check(m.menu = invalid and p.failure <> invalid and p.failure.index = 1,"Back leads from there to the message")
+    check(p.failure.buttons[1].caption.color = m.c.onFocus,"with the button lit again")
+    liveKey("OK")
+    takes(m.words.music_converted)
+    check(p.way = "converted" and p.failure = invalid and m.tuneNumber = was+1 and m.top.request.body.allowVideoStreamCopy = false,"and a choice asks for it at once")
+    failsToCome(500)
+    p.failure.index = 2
+    liveKey("OK")
+    check(m.top.request.kind = "software" and offersReport(),"a report begins with the version of the server")
+    onReplyOf("report",{fileName:"upload_1.log"})
+    check(m.menu.title = m.words.report_sent,"it says where that is")
+    liveKey("back")
+    check(m.menu = invalid and p.failure <> invalid,"Back leads to the message again")
+    p.failure.index = 0
+    was = m.tuneNumber
+    liveKey("OK")
+    check(p.failure = invalid and m.tuneNumber = was+1 and m.top.request.kind = "liveOpen" and m.top.request.item = "two","Try again asks once more")
+    channelComes("at last")
+    showStrip()
+    check(p.bar.row.visible and p.bar.sign.visible and p.bar.clock.text <> "" and p.failure = invalid,"and once it comes, everything is as usual")
+
+    ' The way on and back.
+    p.way = invalid
+    retuneStation()
+    failsToCome(500)
+    liveKey("rewind")
+    check(p.failure <> invalid and p.seek = invalid,"there is nothing to wind")
+    liveKey("up")
+    check(p.station.id = "one" and p.failure = invalid,"Up and Down lead to the other channels, as over a picture")
+    watchTick(m.tv.watch.now+1000)
+    channelComes("one again")
+    liveKey("down")
+    watchTick(m.tv.watch.now+1000)
+    failsToCome(500)
+    showNumber(false)
+    check(m.tv.dial <> invalid,"and so do numbers")
+    liveKey("back")
+    check(m.tv.dial = invalid and p.failure <> invalid,"which leave it there until one is chosen")
+    liveKey("back")
+    check(m.tv.player = invalid and m.tv.list <> invalid and m.tv.row = 1,"Back leads to the guide, at this channel")
+
+    ' What is no surprise.
+    p = channelOn()
+    retuneStation()
+    failsToCome(403)
+    check(p.attempt = 0 and p.failure.message = m.words.player_error_not_allowed and failureNames() = "again","what somebody may not watch is said at once, and is no matter for a report")
+    tuneAgain()
+    failsToCome(0)
+    check(p.failure.message = m.words.error_server_unreachable and failureNames() = "again","a server that is away is no fault of the channel")
+    tuneAgain()
+    failsToCome(0,"liveList")
+    check(p.failure.message = m.words.player_error_channel and failureNames() = "again way report","one that has opened it is there, though nothing comes")
+    m.converts = false
+    tuneAgain()
+    failsToCome(500)
+    check(failureNames() = "again report","who may not have anything converted has no other way")
+    m.converts = true
+
+    ' While somebody looks at the guide.
+    tuneAgain()
+    stationAction("guide")
+    failsToCome(500)
+    check(m.tv.list <> invalid and not p.bar.root.visible and p.failure <> invalid,"the guide stays where it is")
+    hideListing()
+    showStrip()
+    check(p.bar.root.visible,"and the message is behind it")
+
+    ' A page that fails while a channel plays has a report of its own.
+    tuneAgain()
+    channelComes("for the page")
+    stationAction("guide")
+    m.tv.pages.push({root:anyNode(),said:{message:"No",buttons:[],index:0}})
+    check(offersReport(),"a report about a page over the channel is one")
+    m.tv.pages = []
+    check(not offersReport(),"and there is none about a channel that plays")
+    hideListing()
+
+    ' A recording that is still being made.
+    p.recording = {id:"r",name:"News",userData:{},dateCreated:guideIso(10000)}
+    p.complete = false
+    stationFailed("unplayable")
+    check(p.failure.message = m.words.player_error_unplayable and not p.bar.body.visible,"a recording has no strip then, and is no channel")
+    leaveWatch()
+    m.tv = invalid
+end sub
+
 ' A channel that plays, with its controls.
 function channelOn() as object
     m.pageName = "live"
@@ -6573,12 +6707,17 @@ function channelOn() as object
     return m.tv.player
 end function
 
-sub channelComes(session as string)
+sub channelOpens(session as string)
     p = m.tv.player
     streams = [{type:"Video",index:0,codec:"h264",width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo",language:"eng"}]
     streams.append(itemsOf(m.moreStreams))
     onReplyOf("liveOpen",{playSessionId:session,mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",bitrate:20000000,defaultAudioStreamIndex:1,transcodingUrl:"/live.m3u8",mediaStreams:streams}]},p.ticket)
     onReplyOf("liveStart",{},p.ticket)
+end sub
+
+sub channelComes(session as string)
+    p = m.tv.player
+    channelOpens(session)
     onReplyOf("liveList",{length:60,first:0},p.ticket)
     p.video.state = "playing"
     p.video.position = 30

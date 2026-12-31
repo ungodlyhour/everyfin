@@ -74,6 +74,7 @@
   <script type="text/brightscript" uri="pkg:/components/About.brs"/>
   <script type="text/brightscript" uri="pkg:/components/More.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveMore.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Unopened.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Insight.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Controls.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/library.brs"/>

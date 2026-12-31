@@ -39,8 +39,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     p.station = station
     p.fresh = true
     p.button = -1
-    p.error = false
-    p.message = ""
+    settleStation()
     p.attempt = 0
     p.changed = tv.watch.totalMilliseconds()
     p.sleeping = false
@@ -166,7 +165,7 @@ sub tuneStation()
     showStrip()
 end sub
 
-sub tuneFailed()
+sub tuneFailed(status = invalid as dynamic)
     tv = m.tv
     p = tv.player
     jot("Tuning in failed after " + int((tv.watch.totalMilliseconds()-p.changed)/1000).toStr() + " s")
@@ -178,13 +177,13 @@ sub tuneFailed()
     if not p.played then p.picked = {}
     detachStation()
     if p.pending then return
-    if p.attempt >= 3 or tv.watch.totalMilliseconds()-p.changed >= 180000
-        p.error = true
-        p.message = m.words.player_error_channel
-    else
-        p.attempt++
-        p.retry = tv.watch.totalMilliseconds()+1500*p.attempt
+    problem = channelProblem(status)
+    if problem = "refused" or p.attempt >= 3 or tv.watch.totalMilliseconds()-p.changed >= 180000
+        stationFailed(problem)
+        return
     end if
+    p.attempt++
+    p.retry = tv.watch.totalMilliseconds()+1500*p.attempt
     showStrip()
 end sub
 
@@ -250,10 +249,10 @@ sub watchReply(reply as object, ok as boolean)
             liveReport(true)
             return
         end if
-        tuneFailed()
+        tuneFailed(reply.status)
     else if reply.kind = "liveStart"
         if not ok
-            tuneFailed()
+            tuneFailed(reply.status)
         else
             readPlaylist(p.plan.url)
         end if
@@ -262,6 +261,7 @@ sub watchReply(reply as object, ok as boolean)
         info = reply.data
         if not ok or info = invalid
             if p.video = invalid
+                ' The server has just opened it, so it is there.
                 tuneFailed()
             else if p.wantLive = true
                 goLive()

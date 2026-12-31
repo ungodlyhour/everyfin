@@ -411,6 +411,8 @@ function clientLook() as object
             "channelRow": 80
             "channelGap": 6
             "channelProgress": 120
+            "plainLine": 7
+            "plainLineGap": 18
             "stripLogo": 76
             "stripLogoHeight": 40
             "programmeRow": 84

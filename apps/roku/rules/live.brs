@@ -105,3 +105,24 @@ function liveAddress(path as string, convert as boolean) as string
     if convert then kept.push("AllowVideoStreamCopy=false")
     return parts[0] + "?" + kept.join("&")
 end function
+
+' What is wrong with a channel or a running recording that does not come, from what the server answers. Without a status it is the
+' picture itself.
+function channelProblem(status as dynamic) as string
+    if status = invalid then return "unplayable"
+    if status = 401 or status = 403 then return "refused"
+    if status <= 0 then return "away"
+    return "unplayable"
+end function
+
+' What it says in the middle, and what can be done about it: _buildCover and _describe in player_screen.dart.
+function channelMessage(problem as string, about as object, words as object) as object
+    said = {text:words.player_error_channel, actions:[{key:"again",label:words.try_again}]}
+    if about.growing = true then said.text = words.player_error_unplayable
+    if problem = "refused" then said.text = words.player_error_not_allowed
+    if problem = "away" then said.text = words.error_server_unreachable
+    if problem <> "unplayable" then return said
+    if about.converts <> false then said.actions.push({key:"way",label:words.play_another_way})
+    said.actions.push({key:"report",label:words.report_send})
+    return said
+end function

@@ -582,6 +582,8 @@ def read(client=CLIENT):
         channelRow=measure(channels, r"const extent = (\d+)", "channel row"),
         channelGap=measure(channels, r"margin: const EdgeInsets.only\(bottom: (\d+)\)", "channel row spacing"),
         channelProgress=measure(channels, r"width: (\d+), child: ProgressLine", "channel progress"),
+        plainLine=measure("screens/live_tv/on_channel", r"ProgressLine\(progress: .*, height: (\d+)\)", "line of a channel without its picture"),
+        plainLineGap=measure("screens/live_tv/on_channel", r"=> Row\(\s+spacing: (\d+),\s+children: \[\s+Text\(formatTime\(programme.start", "space beside the line of a channel without its picture"),
         stripLogo=measure("screens/live_tv/live_controls", r"size: const Size\((\d+),", "channel logo width"),
         stripLogoHeight=measure("screens/live_tv/live_controls", r"size: const Size\(\d+, (\d+)\)", "channel logo height"),
         programmeRow=measure(rows, r"_extent = (\d+)", "showing"),

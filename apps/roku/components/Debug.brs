@@ -119,6 +119,7 @@ function offersReport() as boolean
     if m.pageName = "settings" or m.pageName = "error" then return true
     if m.menu <> invalid then return m.menu.said <> invalid
     page = topPage()
+    if page = invalid and stationOn() then return m.tv.player.failure <> invalid
     if page = invalid then page = m.details
     return page <> invalid and page.said <> invalid
 end function

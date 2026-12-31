@@ -54,11 +54,10 @@ end sub
 
 sub tuneAgain()
     p = m.tv.player
-    p.error = false
+    settleStation()
     p.sleeping = false
     p.attempt = 0
     p.changed = m.tv.watch.totalMilliseconds()
-    p.message = ""
     tuneStation()
 end sub
 
