@@ -745,7 +745,12 @@ function cardsKey(g as object, key as string) as boolean
 end function
 
 sub openLibraryCard(item as object, play as boolean)
-    if item.type = "All"
+    if item.type = "All" and item.list <> invalid
+        about = item.list
+        page = listPage(m.grid,{name:about.name},{key:"about",name:about.name,kinds:about.kinds,shape:about.shape,music:about.kinds = "Audio"},{})
+        chooseOrder(page,"released",m.words)
+        openList(page,about.query)
+    else if item.type = "All"
         openList(listPage(m.grid,{id:m.grid.view.id,name:item.genre.name,collection:m.grid.view.collection},genreSection(m.grid.view,item.genre.name),{}),"genreIds="+item.genre.id)
     else if item.type = "MusicGenre"
         if play

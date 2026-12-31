@@ -84,6 +84,7 @@ sub main()
     resetChecks()
     finsChecks()
     cardMenuChecks()
+    personChecks()
     leavingChecks()
     memoryChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -152,7 +153,7 @@ end sub
 
 sub liveExitChecks()
     m.page = anyNode()
-    m.look = {durations:{controlsTimeout:1000}}
+    m.look = {durations:{controlsTimeout:1000},advances:m.look.advances}
     m.top = {setFocus:ignoreFocus,request:{}}
     node = {state:"stopped",isSameNode:sameNode,unobserveField:ignoreField}
     p = {video:node,position:0,played:true,ticket:77,attempt:0,changed:0,pending:false,bar:{root:{}}}
@@ -828,6 +829,10 @@ function picture(parent as object,x as float,y as float,w as float,h as float,pa
     return anyNode()
 end function
 
+function raisedBox(parent as object,x as float,y as float,w as float,h as float) as object
+    return anyNode()
+end function
+
 function panel(parent as object,x as float,y as float,w as float,h as float) as object
     return anyNode()
 end function
@@ -870,15 +875,6 @@ end sub
 
 function capsule(parent as object,x as float,y as float,width as float,height as float,radius as float,tone as string) as object
     return {group:anyNode(),middle:{},first:{},last:{}}
-end function
-
-function textWidth(words as string,style as object) as integer
-    return len(words)*10
-end function
-
-function storyLines(text as dynamic,width as integer,limit as integer,style = invalid as dynamic) as object
-    if not usableText(text) then return []
-    return [text]
 end function
 
 function storyLabels(parent as object,width as integer,count as integer) as object
@@ -1778,12 +1774,12 @@ sub aboutListChecks()
     m.item = {id:"film",type:"Movie",name:"Film",userData:{},people:[],genres:[]}
     m.details = invalid
     showTitle()
-    openRelated({id:"p",name:"Ann",type:"Person"},false)
-    check(m.grid.heading = "Ann" and instr(1,asked(),"personIds=p") > 0,"a person leads to everything they are in")
+    openRelated({id:"g",name:"Drama",type:"Genre"},false)
+    check(m.grid.heading = "Drama" and instr(1,asked(),"genreIds=g") > 0,"a genre leads to everything in it")
     openRelated({id:"tag",name:"R&B",type:"Group",query:"tags=",tag:"R&B"},false)
     check(instr(1,asked(),"tags=R%26B&") > 0,"a tag keeps its signs")
     libraryKey("back")
-    check(m.pageName = "library" and m.grid.heading = "Ann","Back leads through the lists")
+    check(m.pageName = "library" and m.grid.heading = "Drama","Back leads through the lists")
     libraryKey("back")
     check(m.pageName = "title" and m.item.id = "film" and m.trail.count() = 0,"and to the film")
     leaveTitle()
@@ -1904,7 +1900,7 @@ sub pinnedChecks()
     togglePin({id:"g",type:"Genre",name:"Drama"})
     check(homeTitles() = "New name Next" and pinnedRows(m.current).count() = 1,"what is taken away goes at once")
     togglePin({id:"p",type:"Playlist",name:"P"})
-    check(pinnedRows(m.current).count() = 2 and pinnedRows(m.current)[1].above = 10 and m.menu.lines[0] = m.words.home_pinned,"something new goes to the bottom, and the page says so")
+    check(pinnedRows(m.current).count() = 2 and pinnedRows(m.current)[1].above = 10 and m.menu.lines.join(" ") = m.words.home_pinned,"something new goes to the bottom, and the page says so")
     m.menu = invalid
     pinAnswer("pin",1,{id:"p",name:"P"})
     pinAnswer("pinned",1,{items:[{id:"s",type:"Audio",name:"S"}]})
@@ -2573,7 +2569,7 @@ sub debugChecks()
     sendReport("12.4.0")
     check(m.top.request.kind = "report" and instr(1,m.top.request.body,"Everyfin 1 on test (test), Roku OS 12.0.0") = 1,"a report by hand is plain text")
     onReplyOf("report",{fileName:"upload_1.log"})
-    check(m.menu.title = m.words.report_sent and instr(1,m.menu.lines[0],"upload_1.log") > 0,"it says where to find that")
+    check(m.menu.title = m.words.report_sent and instr(1,m.menu.lines.join(" "),"upload_1.log") > 0,"it says where to find that")
     m.menu = invalid
     endJournal()
 end sub
@@ -3113,6 +3109,74 @@ sub cardMenuChecks()
     m.rows = []
     m.trail = []
     endNotice()
+end sub
+
+sub givesWork(index as integer, items as object, total = 0 as integer)
+    m.top.reply = {kind:"work",turn:m.turn,status:200,index:index,data:{items:items,totalRecordCount:total}}
+    onReply()
+end sub
+
+sub personChecks()
+    m.user = "one"
+    m.server = "http://nas:8096"
+    m.current = {userId:"one",name:"One"}
+    m.trail = []
+    m.grid = invalid
+    m.find = invalid
+    m.song = invalid
+    m.opened = invalid
+    m.item = {id:"film",type:"Movie",name:"Film",userData:{},people:[],genres:[]}
+    m.details = invalid
+    showTitle()
+    openRelated({id:"p",name:"Ann",type:"Person"},false)
+    check(m.top.request.kind = "title" and asked() = "http://nas:8096/Items/p?userId=one","a person has a page")
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",overview:"She plays.",premiereDate:"1971-03-05T00:00:00Z",userData:{}})
+    check(m.pageName = "title" and m.detailsView.buttons.count() = 2 and m.detailsView.hasStory and m.detailsView.life.count() = 1,"who they are is there before what they are in")
+    givesWork(1,[])
+    givesWork(0,[{id:"new",type:"Movie",name:"New",backdropImageTags:["b"]},{id:"old",type:"Movie",name:"Old"}],30)
+    check(m.details.rows.count() = 0,"the rows wait for each other")
+    givesWork(2,[{id:"e",type:"Episode",name:"Part"}],1)
+    givesWork(3,[])
+    givesWork(4,[])
+    givesWork(5,[])
+    rows = m.details.rows
+    check(rows.count() = 2 and rows[0].title = m.words.films and rows[0].items.count() = 3 and rows[1].items.count() = 1,"each kind has a row, and a long one ends with the way to all of it")
+    check(m.details.wall.id = "new" and m.detailsView.buttons.count() = 3,"the first picture there is stands behind them")
+    m.opened = invalid
+    titleKey("up")
+    check(m.details.section = -1 and m.detailsView.highlight.visible,"up leads to their story")
+    titleKey("OK")
+    check(m.menu.title = "Ann" and m.menu.lines.count() > 0,"it can be read")
+    titleKey("back")
+    titleKey("down")
+    m.details.action = 1
+    titleKey("OK")
+    check(m.top.request.kind = "subject" and instr(1,asked(),"personIds=p") > 0 and instr(1,asked(),"sortBy=Random") > 0,"Shuffle plays everything of theirs")
+    onReplyOf("subject",{items:[]})
+    check(instr(1,asked(),"mediaTypes=Audio") > 0,"or their songs")
+    onReplyOf("subject",{items:[]})
+    check(m.notice <> invalid,"or says that there is nothing")
+    endNotice()
+    playSubject(m.item,false)
+    onReplyOf("subject",{items:[{id:"a",type:"Movie",name:"A"},{id:"b",type:"Movie",name:"B"}]})
+    check(m.top.request.kind = "stream" and m.playItem.id = "a" and m.queue.count() = 1,"one after the other")
+    returnToTitle()
+    check(m.pageName = "title" and m.item.id = "p","after which their page is there")
+    openLibraryCard(rows[0].items[2],false)
+    check(m.grid.heading = "Ann · "+m.words.films and instr(1,asked(),"includeItemTypes=Movie") > 0 and instr(1,asked(),"personIds=p") > 0 and instr(1,asked(),"PremiereDate") > 0,"all of them, the newest first")
+    libraryKey("back")
+    check(m.pageName = "title" and m.item.id = "p","and back")
+    leaveTitle()
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann"})
+    for i = 0 to 5
+        givesWork(i,[])
+    end for
+    check(m.details.rows.count() = 0 and m.detailsView.buttons.count() = 2,"somebody can be in nothing")
+    check(choiceNames(cardChoices({id:"p",type:"Person",name:"Ann"},{page:"",playing:false,pinned:false,keepsPlaces:true,isWatching:false,collects:true,administers:false},m.words)) = "Play, Shuffle, Details, Add to favourites","a card of theirs has a menu too")
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
 end sub
 
 sub leavingChecks()

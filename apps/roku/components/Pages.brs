@@ -145,21 +145,6 @@ sub selectButton(index as integer)
     end for
 end sub
 
-function textWidth(words as string, style as object) as integer
-    widths = m.look.advances[style.fontWeight.toStr()]
-    total = 0
-    for i = 1 to len(words)
-        code = asc(mid(words,i,1))
-        if code = 8226
-            code = 127
-        else if code < 32 or code > 126
-            code = 110
-        end if
-        total += widths[code - 32]
-    end for
-    return int(total * style.fontSize / 1000 + 0.5)
-end function
-
 function capsule(parent as object, x as float, y as float, width as float, height as float, radius as float, tone as string) as object
     group = place(parent, "Group", x, y)
     group.translation = [int(x * m.scale + .5), int(y * m.scale + .5)]
@@ -173,6 +158,27 @@ function capsule(parent as object, x as float, y as float, width as float, heigh
     cap.last.translation = [pixels - inset, 0]
     paintCapsule(cap, tone)
     return cap
+end function
+
+' Raised above what is behind it, with round corners at any size.
+function raisedBox(parent as object, x as float, y as float, width as float, height as float) as object
+    root = parent.createChild("Group")
+    root.translation = [int(x * m.scale + .5),int(y * m.scale + .5)]
+    across = int(width * m.scale + .5)
+    down = int(height * m.scale + .5)
+    edge = int(m.s.radius * m.scale + .5)
+    for each part in [[edge,0,across - 2 * edge,down],[0,edge,edge,down - 2 * edge],[across - edge,edge,edge,down - 2 * edge]]
+        fill = panel(root,0,0,1,1)
+        fill.color = m.c.surfaceRaised
+        fill.translation = [part[0],part[1]]
+        fill.width = part[2]
+        fill.height = part[3]
+    end for
+    for each corner in [["tl",0,0],["tr",across - edge,0],["bl",0,down - edge],["br",across - edge,down - edge]]
+        bend = picture(root,0,0,m.s.radius,m.s.radius,"corner-" + corner[0] + "-" + m.density)
+        bend.translation = [corner[1],corner[2]]
+    end for
+    return root
 end function
 
 sub paintCapsule(cap as object, tone as string)
@@ -208,33 +214,6 @@ function storyLabels(parent as object, width as integer, count as integer) as ob
         ' The width of a line is worked out. Drawn, it can be a little wider.
         lines.push(label(parent, "", m.s.gutter, 0, width + m.s.gap, m.t.body))
     end for
-    return lines
-end function
-
-function storyLines(text as dynamic, width as integer, limit as integer, style = invalid as dynamic) as object
-    if style = invalid then style = m.t.body
-    lines = []
-    if text = invalid then return lines
-    line = ""
-    used = 0
-    space = textWidth(" ", style)
-    for each word in text.replace(chr(10)," ").split(" ")
-        if word = "" then continue for
-        advance = textWidth(word, style)
-        if used > 0 and used + space + advance > width
-            lines.push(line)
-            line = ""
-            used = 0
-            if lines.count() = limit then exit for
-        end if
-        if used > 0
-            line += " "
-            used += space
-        end if
-        used += advance
-        line += word
-    end for
-    if line <> "" then lines.push(line)
     return lines
 end function
 

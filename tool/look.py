@@ -104,7 +104,8 @@ def cmap(font):
 
 
 def advances(weight):
-    """The ASCII advances in thousandths of an em for the TV's buttons and short lines, and that of the dot for a secret."""
+    """The ASCII advances in thousandths of an em for the TV's buttons and short lines, that of the dot for a secret and
+    that of the sign for what does not fit."""
     font = (FONTS / f"figtree-{weight}.ttf").read_bytes()
     offsets = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
                for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
@@ -114,7 +115,7 @@ def advances(weight):
     def width(code):
         offset = offsets[b"hmtx"] + 4 * min(glyphs[code], metrics - 1)
         return round(1000 * struct.unpack_from(">H", font, offset)[0] / units)
-    return [width(code) for code in (*range(32, 127), 0x2022)]
+    return [width(code) for code in (*range(32, 127), 0x2022, 0x2026)]
 
 
 def measurement(client, file, pattern, label):
@@ -364,7 +365,14 @@ def read(client=CLIENT):
     album = "screens/music/album_screen"
     artist = "screens/music/artist_screen"
     songs = "screens/music/song_list"
+    person = "screens/details/person_screen"
     sizes.update(
+        personRoom=measure(person, r"_roomForLife = (\d+)\.0;", "room for a life"),
+        personBottom=measure(person, r"copyWith\(bottom: (\d+)\),\s+alignment: AlignmentDirectional.bottomStart", "space below a portrait"),
+        personGap=measure(person, r"spacing: (\d+) - Story.inset", "space beside a portrait"),
+        personWords=measure(person, r"SizedBox\(\s+width: (\d+),", "words beside a portrait"),
+        personLife=measure(person, r"SizedBox\(height: (\d+)\),\s+for \(final line in life\)", "space above a life"),
+        personStory=measure(person, r"SizedBox\(height: (\d+)\),\s+\?_story", "space above the story of a person"),
         albumTop=measure(album, r"_top = (\d+)\.0;", "album top"),
         albumCover=measure(album, r"_coverSize = (\d+)\.0;", "album cover"),
         albumSide=measure(album, r"_sideWidth = (\d+)\.0;", "album column"),
@@ -536,6 +544,7 @@ def read(client=CLIENT):
     typefaces["count"] = dict(typefaces["small"], fontWeight=700, height=1, color=palette["onFocus"])
     typefaces["longTitle"] = dict(typefaces["display"], fontSize=measure(head, r"display.copyWith\(fontSize: (\d+)\)", "long title"))
     typefaces["credit"] = dict(typefaces["small"], fontSize=measure(head, r"small.copyWith\(fontSize: (\d+)", "credits"))
+    typefaces["life"] = dict(typefaces["small"], fontSize=measure("screens/details/person_screen", r"small.copyWith\(fontSize: (\d+)", "life of a person"))
     typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
     typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))

@@ -50,7 +50,7 @@ function startChoices(item as object, facts as object, words as object) as objec
         choices.push({entry:"mix",name:words.instant_mix,icon:"mix"})
         return choices
     end if
-    if not holdsTitles(item) then return []
+    if not holdsTitles(item) and subjectQuery(item) = "" then return []
     choices = [{act:"play",name:words.play,icon:"play"},{act:"shuffle",name:words.shuffle,icon:"shuffle"}]
     if isMusical(item)
         choices.append(queueChoices(facts.playing,words))

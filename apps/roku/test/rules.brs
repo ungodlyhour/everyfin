@@ -257,6 +257,17 @@ sub detailsChecks()
     check(rows[0].items[0].userData.played and resumeAt(rows[0].items[0]) = 0, "returning shows the change on the same card")
     check(aboutLines(item, words).join("|") = "Directed by|D|Genres|A, B, C, D|Studios|C", "About the title includes every genre and studio")
     check(aboutLines({}, words).count() = 0, "there is no empty description to open")
+    english = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    m.look = clientLook()
+    m.t = m.look.styles
+    check(storyLines("one two three",1000,2).join("|") = "one two three","a short story stays whole")
+    width = textWidth("one two",m.t.body) + 2
+    check(storyLines("one two three four",width,3).join("|") = "one two|three|four","a line ends before the word that does not fit")
+    cut = storyLines("one two three four",width,2)
+    check(cut.count() = 2 and cut[1].instr("three") = 0 and right(cut[1],1) = "…" and textWidth(cut[1],m.t.body) <= width,"what does not fit ends with a sign for that")
+    check(lifeLines({premiereDate:"1971-03-05T00:00:00Z",productionLocations:["Bergen"]},"2026-03-04T12:00:00Z",english).join("|") = "Born 5 March 1971, 54 years old|From Bergen","somebody is a year older on their birthday")
+    check(lifeLines({premiereDate:"1971-03-05T00:00:00Z",endDate:"2001-03-05T00:00:00Z"},"2026-03-04T12:00:00Z",english).join("|") = "Born 5 March 1971|Died 5 March 2001, aged 30","or how old they became")
+    check(lifeLines({},"2026-03-04T12:00:00Z",english).count() = 0,"or nothing is known")
     check(titleActions(dto, words).peek().key = "more", "a title without further information can still join a list")
     item.tags = ["Art & craft"]
     groups = sharedQueries(item)

@@ -351,6 +351,10 @@ sub onReply()
         if m.item <> invalid and entryList(m.item) then entriesReply(reply,ok)
     else if kind = "songs" or kind = "recordPart"
         if recordPage(m.item) then recordReply(reply,ok)
+    else if kind = "work"
+        if personPage(m.item) then workReply(reply,ok)
+    else if kind = "subject"
+        subjectReply(reply,ok)
     else if kind = "contents" or kind = "inside"
         if collectionPage(m.item) then contentsReply(reply,ok)
     else if kind = "home"
@@ -430,6 +434,10 @@ sub onReply()
         m.retry = invalid
         m.item = editableTitle(data)
         prepareRecord()
+    else if kind = "title" and personPage(data)
+        m.retry = invalid
+        m.item = editableTitle(data)
+        preparePerson()
     else if kind = "title" and collectionPage(data)
         m.retry = invalid
         m.item = editableTitle(data)
@@ -479,8 +487,7 @@ sub returnToTitle()
     m.autoPlay = false
     ' What was played from a list has no page to go back to.
     if m.item = invalid
-        m.turn++
-        showLibrary()
+        leaveTitle()
         return
     end if
     if m.details <> invalid and m.details.playOnly = true then m.details = invalid
@@ -488,7 +495,7 @@ sub returnToTitle()
         waiting()
         m.turn++
         prepareShow()
-    else if m.details = invalid and (entryList(m.item) or recordPage(m.item) or collectionPage(m.item))
+    else if m.details = invalid and (entryList(m.item) or recordPage(m.item) or collectionPage(m.item) or personPage(m.item))
         ' What is in it did not come.
         waiting()
         m.turn++
@@ -496,6 +503,8 @@ sub returnToTitle()
             prepareEntries()
         else if recordPage(m.item)
             prepareRecord()
+        else if personPage(m.item)
+            preparePerson()
         else
             prepareContents()
         end if

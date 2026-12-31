@@ -166,7 +166,7 @@ sub openRelated(card as object, play as boolean)
         enterLive(0,card,play)
         return
     end if
-    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card) or collectionPage(card)
+    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card) or collectionPage(card) or (personPage(card) and not play)
         m.opened = CreateObject("roTimespan")
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return
@@ -176,14 +176,15 @@ sub openRelated(card as object, play as boolean)
         if play then listenToSong(card) else gather(mixPath(card,m.user),"")
         return
     end if
+    if play and subjectQuery(card) <> ""
+        playSubject(card,false)
+        return
+    end if
     if card.type = "Studio"
         openLibraryCard(card,play)
         return
     end if
-    query = ""
-    if card.type = "Group" then query = card.query
-    if card.type = "Group" and usableText(card.tag) then query += card.tag.encodeUriComponent()
-    if card.type = "Person" then query = "personIds=" + card.id
+    query = subjectQuery(card)
     if query <> "" then openList(listPage(m.grid,{name:card.name},subjectSection(card.name),{}),query)
 end sub
 

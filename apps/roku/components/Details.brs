@@ -17,6 +17,9 @@ sub showTitle()
     else if recordPage(m.item)
         drawRecord()
         return
+    else if personPage(m.item)
+        drawPerson()
+        return
     end if
     if m.details.castReady <> true
         m.details.castReady = true
@@ -46,6 +49,7 @@ sub titleWall()
     wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
     shown = m.item
     if collectionPage(shown) and not hasBackdrop(shown) then shown = m.details.target
+    if personPage(shown) then shown = m.details.wall
     if setting(m.current,"backdrops") = "on" and hasBackdrop(shown) then loadPicture(wall, pictureOf(shown, true, true))
     backdropFades()
 end sub
@@ -79,8 +83,7 @@ sub drawHeading(content as object)
     if item.type = "Episode" and tags.count() > 0 and tags[0] <> "" then limit = 2
     storyTop = s.storyTop + (3 - limit) * s.summaryLeading
     lines = storyLines(story, width, limit)
-    view.highlight = panel(parent, s.gutter - s.storyInset, storyTop - s.storySpace, width + 2 * s.storyInset, lines.count() * s.summaryLeading + 2 * s.storySpace)
-    view.highlight.color = m.c.surfaceRaised
+    view.highlight = raisedBox(parent, s.gutter - s.storyInset, storyTop - s.storySpace, width + 2 * s.storyInset, lines.count() * s.summaryLeading + 2 * s.storySpace)
     labels = storyLabels(parent, width, limit)
     for each node in labels
         node.color = colour
@@ -196,6 +199,8 @@ sub drawActions(selected = "" as string)
     if recordPage(m.item)
         actions = recordActions(m.item, m.details.songs.count() > 0, m.words)
         actions.push({key:"more", icon:"more", label:""})
+    else if personPage(m.item)
+        actions = personActions()
     else
         actions = titleActions(m.item, m.words, m.details.target)
     end if
@@ -287,10 +292,12 @@ function titleKey(key as string) as boolean
         if page.section > 0
             row = page.rows[page.section - 1]
             openRelated(row.items[row.column], key = "play")
+        else if key = "play" and personPage(m.item)
+            playSubject(m.item, false)
         else if key = "play"
             if not seriesTitle(m.item) or page.target <> invalid then startFilm(false, page.target)
         else if page.section < 0
-            tellInPanel(m.words.about_title, aboutLines(m.item, m.words))
+            tellStory()
         else
             runAction(view.buttons[page.action].key)
         end if
@@ -322,11 +329,23 @@ function titleKey(key as string) as boolean
     return true
 end function
 
+sub tellStory()
+    if personPage(m.item)
+        paragraphs = [m.item.overview]
+        if m.detailsView.life.count() > 0 then paragraphs.unshift(m.detailsView.life.join(". "))
+        tellInPanel(m.item.name, paragraphs)
+    else
+        tellInPanel(m.words.about_title, aboutLines(m.item, m.words))
+    end if
+end sub
+
 sub runAction(key as string)
     if recordPage(m.item) and key <> "favorite"
         recordAction(key)
     else if collectionPage(m.item) and (key = "play" or key = "shuffle")
         playContents(key = "shuffle")
+    else if key = "shuffle" and personPage(m.item)
+        playSubject(m.item, true)
     else if key = "play" or key = "restart"
         startFilm(key = "restart", m.details.target)
     else if key = "shuffle"

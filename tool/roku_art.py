@@ -288,6 +288,12 @@ def pictures():
                 dy = max(0, radius - min(y, height - 1 - y) - .5)
                 return *rgb("surfaceRaised"), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
             art[f"images/notice-{side}-{suffix}.png"] = png(radius, height, notice)
+        for corner in ("tl", "tr", "bl", "br"):
+            def bend(x, y):
+                dx = radius - x - .5 if corner[1] == "l" else x + .5
+                dy = radius - y - .5 if corner[0] == "t" else y + .5
+                return *rgb("surfaceRaised"), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
+            art[f"images/corner-{corner}-{suffix}.png"] = png(radius, radius, bend)
         for tone in ("surface", "surfaceRaised", "focus"):
             h = round(scale * (sizes["guideRow"] - sizes["guideGap"]))
             r = round(scale * sizes["guideRadius"])

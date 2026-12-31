@@ -128,6 +128,10 @@ sub playCard(card as object, act as string)
         gather(holderPath(card,m.user,act = "shuffle"),way)
         return
     end if
+    if subjectQuery(card) <> ""
+        playSubject(card,act = "shuffle")
+        return
+    end if
     m.opened = CreateObject("roTimespan")
     openTitle(card.id,true,m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
     m.playWay = act

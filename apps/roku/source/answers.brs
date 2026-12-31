@@ -185,7 +185,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
-    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "joinLists" then return type(data.items) = "roArray"
+    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "joinLists" or kind = "work" or kind = "subject" then return type(data.items) = "roArray"
     if kind = "recordedVersion" then return usableText(data.id) and usableText(data.timerId)
     if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid
