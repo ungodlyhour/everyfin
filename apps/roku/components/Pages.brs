@@ -250,3 +250,20 @@ sub putStory(labels as object, lines as object, y as integer)
         if node.visible then node.text = lines[i]
     end for
 end sub
+
+' Quieter than a story, with an empty line between the paragraphs. Says how high it is.
+function drawParagraphs(parent as object, paragraphs as object, x as float, y as float, width as integer) as integer
+    lines = []
+    for each paragraph in paragraphs
+        if lines.count() > 0 then lines.push("")
+        lines.append(storyLines(paragraph, width, 100))
+    end for
+    root = place(parent, "Group", x - m.s.gutter, y)
+    ' The width of a line is worked out. Drawn, it can be a little wider.
+    labels = storyLabels(root, width + m.s.gap, lines.count())
+    for each line in labels
+        line.color = m.c.textMuted
+    end for
+    putStory(labels, lines, 0)
+    return lines.count() * m.s.summaryLeading
+end function

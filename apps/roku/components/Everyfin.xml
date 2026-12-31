@@ -49,6 +49,8 @@
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/qr.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Qr.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/search.brs"/>
   <script type="text/brightscript" uri="pkg:/source/dial.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Search.brs"/>

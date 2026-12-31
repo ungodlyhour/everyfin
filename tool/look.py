@@ -184,6 +184,8 @@ def read(client=CLIENT):
         signInLeft=measure(door, r"const EdgeInsets.fromLTRB\((\d+),", "left inset"),
         signInTop=measure(door, r"const EdgeInsets.fromLTRB\(\d+, (\d+),", "top inset"),
         codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),
+        signInCode=measure(door, r"RequestPicture\(server: widget.server, quickConnect: _quickConnect, size: (\d+)\)", "QR code"),
+        helpGap=measure(door, r"spacing: (\d+),\s+children: \[\s+RequestPicture", "space beside the QR code"),
         codeGap=measure(door, r"get _gap => SizedBox\(height: _isTight \? \d+ : (\d+)\);", "code spacing"),
         sign=measure(play, r"static const _sign = (\d+)\.0;", "play sign"),
         icon=measure(play, r"Icon\(AppIcons.play, size: (\d+),", "play icon"),

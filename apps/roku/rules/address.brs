@@ -27,3 +27,8 @@ function addressCandidates(input as string) as object
     if instr(1, host, ".") = 0 or localName.isMatch(host) or privateIp.isMatch(host) then return [usual, http, https]
     return [https, usual, http]
 end function
+
+' What the QR code for signing in says, as DeviceRequest in packages/core. A phone opens the app with it.
+function deviceRequest(server as string, code as string, serverId as string) as string
+    return "https://everyfin.org/in#" + server + "?code=" + code + "&at=" + left(serverId, 8).encodeUriComponent() + "&on=Roku"
+end function

@@ -56,12 +56,13 @@ sub showDoor()
     if door.code <> ""
         label(m.page,m.words.sign_in_code_title,x,y,s.codeWidth,m.t.heading)
         top = y + m.t.heading.fontSize * m.t.heading.height + s.codeGap
-        digits = label(m.page,left(door.code,3) + "  " + mid(door.code,4),x,top,s.codeWidth,m.t.code)
-        digits.color = m.c.accent
+        drawCode(left(door.code,3) + " " + mid(door.code,4),x,top)
         top += m.t.code.fontSize + s.codeGap
-        help = label(m.page,m.words.sign_in_code_number,x,top,s.codeWidth,m.t.body,5)
-        help.vertAlign = "top"
-        help.color = m.c.textMuted
+        drawQr(m.page,x,top,"signInCode",deviceRequest(m.server,door.code,m.serverId))
+        ' The words in the middle are about several people at once, which takes a number for each of them.
+        paragraphs = m.words.sign_in_code_help.split(chr(10)+chr(10))
+        paragraphs.delete(1)
+        drawParagraphs(m.page,paragraphs,x+s.signInCode+s.helpGap,top,s.codeWidth-s.signInCode-s.helpGap)
         m.poll.control = "start"
         heading = m.words.sign_in_choose_person
         x += s.codeWidth + s.doorGap
@@ -88,6 +89,21 @@ sub showDoor()
         y += s.optionHeight
     end while
     refreshDoor()
+end sub
+
+' Roku has no space between letters, so each stands for itself. A line lower than the font would not be in its middle.
+sub drawCode(number as string, x as float, y as float)
+    style = {}
+    style.append(m.t.code)
+    style.height = 1.2
+    y -= (style.height - m.t.code.height) * style.fontSize / 2
+    x += style.letterSpacing / 2
+    for i = 1 to len(number)
+        width = textWidth(mid(number,i,1),style) + style.letterSpacing
+        digit = label(m.page,mid(number,i,1),x,y,width,style)
+        digit.color = m.c.accent
+        x += width
+    end for
 end sub
 
 sub refreshDoor()

@@ -20,6 +20,7 @@ sub main()
     agendaChecks()
     playlistChecks()
     entryChecks()
+    qrChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -1742,3 +1743,36 @@ sub recordRules()
     shuffleSongs(q)
     check(formatJson(q.items) = "[1,2,3,8]" and q.index = 0,"turned off, it stands at the end")
 end sub
+
+' The first two are from the app in Dart, for texts where it takes the same mask. A phone has read the third.
+sub qrChecks()
+    check(squaresOf("tv 100239") = "fe0bf8 82e208 ba32e8 ba62e8 baaae8 824a08 feabf8 001800 aa3090 192488 1f6c98 e5c5d0 3f4c98 0096c8 fe16b8 827d40 bab2c0 ba22d0 baa8e8 824350 feaad8","a short text looks as in the other apps")
+    check(squaresOf("https://github.com/ungodlyhour/every100009") = "fe61f3f8 82fdba08 ba2092e8 ba50b2e8 ba9932e8 82357208 feaaabf8 007c4800 aa6e5890 d9be8a48 ab1a06b8 a035d990 0776c658 b976ae48 d65aa2d8 902cee50 4a6e5b58 60c68668 bfca2598 640ddfd0 8766df80 00aa98b8 fe425ad8 8236e8d8 ba8bcf80 ba6069b8 babc91c8 82107c90 fecc5d98","an address looks as in the other apps")
+    way = deviceRequest("http://nas.example.org:8096/a/rather/long/way/to/a/server/behind/another/one", "123456", "0123456789")
+    check(way = "https://everyfin.org/in#http://nas.example.org:8096/a/rather/long/way/to/a/server/behind/another/one?code=123456&at=01234567&on=Roku","the code for a phone says where, the number and what asks")
+    check(instr(1,readAsciiFile("pkg:/packages/core/lib/src/constants.dart"),"doorstepAddress = 'https://everyfin.org/in'") > 0,"it leads to the page of the other apps")
+    digest = CreateObject("roEVPDigest")
+    digest.setup("md5")
+    bytes = CreateObject("roByteArray")
+    bytes.fromAsciiString(squaresOf(way))
+    check(qrCode(way).size = 49 and digest.process(bytes) = "3a90ea25065f0747f0eba5ff9f95b258","a long one has its version beside the marks and blocks of two lengths")
+    check(qrCode(string(181,"x")) = invalid,"there is an end to what fits")
+end sub
+
+function squaresOf(text as string) as string
+    grid = qrCode(text)
+    rows = []
+    for y = 0 to grid.size - 1
+        row = ""
+        for x = 0 to grid.size - 1 step 4
+            digit = 0
+            for i = x to x + 3
+                digit *= 2
+                if i < grid.size then if grid.dark[y * grid.size + i] then digit++
+            end for
+            row += lcase(stri(digit,16).trim())
+        end for
+        rows.push(row)
+    end for
+    return rows.join(" ")
+end function

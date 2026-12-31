@@ -71,6 +71,7 @@ sub main()
     songListChecks()
     titleChoiceChecks()
     pinnedChecks()
+    doorChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -855,7 +856,7 @@ sub backdropFades()
 end sub
 
 function capsule(parent as object,x as float,y as float,width as float,height as float,radius as float,tone as string) as object
-    return {group:anyNode()}
+    return {group:anyNode(),middle:{},first:{},last:{}}
 end function
 
 function textWidth(words as string,style as object) as integer
@@ -873,6 +874,11 @@ end function
 
 sub putStory(labels as object,lines as object,y as integer)
 end sub
+
+function drawParagraphs(parent as object,paragraphs as object,x as float,y as float,width as integer) as integer
+    m.paragraphs = paragraphs
+    return 0
+end function
 
 sub loadPicture(poster as object,path as string,transparent = false as boolean)
 end sub
@@ -2393,4 +2399,24 @@ sub liveRowChecks()
     liveReply({kind:"filled",index:2,data:{items:[{}]}},true)
     check(m.tv.list.tabs.count() = 4 and m.tv.list.tabs[3].key = "schedule","a place with something in it joins for whoever may not record")
     m.tv = invalid
+end sub
+
+sub doorChecks()
+    m.poll = {control:""}
+    m.server = "http://nas:8096"
+    m.serverId = "0123456789"
+    m.serverName = "Home"
+    m.token = ""
+    m.paragraphs = invalid
+    startDoor()
+    onReplyOf("code",{code:"123456",secret:"s"})
+    check(m.paragraphs = invalid,"the page for signing in waits for the people of the server")
+    onReplyOf("public",[{id:"a",name:"A"}])
+    check(m.pageName = "code" and m.poll.control = "start" and m.paragraphs.count() = 2,"a phone can read the number")
+    check(instr(1,m.paragraphs[0],"Scan this") = 1 and instr(1,m.paragraphs[1],"Or open Jellyfin") = 1,"it promises nothing about several people at once")
+    m.paragraphs = invalid
+    startDoor()
+    onReplyOf("code",invalid)
+    onReplyOf("public",[{id:"a",name:"A"}])
+    check(m.pageName = "code" and m.paragraphs = invalid,"a server without Quick Connect still has its people")
 end sub

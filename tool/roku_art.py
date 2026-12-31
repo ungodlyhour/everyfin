@@ -86,6 +86,8 @@ def pictures():
         for key, radius in (("songCover", "radius"), ("songSide", "radius"), ("albumCover", "radius"), ("songPicture", "songRadius")):
             w = round(scale * sizes[key])
             art[f"images/mask-{key}-{suffix}.png"] = rounded(w, w, scale * sizes[radius], 0, white, None)
+        w = round(scale * sizes["signInCode"])
+        art[f"images/signInCode-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
         w = round(scale * sizes["artistPhoto"])
         art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
         art[f"images/artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, black, black)

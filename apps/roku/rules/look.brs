@@ -68,6 +68,8 @@ function clientLook() as object
             "signInLeft": 110
             "signInTop": 90
             "codeWidth": 540
+            "signInCode": 230
+            "helpGap": 28
             "codeGap": 26
             "icon": 22
             "lineInset": 8
