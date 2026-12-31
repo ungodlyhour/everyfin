@@ -11,33 +11,11 @@ fi
 export BROWSER=${BROWSER:-$(command -v google-chrome chromium chromium-browser | head -1)}
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
 # Each has a browser and a server of its own.
-node $line apps/light/test/find.mjs &
-find=$!
-node $line apps/light/test/watch_pages.mjs &
-watch=$!
-node $line apps/light/test/entry.mjs &
-entry=$!
-node $line apps/light/test/simple.mjs &
-simple=$!
-node $line apps/light/test/simple_states.mjs &
-simple_states=$!
-node $line apps/light/test/simple_watch.mjs &
-simple_watch=$!
-node $line apps/light/test/simple_afar.mjs &
-simple_afar=$!
-node $line apps/light/test/care.mjs &
-care=$!
-node $line apps/light/test/photos.mjs &
-photos=$!
+running=()
+for test in pages find watch_pages entry simple simple_states simple_watch simple_afar care photos; do
+  node $line "apps/light/test/$test.mjs" &
+  running+=($!)
+done
 status=0
-node $line apps/light/test/pages.mjs || status=$?
-wait "$find" || status=$?
-wait "$watch" || status=$?
-wait "$entry" || status=$?
-wait "$simple" || status=$?
-wait "$simple_states" || status=$?
-wait "$simple_watch" || status=$?
-wait "$simple_afar" || status=$?
-wait "$care" || status=$?
-wait "$photos" || status=$?
+for test in "${running[@]}"; do wait "$test" || status=$?; done
 exit "$status"
