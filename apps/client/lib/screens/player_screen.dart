@@ -792,6 +792,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _offer.requestFocus();
       case RemoteKey.down when _offer.hasFocus:
         _showControls(_buttons);
+      case RemoteKey.left || RemoteKey.right when _hasSimpleButtons:
+        break;
       case RemoteKey.left || RemoteKey.rewind:
         _scrub(-1, press);
       case RemoteKey.right || RemoteKey.forward:

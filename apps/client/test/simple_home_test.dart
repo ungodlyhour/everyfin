@@ -1695,6 +1695,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('left and right stop at the ends of the buttons and leave the film where it is', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start();
+    await ctx.press([LogicalKeyboardKey.digit1, select]);
+    final position = ctx.session.player.playback.position;
+    final start = position.value;
+    await ctx.press([LogicalKeyboardKey.mediaFastForward]);
+    final further = position.value;
+    expect(further, greaterThan(start));
+
+    await ctx.press([left]);
+    expect(position.value, further);
+    await ctx.press([right, right, right, right, right]);
+    expect(position.value, further);
+
+    await ctx.press([select]);
+    expect(find.byType(SixPlaces), findsOneWidget);
+    await ctx.finish();
+  });
+
   for (final (name, size) in [
     ('phone', _phone),
     ('sideways', const Size(844, 390)),
