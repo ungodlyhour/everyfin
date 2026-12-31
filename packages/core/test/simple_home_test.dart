@@ -499,6 +499,19 @@ void main() {
     expect(ctx.server.to('/everyfin/api/about'), hasLength(1));
   });
 
+  test('turning the page on asks the plugin again, and says so when somebody else was faster', () async {
+    final ctx = _Context();
+    ctx.server.answers['PUT $_page'] = {..._example('simple/owner'), 'on': true};
+    await ctx.home.turn(isOn: true);
+    expect(ctx.server.requests.where((request) => request.method == 'PUT').single.body, {'rev': 2, 'on': true});
+    expect(ctx.server.to('/everyfin/api/about'), hasLength(1));
+    await expectLater(ctx.home.turn(isOn: false), throwsA(isA<ChangedMeanwhile>()));
+    expect(ctx.server.requests.where((request) => request.method == 'PUT'), hasLength(1));
+    ctx.server.answers['PUT $_page'] = RequestRejected(409, 'taken', _example('simple/owner'));
+    await expectLater(ctx.home.turn(isOn: true), throwsA(isA<ChangedMeanwhile>()));
+    expect(ctx.server.to('/everyfin/api/about'), hasLength(3));
+  });
+
   test('a late answer cannot replace a newer one or come back after sign out', () async {
     final ctx = _Context();
     final held = Completer<Object?>();

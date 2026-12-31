@@ -9,6 +9,7 @@ import '../library/item_abilities.dart';
 import '../library/item_facts.dart';
 import '../library/item_query.dart';
 import '../library/item_source.dart';
+import '../limits/children.dart' show ChangedMeanwhile;
 import '../plugin/plugin_answer.dart';
 import '../plugin/server_plugin.dart';
 import '../ports.dart';
@@ -199,6 +200,16 @@ class SimpleHome {
   Future<SimplePage> read([String? owner]) => _ask(owner ?? _user);
 
   Future<SimplePage> setOn(SimplePage page, bool on) => _edit(page, {'on': on});
+
+  /// Gives the person the page or takes it away again. Throws [ChangedMeanwhile] when somebody else was faster.
+  Future<void> turn({required bool isOn}) async {
+    final page = await read();
+    final isLate = page.on == isOn;
+    if (!isLate && (!available || !_isKnown())) return;
+    final next = isLate ? page : await setOn(page, isOn);
+    await _plugin.ask();
+    if (isLate || next.conflict) throw const ChangedMeanwhile();
+  }
 
   Future<SimplePage> setSubtitles(SimplePage page, SimpleSubtitles subtitles) =>
       _edit(page, {'subtitles': subtitles.name});

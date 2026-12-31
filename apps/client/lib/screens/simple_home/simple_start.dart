@@ -27,21 +27,7 @@ SettingRow simpleSwitch(Session session) => SettingRow(
   setting: session.plugin.offer(PluginFeature.simple),
   detail: () => t('simple_about'),
   isOn: () => session.usesSimpleHome,
-  onSelect: (context) => attempt(context, () async {
-    final wanted = !session.usesSimpleHome;
-    final page = await session.simple.read();
-    if (page.on == wanted) {
-      await session.plugin.ask();
-      throw const ChangedMeanwhile();
-    }
-    if (!session.simple.available || session.isOver) return;
-    final next = await session.simple.setOn(page, wanted);
-    if (next.conflict) {
-      await session.plugin.ask();
-      throw const ChangedMeanwhile();
-    }
-    await session.plugin.ask();
-  }),
+  onSelect: (context) => attempt(context, () => session.simple.turn(isOn: !session.usesSimpleHome)),
 );
 
 /// Owns the six places for as long as this is the first page. The route and the highlight survive a new answer.
