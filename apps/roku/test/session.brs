@@ -106,6 +106,7 @@ sub main()
     libraryPageChecks()
     playerThirdChecks()
     menuMendChecks()
+    profilePageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -564,7 +565,9 @@ sub identityChecks()
     check(fresh.pin = person.pin and fresh.salt = person.salt, "the same server at a second address still asks for the PIN")
     check(personIndex([person],{userId:"a",server:"other",serverId:"different"}) = -1, "another server is a different person")
     check(pinMark(person.salt,"4187") <> person.pin and pinMark("second","4186") <> person.pin, "a PIN is checked with its own salt")
-    check(moveDigit(6,"down") = 10 and moveDigit(10,"left") = 10 and moveDigit(10,"right") = 11, "the cursor skips the empty key below seven")
+    check(moveDigit(6,"down") = 9 and moveDigit(7,"down") = 10 and moveDigit(8,"down") = 10 and moveDigit(10,"up") = 7 and moveDigit(9,"up") = 6, "below the nine digits are the zero and a wide key")
+    check(moveDigit(9,"right") = 10 and moveDigit(10,"right") = 10 and moveDigit(10,"left") = 9 and moveDigit(9,"left") = 9 and moveDigit(10,"down") = 10, "and nothing beside them")
+    check(digitsAfter("12","OK",8) = "129" and digitsAfter("12","OK",9) = "120" and digitsAfter("12","OK",10) = "1" and digitsAfter("","backspace",0) = "" and digitsAfter("1","Lit_7",0) = "17" and digitsAfter("1","up",0) = invalid and digitsAfter("1","Lit_x",0) = invalid, "every key types or takes away")
     check(manageActions(person,m.words).count() = 3 and manageActions({},m.words).count() = 2, "only a locked person can remove a PIN")
     m.people = [person]
     m.persist = true
@@ -5702,4 +5705,184 @@ sub recordingComes(length as integer)
     p.video.isSameNode = sameNode
     p.video.duration = 0
     stationState({getRoSGNode:eventNode,node:p.video})
+end sub
+
+' Somebody's own account.
+sub profilePageChecks()
+    m.current = {userId:"one",name:"One",serverId:"s",server:"server",token:"a",serverName:"Home"}
+    m.people = [m.current,{userId:"two",name:"Two",serverId:"s",server:"server",token:"b"}]
+    m.user = "one"
+    m.token = "a"
+    m.sync = {serial:7}
+    m.here = {}
+    m.face = "tag"
+    m.menu = invalid
+    m.tv = invalid
+    m.persist = true
+    m.mayChange = true
+    m.administers = false
+    m.guest = invalid
+    m.own = invalid
+    enterSettings()
+    m.options.index = 0
+    settingsKey("OK")
+    check(m.pageName = "settings" and m.options.page = "profile","the profile has a page of its own")
+    names = []
+    for each row in m.options.rows
+        names.push(row.name)
+    end for
+    check(names.join(", ") = "Change password, Remove password, Remove picture, Sign in another device, Manage people, Ask who is watching at the start, Sign out on other devices, Sign out","with what the client has there")
+    m.administers = true
+    m.face = invalid
+    m.people.pop()
+    drawSettings()
+    check(m.options.rows.count() = 5 and m.options.rows[1].key = "approve","an administrator keeps the password, and nobody asks a single person who they are")
+    m.mayChange = false
+    drawSettings()
+    check(m.options.rows.count() = 3 and m.options.rows[0].key = "approve","who may change nothing sees nothing of it")
+    m.mayChange = true
+
+    ' A new password.
+    drawSettings()
+    m.options.index = 0
+    settingsKey("OK")
+    check(m.pageName = "typing" and m.typing.isSecret and m.typing.key = "owncurrent","first the one they have")
+    textTyped("owncurrent","old")
+    textTyped("ownnext","")
+    check(m.typing.key = "ownnext","an administrator needs one")
+    textTyped("ownnext","new")
+    textTyped("ownagain","other")
+    check(m.typing.key = "ownnext","both have to be the same")
+    textTyped("ownnext","new")
+    m.top.request = {}
+    m.asked = []
+    textTyped("ownagain","new")
+    check(m.pageName = "loading" and m.top.request.kind = invalid,"nothing of it stays in the scene")
+    onReplyOf("ownPassword",invalid)
+    check(m.pageName = "settings" and m.menu.answers.count() = 1 and m.own = invalid,"a server that fails says so")
+    settingsKey("OK")
+    m.own = {current:"old",next:"new"}
+    m.top.reply = {kind:"ownPassword",turn:m.turn,status:403,index:0,wrong:true}
+    onReply()
+    check(m.pageName = "typing" and m.typing.key = "owncurrent","a wrong one is asked for once more")
+    textTyped("owncurrent","older")
+    check(m.pageName = "loading" and m.own.current = "older" and m.own.next = "new","the new one is still known")
+    m.top.reply = {kind:"ownPassword",turn:m.turn,status:204,index:0}
+    onReply()
+    check(m.pageName = "settings" and m.menu.title = invalid and m.menu.answers.count() = 1 and m.own = invalid,"then it is changed")
+    settingsKey("OK")
+    check(m.menu = invalid and m.options.page = "profile","and the page is there again")
+    m.own = {current:"x"}
+    m.top.reply = {kind:"ownPassword",turn:m.turn,status:403,index:0,wrong:false}
+    onReply()
+    check(m.pageName = "settings" and m.menu <> invalid,"where nobody may change one, nobody is asked again")
+    settingsKey("back")
+    check(m.menu = invalid and m.pageName = "settings","Back takes the answer away")
+
+    ' Leaving everywhere else.
+    m.options.index = 3
+    settingsKey("OK")
+    check(m.typing.key = "owncurrent" and m.own.isElsewhere,"the same password once more ends the other sign-ins")
+    textTyped("owncurrent","same")
+    check(m.own.current = "same" and m.own.next = "same" and m.pageName = "loading","in one step")
+    m.typing = invalid
+    typingLeft("owncurrent")
+    check(m.pageName = "settings" and m.own = invalid,"Back from typing leads to the page")
+
+    ' Questions.
+    m.administers = false
+    m.face = "tag"
+    m.current.face = "tag"
+    drawSettings()
+    m.options.index = 1
+    settingsKey("OK")
+    check(m.menu.action = "passwordless" and m.menu.index = 0,"nobody goes without a password by accident")
+    settingsKey("OK")
+    check(m.menu = invalid and m.pageName = "settings","Cancel leaves it")
+    settingsKey("OK")
+    settingsKey("right")
+    settingsKey("OK")
+    check(m.pageName = "loading","the other answer takes it away")
+    m.top.reply = {kind:"ownPassword",turn:m.turn,status:204,index:0}
+    onReply()
+    settingsKey("OK")
+    m.options.index = 2
+    settingsKey("OK")
+    settingsKey("right")
+    settingsKey("OK")
+    check(m.top.request.kind = "ownPicture" and m.top.request.method = "DELETE" and asked().endsWith("/UserImage?userId=one"),"a picture goes after a question")
+    m.top.reply = {kind:"ownPicture",turn:m.turn,status:204,index:0}
+    onReply()
+    check(m.face = invalid and m.current.face = invalid and m.options.rows[2].key = "approve","and its row with it")
+
+    ' Another device.
+    m.options.index = 2
+    settingsKey("OK")
+    check(m.top.request.kind = "ownApproval","the server has to allow it")
+    onReplyOf("ownApproval",false)
+    check(m.pageName = "settings" and m.menu <> invalid,"where it does not, the page says so")
+    settingsKey("OK")
+    settingsKey("OK")
+    onReplyOf("ownApproval",true)
+    check(m.pageName = "approve" and m.approval.cells.count() = 6 and m.approval.button = invalid,"six digits, and nobody to choose")
+    for each digit in ["1","2","3"]
+        onKeyEvent("Lit_"+digit,true)
+    end for
+    check(m.approval.cells[2].text.text = "3" and m.approval.cells[3].text.text = "","each has its place")
+    onKeyEvent("backspace",true)
+    check(m.approval.cells[2].text.text = "","and can be taken back")
+    m.top.request = {}
+    for each digit in ["3","4","5","6"]
+        onKeyEvent("Lit_"+digit,true)
+    end for
+    check(m.top.request.kind = "ownApprove" and asked().endsWith("/QuickConnect/Authorize?code=123456&userId=one"),"the last one sends it")
+    m.top.request = {}
+    onKeyEvent("Lit_7",true)
+    check(m.top.request.kind = invalid,"once")
+    m.top.reply = {kind:"ownApprove",turn:m.turn,status:404,index:0}
+    onReply()
+    check(m.approval.message.text = m.words.approve_unknown and m.approval.pad.digits = "","a wrong code can be typed again")
+    onKeyEvent("Lit_1",true)
+    check(m.approval.message.text = "","without the words about the one before")
+    onKeyEvent("back",true)
+    check(m.pageName = "settings" and m.approval = invalid,"Back leads to the profile")
+    m.administers = true
+    approvePage()
+    for i = 1 to 4
+        onKeyEvent("down",true)
+    end for
+    check(m.approval.onGuest,"those who run the server find another button below the keys")
+    onKeyEvent("OK",true)
+    check(m.top.request.kind = "ownPeople","for everybody there")
+    onReplyOf("ownPeople",[{id:"two",name:"Amy"},{id:"one",name:"One"}])
+    check(m.menu.selected = 1,"with a tick at themselves")
+    onKeyEvent("up",true)
+    onKeyEvent("OK",true)
+    check(m.guest.name = "Amy" and m.approval.named = "Amy" and m.pageName = "approve","somebody else can be chosen")
+    onKeyEvent("up",true)
+    for i = 1 to 6
+        onKeyEvent("Lit_"+i.toStr(),true)
+    end for
+    check(asked().endsWith("code=123456&userId=two"),"and is who the device is for")
+    onReplyOf("ownApprove",true)
+    check(m.menu.answers.count() = 1,"it says who comes in")
+    onKeyEvent("OK",true)
+    check(m.pageName = "settings" and m.guest = invalid,"and leads back")
+
+    ' Leaving.
+    m.options.index = m.options.rows.count()-1
+    settingsKey("OK")
+    check(m.menu.action = "leave" and m.menu.index = 0,"signing out is a question as well")
+    settingsKey("OK")
+    check(m.change <> invalid and m.change.remove = 0,"it takes this person off the TV")
+    m.change = invalid
+
+    ' Who is there at the start.
+    people = [{userId:"one",serverId:"s",server:"x"},{userId:"two",server:"http://y"}]
+    check(lastPerson(people,"s/one") = 0 and lastPerson(people,markOf(people[1])) = 1 and lastPerson(people,"") = -1,"whoever was here last is known again")
+    m.here = {}
+    signedIn({server:"server",serverId:"s",userId:"one",token:"a",name:"One"})
+    check(m.here.last_person = "s/one","by their server and themselves")
+    m.here = {}
+    m.administers = false
 end sub

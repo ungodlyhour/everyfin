@@ -55,7 +55,7 @@ end function
 
 function settingSubjects(words as object, server as string, version as string) as object
     return [
-        {key:"profile",icon:"person",name:words.profile,detail:words.roku_profile}
+        {key:"profile",icon:"person",name:words.profile,detail:words.profile_detail}
         {key:"display",icon:"display",name:words.display,detail:words.roku_display}
         {key:"home",icon:"home",name:words.home,detail:words.home_detail}
         {key:"playback",icon:"play",name:words.playback,detail:words.roku_playback}
@@ -136,7 +136,7 @@ end function
 ' What goes for everybody at this TV, as the client keeps it for a device.
 function hereDefaults() as object
     return {drawn_in_subtitles:"pictures", max_bitrate:"none", max_bitrate_away:"automatic", max_music_bitrate:"none", max_converted_width:"", max_width_for_all:"off",
-        max_audio_channels:"", max_audio_channels_for_all:"off", converted_video_codec:"", converted_audio_codec:""}
+        max_audio_channels:"", max_audio_channels_for_all:"off", converted_video_codec:"", converted_audio_codec:"", ask_who:"on", last_person:""}
 end function
 
 function hereSetting(kept as dynamic, key as string) as string
@@ -323,6 +323,22 @@ function silentMinutes() as object
     return {short:60,medium:90,long:150,veryLong:240}
 end function
 
+function profileRows(o as object, words as object, flags as object) as object
+    rows = []
+    if o.mayChange
+        rows.push({key:"password", icon:"password", name:words.password_change})
+        ' The server never lets an administrator go without one.
+        if not o.account.administers then rows.push({key:"passwordless", icon:"lockOpen", name:words.password_remove})
+        if o.account.face <> invalid then rows.push({key:"pictureless", icon:"hidePicture", name:words.picture_remove})
+    end if
+    rows.push({key:"approve", icon:"devices", name:words.approve_device, detail:words.approve_device_detail})
+    rows.push({key:"people", icon:"group", name:words.manage_people})
+    if o.account.count > 1 then rows.push(hereRow("ask_who", "switchPerson", words.ask_who, o.here, flags))
+    if o.mayChange then rows.push({key:"elsewhere", icon:"signOutAll", name:words.sign_out_elsewhere})
+    rows.push({key:"leave", icon:"signOut", name:words.sign_out})
+    return rows
+end function
+
 function retryRow(words as object) as object
     return {key:"retry",icon:"refresh",name:words.try_again,detail:words.error_server_unreachable}
 end function
@@ -330,6 +346,7 @@ end function
 function settingsRows(o as object, who as object, libraries as object, words as object) as object
     flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
     if o.page = "main" then return o.subjects
+    if o.page = "profile" then return profileRows(o,words,flags)
     if o.page = "privacy" then return []
     if o.page = "about"
         rows = [

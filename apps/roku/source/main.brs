@@ -101,6 +101,7 @@ sub main()
                         answer = parseJson(event.getString())
                     end if
                 end if
+                if call.kind = "ownPassword" and status = 403 then call.wrong = instr(1,event.getString(),"Invalid user or password entered.") > 0
                 deliver(scene, delivery, call, status, answer)
             end if
         end if

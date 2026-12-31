@@ -13,7 +13,7 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "entryState" then request.secret = m.entry.word.secrets[index]
     m.top.request = request
     ' The port already owns the event. Do not leave credentials in the scene.
-    if kind = "signIn" or kind = "poll" or kind = "guest" or kind = "redeem" or kind = "entryState" or kind = "entryIn" then m.top.request = {}
+    if kind = "signIn" or kind = "poll" or kind = "guest" or kind = "redeem" or kind = "entryState" or kind = "entryIn" or kind = "ownPassword" then m.top.request = {}
 end sub
 
 ' The place is where they signed in: its server, the ID and the name of that.
@@ -61,6 +61,10 @@ sub signedIn(account as object)
     m.profile = invalid
     m.languages = invalid
     m.wishes = trackWishes()
+    m.guest = invalid
+    m.approval = invalid
+    m.own = invalid
+    keepHere("last_person",markOf(account))
     beginJournal()
     if m.persist = true then readChoices()
     m.address = m.server
@@ -397,6 +401,8 @@ sub onReply()
         else
             trouble(m.words.error_signed_out)
         end if
+    else if left(kind,3) = "own" and kind <> "ownLetter"
+        ownReply(reply,ok)
     else if kind = "find" or kind = "numbers" or kind = "hints"
         if m.pageName = "search" then searchReply(reply,ok)
     else if kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle"

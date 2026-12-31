@@ -20,6 +20,20 @@ function personTone(serverId as dynamic, userId as string, count as integer) as 
     return total mod count
 end function
 
+' Who somebody is, to find them again at the next start.
+function markOf(person as object) as string
+    origin = person.server
+    if knownServer(person) then origin = person.serverId
+    return origin + "/" + person.userId
+end function
+
+function lastPerson(people as object, wanted as string) as integer
+    for i = 0 to people.count()-1
+        if markOf(people[i]) = wanted then return i
+    end for
+    return -1
+end function
+
 function initialOf(name as dynamic) as string
     if not usableText(name) then return ""
     return ucase(left(name.trim(), 1))
@@ -83,11 +97,22 @@ function manageActions(person as object, words as object) as object
     return actions
 end function
 
+' Below the nine digits are the zero and a wide key that takes the last one away.
 function moveDigit(index as integer, key as string) as integer
     if key = "up" and index >= 3 then return index - 3
-    if key = "down" and index = 6 then return 10
-    if key = "down" and index < 9 then return index + 3
-    if key = "right" and index mod 3 < 2 then return index + 1
-    if key = "left" and index mod 3 > 0 and index <> 10 then return index - 1
+    if key = "down" and index = 8 then return 10
+    if key = "down" and index < 8 then return index + 3
+    if key = "right" and index mod 3 < 2 and index < 10 then return index + 1
+    if key = "left" and index mod 3 > 0 then return index - 1
     return index
+end function
+
+' What a key does to the digits so far. Nothing when it is not for them.
+function digitsAfter(digits as string, key as string, index as integer) as dynamic
+    digit = key
+    if left(key,4) = "Lit_" then digit = mid(key,5)
+    if key = "OK" then digit = mid("1234567890",index+1,1)
+    if key = "backspace" or (key = "OK" and index = 10) then return left(digits,len(digits)-1)
+    if len(digit) = 1 and instr(1,"0123456789",digit) > 0 then return digits + digit
+    return invalid
 end function

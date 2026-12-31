@@ -60,11 +60,12 @@ sub begin()
     if not isMap(m.here) then m.here = {}
     m.people = savedFaces(m.people)
     '@trial if beginTrial() then return
-    if m.people.count() > 1
-        showPeople()
-    else if m.people.count() = 1
-        m.person = 0
+    last = lastPerson(m.people,hereSetting(m.here,"last_person"))
+    if m.people.count() = 1 or (last >= 0 and hereSetting(m.here,"ask_who") = "off")
+        m.person = intAtLeast(last,0)
         choosePerson("watch")
+    else if m.people.count() > 1
+        showPeople()
     else
         signIn()
     end if
@@ -209,6 +210,7 @@ function pressKey(key as string) as boolean
     if m.pageName = "error" and troubleKey(key) then return true
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)
+    if m.pageName = "approve" then return approveKey(key)
     if m.pageName = "typing" then return typingKey(key)
     if m.pageName = "code" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)

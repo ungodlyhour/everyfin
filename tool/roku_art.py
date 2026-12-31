@@ -187,13 +187,26 @@ def pictures():
             for state in ("surfaceRaised", "focus", *(["accent"] if cols == 5 else [])):
                 art[f"images/typing{cols}-{state}-{suffix}.png"] = rounded(
                     width, round(scale * sizes["keyHeight"]), sizes["keyRadius"] * scale, 0, rgb(state), None)
+        # The last row of digits has a wide key for the way back.
+        part = (sizes["pinWidth"] - sizes["keyGap"]) / 3
+        for name, width in (("digit", (sizes["pinWidth"] + sizes["keyGap"]) / 3 - sizes["keyGap"]), ("digitZero", part), ("digitErase", 2 * part)):
+            for state in ("surfaceRaised", "focus"):
+                art[f"images/{name}-{state}-{suffix}.png"] = rounded(
+                    round(scale * width), round(scale * sizes["keyHeight"]), sizes["keyRadius"] * scale, 0, rgb(state), None)
+        cell = sizes["digitCell"]
+        for state, tone in (("empty", "surfaceRaised"), ("filled", "accent")):
+            rim = round(scale * sizes["overlap"])
+            art[f"images/code-{state}-{suffix}.png"] = rounded(
+                round(scale * cell["w"]), round(scale * cell["h"]), scale * sizes["radius"] - rim, rim, rgb("surface"), rgb(tone), True)
+        w = round(scale * sizes["profileFace"])
+        art[f"images/profileFace-{suffix}.png"] = rounded(w, w, w / 2, 0, black, black)
         for name, inset, tone in (("outline", 0, "surfaceRaised"), ("line", sizes["overlap"], "surface")):
             for page, wide in (("search", side), ("typing", sizes["typingWidth"])):
                 art[f"images/{page}-{name}-{suffix}.png"] = rounded(
                     round((wide - inset * 2) * scale), round((sizes["searchLine"] - inset * 2) * scale),
                     (sizes["radius"] - inset) * scale, 0, rgb(tone), None)
         diameter = int(scale * sizes["pinDot"])
-        for state in ("next", "empty", "filled"):
+        for state in ("empty", "filled"):
             colour = rgb("textMuted" if state == "empty" else "accent")
             def dot(x, y):
                 r = diameter / 2

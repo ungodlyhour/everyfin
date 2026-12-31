@@ -1,7 +1,5 @@
 sub enterSettings()
-    server = m.current.serverName
-    if not usableText(server) then server = m.server
-    m.options = {page:"main",plugin:m.plugin,index:-1,trail:[],busy:false,failed:false,subjects:settingSubjects(m.words,server,m.boot.version)}
+    m.options = {page:"main",plugin:m.plugin,index:-1,trail:[],busy:false,failed:false,subjects:settingSubjects(m.words,serverHere(),m.boot.version)}
     drawSettings()
 end sub
 
@@ -32,12 +30,15 @@ sub drawSettings()
             width = s.lookList
             x = s.canvas.w - s.gutter - width
             y = exampleBeside(x)
+        else if o.page = "profile"
+            y = profileHead(x)
         else
             y = settingsHead(x)
         end if
     end if
     if o.page = "about" then o.sharing = sharingWords()
     o.mayChange = m.mayChange = true
+    o.account = {administers:m.administers = true, face:m.face, count:m.people.count()}
     o.converts = m.converts <> false
     o.here = m.here
     o.bounds = m.look.limits
@@ -165,9 +166,8 @@ end sub
 
 sub chooseSetting(row as object)
     o = m.options
-    if row.key = "profile"
-        showPeople()
-    else if row.key = "server"
+    if chosenInProfile(row) then return
+    if row.key = "server"
         openMenu(m.words.server_address,[{name:m.server}])
     else if row.key = "sharing"
         declineDebug()
@@ -261,9 +261,14 @@ end sub
 function settingsKey(key as string) as boolean
     o = m.options
     if m.menu <> invalid
+        if questionKey(key) then return true
         if key = "OK"
             menu = m.menu
             closeMenu()
+            if menu.answers <> invalid
+                profileAnswered(menu.action,menu.index)
+                return true
+            end if
             row = menu.setting
             if row <> invalid and row.value <> menu.choices[menu.index].value then useSetting(row,menu.choices[menu.index].value)
             return true

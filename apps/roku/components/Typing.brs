@@ -33,10 +33,7 @@ sub askFor(options as object)
         shape = "typing" + row.count().toStr()
         caps = []
         for i = 0 to row.count() - 1
-            cap = picture(m.page,x + i * (width + s.keyGap),y,width,s.keyHeight)
-            caption = label(cap,"",0,(s.keyHeight - m.t.key.fontSize * m.t.key.height) / 2,width,m.t.key)
-            caption.horizAlign = "center"
-            caps.push({cap:cap,text:caption,shape:shape})
+            caps.push(newCap(m.page,x + i * (width + s.keyGap),y,width,shape))
         end for
         typing.caps.push(caps)
         y += s.keyHeight + s.keyGap
@@ -84,12 +81,7 @@ sub paintTyping()
             tone = "surfaceRaised"
             if key.key = "shift" and typing.shifted then tone = "accent"
             if i = typing.row and j = typing.column then tone = "focus"
-            if cap.tone <> tone
-                cap.tone = tone
-                cap.cap.uri = "pkg:/images/" + cap.shape + "-" + tone + "-" + m.density + ".png"
-                cap.text.color = m.c.onFocus
-                if tone = "surfaceRaised" then cap.text.color = m.c.text
-            end if
+            paintCap(cap,tone)
         end for
     end for
     if typing.voice <> invalid
@@ -170,6 +162,8 @@ sub textTyped(key as string, text as string)
         if text.trim() <> "" then connectTo(text)
     else if key = "list"
         listNamed(text)
+    else if left(key,3) = "own"
+        ownTyped(key,text)
     else
         credentialTyped(key,text)
     end if
@@ -180,6 +174,9 @@ sub typingLeft(key as string)
         showServers()
     else if key = "list"
         listNamed("")
+    else if left(key,3) = "own"
+        m.own = invalid
+        drawSettings()
     else
         resumeDoor()
     end if

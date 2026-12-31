@@ -74,6 +74,8 @@
   <script type="text/brightscript" uri="pkg:/components/Favorites.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Digits.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Profile.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Connect.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Guests.brs"/>

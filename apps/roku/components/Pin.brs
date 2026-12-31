@@ -52,17 +52,13 @@ sub pinPage(stage as string)
     newPage("pin")
     gate = m.guard
     gate.stage = stage
-    gate.digits = ""
-    gate.cursor = 0
-    gate.keys = []
     gate.dots = []
     title = m.words.pin_for
     if stage = "choose" then title = m.words.pin_choose
     if stage = "confirm" then title = m.words.pin_repeat
     s = m.s
     titleHeight = m.t.title.fontSize * m.t.title.height + s.pinTitleGap
-    height = titleHeight + s.pinDot + s.pinMessage + s.pinHeight * 4 + s.pinGap * 3
-    top = (s.canvas.h - height) / 2
+    top = (s.canvas.h - titleHeight - s.pinDot - s.pinMessage - padHigh()) / 2
     centred(title.replace("{name}",gate.person.name),top,m.t.title)
     y = top + titleHeight
     x = (s.canvas.w - s.pinLength * (s.pinDot + s.pinSpace) + s.pinSpace) / 2
@@ -70,42 +66,19 @@ sub pinPage(stage as string)
         gate.dots.push(picture(m.page,x,y,s.pinDot,s.pinDot,"pin-empty-" + m.density))
         x += s.pinDot + s.pinSpace
     end for
-    gate.message = centred("",y + s.pinDot + s.gap,m.t.body)
-    gate.message.color = m.c.problem
-    y += s.pinDot + s.pinMessage
-    width = (s.pinWidth - 2 * s.pinGap) / 3
-    for i = 0 to 11
-        if i = 9
-            gate.keys.push(invalid)
-            continue for
-        end if
-        x = (s.canvas.w - s.pinWidth) / 2 + (i mod 3) * (width + s.pinGap)
-        keyTop = y + int(i / 3) * (s.pinHeight + s.pinGap)
-        keyFace = panel(m.page,x,keyTop,width,s.pinHeight)
-        value = mid("123456789 0",i+1,1)
-        style = m.t.heading
-        if i = 11
-            value = chr(m.icons.erase)
-            style = m.t.icon
-        end if
-        text = label(keyFace,value,0,(s.pinHeight - style.fontSize * style.height) / 2,width,style)
-        text.horizAlign = "center"
-        gate.keys.push({background:keyFace,caption:text})
-    end for
-    refreshPin()
+    gate.message = centred("",y + s.pinDot + (s.pinMessage - m.t.body.fontSize * m.t.body.height) / 2,m.t.body)
+    gate.message.color = m.c.accent
+    gate.pad = newPad(y + s.pinDot + s.pinMessage)
 end sub
 
 sub refreshPin()
     gate = m.guard
     for i = 0 to gate.dots.count() - 1
         state = "empty"
-        if i < len(gate.digits) then state = "filled"
-        if i = len(gate.digits) then state = "next"
+        if i < len(gate.pad.digits) then state = "filled"
         gate.dots[i].uri = "pkg:/images/pin-" + state + "-" + m.density + ".png"
     end for
-    for i = 0 to gate.keys.count() - 1
-        if gate.keys[i] <> invalid then highlight(gate.keys[i],i = gate.cursor)
-    end for
+    paintPad(gate.pad)
 end sub
 
 function pinKey(key as string) as boolean
@@ -114,19 +87,16 @@ function pinKey(key as string) as boolean
         showPeople()
         return true
     end if
-    gate.cursor = moveDigit(gate.cursor,key)
-    digit = key
-    if left(key,4) = "Lit_" then digit = mid(key,5)
-    if key = "OK" then digit = mid("123456789 0",gate.cursor+1,1)
-    if key = "backspace" or (key = "OK" and gate.cursor = 11)
-        if len(gate.digits) > 0 then gate.digits = left(gate.digits,len(gate.digits)-1)
-    else if len(digit) = 1 and instr(1,"0123456789",digit) > 0
+    pad = gate.pad
+    pad.cursor = moveDigit(pad.cursor,key)
+    digits = digitsAfter(pad.digits,key,pad.cursor)
+    if digits <> invalid
         gate.message.text = ""
-        gate.digits += digit
+        pad.digits = digits
     end if
-    if len(gate.digits) = m.s.pinLength
-        digits = gate.digits
-        gate.digits = ""
+    if len(pad.digits) = m.s.pinLength
+        digits = pad.digits
+        pad.digits = ""
         if gate.stage = "choose"
             gate.salt = m.info.getRandomUUID()
             gate.mark = pinMark(gate.salt,digits)

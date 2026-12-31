@@ -35,6 +35,8 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     if request.secret <> invalid then url += transfer.escape(request.secret)
     if request.tag <> invalid then url += transfer.escape(request.tag)
     transfer.setUrl(url)
+    ' With the same status a proxy says that nobody may change a password.
+    if request.kind = "ownPassword" then transfer.retainBodyOnError(true)
     method = sendingMethod(request)
     if method <> "GET" then transfer.setRequest(method)
     if request.auth <> invalid then transfer.addHeader("Authorization", request.auth)
@@ -81,7 +83,7 @@ function waitingForChanges(pending as object) as boolean
         kind = pending[key].kind
         if kind = "timerDefaults" or kind = "timerChange" then return true
         if kind = "recordMark" or kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
-        if kind = "document" or kind = "farewell" or (left(kind,4) = "card" and kind <> "cardFacts") then return true
+        if kind = "document" or kind = "farewell" or kind = "ownPassword" or kind = "ownPicture" or (left(kind,4) = "card" and kind <> "cardFacts") then return true
     end for
     return false
 end function
@@ -106,5 +108,5 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
     end if
     if scene = invalid then return
     if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)
-    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer}
+    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong}
 end sub

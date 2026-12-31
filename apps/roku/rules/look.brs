@@ -193,6 +193,16 @@ function clientLook() as object
             "pinSpace": 22
             "pinMessage": 64
             "pinTitleGap": 30
+            "codeLength": 6
+            "digitCell": {"w": 54, "h": 64}
+            "digitSpace": 12
+            "approveTop": 10
+            "approveHelp": 760
+            "approveGap": 26
+            "approveMessage": 54
+            "approveBelow": 26
+            "profileFace": 84
+            "profileSpace": 24
             "doorGap": 70
             "doorInset": 16
             "listFace": 38
