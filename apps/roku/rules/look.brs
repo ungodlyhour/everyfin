@@ -278,6 +278,8 @@ function clientLook() as object
             "playerPreview": 256
             "quietGap": 4
             "iconInset": 13
+            "chapterRow": 84
+            "chapterPicture": {"w": 120, "h": 68}
             "controlsHeight": 230
             "offerWidth": 470
             "offerInset": 14

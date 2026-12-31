@@ -3,11 +3,13 @@ sub drawControls()
     root = m.page.createChild("Group")
     length = 0
     if m.playItem.runTimeTicks <> invalid then length = m.playItem.runTimeTicks / 10000000#
-    line = seekLine(length, m.plan.method = "DirectPlay", m.playItem.chapters)
+    chapters = invalid
+    if hasOwnTimeline(m.playItem, m.plan.source) then chapters = m.playItem.chapters
+    line = seekLine(length, m.plan.method = "DirectPlay", chapters)
     bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers()}
     m.controls = bar
     bar.following = playNext(m.queue)
-    nameVideo(m.playItem.chapters)
+    nameVideo(chapters, m.playItem.id)
     bar.sheet = previewLayout(m.playItem, m.plan.source, s.playerPreview * m.scale)
     bar.y = s.canvas.h - s.playerBottom - s.playerButtons
     height = s.playerHead + s.playerLine + s.playerGap + s.playerButtons + s.playerBottom
@@ -25,7 +27,7 @@ sub drawControls()
     if m.playItem.seriesName <> invalid
         name = m.playItem.seriesName
         h = m.t.body.height * m.t.body.fontSize
-        label(heading, seasonPart(m.playItem) + "   " + m.playItem.name, 0, -s.playerTitleGap - h, s.titleWidth, m.t.body)
+        label(heading, captionOf(m.playItem), 0, -s.playerTitleGap - h, s.titleWidth, m.t.body)
         above += h
     end if
     label(heading, name, 0, -above, s.titleWidth, m.t.title)
@@ -76,7 +78,8 @@ sub refreshTracks()
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
     bar.buttons = []
     x = m.s.gutter
-    for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, bar.following)
+    way = {chapters:itemsOf(bar.chapters).count(), before:m.earlier.count() > 0, following:bar.following}
+    for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, way)
         b = actionButton(bar.row, action, x, bar.y, true)
         if b.key = selected then bar.index = bar.buttons.count()
         bar.buttons.push(b)
@@ -181,9 +184,12 @@ sub videoAdvanced()
 end sub
 
 ' What the chapters say about the parts of this video, next to what the server knows.
-sub nameVideo(chapters as dynamic)
+sub nameVideo(chapters as dynamic, id = "" as string)
     bar = m.controls
-    if chapters <> invalid then bar.chapters = chapters
+    if chapters <> invalid
+        bar.chapters = chapters
+        bar.chaptersOf = id
+    end if
     nameParts(bar.offers, bar.chapters, bar.line.length, m.playItem.type = "Episode")
 end sub
 
@@ -335,8 +341,22 @@ sub playerAction(key as string)
         if fileBadges(m.playItem, m.words).count() > 0 then choices.push({key:"file", name:m.words.media_info})
         openMenu(m.words.more, choices)
     else if key = "next"
+        m.earlier.push(m.playItem)
         queue = m.queue
         stopFilm(false, queue.shift(), queue)
+    else if key = "previous"
+        ' As on every music player, first to the beginning.
+        if m.position > 5
+            seekVideo(0)
+            return
+        end if
+        queue = m.queue
+        if queue = invalid then queue = []
+        queue.unshift(m.playItem)
+        stopFilm(false, m.earlier.pop(), queue)
+    else if key = "chapters"
+        choices = chapterChoices(bar.chapters, bar.chaptersOf)
+        openMenu(m.words.chapters, choices, chapterAt(choices, m.position))
     end if
 end sub
 
@@ -361,6 +381,10 @@ end sub
 
 ' The player changes what is in the file itself. For anything else the server has to begin again.
 sub switchTrack(option as object)
+    if option.pick = "chapter"
+        seekVideo(option.start)
+        return
+    end if
     pickOption(m.playItem, option)
     rememberTrack(m.playItem, option)
     if option.pick = "audio"
@@ -391,10 +415,16 @@ sub playerReply(kind as string, ok as boolean, data as dynamic)
         if ok then m.queue = episodesAfter(data, m.playItem)
         bar.following = playNext(m.queue)
         refreshTracks()
+    else if kind = "earlier"
+        before = invalid
+        if ok then before = episodeBefore(data, m.playItem)
+        if before <> invalid and m.earlier.count() = 0 then m.earlier.push(before)
+        refreshTracks()
     else if kind = "timeline"
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.plan.source)
             addChapters(bar.line, data.chapters)
-            nameVideo(data.chapters)
+            nameVideo(data.chapters, data.id)
+            refreshTracks()
             bar.sheet = previewLayout(data, m.plan.source, m.s.playerPreview * m.scale)
             clearPreviews(bar)
         end if

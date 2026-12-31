@@ -30,6 +30,8 @@ sub init()
     m.libraries = []
     m.grid = invalid
     m.memory = {}
+    m.earlier = []
+    m.alone = false
     m.posters = []
     m.sending = false
     m.address = ""

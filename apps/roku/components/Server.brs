@@ -325,7 +325,7 @@ sub onReply()
         if m.pageName = "library" then libraryReply(reply,ok)
     else if kind = "shelf" or kind = "genreRow" or kind = "offered" or kind = "playList" or kind = "surprise"
         if m.pageName = "library" then listReply(reply,ok)
-    else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following"
+    else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following" or kind = "earlier"
         if m.pageName = "video" then playerReply(kind, ok, data)
     else if kind = "pinIdentity"
         pinIdentityReply(data,ok)
@@ -495,6 +495,8 @@ end sub
 sub returnToTitle()
     m.retry = invalid
     m.queue = invalid
+    m.earlier = []
+    m.alone = false
     m.playItem = invalid
     m.autoPlay = false
     ' What was played from a list has no page to go back to.

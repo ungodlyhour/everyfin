@@ -37,7 +37,14 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         row = rows[first+i]
         leftEdge = s.optionInset
         slot.glyph.text = ""
-        if row.icon <> invalid
+        if list.pictures = true
+            leftEdge += s.chapterPicture.w+s.optionGap
+            if slot.picture <> invalid and slot.path <> row.picture then slot.root.removeChild(slot.picture)
+            if slot.path <> row.picture or slot.picture = invalid
+                slot.path = row.picture
+                slot.picture = framedPicture(slot.root,s.optionInset,(list.extent-s.smallGap-s.chapterPicture.h)/2,"chapterPicture",row.picture)
+            end if
+        else if row.icon <> invalid
             slot.glyph.text = chr(m.icons[row.icon])
             leftEdge += s.optionIcon+s.optionGap
         end if

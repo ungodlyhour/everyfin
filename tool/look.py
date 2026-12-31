@@ -427,6 +427,9 @@ def read(client=CLIENT):
         playerPreview=measure("screens/player/seek_preview", r"usualWidth = (\d+)\.0;", "seek preview"),
         quietGap=measure(buttons, r"get _gap => widget.isQuiet \? (\d+) :", "quiet spacing"),
         iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
+        chapterRow=measure("screens/player/playing_choices", r"rowHeight: hasPictures \? (\d+) :", "row of a chapter"),
+        chapterPicture=dict(w=measure("screens/player/playing_choices", r"picture = Size\((\d+), \d+\)", "picture of a chapter"),
+                            h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
         controlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls"),
     )
     offer, announced = "screens/player/offer_view", "screens/player/cover"

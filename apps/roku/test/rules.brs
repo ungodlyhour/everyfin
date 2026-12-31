@@ -732,9 +732,23 @@ sub choicesChecks()
     check(followingPath(b,"me") = invalid and followingPath({type:"Movie",id:"f"},"me") = invalid,"a film or an episode without its series asks for nothing")
     after = episodesAfter({items:[a,b,invalid,{name:"no id"}]},a)
     check(after.count() = 1 and after[0].id = "b","the first of them is the episode itself")
-    choices = playerActions(a, [{},{}], [{},{}], words, b)
-    check(choices[0].key = "subtitles" and choices[1].key = "audio" and choices[3].key = "next", "only available controls on the TV")
-    choices = playerActions(b, [{}], [{}], words, invalid)
+    choices = playerActions(a, [{},{}], [{},{}], words, {chapters:3,before:true,following:b})
+    keys = []
+    for each choice in choices
+        keys.push(choice.key)
+    end for
+    check(keys.join(" ") = "audio subtitles chapters previous next favorite","the buttons stand in the order of the client")
+    check(playerActions(b,[{}],[{}],words,{chapters:0,before:false,following:{type:"Movie"}})[0].label = "Next","what is no episode is just the next one")
+    check(episodeBefore({items:[b,a]},a).id = "b" and episodeBefore({items:[a,b]},a) = invalid and episodeBefore({items:[invalid,b]},a) = invalid,"the one before an episode")
+    chapters = [{name:"Opening",startPositionTicks:0,imageTag:"x"},{startPositionTicks:6000000000#}]
+    rows = chapterChoices(chapters,"film")
+    check(rows.count() = 2 and rows[0].picture = "/Items/film/Images/Chapter/0?tag=x&" and rows[1].name = "2" and rows[1].detail = "10:00","chapters have a name, a time and a picture")
+    check(chapterAt(rows,599) = 0 and chapterAt(rows,600) = 1,"the one that plays has the tick")
+    chapters[0].delete("imageTag")
+    check(chapterChoices(chapters,"film")[0].picture = invalid,"without any picture the rows are low")
+    many = {id:"film",chapters:[],mediaSources:[{id:"film"},{id:"cut"}]}
+    check(hasOwnTimeline(many,"film") and not hasOwnTimeline(many,"cut") and not hasOwnTimeline({id:"e"},"e"),"another version has chapters of its own")
+    choices = playerActions(b, [{}], [{}], words, {chapters:1,before:false,following:invalid})
     check(choices.count() = 1 and choices[0].key = "favorite", "one sound track and no text need no panels")
     line = seekLine(1000, true, [])
     offers = newOffers()

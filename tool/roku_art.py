@@ -171,7 +171,7 @@ def pictures():
                 dy = r - y - .5 if side == "top" else y + .5
                 return *rgb("surface"), round(255 * min(1, max(0, r + .5 - math.hypot(dx, dy))))
             art[f"images/question-{side}-{suffix}.png"] = png(w, r, edge)
-        for key, width, high in (("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
+        for key, width, high in (("chapter", "panelRow", "chapterRow"), ("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
                                  *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow", "serverSide"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
@@ -266,7 +266,7 @@ def pictures():
             art[f"images/{name}-{suffix}.png"] = rounded(
                 round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
                 (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), rgb("accent") if name.endswith("-lifted") else white, filled=True)
-        for name, corner in (("offerPicture", sizes["radius"] / 2), ("announced", sizes["radius"])):
+        for name, corner in (("offerPicture", sizes["radius"] / 2), ("chapterPicture", sizes["radius"] / 2), ("announced", sizes["radius"])):
             art[f"images/mask-{name}-{suffix}.png"] = rounded(
                 round(scale * sizes[name]["w"]), round(scale * sizes[name]["h"]), scale * corner, 0, white, None)
         art[f"images/mask-rulePicture-{suffix}.png"] = rounded(

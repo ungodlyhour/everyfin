@@ -216,7 +216,13 @@ sub openMenu(title as string, choices as object, selected = -1 as integer)
     y = s.panelTop + m.t.title.fontSize * m.t.title.height + s.sectionGap
     menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y, overCards:overCards}
     if selected > 0 then menu.index = selected
-    menu.list = newOptions(drawer, s.panelInset, y, "panelRow", s.panelRow, s.optionHeight)
+    pictures = choices.count() > 0 and choices[0].picture <> invalid
+    if pictures
+        menu.list = newOptions(drawer, s.panelInset, y, "chapter", s.panelRow, s.chapterRow)
+        menu.list.pictures = true
+    else
+        menu.list = newOptions(drawer, s.panelInset, y, "panelRow", s.panelRow, s.optionHeight)
+    end if
     menu.list.above = true
     m.menu = menu
     paintLit()

@@ -27,6 +27,8 @@ sub main()
     m.trail = []
     m.launched = true
     m.wishes = trackWishes()
+    m.earlier = []
+    m.alone = false
     retryChecks()
     homeChecks()
     discoveryChecks()
@@ -492,11 +494,15 @@ sub controlChecks()
     check(m.video.control = "resume", "Play during a jump is honoured even when the video lands paused")
     stateChanged("playing")
     check(bar.wanted = invalid, "the player stops asking once playback resumes")
-    m.plan = {source:"episode"}
+    m.plan = {source:"episode",file:{},texts:{}}
     m.scale = 1
     m.s = clientLook().sizes
     m.s.playerPreview = 250
-    m.playItem = {id:"episode",type:"Episode"}
+    m.playItem = {id:"episode",type:"Episode",userData:{}}
+    bar.row = anyNode()
+    bar.y = 600
+    bar.layers = []
+    bar.dot = {}
     info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
     playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
     check(bar.sheet <> invalid and bar.line.edges.count() = 1, "a play from the season gains preview pictures and chapters after the stream starts")
@@ -3093,10 +3099,12 @@ function announcedWords() as string
 end function
 
 sub playingChecks()
+    m.earlier = []
+    m.alone = false
     m.wishes = trackWishes()
     playsEpisode("e1",["e2","e3"])
     check(m.pageName = "video" and m.queue.count() = 2 and m.controls.following.id = "e2","an episode goes on with those after it")
-    check(m.controls.buttons.peek().key = "next" or m.controls.buttons[m.controls.buttons.count()-2].key = "next","so there is a button for the next one")
+    check(playerKeys() = "next favorite","so there is a button for the next one")
 
     reaches(31)
     check(offerNames() = "Skip intro","the intro can be skipped")
@@ -3168,6 +3176,29 @@ sub playingChecks()
     reaches(2581)
     playKeys("OK")
     check(m.pageName = "loading" and m.playItem.id = "e2","Play now goes on at once")
+    streamsNow("e2")
+    check(playerKeys() = "previous favorite","the last one leads back")
+    reaches(100)
+    playerAction("previous")
+    check(m.video.seek = 0 and m.playItem.id = "e2","first to its own beginning")
+    reaches(3)
+    playerAction("previous")
+    check(m.playItem.id = "e1" and m.queue.count() = 1 and m.queue[0].id = "e2" and m.earlier.count() = 0,"and then to the one before")
+    streamsNow("e1")
+    check(m.top.request.kind = "earlier","which asks for what is before that")
+    onReplyOf("earlier",{items:[{id:"e0",name:"e0",type:"Episode"},{id:"e1",name:"e1",type:"Episode"}]})
+    onReplyOf("timeline",{id:"e1",chapters:[{name:"Opening",startPositionTicks:0},{name:"The harbour",startPositionTicks:6000000000&}]})
+    check(playerKeys() = "chapters previous next favorite","so it goes back further than where somebody started")
+    playerAction("chapters")
+    check(m.menu.choices.count() = 2 and m.menu.selected = 0,"its chapters can be chosen")
+    menuKey("down")
+    menuKey("OK")
+    check(m.video.seek = 600,"and lead there")
+    playerAction("next")
+    check(m.playItem.id = "e2" and m.earlier.count() = 2,"the way back grows on the way on")
+    streamsNow("e2")
+    stopFilm(false)
+    check(m.earlier.count() = 0,"and ends on the page")
     playsEpisode("e1",[])
     reaches(2581)
     check(offerNames() = "Skip credits","without a next one the credits can be skipped")
@@ -3219,6 +3250,14 @@ sub playingChecks()
     m.playItem = invalid
     m.queue = invalid
 end sub
+
+function playerKeys() as string
+    keys = []
+    for each b in m.controls.buttons
+        if b.key <> "more" then keys.push(b.key)
+    end for
+    return keys.join(" ")
+end function
 
 function hoursLater() as integer
     return 9000

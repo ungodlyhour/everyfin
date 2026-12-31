@@ -158,16 +158,79 @@ function episodesAfter(answer as dynamic, item as object) as object
     return after
 end function
 
-function playerActions(item as object, subs as object, audio as object, words as object, following as dynamic) as object
+' In the order of player_menu.dart. The way says how many chapters there are, whether there is something before this, and what
+' comes next.
+function playerActions(item as object, subs as object, audio as object, words as object, way as object) as object
     actions = []
-    if subs.count() > 1 then actions.push({key:"subtitles", icon:"subtitles", label:words.subtitles})
     if audio.count() > 1 then actions.push({key:"audio", icon:"audio", label:words.audio})
+    if subs.count() > 1 then actions.push({key:"subtitles", icon:"subtitles", label:words.subtitles})
+    if way.chapters > 1 then actions.push({key:"chapters", icon:"chapters", label:words.chapters})
+    if way.before then actions.push({key:"previous", icon:"previous", label:words.previous})
+    if way.following <> invalid
+        caption = words.next
+        if way.following.type = "Episode" then caption = words.next_episode
+        actions.push({key:"next", icon:"next", label:caption})
+    end if
     heart = "favoriteBorder"
     if item.userData.isFavorite = true then heart = "favorite"
     actions.push({key:"favorite", icon:heart, label:""})
-    if following <> invalid then actions.push({key:"next", icon:"next", label:words.next_episode})
     if fileBadges(item, words).count() > 0 or aboutLines(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
     return actions
+end function
+
+' The one before it, so that Previous leads further back than to where somebody started.
+function earlierPath(item as object, user as string) as string
+    return "/Shows/" + item.seriesId + "/Episodes?adjacentTo=" + item.id + "&isMissing=false&fields=Overview&userId=" + user
+end function
+
+function episodeBefore(answer as dynamic, item as object) as dynamic
+    before = invalid
+    for each episode in itemsOf(answer)
+        if not isMap(episode) or not usableText(episode.id) then continue for
+        if episode.id = item.id then return before
+        before = episode
+    end for
+    return invalid
+end function
+
+' Each with its picture where the server has made some.
+function chapterChoices(chapters as dynamic, id as string) as object
+    choices = []
+    someHave = false
+    all = itemsOf(chapters)
+    for i = 0 to all.count()-1
+        chapter = all[i]
+        if not isMap(chapter) then continue for
+        name = (i+1).toStr()
+        if usableText(chapter.name) then name = chapter.name
+        start = chapterStart(chapter)
+        choice = {pick:"chapter", value:i, name:name, start:start, detail:clockLabel(int(start)), picture:"/Items/"+id+"/Images/Chapter/"+i.toStr()+"?"}
+        if usableText(chapter.imageTag)
+            choice.picture += "tag="+chapter.imageTag+"&"
+            someHave = true
+        end if
+        choices.push(choice)
+    end for
+    if not someHave
+        for each choice in choices
+            choice.picture = invalid
+        end for
+    end if
+    return choices
+end function
+
+function chapterAt(choices as object, seconds as double) as integer
+    found = -1
+    for i = 0 to choices.count()-1
+        if choices[i].start <= seconds then found = i
+    end for
+    return found
+end function
+
+' The chapters of another version than the item itself are known to nobody yet.
+function hasOwnTimeline(item as object, source as string) as boolean
+    if item.trickplay = invalid and item.chapters = invalid then return false
+    return itemsOf(item.mediaSources).count() < 2 or sameSource(item.id, source)
 end function
 
 sub addEdges(line as object, parts as object)
@@ -176,3 +239,10 @@ sub addEdges(line as object, parts as object)
         line.edges.push(part.last)
     end for
 end sub
+
+' Below the name of the series.
+function captionOf(item as object) as string
+    code = episodeCode(item)
+    if code = "" then return item.name
+    return code + " · " + item.name
+end function

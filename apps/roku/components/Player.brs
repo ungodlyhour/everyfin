@@ -1,6 +1,7 @@
 sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid as dynamic)
     if m.song <> invalid then stopSong()
     m.queue = queue
+    if queue = invalid then m.alone = true
     m.playItem = m.item
     if target <> invalid then m.playItem = editableTitle(target)
     if m.touched = invalid then touch()
@@ -62,9 +63,10 @@ sub beginVideo(answer as object)
     drawControls()
     startVideo()
     ask("segments", "/MediaSegments/" + m.plan.source)
-    if m.queue <> invalid then return
     path = followingPath(m.playItem, m.user)
-    if path <> invalid then ask("following", path)
+    if path = invalid then return
+    if m.queue = invalid then ask("following", path)
+    if m.alone and m.earlier.count() = 0 then ask("earlier", earlierPath(m.playItem, m.user))
 end sub
 
 ' An episode from a list only says here which sounds and subtitles it has. Whether the server has to be told about others, because
@@ -100,7 +102,7 @@ sub onVideoState()
         startTracks()
         reportProgress("")
         ' Lists omit chapters and preview sheets. Fetch just those of the title in use.
-        if (m.playItem.type = "Episode" or m.queue <> invalid) and m.playItem.trickplay = invalid and m.playItem.chapters = invalid
+        if not hasOwnTimeline(m.playItem, m.plan.source)
             ask("timeline", "/Items/" + m.plan.source + "?userId=" + m.user)
         end if
     else if state = "paused" or state = "playing"
