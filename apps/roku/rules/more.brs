@@ -12,6 +12,9 @@ function moreChoices(way as object, words as object) as object
     rows.push(moreRow("sleep", "sleep", words.sleep_timer, way.sleep))
     rows.push(moreRow("person", "switchPerson", words.switch_person, way.person))
     if way.converts then rows.push(moreRow("delivery", "server", words.how_played, namedIn(deliveryChoices(words), way.delivery)))
+    shown = words.off
+    if way.insight = true then shown = words.on
+    rows.push({pick:"insight", value:"info", icon:"statistics", name:words.playback_info, detail:shown})
     return rows
 end function
 

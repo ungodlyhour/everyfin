@@ -64,8 +64,7 @@ end function
 
 function shiftText(moved as integer, words as object) as string
     if moved = 0 then return words.subtitles_as_written
-    tenths = int(abs(moved) / 100 + .5)
-    amount = int(tenths / 10).toStr() + "." + (tenths mod 10).toStr()
+    amount = oneDecimal(abs(moved) / 1000)
     if moved < 0 then return words.subtitles_later.replace("{seconds}", amount)
     return words.subtitles_earlier.replace("{seconds}", amount)
 end function

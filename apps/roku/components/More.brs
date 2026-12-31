@@ -11,6 +11,7 @@ function moreWays() as object
     if ways.converts then ways.quality = qualityName(hereSetting(m.here, qualityKey(m.away)), m.words)
     ways.delivery = m.way
     if m.way = invalid then ways.delivery = ""
+    ways.insight = insightWanted()
     ways.sleep = sleepText()
     if canMoveWords() and wordsMoved() <> 0 then ways.moved = shiftText(wordsMoved(), m.words)
     return ways
@@ -48,6 +49,8 @@ function chosenInMore(option as object) as boolean
         planSleep(option.value)
     else if option.pick = "delivery"
         playWay(option.value)
+    else if option.pick = "insight"
+        switchInsight()
     else if option.pick = "timing"
         openTiming()
     else if option.pick = "look"

@@ -346,6 +346,8 @@ sub onReply()
         if m.pageName = "library" then listReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following" or kind = "earlier"
         if m.pageName = "video" then playerReply(kind, ok, data)
+    else if kind = "conversion"
+        conversionReply(ok,data)
     else if kind = "captions"
         captionsReply(ok,data,reply.index)
     else if kind = "intros"

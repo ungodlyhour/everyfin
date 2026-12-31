@@ -97,6 +97,7 @@ sub main()
     playerMendChecks()
     moreMenuChecks()
     wordTimeChecks()
+    insightPanelChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -851,7 +852,7 @@ function panel(parent as object,x as float,y as float,w as float,h as float) as 
 end function
 
 function anyNode() as object
-    return {setFocus:ignoreFocus,createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+    return {setFocus:ignoreFocus,createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,insertChild:putChild,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
 end function
 
 function noChildren() as integer
@@ -867,6 +868,9 @@ function childNode(kind as string) as object
 end function
 
 sub ignoreFields(fields as object)
+end sub
+
+sub putChild(child as object,index as integer)
 end sub
 
 sub ignoreFields2(field as string,handler as string)
@@ -4808,4 +4812,61 @@ sub wordTimeChecks()
     openTiming()
     stopFilm(false)
     check(m.timing = invalid,"the box goes with the video")
+end sub
+
+sub insightPanelChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.sync = {serial:7}
+    m.boot = {device:"a b",version:"1"}
+    m.here = {}
+    source = {id:"file",container:"mkv",bitrate:9000000,supportsDirectPlay:true,mediaStreams:[{type:"Video",codec:"h264",width:1920,height:1080}]}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    check(m.insight = invalid and detailOf("Playback information") = "Off","nobody sees it who has not asked for it")
+    m.top.request = {}
+    playerAction("more")
+    takes("Playback information")
+    check(m.insight <> invalid and m.current.playbackInfo = "on" and detailOf("Playback information") = "On" and m.top.request.kind <> "conversion" and m.insight.graphs.count() = 0,"it is there, and asks the server nothing about the original file")
+    source.supportsDirectPlay = false
+    source.transcodingUrl = "/Videos/film/master.m3u8"
+    reopenVideo()
+    streams("two",source)
+    streams("three",source)
+    check(m.insight <> invalid,"and stays for what comes next")
+    m.top.request = {}
+    m.insight.asked = invalid
+    followInsight()
+    check(m.top.request.kind = "conversion" and m.top.request.url.endsWith("/Sessions?deviceId=a%20b"),"it asks about a conversion")
+    m.top.request = {}
+    followInsight()
+    check(m.top.request.kind = invalid,"not every second")
+    onReplyOf("conversion",[{transcodingInfo:{isVideoDirect:false,videoCodec:"h264",width:1280,height:720}}])
+    check(m.insight.key.instr("1280") > 0 and m.insight.conversion.width = 1280,"and tells what comes of it")
+    m.position = 2
+    for i = 0 to 3
+        m.insight.clock = {ms:i*4000,totalMilliseconds:sinceMark}
+        m.video.downloadedSegment = {status:0,segSize:1000000,segType:0,segStart:i*6,segDuration:"6"}
+        pieceCame()
+        followInsight()
+    end for
+    check(m.insight.graphs.count() = 2 and m.insight.graphs[0].number.text = "2.0 Mbps" and m.insight.graphs[1].number.text = "22.0 s","what comes in and what is there has a number")
+    shown = 0
+    for each stroke in m.insight.graphs[1].lines
+        if stroke.visible then shown++
+    end for
+    check(shown = 4 and m.insight.graphs[1].lines[29].visible and not m.insight.graphs[1].lines[0].visible,"and a line of the last minute")
+    m.video.downloadedSegment = {status:1,segSize:1000000,segType:0,segStart:900,segDuration:"6"}
+    pieceCame()
+    check(m.insight.reach = 24,"a piece that did not come counts for nothing")
+    again = identityFor([parseJson("{""server"":""here"",""userid"":""a"",""playbackinfo"":""on""}")],{server:"here",userId:"a"})
+    check(again.playbackInfo = "on","who signs in again still has it")
+    playerAction("more")
+    takes("Playback information")
+    check(m.insight = invalid and not insightWanted(),"the same choice takes it away")
+    switchInsight()
+    stopFilm(false)
+    check(m.insight = invalid,"it goes with the video")
+    m.current.delete("playbackInfo")
 end sub

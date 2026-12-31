@@ -287,6 +287,15 @@ function clientLook() as object
             "queueStill": {"w": 75, "h": 42}
             "queueTop": 10
             "queueCount": 14
+            "infoEdge": 40
+            "infoWidth": 560
+            "infoLabel": 130
+            "infoInset": 22
+            "infoTop": 16
+            "infoGap": 5
+            "graphHeight": 34
+            "graphGap": 10
+            "graphNumber": 140
             "timingInset": 32
             "timingTop": 20
             "timingGap": 8
@@ -431,6 +440,9 @@ function clientLook() as object
             "searchDelay": 400
             "finsRound": 1800
             "finsDelay": 400
+            "infoRefresh": 3000
+            "liveStatsWindow": 60000
+            "incomingSpan": 12000
             "stallLimit": 15000
             "droughtLimit": 3000
             "droughtMemory": 300000

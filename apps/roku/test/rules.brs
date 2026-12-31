@@ -139,6 +139,7 @@ sub main()
     offerMendChecks()
     moreChecks()
     shiftChecks()
+    insightChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -2483,10 +2484,10 @@ sub moreChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     ways = {about:true,number:2,count:5,version:"Large",quality:"Best",loop:"all",person:"Zed",converts:true,delivery:"repackaged"}
     rows = moreChoices(ways,words)
-    check(codesOf(rows) = "about queue version quality look repeat sleep person delivery","More has the order of the client")
+    check(codesOf(rows) = "about queue version quality look repeat sleep person delivery info","More has the order of the client")
     check(rows[1].detail = "2 of 5" and rows[2].detail = "Large" and rows[5].detail = "Everything in the queue" and rows[6].detail = "Off" and rows[7].detail = "Zed" and rows[8].detail = "Repackaged by your server","and says what is on")
     rows = moreChoices({about:false,number:1,count:1,loop:"off",person:"Zed",converts:false,delivery:""},words)
-    check(codesOf(rows) = "look repeat sleep person","what there is nothing of is left out")
+    check(codesOf(rows) = "look repeat sleep person info","what there is nothing of is left out")
     check(codesOf(sleepChoices({type:"Episode"},words)) = "off 30 60 90 after" and sleepChoices({type:"Movie"},words).peek().name = "At the end of this film" and sleepEnd({type:"Video"},words) = "When this is over","the sleep timer knows what plays")
     source = {id:"a",name:"Large",size:38200000000,mediaStreams:[{type:"Video",codec:"hevc",width:3840,height:2160,videoRangeType:"HDR10"}]}
     rows = versionRows({mediaSources:[source,{id:"b"},{}]},words)
@@ -2522,4 +2523,43 @@ sub shiftChecks()
     rows = secondChoices(source,3,"pictures",words)
     check(rows.count() = 2 and rows[1].value = 4 and rows[1].pick = "second","the others that the app can draw can be shown as well")
     check(secondChoices(source,3,"styled",words).count() = 1 and secondChoices(source,5,"pictures",words).count() = 1 and secondChoices(source,-1,"pictures",words).count() = 1,"not what the server draws, and not without a first one")
+end sub
+
+function factsText(facts as object) as string
+    lines = []
+    for each fact in facts
+        lines.push(fact.name + ": " + fact.text)
+    end for
+    return lines.join("|")
+end function
+
+sub insightChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    file = {container:"mkv",bitrate:9000000,size:2100000000,mediaStreams:[
+        {type:"Video",codec:"hevc",width:3840,height:1608,videoRangeType:"DOVIWithHDR10",realFrameRate:23.976024,bitRate:8800000}
+        {type:"Audio",index:1,codec:"eac3",channelLayout:"5.1",sampleRate:44100,bitRate:640000}
+        {type:"Subtitle",index:3,codec:"subrip",language:"dan",isExternal:true}
+    ]}
+    plan = {method:"DirectPlay",file:file,heard:1,shown:3}
+    check(factsText(playbackFacts(plan,invalid,words)) = "Playing: The original file|File: MKV  ·  2.1 GB  ·  9 Mbps|Picture: HEVC  ·  3840 × 1608  ·  Dolby Vision (HDR10)  ·  23.976 fps  ·  8.8 Mbps|Audio: EAC3  ·  5.1  ·  44.1 kHz  ·  640 kbps|Subtitles: Dansk  ·  SRT  ·  In a file of its own","what plays is said as in the client")
+    answer = [{id:"other"},{transcodingInfo:{isVideoDirect:true,isAudioDirect:false,videoCodec:"hevc",audioCodec:"ac3",width:3840,height:1608,bitrate:9100000,completionPercentage:41.6,transcodeReasons:["AudioCodecNotSupported","DirectPlayError"]}}]
+    conversion = conversionOf(answer)
+    plan.method = "DirectStream"
+    plan.shown = -1
+    text = factsText(playbackFacts(plan,conversion,words))
+    check(left(text,41) = "Playing: Sound converted by your server|F" and text.endsWith("|Sent as: HEVC  ·  3840 × 1608  ·  AC3  ·  9.1 Mbps|Because: Audio codec not supported  ·  This app asked for it|Converted: 42 %"),"and what the server does to it")
+    check(conversionOf([{}]) = invalid and conversionOf(invalid) = invalid and deliveryText(plan,invalid,words) = "","before it has said so, nobody guesses")
+    conversion.isAudioDirect = true
+    check(deliveryText(plan,conversion,words) = "Repackaged by your server","another packaging")
+    conversion.isVideoDirect = false
+    check(deliveryText(plan,conversion,words) = "Picture converted by your server","another picture")
+    check(factsText(playbackFacts({method:"DirectPlay",file:{}},invalid,words)) = "Playing: The original file","what nobody knows is left out")
+    check(shortDecimals(25,1000) = "25" and shortDecimals(59.94,1000) = "59.94" and shortDecimals(48,10) = "48" and shortDecimals(30.005,1000) = "30.005","no zeros that say nothing")
+
+    pieces = [{at:0,bytes:9000000},{at:4000,bytes:2000000},{at:8000,bytes:2000000},{at:20000,bytes:3000000}]
+    check(incomingRate(pieces,12000) = 2000000 and incomingRate([pieces[0]],12000) = invalid and abs(incomingRate(pieces,60000) - 2800000) < 1,"how fast it comes over the last seconds")
+    check(bufferedAhead(66,60.5) = 5.5 and bufferedAhead(50,60) = 0 and bufferedAhead(invalid,60) = invalid,"what is there already")
+    check(graphTop(17) = 20 and graphTop(23) = 30 and graphTop(.2) = 2 and graphTop(170) = 200 and graphTop(51) = 100,"a graph ends at a round number")
+    check(graphTop(19,30) = 30 and graphTop(15,30) = 20 and graphTop(31,30) = 50,"and does not jump for a little")
+    check(waitText(14.23) = "14.2 s" and waitText(125) = "2:05" and oneDecimal(3) = "3.0","the numbers keep their width")
 end sub

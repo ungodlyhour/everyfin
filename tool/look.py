@@ -434,6 +434,15 @@ def read(client=CLIENT):
         queueStill=dict(w=measure(songs, r"_still = Size\((\d+), \d+\)", "picture in the queue"), h=measure(songs, r"_still = Size\(\d+, (\d+)\)", "height of a picture in the queue")),
         queueTop=measure("screens/music/queue_panel", r"fromLTRB\(SongRow.inset, 0, SongRow.inset, (\d+)\)", "space below the heading of the queue"),
         queueCount=measure("screens/music/queue_panel", r"spacing: (\d+),\s+children: \[\s+Text\(t\('queue'\)", "space beside the heading of the queue"),
+        infoEdge=measure("screens/player/playback_info", r": const EdgeInsets.all\((\d+)\),", "place of the playback information"),
+        infoWidth=measure("screens/player/playback_info", r"static const _width = (\d+)\.0;", "playback information"),
+        infoLabel=measure("screens/player/playback_info", r"_labelWidth = (\d+)\.0;", "names in the playback information"),
+        infoInset=measure("screens/player/playback_info", r"fromLTRB\((\d+), \d+, \d+, \d+\)", "side of the playback information"),
+        infoTop=measure("screens/player/playback_info", r"fromLTRB\(\d+, (\d+), \d+, \d+\)", "top of the playback information"),
+        infoGap=measure("screens/player/playback_info", r"static const _gap = (\d+)\.0;", "lines of the playback information"),
+        graphHeight=measure("screens/player/live_graphs", r"static const height = (\d+)\.0;", "graph"),
+        graphGap=measure("screens/player/live_graphs", r"only\(top: (\d+)\)", "space above a graph"),
+        graphNumber=measure("screens/player/live_graphs", r"width: (\d+),\s+height: LiveGraph.height", "number beside a graph"),
         timingInset=measure("screens/player/subtitle_timing", r"symmetric\(horizontal: (\d+), vertical: \d+\)", "side of the box for the timing"),
         timingTop=measure("screens/player/subtitle_timing", r"symmetric\(horizontal: \d+, vertical: (\d+)\)", "top of the box for the timing"),
         timingGap=measure("screens/player/subtitle_timing", r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+Text\(t\('subtitle_timing'\)", "lines of the box for the timing"),
@@ -557,7 +566,8 @@ def read(client=CLIENT):
         (subtitles if kind == "Color" else palette)[name if kind == "Color" else "subtitle-" + name] = colour(value, palette)
     if len(subtitles) != 4 or "subtitle-solid" not in palette:
         raise ValueError("Cannot read the colours in subtitle_view.dart.")
-    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds"),
+    durations["infoRefresh"] = measure("constants", r"const infoRefresh = Duration\(seconds: (\d+)\);", "refresh of the playback information") * 1000
+    for name, unit in (("liveStatsWindow", "seconds"), ("incomingSpan", "seconds"), ("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds"),
                        ("sleepWarning", "minutes"), ("sleepExtension", "minutes"), ("sleepGrace", "minutes")):
         found = int(re.search(r"const " + name + r" = Duration\(" + unit + r": (\d+)\);", CONSTANTS.read_text())[1])
         durations[name] = found * (1000 if unit == "seconds" else 60000)
