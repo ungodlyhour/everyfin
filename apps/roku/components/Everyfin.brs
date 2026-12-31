@@ -196,8 +196,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
-    if m.menu <> invalid and (m.menu.card <> invalid or m.pageName = "home") then return cardMenuKey(key)
-    ' On Home the star changes people.
+    if m.menu <> invalid
+        if m.menu.card <> invalid then return cardMenuKey(key)
+        if m.pageName = "home" or m.menu.isPerson = true then return menuKey(key)
+    end if
+    ' On Home the star opens the menu of the person.
     if key = "OK" or (key = "options" and m.pageName <> "home")
         card = litCard()
         if card <> invalid
@@ -263,8 +266,8 @@ function pressKey(key as string) as boolean
         return true
     end if
     if m.pageName = "home"
-        if key = "OK" and m.bar = 0
-            showPeople()
+        if key = "options" or (key = "OK" and m.bar = 0)
+            openPersonMenu()
         else if (key = "OK" or key = "play") and m.bar < 0
             m.opened = CreateObject("roTimespan")
             row = m.rows[m.row]
@@ -274,8 +277,6 @@ function pressKey(key as string) as boolean
             else
                 openTitle(homeTitle(chosen, row.kind, key = "play"), key = "play")
             end if
-        else if key = "options"
-            showPeople()
         else
             navigate(key)
         end if

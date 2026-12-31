@@ -57,6 +57,10 @@ end function
 
 sub useChoice(option as object)
     if m.nowPlaying <> invalid and chosenInMore(option) then return
+    if option.pick = "person"
+        usePerson(option)
+        return
+    end if
     if m.pageName = "video"
         switchTrack(option)
         return

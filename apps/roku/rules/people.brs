@@ -97,6 +97,19 @@ function manageActions(person as object, words as object) as object
     return actions
 end function
 
+' Everybody else here, then what is about the one who is watching: choosePerson in people_screen.dart.
+function personChoices(people as object, current as object, about as object, words as object) as object
+    choices = []
+    for i = 0 to people.count() - 1
+        person = people[i]
+        if not samePerson(person, current) then choices.push({pick:"person", value:"watch", place:i, name:person.name, detail:person.serverName, face:person})
+    end for
+    choices.append(about)
+    choices.push({pick:"person", value:"add", name:words.add_person, icon:"add"})
+    choices.push({pick:"person", value:"manage", name:words.manage_people, icon:"person"})
+    return choices
+end function
+
 ' Below the nine digits are the zero and a wide key that takes the last one away.
 function moveDigit(index as integer, key as string) as integer
     if key = "up" and index >= 3 then return index - 3

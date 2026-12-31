@@ -115,6 +115,7 @@ sub main()
     screensaverChecks()
     songOverScreenChecks()
     songMenuChecks()
+    personMenuChecks()
     lostChangeChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -908,7 +909,10 @@ sub cutAs(frame as object,w as float,h as float,shape as string)
 end sub
 
 function picture(parent as object,x as float,y as float,w as float,h as float,path = "" as string) as object
-    return anyNode()
+    node = anyNode()
+    node.width = w
+    node.height = h
+    return node
 end function
 
 function raisedBox(parent as object,x as float,y as float,w as float,h as float,tone = "" as string,radius = -1 as float) as object
@@ -4175,9 +4179,12 @@ sub cardMenuChecks()
     m.collects = false
 
     drawHome()
+    m.people = [m.current]
     onKeyEvent("options",true)
-    check(m.pageName = "people","the star on Home still changes people")
-    onKeyEvent("OK",true)
+    check(m.pageName = "home" and m.menu.isPerson and m.menu.title = m.current.name,"the star on Home is about whoever is watching")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.pageName = "home","and Back closes that")
+    m.people = []
     newPage("home")
     m.shelves = []
     check(m.hold = invalid,"another page forgets what was held")
@@ -6268,6 +6275,46 @@ end function
 
 sub rememberFront(node as object)
     m.front = node
+end sub
+
+' From the picture of whoever is watching to everybody else.
+sub personMenuChecks()
+    blankSession()
+    here = {userId:"a",name:"Ann",server:"server",serverId:"one",token:"ta"}
+    other = {userId:"b",name:"Bo",server:"other",serverId:"two",serverName:"Cabin",token:"tb",face:"f"}
+    third = {userId:"c",name:"Cleo",server:"server",serverId:"one",token:"tc",pin:"x",salt:"y"}
+    m.people = [other,here,third]
+    m.current = here
+    m.user = "a"
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    m.bar = 0
+    onKeyEvent("OK",true)
+    check(m.menu.title = "Ann" and menuNames() = "Bo, Cleo, Add someone, Manage people" and m.menu.choices[0].detail = "Cabin","the picture opens the others here and what else there is")
+    slots = m.menu.list.slots
+    check(slots[0].face <> invalid and slots[0].glyph.text = "" and slots[2].face = invalid and slots[2].glyph.text <> "","people have their faces, the rest a sign")
+    face = slots[0].face
+    face.mark = "same"
+    onKeyEvent("down",true)
+    check(slots[0].face.mark = "same","a face is not fetched again with every press")
+    picks("Cleo")
+    check(m.pageName = "pin" and m.guard.person.name = "Cleo" and m.current.name = "Ann","a PIN is asked for first")
+    onKeyEvent("back",true)
+    check(m.pageName = "home" and m.guard = invalid and m.current.name = "Ann","without it everything stays as it was")
+    onKeyEvent("options",true)
+    picks("Manage people")
+    check(m.pageName = "people" and m.current.name = "Ann","everyone is on a page of their own as well")
+
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openPersonMenu()
+    picks("Bo")
+    check(m.current.name = "Bo" and m.user = "b" and m.server = "other","OK lets the other one watch")
+
+    m.current = here
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openPersonMenu()
+    m.choose = invalid
+    picks("Add someone")
+    check(m.pageName = "servers" and m.current = invalid,"somebody new signs in")
 end sub
 
 sub playsSongs(count as integer, source = invalid as dynamic)

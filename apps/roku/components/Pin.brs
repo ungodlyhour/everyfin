@@ -84,7 +84,12 @@ end sub
 function pinKey(key as string) as boolean
     gate = m.guard
     if key = "back"
-        showPeople()
+        if gate.fromHere = true
+            m.guard = invalid
+            drawHome()
+        else
+            showPeople()
+        end if
         return true
     end if
     pad = gate.pad

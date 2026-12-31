@@ -28,6 +28,10 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
     visible = list.slots.count()
     if visible > rows.count() then visible = rows.count()
     first = firstOption(index,rows.count(),visible)
+    wide = s.optionIcon
+    for each row in rows
+        if row.face <> invalid then wide = s.listFace
+    end for
     list.edges.visible = lit >= 0 and visible > 0
     list.edges.translation = [0,((index-first)*list.extent+s.overlap)*m.scale]
     for i = 0 to list.slots.count()-1
@@ -53,8 +57,12 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
             slot.sign.visible = row.playing = true
         else if row.icon <> invalid
             slot.glyph.text = chr(m.icons[row.icon])
-            leftEdge += s.optionIcon+s.optionGap
+            slot.glyph.translation = [(leftEdge+(wide-s.optionIcon)/2)*m.scale,slot.glyph.translation[1]]
+            leftEdge += wide+s.optionGap
+        else if row.face <> invalid
+            leftEdge += wide+s.optionGap
         end if
+        if row.face <> invalid or slot.face <> invalid then paintListed(slot,row.face,(list.extent-s.listFace)/2)
         slot.tick.visible = first+i = selected or row.ticked = true
         width = list.width-leftEdge-s.optionInset
         if slot.tick.visible then width -= s.optionIcon+s.optionGap
@@ -84,6 +92,21 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         slot.glyph.color = slot.name.color
         if slot.sign <> invalid then slot.sign.color = slot.name.color
     end for
+end sub
+
+' The face of somebody in place of an icon.
+sub paintListed(slot as object, person as dynamic, y as float)
+    who = ""
+    if person <> invalid then who = markOf(person)
+    if slot.who = who then return
+    slot.who = who
+    if slot.face <> invalid then slot.root.removeChild(slot.face)
+    slot.face = invalid
+    if person = invalid then return
+    s = m.s
+    slot.face = cutOut(slot.root,s.optionInset,y,s.listFace,s.listFace,"listFace")
+    showInitial(drawInitial(slot.face,0,0,s.listFace),person.serverId,person.userId,person.name)
+    if person.face <> invalid then loadFace(picture(slot.face,0,0,s.listFace,s.listFace),person)
 end sub
 
 sub focusAction(action as object, active as boolean)

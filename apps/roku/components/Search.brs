@@ -271,7 +271,7 @@ sub enterResults()
     end if
 end sub
 
-sub leaveSearch(face = false as boolean)
+sub leaveSearch()
     m.turn++
     scoped = m.find.library <> invalid
     m.find = invalid
@@ -279,7 +279,7 @@ sub leaveSearch(face = false as boolean)
         showLibrary()
     else
         m.bar = 1
-        if face then showPeople() else drawHome()
+        drawHome()
     end if
 end sub
 
@@ -336,7 +336,7 @@ function searchKey(key as string) as boolean
     else if f.focus = "bar" or f.focus = "avatar"
         if f.focus = "avatar"
             if key = "OK"
-                leaveSearch(true)
+                openPersonMenu()
                 return true
             end if
             if key = "right" then f.focus = "bar"

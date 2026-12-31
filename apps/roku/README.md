@@ -33,8 +33,8 @@ or choose a name and enter the password. Someone else opens the keyboard for a n
 Roku's [password field](https://developer.roku.com/dev/docs/texteditbox) masks the text.
 The TV saves the session. It never saves the password.
 
-With several people, choose a face. The star on Home or the face in the bar opens that choice.
-Down offers PIN management and removal. A new PIN needs four digits twice. A locked face
+With several people, choose a face. The star on Home or the face in the bar opens the menu of whoever is watching,
+with everybody else in it. "Manage people" there leads to the faces again. Down offers PIN management and removal. A new PIN needs four digits twice. A locked face
 asks again on startup, on switching, before changing or removing its PIN and before removal.
 The TV checks each matching older sign-in at its own address with `/Users/Me` before
 adding an address or setting a PIN. A lock on either copy protects the one remaining face.

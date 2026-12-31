@@ -143,6 +143,14 @@ sub showInitial(face as object, serverId as dynamic, userId as string, name as d
     write(face.letter, initialOf(name))
 end sub
 
+' Everybody has their own server, and their own right to ask it.
+sub loadFace(photo as object, person as object)
+    useServer(photo, person.token)
+    photo.loadWidth = photo.width
+    photo.loadHeight = photo.height
+    photo.uri = person.server + "/UserImage?format=Png&userId=" + person.userId + "&tag=" + person.face + "&width=" + int(photo.width).toStr()
+end sub
+
 ' Whoever is watching.
 function ownFace(parent as object, x as float, y as float) as object
     showInitial(drawInitial(parent, x, y, m.s.avatar), m.current.serverId, m.user, m.current.name)
@@ -201,12 +209,7 @@ sub refreshPeople()
                     offset = (s.face - textWidth(tile.name.text, m.t.heading)) / 2 - s.icon - s.smallGap
                     tile.lock.translation = [offset * m.scale,(s.face + s.cardGap) * m.scale]
                 end if
-                if person.face <> invalid
-                    useServer(tile.photo, person.token)
-                    tile.photo.loadWidth = tile.photo.width
-                    tile.photo.loadHeight = tile.photo.height
-                    tile.photo.uri = person.server + "/UserImage?format=Png&userId=" + person.userId + "&tag=" + person.face + "&width=" + int(tile.photo.width).toStr()
-                end if
+                if person.face <> invalid then loadFace(tile.photo, person)
             end if
         end if
         zoomTile(tile, index = m.person and m.management < 0)
@@ -229,6 +232,30 @@ sub refreshPeople()
     for i = 0 to m.buttons.count() - 1
         focusAction(m.buttons[i], m.management = i)
     end for
+end sub
+
+sub addPerson()
+    forgetAccount()
+    if m.address = "" and m.people.count() > 0 then m.address = m.people[0].server
+    signIn()
+end sub
+
+' What is about whoever is watching, and everybody else within reach.
+sub openPersonMenu()
+    openMenu(m.current.name, personChoices(m.people, m.current, [], m.words))
+    m.menu.isPerson = true
+end sub
+
+sub usePerson(option as object)
+    if option.value = "add"
+        addPerson()
+    else if option.value = "manage"
+        showPeople()
+    else
+        m.person = option.place
+        choosePerson("watch")
+        if m.guard <> invalid then m.guard.fromHere = true
+    end if
 end sub
 
 function peopleKey(key as string) as boolean
@@ -256,9 +283,7 @@ function peopleKey(key as string) as boolean
         if m.management >= 0
             choosePerson(m.buttons[m.management].key)
         else if m.person = m.people.count()
-            forgetAccount()
-            if m.address = "" and m.people.count() > 0 then m.address = m.people[0].server
-            signIn()
+            addPerson()
         else
             choosePerson("watch")
         end if
