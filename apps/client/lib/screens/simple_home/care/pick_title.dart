@@ -17,25 +17,17 @@ import 'care.dart';
 /// Stay in the helper's own libraries. Selecting a card returns it instead of opening its details.
 Future<BaseItemDto?> pickTitle(BuildContext context, {required bool play}) async {
   final session = SessionScope.of(context);
-  final libraries = (await session.client.userView.getUserViews()).items;
-  final needsChannels =
-      session.profile.policy?.enableLiveTvAccess == true &&
-      !libraries.any((view) => view.collectionType == CollectionType.livetv);
+  final libraries = await careOf(
+    session,
+  ).findLibraries(canWatchChannels: session.profile.policy?.enableLiveTvAccess == true);
   if (!context.mounted) return null;
   final choice = await showOptions<BaseItemDto?>(
     context,
     title: t(play ? 'care_play' : 'care_somewhere'),
     options: [
       Option(value: null, label: t('search'), icon: AppIcons.search),
-      if (needsChannels)
-        Option(
-          value: BaseItemDto.of(collectionType: CollectionType.livetv),
-          label: t('channels'),
-          icon: AppIcons.liveTv,
-        ),
       for (final library in libraries)
-        if (library.collectionType != CollectionType.boxsets)
-          Option(value: library, label: library.name ?? '', icon: iconOf(library)),
+        Option(value: library, label: library.name ?? t('channels'), icon: iconOf(library)),
     ],
   );
   if (!context.mounted || choice == null) return null;
@@ -43,19 +35,7 @@ Future<BaseItemDto?> pickTitle(BuildContext context, {required bool play}) async
   final term = view == null ? (await enterText(context, title: t('search')))?.trim() : null;
   if (!context.mounted || view == null && (term == null || term.isEmpty)) return null;
   final channels = view?.collectionType == CollectionType.livetv;
-  final kinds = switch (view?.collectionType) {
-    CollectionType.movies => const [BaseItemKind.movie],
-    CollectionType.tvshows => const [BaseItemKind.series],
-    CollectionType.music => const [BaseItemKind.musicAlbum, BaseItemKind.playlist],
-    CollectionType.books => const [BaseItemKind.book],
-    CollectionType.playlists => const [BaseItemKind.playlist],
-    CollectionType.homevideos ||
-    CollectionType.photos => const [BaseItemKind.photoAlbum, BaseItemKind.folder, BaseItemKind.video],
-    _ => homeKinds,
-  };
-  final items = channels
-      ? session.liveTv.listChannels()
-      : session.library.list(ItemQuery(parentId: view?.id, term: term, kinds: kinds));
+  final items = channels ? session.liveTv.listChannels() : session.library.list(Care.titlesIn(view, term: term));
   return Navigator.of(context).push(
     settingsRoute<BaseItemDto>(
       ColoredBox(

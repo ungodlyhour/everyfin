@@ -49,15 +49,14 @@ class CarePage extends StatefulWidget {
 enum _Choice { put, carry, empty }
 
 class _CarePageState extends State<CarePage> {
-  late SimplePage _page = widget.page;
+  late final _visit = CareVisit(widget.care, widget.person, widget.page);
+  late final Session _session = SessionScope.of(context);
   late int? _where = widget.number;
   final _words = TextEditingController();
-  bool _busy = false;
-  Future<SimplePage> Function()? _retry;
   Care get _care => widget.care;
-  CarePerson get _person => _care.people[_page.owner] ?? widget.person;
+  CarePerson get _person => _visit.person;
   SimpleHome get _home => _care.home;
-  bool get _mine => _page.owner == _care.me;
+  bool get _mine => _visit.isMine;
 
   @override
   void dispose() {
@@ -66,7 +65,7 @@ class _CarePageState extends State<CarePage> {
   }
 
   void _say(String text) {
-    if (mounted && !_care.session.isOver) careNotice(context, text);
+    if (mounted && !_session.isOver) careNotice(context, text);
   }
 
   void _leave() {
@@ -79,58 +78,36 @@ class _CarePageState extends State<CarePage> {
     }
   }
 
-  Future<void> _run(Future<void> Function() action, {BaseItemDto? title}) async {
-    if (_busy) return;
-    if (!_home.available || !_mine && !looksAfter(_care.session)) return _leave();
-    _busy = true;
+  Future<CareAnswer?> _ask(Future<CareAnswer?> change, {BaseItemDto? title}) async {
     try {
-      await action();
-    } on TitleNotVisible {
-      _cannotSee(title);
-    } on RequestRejected catch (error) {
-      if (!mounted) return;
-      if (error.statusCode == 404 || error.statusCode == 403) {
+      final answer = await change;
+      if (!mounted) return null;
+      if (answer == CareAnswer.lost) {
         _leave();
-      } else {
-        _say(explainFailure(error));
+      } else if (answer != null) {
+        setState(() {});
+        if (describeCare(answer, _visit, title: title) case final words?) _say(words);
       }
+      return answer;
     } on Exception catch (error) {
       _say(explainFailure(error));
-    } finally {
-      _busy = false;
+      return null;
     }
   }
 
-  void _cannotSee(BaseItemDto? title) => _say(
-    _mine
-        ? t('care_you_cannot')
-        : t(title?.type == BaseItemKind.movie ? 'care_not_film' : 'care_not_visible', _person.names),
-  );
-
-  Future<void> _edit(Future<SimplePage> Function() save) => _run(() async {
-    final next = await save();
-    if (!mounted) return;
-    _update(next);
-    widget.onChange?.call(next);
-    if (next.conflict) {
-      _retry = save;
-      _say(t('care_changed'));
-    } else if (widget.title != null) {
-      _say(_mine ? t('care_saved_mine') : t('care_saved', _person.names));
-      Navigator.of(context).pop();
-    }
-  }, title: widget.title);
+  Future<void> _edit(Future<CareAnswer?> change) async {
+    final answer = await _ask(change, title: widget.title);
+    if (!mounted || answer != CareAnswer.saved && answer != CareAnswer.changed) return;
+    widget.onChange?.call(_visit.page);
+    if (answer == CareAnswer.saved && widget.title != null) Navigator.of(context).pop();
+  }
 
   void _update(SimplePage next) {
-    if (!mounted) return;
-    setState(() {
-      _page = next;
-      _retry = null;
-    });
+    if (mounted) setState(() => _visit.show(next));
   }
 
   Future<void> _choose(int number) async {
-    final place = _page.place(number);
+    final place = _visit.page.place(number);
     final choice = await showOptions(
       context,
       title: placeName(place, helper: true),
@@ -145,52 +122,52 @@ class _CarePageState extends State<CarePage> {
       case _Choice.put:
         await _pick(number: number);
       case _Choice.carry:
-        await _edit(() => _home.carryOn(_page, number));
+        await _edit(_visit.change(() => _home.carryOn(_visit.page, number)));
       case _Choice.empty:
-        await _edit(() => _home.clear(_page, number));
+        await _edit(_visit.change(() => _home.clear(_visit.page, number)));
     }
   }
 
-  Future<void> _pick({int? number, bool play = false}) => _run(() async {
-    final title = await pickTitle(context, play: play);
+  Future<void> _pick({int? number, bool play = false}) async {
+    if (!_visit.isOffered) return _leave();
+    final BaseItemDto? title;
+    try {
+      title = await pickTitle(context, play: play);
+    } on Exception catch (error) {
+      return _say(explainFailure(error));
+    }
     if (!mounted || title == null) return;
     if (play) {
-      switch (await _home.play(_page.owner, title.id!)) {
-        case SimplePlay.away:
-          _say(t('care_away', _person.names));
-        case SimplePlay.sent:
-          _say(t('care_playing', _person.names));
-        case SimplePlay.notVisible:
-          _cannotSee(title);
-      }
-    } else {
-      await Navigator.of(context).push(
-        settingsRoute<void>(
-          CarePage(
-            care: _care,
-            person: _person,
-            page: _page,
-            title: title,
-            number: number,
-            onChange: _update,
-            parent: ModalRoute.of<void>(context),
-          ),
-        ),
-      );
+      await _ask(_visit.play(title), title: title);
+      return;
     }
-  });
+    await Navigator.of(context).push(
+      settingsRoute<void>(
+        CarePage(
+          care: _care,
+          person: _person,
+          page: _visit.page,
+          title: title,
+          number: number,
+          onChange: _update,
+          parent: ModalRoute.of<void>(context),
+        ),
+      ),
+    );
+  }
 
   Future<void> _subtitles() async {
     final choice = await showOptions(
       context,
       title: t('subtitles'),
-      selected: _page.subtitles,
-      options: [for (final setting in SimpleSubtitles.values) Option(value: setting, label: _describe(setting))],
+      selected: _visit.page.subtitles,
+      options: [
+        for (final setting in SimpleSubtitles.values) Option(value: setting, label: describeHomeSubtitles(setting)),
+      ],
     );
-    if (choice != null && mounted) await _edit(() => _home.setSubtitles(_page, choice.value));
+    if (choice == null || !mounted) return;
+    await _edit(_visit.change(() => _home.setSubtitles(_visit.page, choice.value)));
   }
-
-  String _describe(SimpleSubtitles setting) => setting == SimpleSubtitles.large ? t('care_large') : t(setting.name);
 
   Future<void> _helpers() => showPanel<void>(
     context,
@@ -199,30 +176,17 @@ class _CarePageState extends State<CarePage> {
       builder: (panel, refresh) => OptionList<String>(
         isAutofocused: true,
         ticked: _person.helpers,
-        options: [
-          for (final person in _care.people.values)
-            if (person.id != _page.owner && (!person.disabled || _person.helpers.contains(person.id)))
-              Option(value: person.id, label: person.name),
-        ],
-        onSelect: (choice) => unawaited(
-          _run(() async {
-            final helpers = {..._person.helpers};
-            if (!helpers.remove(choice.value)) helpers.add(choice.value);
-            final saved = await _care.changeHelpers(_person, helpers);
-            if (!mounted) return;
-            if (!saved) _say(t('care_changed'));
-            if (panel.mounted) refresh(() {});
-            setState(() {});
-          }),
-        ),
+        options: [for (final person in _visit.candidates) Option(value: person.id, label: person.name)],
+        onSelect: (choice) async {
+          await _ask(_visit.toggleHelper(choice.value));
+          if (panel.mounted) refresh(() {});
+        },
       ),
     ),
   );
 
   Future<void> _check() async {
-    if (!_busy && !await _care.stillHelps(_page.owner) && mounted && ModalRoute.isCurrentOf(context) == true) {
-      _leave();
-    }
+    if (await _visit.isOver() && mounted && ModalRoute.isCurrentOf(context) == true) _leave();
   }
 
   @override
@@ -240,20 +204,18 @@ class _CarePageState extends State<CarePage> {
   }
 
   Widget _overview() {
-    final helpers = [
-      for (final person in _care.people.values)
-        if (_person.helpers.contains(person.id)) person.name,
-    ];
+    final helpers = _visit.helpers.map((person) => person.name).join(', ');
+    final page = _visit.page;
     final room = Room.of(context);
     final wide = room.isAmple;
-    final places = SixPlaces(page: _page, onChoose: _choose);
+    final places = SixPlaces(page: page, onChoose: _choose);
     final privacy = Text(t('care_privacy', _person.names), style: _detail);
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: wide ? 16 : 12,
       children: [
         if (!wide) places,
-        if (_retry case final retry?) CareButton(t('try_again'), () => _edit(retry)),
+        if (_visit.retry case final retry?) CareButton(t('try_again'), () => _edit(_visit.change(retry))),
         CareButton(t('care_somewhere'), _pick, icon: AppIcons.add, primary: true),
         CareButton(t('care_play'), () => _pick(play: true), icon: AppIcons.liveTv),
         if (!wide) const SizedBox(height: 2),
@@ -261,12 +223,9 @@ class _CarePageState extends State<CarePage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _row(t('care_simple'), t('care_six'), () {
-              final on = !_page.on;
-              unawaited(_edit(() => _home.setOn(_page, on)));
-            }, on: _page.on),
-            _row(t('subtitles'), _describe(_page.subtitles), _subtitles),
-            if (_care.admin) _row(t('care_helpers'), helpers.isEmpty ? t('care_nobody') : helpers.join(', '), _helpers),
+            _row(t('care_simple'), t('care_six'), () => unawaited(_edit(_visit.setOn())), on: page.on),
+            _row(t('subtitles'), describeHomeSubtitles(page.subtitles), _subtitles),
+            if (_care.isAdministrator) _row(t('care_helpers'), helpers.isEmpty ? t('care_nobody') : helpers, _helpers),
           ],
         ),
         if (!wide) privacy,
@@ -345,12 +304,12 @@ class _CarePageState extends State<CarePage> {
     final number = _where;
     if (number == null) return _say(t('care_choose'));
     final words = _words.text.trim();
-    if (words.runes.length > 200) return _say(t('care_limit'));
-    unawaited(_edit(() => _home.put(_page, number, widget.title!.id!, words: words.isEmpty ? null : words)));
+    if (words.runes.length > CareVisit.mostLetters) return _say(t('care_limit'));
+    unawaited(_edit(_visit.put(number, widget.title!, words: words)));
   }
 
   Widget _put(BaseItemDto title) {
-    final selected = _where == null ? null : _page.place(_where!);
+    final selected = _where == null ? null : _visit.page.place(_where!);
     final label = _mine ? t('care_put_mine') : t('care_put', _person.names);
     final room = Room.of(context);
     final wide = room.isAmple;
@@ -383,7 +342,12 @@ class _CarePageState extends State<CarePage> {
       spacing: 12,
       children: [
         Text(t('care_where'), style: wide ? TextStyles.title : TextStyles.label),
-        SixPlaces(page: _page, selected: _where, preview: title, onChoose: (number) => setState(() => _where = number)),
+        SixPlaces(
+          page: _visit.page,
+          selected: _where,
+          preview: title,
+          onChoose: (number) => setState(() => _where = number),
+        ),
         if (selected != null && selected.makesRoomFor(title))
           Text(t('care_replace', {'title': placeName(selected, helper: true)}), style: _detail),
         if (!_mine)

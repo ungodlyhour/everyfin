@@ -112,7 +112,7 @@ List<ItemAction> itemActions(
     ItemAction(label: t('home'), icon: AppIcons.home, onSelect: () => goHome(context)),
 ];
 
-ItemAction? putOnHomePage(BuildContext context, BaseItemDto item) => canPut(SessionScope.of(context), item)
+ItemAction? putOnHomePage(BuildContext context, BaseItemDto item) => careOf(SessionScope.of(context)).canPut(item)
     ? ItemAction(
         label: t('care_more'),
         icon: AppIcons.home,

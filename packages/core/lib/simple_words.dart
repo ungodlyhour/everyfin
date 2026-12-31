@@ -71,3 +71,31 @@ String describeStart(BaseItemDto item) => switch (item.type) {
   BaseItemKind.photoAlbum => t('photos'),
   _ => t('watch'),
 };
+
+extension CareNames on CarePerson {
+  Map<String, String> get names => {
+    'name': name,
+    'whose': name.toLowerCase().endsWith('s') ? t('care_whose_s', {'name': name}) : t('care_whose', {'name': name}),
+  };
+}
+
+String describeHomeSubtitles(SimpleSubtitles setting) => switch (setting) {
+  SimpleSubtitles.off => t('off'),
+  SimpleSubtitles.on => t('on'),
+  SimpleSubtitles.large => t('care_large'),
+};
+
+/// What became of a change to somebody's page. The [title] is the one that was to go there. Null while it needs no word.
+String? describeCare(CareAnswer answer, CareVisit visit, {BaseItemDto? title}) {
+  final names = visit.person.names;
+  return switch (answer) {
+    CareAnswer.saved when title == null => null,
+    CareAnswer.saved => visit.isMine ? t('care_saved_mine') : t('care_saved', names),
+    CareAnswer.changed => t('care_changed'),
+    CareAnswer.hidden when visit.isMine => t('care_you_cannot'),
+    CareAnswer.hidden => title?.type == BaseItemKind.movie ? t('care_not_film', names) : t('care_not_visible', names),
+    CareAnswer.lost => t('care_gone'),
+    CareAnswer.sent => t('care_playing', names),
+    CareAnswer.away => t('care_away', names),
+  };
+}

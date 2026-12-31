@@ -240,7 +240,8 @@ class _PhotoListState extends State<PhotoList> {
       isOn: _isFavoritesOnly,
       onSelect: _toggleFavorites,
     ),
-    if (widget.folder case final folder? when canPut(_session, folder)) ?moreAction(context, folder, isIconOnly: true),
+    if (widget.folder case final folder? when careOf(_session).canPut(folder))
+      ?moreAction(context, folder, isIconOnly: true),
   ];
 
   bool _onPress(RemotePress press) {
