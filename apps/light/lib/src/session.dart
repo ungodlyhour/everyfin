@@ -5,6 +5,7 @@ import 'package:core/web.dart';
 import 'package:core/words.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart';
+import 'package:web/web.dart' as web;
 
 import 'library_session.dart';
 import 'platform.dart';
@@ -45,11 +46,7 @@ class Session {
 
   late final _journal = Journal(also: platform.log)
     ..now = platform.clock.now
-    ..hidden = () => {
-      for (final host in platform.accounts.hosts) serverNamed(host): 'server',
-      for (final account in platform.accounts.all.value)
-        if (account.token case final String token when token.isNotEmpty) token: '…',
-    };
+    ..hidden = platform.log.hidden;
 
   late final names = TitleNames(
     client: client,
@@ -88,6 +85,21 @@ class Session {
     isKnown: _known,
     logger: _journal,
   );
+
+  /// Hands what the app did lately to the server. Returns the name it has there, or null when the server takes none.
+  Future<String?> report() async {
+    final info = await client.system.getPublicSystemInfo();
+    final text = writeReport(
+      app: '$appName $version',
+      device: '${client.identity.device}, software ${web.window.navigator.userAgent}',
+      server: info.version,
+      capabilities: platform.playing.capabilities,
+      journal: platform.log,
+      isClockWrong: platform.clock.isDeviceLost,
+    );
+    return sendReport(client, text);
+  }
+
   late final debugInformation = DebugInformation(
     plugin: plugin,
     client: client,

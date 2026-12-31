@@ -82,7 +82,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
     if (path === '/silent/System/Info/Public') return;
     let raw = '';
     for await (const part of request) raw += part;
-    const body = raw && JSON.parse(raw);
+    const body = raw && (request.headers['content-type']?.startsWith('text/plain') ? raw : JSON.parse(raw));
     if (path === '/DisplayPreferences/settings' && state.followed) {
       if (body) {
         state.saved = JSON.parse(body.CustomPrefs.settings);

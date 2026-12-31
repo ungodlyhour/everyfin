@@ -59,8 +59,24 @@ class LightPlatform {
   bool get canExit => _tizen != null;
   void exit() => _application().exit();
 
-  final log = _Log();
   final clock = AppClock(BrowserClock());
+
+  /// Since the app has started, whoever was here.
+  late final log = Journal(also: _Console())
+    ..now = clock.now
+    ..hidden = () => _secrets;
+  final _secrets = <Pattern, String>{};
+
+  /// Reports are passed on. What opens a door is nobody's business there, or where somebody lives on the network.
+  void _hideSecrets() {
+    for (final host in accounts.hosts) {
+      _secrets[serverNamed(host)] = 'server';
+    }
+    for (final account in accounts.all.value) {
+      if (account.token case final String token when token.isNotEmpty) _secrets[token] = '…';
+    }
+  }
+
   late final network = NetworkRequests(clock);
   late final store = BrowserStore(log, name: 'everyfin-light');
   late final connector = ServerConnector(network, log);
@@ -71,6 +87,20 @@ class LightPlatform {
     now: clock.steadyNow,
     isAskingWho: () => device.isAskingWho.value,
   );
+
+  /// Before anything else, so that nothing is missing in a report.
+  void start() {
+    accounts.all.listen((_) => _hideSecrets());
+    _hideSecrets();
+    web.window.addEventListener(
+      'error',
+      ((web.ErrorEvent event) => log.error('Unhandled error', event.message, _stackOf(event.error))).toJS,
+    );
+    web.window.addEventListener(
+      'unhandledrejection',
+      ((web.PromiseRejectionEvent event) => log.error('Unhandled error', event.reason, _stackOf(event.reason))).toJS,
+    );
+  }
 
   late final _identity = ClientIdentity(
     client: appName,
@@ -97,7 +127,17 @@ class LightPlatform {
       SignIn(server: server, accounts: accounts, client: client(OneAddress(server.baseUrl)));
 }
 
-class _Log implements Logger {
+StackTrace? _stackOf(JSAny? error) => switch (error) {
+  final JSObject error when error.isA<_Failure>() => StackTrace.fromString((error as _Failure).stack ?? ''),
+  _ => null,
+};
+
+@JS('Error')
+extension type _Failure(JSObject _) implements JSObject {
+  external String? get stack;
+}
+
+class _Console implements Logger {
   @override
   void debug(String message) {}
   @override

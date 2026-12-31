@@ -766,6 +766,92 @@ class _Settings {
           session.debugInformation.turnOff,
           detail: t('debug_off_here'),
         ),
+      _option(
+        t('report_send'),
+        () => app.load(
+          session.report,
+          (file) => _read(file == null ? t('report_refused') : t('report_sent'), show, (page) {
+            add(page, 'type-body', file == null ? t('report_refused_detail') : t('report_sent_detail', {'file': file}));
+          }),
+          show,
+        ),
+        detail: t('report_send_detail'),
+      ),
     ], title: t('about_help')),
+    _group([
+      _option(t('privacy'), _privacy, detail: _privacyAddress, leadsOn: true),
+      _option(
+        t('licences'),
+        () => app.load(_findLicences, _licences, show),
+        detail: t('licences_detail'),
+        leadsOn: true,
+      ),
+    ], title: t('about_papers')),
   ];
+
+  static const _privacyAddress = String.fromEnvironment('PRIVACY');
+
+  void _privacy() => _read(t('privacy'), show, (page) {
+    final both = add(page, 'about-text');
+    add(both, 'type-body', t('privacy_text', {'app': appName, 'address': _privacyAddress}));
+    paintCode(add(both, 'qr', null, 'canvas') as web.HTMLCanvasElement, 'https://$_privacyAddress');
+  });
+
+  /// Nobody needs them for anything else, so they are in a file of their own.
+  Future<List<_Licence>> _findLicences() async {
+    if (_allLicences == null) {
+      final script = web.document.createElement('script') as web.HTMLScriptElement..src = 'licences.js';
+      final loaded = Completer<void>();
+      script
+        ..onload = ((web.Event _) => loaded.complete()).toJS
+        ..onerror = ((web.Event _) => loaded.completeError(const FormatException('No licences'))).toJS;
+      web.document.head!.appendChild(script);
+      await loaded.future;
+    }
+    return _allLicences!.toDart;
+  }
+
+  void _licences(List<_Licence> licences, {int at = 0}) => _alone(
+    t('licences'),
+    show,
+    (panel) => [
+      _group([
+        for (final (index, licence) in licences.indexed)
+          _option(
+            licence.name,
+            () => _read(licence.name, () => _licences(licences, at: index), (page) {
+              add(page, 'type-small licence', licence.text);
+            }),
+            leadsOn: true,
+          ),
+      ]),
+    ],
+    at: at,
+  );
+
+  /// Words by themselves. Up and Down go through what doesn't fit on the screen.
+  void _read(String title, Action previous, void Function(web.HTMLElement page) write) {
+    final page = app.open('settings alone', previous);
+    final pane = add(page.root, 'setting-pane');
+    add(add(pane, 'setting-head'), 'type-title', title);
+    final window = add(pane, 'setting-window');
+    final sheet = add(window, 'setting-sheet');
+    write(sheet);
+    var offset = 0;
+    page.press = (key) {
+      if (key == Key.back) return previous();
+      if (key != Key.up && key != Key.down) return;
+      final most = max(0, sheet.offsetHeight - window.clientHeight);
+      offset = (offset + (key == Key.up ? -1 : 1) * window.clientHeight ~/ 2).clamp(0, most);
+      sheet.style.transform = 'translateY(-${offset}px)';
+    };
+  }
 }
+
+extension type _Licence(JSObject _) implements JSObject {
+  external String get name;
+  external String get text;
+}
+
+@JS('licences')
+external JSArray<_Licence>? get _allLicences;

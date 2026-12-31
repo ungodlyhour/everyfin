@@ -6,10 +6,15 @@ cd "$root/apps/light"
 dart=${DART:-$dart}
 esbuild=${ESBUILD:-esbuild}
 version=$(sed -n 's/^version: //p' ../client/pubspec.yaml)
+privacy_address=$(sed -n "s/^const privacyAddress = '\(.*\)';/\1/p" ../client/lib/constants.dart)
 source_address=$(sed -n "s/^const sourceAddress = '\(.*\)';/\1/p" ../client/lib/constants.dart)
 out=build/Everyfin${MEASURE:+Trial}
 mkdir -p "$out"
 "$dart" pub get ${PUB_OFFLINE:+--offline}
+# What DART names may be a link or a script. Dart itself knows where it lies.
+printf "import 'dart:io';\nvoid main() => print(File(Platform.resolvedExecutable).parent.parent.path);\n" >build/where.dart
+licence=$("$dart" build/where.dart)/LICENSE
+[[ -f $licence ]] || { echo "There is no licence of Dart at $licence." >&2; exit 1; }
 words=$(python3 - <<'PY'
 import json, pathlib, re
 english = json.loads(pathlib.Path('../client/assets/i18n/en.json').read_text())
@@ -25,13 +30,36 @@ print(json.dumps({key: english.get(key + '_on_tv', english[key]).replace('{devic
 PY
 )
 layout=$(python3 ../../tool/look.py layout)
-"$dart" compile js -O4 --no-source-maps "-DVERSION=$version" "-DSOURCE=$source_address" "-DWORDS=$words" \
+"$dart" compile js -O4 --no-source-maps "-DVERSION=$version" "-DSOURCE=$source_address" "-DPRIVACY=$privacy_address" "-DWORDS=$words" \
   "-DLAYOUT=$layout" "-DMEASURE=${MEASURE:-}" -o build/main.js lib/main.dart
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
-cp ../client/web/icon.png ../../tool/fonts/{figtree-?00.ttf,atkinson-?00.ttf,icons.otf,figtree.txt,atkinson.txt,apache-2.0.txt} "$out/"
+cp ../client/web/icon.png ../../tool/fonts/{figtree-?00.ttf,atkinson-?00.ttf,icons.otf} "$out/"
 python3 ../../tool/look.py css >"$out/light.css"
 cat web/light.css web/live.css web/places.css >>"$out/light.css"
 sed "s/@VERSION@/$version/" web/config.xml >"$out/config.xml"
+# What others made of all this, and their terms. The page for that loads the file.
+python3 - "$licence" >"$out/licences.js" <<'PY'
+import json, pathlib, sys
+from urllib.parse import unquote, urlparse
+of_client = pathlib.Path('../client/assets/licences')
+texts = {name: (of_client / (file + '.txt')).read_text() for name, file in {
+    'Atkinson Hyperlegible Next': 'atkinson_hyperlegible_next', 'Figtree': 'figtree', 'Material Icons': 'material_icons'}.items()}
+texts['Dart'] = pathlib.Path(sys.argv[1]).read_text()
+if 'Dart project authors' not in texts['Dart']:
+    sys.exit('This is not the licence of Dart.')
+# With everything that our packages take from others.
+used, wanted = {}, ['light']
+places = {package['name']: package['rootUri'] for package in json.loads(pathlib.Path('.dart_tool/package_config.json').read_text())['packages']}
+needs = {package['name']: package['dependencies'] for package in json.loads(pathlib.Path('.dart_tool/package_graph.json').read_text())['packages']}
+while wanted:
+    name = wanted.pop()
+    if name not in used:
+        used[name] = True
+        wanted += needs[name]
+        if places[name].startswith('file:'):
+            texts[name] = (pathlib.Path(unquote(urlparse(places[name]).path)) / 'LICENSE').read_text()
+print('licences = ' + json.dumps([dict(name=name, text=texts[name]) for name in sorted(texts, key=str.lower)]) + ';')
+PY
 python3 - "$out" <<'PY'
 import json, os, pathlib, sys, zipfile
 out = pathlib.Path(sys.argv[1])
@@ -47,7 +75,7 @@ if address := os.environ.get('MEASURE'):
 with zipfile.ZipFile(out.with_suffix('.wgt'), 'w', zipfile.ZIP_DEFLATED) as widget:
     for name in ('config.xml', 'index.html', 'light.js', 'light.css', 'icon.png', 'figtree-400.ttf', 'figtree-500.ttf',
                  'figtree-600.ttf', 'figtree-700.ttf', 'atkinson-400.ttf', 'atkinson-500.ttf', 'atkinson-600.ttf',
-                 'atkinson-700.ttf', 'icons.otf', 'figtree.txt', 'atkinson.txt', 'apache-2.0.txt'):
+                 'atkinson-700.ttf', 'icons.otf', 'licences.js'):
         widget.write(out / name, name)
 PY
 echo "apps/light/$out and apps/light/$out.wgt (unsigned)"

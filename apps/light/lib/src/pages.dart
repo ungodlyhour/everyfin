@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
@@ -124,6 +124,7 @@ class App {
   }
 
   void start() {
+    platform.start();
     final keys = platform.playing.keys;
     keys.digits.listen((digit) {
       if (noticePress() || music?.selected == true) return;
