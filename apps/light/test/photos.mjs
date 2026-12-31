@@ -292,6 +292,33 @@ async function checkPhoto() {
   console.log('Passed one photo after another, with only its neighbours kept');
 }
 
+const nothing = 'There is nothing to play here';
+
+async function checkNothingToPlay() {
+  await toTools();
+  await press('Up', 'Right', 'Right', 'Right');
+  await advance(500);
+  await wait("document.querySelectorAll('.photo-tile').length === 1");
+  await press('Down', 'Up', 'Right', 'Right', 'Right', 'Enter');
+  await says('.empty', 'No favourites here yet');
+  await press('Left', 'Left', 'Left');
+  await says('.tools .selected', 'Play all');
+  await press('Enter');
+  await says('.recording-notice', nothing);
+  await press('Up', 'Left', 'Left', 'Left');
+  await advance(500);
+  await wait("!!document.querySelector('.photo-strip .folder')");
+  await press('Down', 'Right', 'Right');
+  await says('.photo-tile.selected', 'Old Slides');
+  await hold('Enter');
+  await says('.item-menu .selected', 'Play');
+  await press('Enter');
+  await says('.recording-notice', nothing);
+  await says('.photo-tile.selected', 'Old Slides');
+  await press('Left', 'Left');
+  console.log('Passed videos and a folder with nothing to play in them');
+}
+
 const button = async words => {
   for (let i = 0; i < 8; i++) {
     if ((await text('.photo-over .actions .selected')).endsWith(words)) return;
@@ -740,6 +767,7 @@ try {
   await checkHome();
   await checkList();
   await checkFolder();
+  await checkNothingToPlay();
   await checkPhoto();
   await checkButtons();
   await checkShow();

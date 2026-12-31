@@ -196,6 +196,7 @@ extension CollectionPage on App {
           ? lineups.of(item)
           : lineups.inPlaylist(item.id!, index: index, entry: entry),
       (lineup) {
+        if (lineup.items.isEmpty) _news.add(t('nothing_to_play'));
         if (lineup.items.isEmpty || !session.profile.canPlayMedia) return back();
         final items = lineup.items;
         if (items[lineup.start].isSong) {

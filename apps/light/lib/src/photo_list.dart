@@ -287,7 +287,8 @@ class _PhotoList {
     try {
       final videos = await photos.getVideos(_query, isShuffled: isShuffled);
       // Somebody may have gone elsewhere meanwhile.
-      if (videos.isEmpty || !page.active || session.hidden || page.focus != focus) return;
+      if (!page.active || session.hidden || page.focus != focus) return;
+      if (videos.isEmpty) return _notice(page, t('nothing_to_play'));
       app.watchAll(session, Lineup(videos), () {
         session.watched();
         show();

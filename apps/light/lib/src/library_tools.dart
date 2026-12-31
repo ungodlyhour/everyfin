@@ -105,7 +105,7 @@ extension _LibraryTools on _LibraryList {
           ? list.take(queueLimit)
           : session.library.getPlayable(shuffle ? playable.copyWith(sort: ItemSort.random) : playable),
       (items) {
-        if (items.isEmpty) return;
+        if (items.isEmpty) return _notice(page, t('nothing_to_play'));
         void watched() {
           session.watched();
           show();

@@ -5,6 +5,7 @@ class MusicStrip {
     _stops = [
       session.listening.song.listen((_) => _onSong()),
       session.listening.starts.listen((_) => _onStart()),
+      session.listening.notices.listen(_tell).cancel,
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
     ];
@@ -164,6 +165,19 @@ class MusicStrip {
     if (_opening != request) return false;
     _opening = null;
     return session.player.asked.value == request && page.active;
+  }
+
+  void _tell(MusicNotice notice) {
+    final words = switch (notice) {
+      MusicNotice.nothingToPlay => t('nothing_to_play'),
+      MusicNotice.failed => t('error_unexpected'),
+      _ => null,
+    };
+    if (words == null) return;
+    _opening = null;
+    app._news.add(words);
+    page.whenBrowsing?.call();
+    app._showNews();
   }
 
   void open() {
