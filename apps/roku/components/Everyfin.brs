@@ -108,6 +108,8 @@ sub forgetAccount()
     m.changing = {}
     m.joining = invalid
     m.naming = invalid
+    m.cameFrom = invalid
+    m.fromSong = invalid
     m.token = ""
     m.user = invalid
     m.trail = []
@@ -183,7 +185,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return letGo(key)
     dropHold()
-    if m.menu <> invalid and m.menu.ofSong = true then return menuKey(key)
+    ' The keys for playing are for what plays, whatever is lit.
+    forMusic = key = "play" or key = "rewind" or key = "fastforward"
+    if m.menu <> invalid and m.menu.ofSong = true and not forMusic then return menuKey(key)
     if m.song <> invalid and songKey(key) then return true
     if m.tv <> invalid then return liveKey(key)
     if m.change <> invalid

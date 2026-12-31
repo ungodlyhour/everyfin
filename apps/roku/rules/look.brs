@@ -24,6 +24,7 @@ function clientLook() as object
             "black": "#000000"
             "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
             "ahead": "#FFFFFF99"
+            "nothing": "#F1F4F959"
             "coverShade": "#5A5A5A"
             "subtitle-shaded": "#00000099"
             "subtitle-solid": "#000000"

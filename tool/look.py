@@ -237,6 +237,7 @@ def read(client=CLIENT):
     if not ahead:
         raise ValueError("Cannot read the progress colour in item_card.dart.")
     palette["ahead"] = colour(ahead[1], palette)
+    palette["nothing"] = palette["text"] + f"{round(255 * float(re.search(r'button.isFaint => color.withValues\(alpha: ([\d.]+)\)', (client / 'screens/music/transport.dart').read_text())[1])):02X}"
     # SceneGraph line boxes and space for the native keyboard, in units of the TV canvas.
     page = "screens/details/details_page"
     head = "screens/details/details_heading"

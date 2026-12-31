@@ -135,7 +135,9 @@ function serversKey(key as string) as boolean
         if m.entry <> invalid then leaveGuests(m.entry.people,m.entry.asked <> invalid)
         m.entry = invalid
         m.turn++
-        if m.people.count() > 0
+        if m.cameFrom <> invalid
+            stayHere()
+        else if m.people.count() > 0
             showPeople()
         else
             m.top.request = {kind:"exit"}

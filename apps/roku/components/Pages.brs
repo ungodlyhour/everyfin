@@ -177,6 +177,8 @@ sub newPage(name as string)
     m.facts = invalid
     m.time = invalid
     m.signs = []
+    ' Whoever goes on from one of these does not come back to the song.
+    if name = "home" or name = "library" or name = "search" or name = "live" or name = "settings" or name = "people" then m.fromSong = invalid
     if m.nowPlaying <> invalid then m.signs.push(m.nowPlaying.unnoted)
     m.summary = invalid
     m.selection = invalid

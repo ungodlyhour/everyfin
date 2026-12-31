@@ -34,6 +34,10 @@ sub signedIn(account as object)
     m.lastStop = invalid
     m.guard = invalid
     m.door = invalid
+    m.cameFrom = invalid
+    m.naming = invalid
+    m.typing = invalid
+    m.fromSong = invalid
     m.server = account.server
     m.token = account.token
     m.user = account.userId

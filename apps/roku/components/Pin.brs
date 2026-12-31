@@ -85,8 +85,7 @@ function pinKey(key as string) as boolean
     gate = m.guard
     if key = "back"
         if gate.fromHere = true
-            m.guard = invalid
-            drawHome()
+            leavePeople()
         else
             showPeople()
         end if

@@ -57,30 +57,3 @@ function namelessReport(way as object, plan as object, path as string) as dynami
     if path = "/Stopped" then return ending
     return {kind:"progress", path:"/Progress", auth:way.auth, body:{}, url:way.server + "/Sessions/Playing/Ping?playSessionId=" + plan.session, last:ending}
 end function
-
-' The server may be away for a while. It is told as soon as it is back, for some two minutes. Says when to try next, in
-' milliseconds, or that it is over.
-function nextStepIn(one as object, status as integer) as integer
-    if status > 0 and status <> 408 and status <> 429 and status < 500 then return -1
-    tried = 0
-    if one.attempt <> invalid then tried = one.attempt
-    if tried >= 18 then return -1
-    one.attempt = tried + 1
-    if tried >= 6 then return 10000
-    return 200 * 2 ^ tried
-end function
-
-' Whoever wants a title noted again needs nothing taken back that the server has not heard of yet.
-function stepsWithout(steps as object, item as dynamic) as object
-    tried = false
-    kept = []
-    for each one in steps
-        if one.path <> "/Marks" or one.item <> item
-            kept.push(one)
-        else if one.attempt <> invalid
-            tried = true
-        end if
-    end for
-    if tried then return kept
-    return steps
-end function

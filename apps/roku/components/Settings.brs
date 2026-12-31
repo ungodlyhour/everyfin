@@ -7,7 +7,7 @@ sub enterSettings()
 end sub
 
 ' Those about sound and lyrics, for whoever comes from a song and goes back to it.
-sub openMusicSettings(behind as string)
+sub openMusicSettings(behind as object)
     m.options = {plugin:m.plugin,trail:[{page:"song",behind:behind}],busy:false,failed:false,subjects:settingSubjects(m.words)}
     for i = 0 to m.options.subjects.count() - 1
         if m.options.subjects[i].key = "music" then openSubject(i)

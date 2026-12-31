@@ -46,8 +46,8 @@ end sub
 sub askListName(kind as string, ids as object)
     title = m.words.playlist_name
     if kind = "BoxSet" then title = m.words.collection_name
-    naming = {kind:kind,ids:ids,page:m.pageName,ofSong:m.nowPlaying <> invalid}
-    if naming.ofSong then naming.page = leaveSong()
+    naming = {kind:kind,ids:ids,behind:{page:m.pageName},ofSong:m.nowPlaying <> invalid}
+    if naming.ofSong then naming.behind = leaveSong()
     m.naming = naming
     askFor({key:"list",title:title,text:"",shortcuts:[]})
 end sub
@@ -55,7 +55,7 @@ end sub
 sub listNamed(text as string)
     naming = m.naming
     m.naming = invalid
-    if naming.ofSong then backToSong(naming.page) else showAgain(naming.page)
+    if naming.ofSong then backToSong(naming.behind) else showAgain(naming.behind)
     name = text.trim()
     if name = "" then return
     about = {name:name}
@@ -66,16 +66,26 @@ sub listNamed(text as string)
     end if
 end sub
 
-' The page that was there before somebody typed.
-sub showAgain(name as string)
-    if name = "title"
+' The page that was there before somebody typed, or before a song led elsewhere.
+sub showAgain(behind as object)
+    name = behind.page
+    if behind.live <> invalid
+        enterLive(behind.live.place,behind.live.card,false,behind.live.tab)
+        m.tv.origin = behind.live.origin
+    else if name = "title"
         showTitle()
     else if name = "search"
         showSearch()
     else if name = "library" or name = "favorites"
         showLibrary()
     else if name = "settings"
+        if behind.options <> invalid
+            m.options = behind.options
+            askForPage()
+        end if
         drawSettings()
+    else if name = "loading"
+        if m.rows.count() > 0 then leaveTitle() else loadHome()
     else
         drawHome()
     end if

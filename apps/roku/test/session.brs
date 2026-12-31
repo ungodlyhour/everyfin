@@ -2745,6 +2745,15 @@ sub debugChecks()
     check(m.top.request.kind = invalid,"nothing goes while a video opens")
     m.playItem = invalid
     m.pageName = "settings"
+    m.unnoted = true
+    jotFault("quiet")
+    check(m.top.request.kind = invalid,"nothing goes while nothing is noted, for it would name what is on")
+    m.unnoted = false
+    debugBeat()
+    debugBeat()
+    debugBeat()
+    check(m.top.request.kind = "debug" and instr(1,m.top.request.body.text,"late") > 0 and instr(1,m.top.request.body.text,"quiet") = 0,"later what was there before goes, and nothing of what happened meanwhile")
+    debugReplied(200,{state:"ok"})
     m.options = {page:"about",name:"About",index:0,trail:[{}],busy:false,failed:false}
     aboutReplied(debugAnswer("p",90000))
     m.debug.watch.now = 20999
@@ -5132,6 +5141,12 @@ sub moreMenuChecks()
     check(m.sleep = invalid,"and can be switched off")
     playerAction("more")
     takes("Switch person")
+    check(m.video <> invalid and menuNames() = "Add someone, Manage people","the video goes on while somebody looks who is there")
+    playKeys("back")
+    check(m.menu = invalid and m.pageName = "video","and when nobody else wants it")
+    playerAction("more")
+    takes("Switch person")
+    takes("Manage people")
     check(m.pageName = "people" and m.video = invalid,"somebody else can take over")
 end sub
 
@@ -5429,6 +5444,8 @@ sub liveMoreChecks()
     showStrip()
     stationAction("more")
     takes("Switch person")
+    check(m.tv <> invalid and p.video <> invalid,"a channel goes on until somebody is chosen")
+    takes("Manage people")
     check(m.tv = invalid and m.pageName = "people","somebody else can take over")
 
     ' A recording that goes on.
@@ -5844,6 +5861,7 @@ sub menuMendChecks()
     m.find = {}
     m.faces = []
     openMore("person")
+    takes("Manage people")
     check(m.pageName = "people" and m.item = invalid and m.grid = invalid and m.find = invalid and m.trail.count() = 0,"the pages of the one before are gone")
 
     ' A channel that ends by itself.
@@ -6335,6 +6353,51 @@ sub personMenuChecks()
     m.choose = invalid
     picks("Add someone")
     check(m.pageName = "servers" and m.current = invalid,"somebody new signs in")
+
+    ' Nobody new came.
+    m.people = [other,here,third]
+    m.current = here
+    m.user = "a"
+    m.server = "server"
+    m.policy = {}
+    m.unnoted = true
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openPersonMenu()
+    picks("Add someone")
+    onKeyEvent("back",true)
+    check(m.current.name = "Ann" and m.user = "a" and m.server = "server" and m.top.request.kind = "home","Back from the servers leads to whoever was here")
+    check(m.unnoted and mayUnnote(),"for whom nothing is noted, as before")
+
+    ' Oneself among all.
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openPersonMenu()
+    picks("Manage people")
+    check(m.pageName = "people" and m.person = 1,"the one who watches is lit")
+    onKeyEvent("OK",true)
+    check(m.pageName = "home" and m.unnoted and m.current.name = "Ann","OK on oneself leads back without another word")
+
+    ' From the search, which is there again.
+    for each name in ["Manage people","Cleo"]
+        m.find = {library:{id:"l",name:"L",collection:"movies"},scope:invalid,scopeIndex:0,focus:"avatar",pad:false,row:0,col:0,selected:0,history:[],recent:0,term:"film",mask:"llll",reading:"film",loaded:true,
+            rows:[titleRow("best","Best","poster",[{id:"f1",type:"Movie",name:"Film"}])]}
+        showSearch()
+        m.find.focus = "avatar"
+        onKeyEvent("OK",true)
+        picks(name)
+        onKeyEvent("back",true)
+        check(m.pageName = "search" and m.guard = invalid,"Back from "+name+" leads to the search it was opened from")
+    end for
+    m.find = invalid
+
+    ' What Home had asked for comes while somebody types.
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    before = m.turn
+    openPersonMenu()
+    picks("Cleo")
+    m.top.reply = {kind:"home",turn:before,status:200,index:0,data:{rows:[{kind:"films",items:[{Id:"n",Name:"New",Type:"Movie"}]}]}}
+    onReply()
+    check(m.pageName = "pin","it does not take the page away")
+    onKeyEvent("back",true)
 end sub
 
 sub unnotedChecks()
@@ -6554,7 +6617,7 @@ sub songMenuChecks()
     below = named.note.translation[0]+named.note.width/2
     check(named.note.text = "More" and below > m.s.canvas.w/2+4*m.s.songButton,"the name of a button is below it")
     onKeyEvent("left",true)
-    check(named.note.text = m.words.favorite and below-named.note.translation[0]-named.note.width/2 = m.s.songButton+m.s.songGap,"and moves with the remote")
+    check(named.note.text = m.words.favorite_add and below-named.note.translation[0]-named.note.width/2 = m.s.songButton+m.s.songGap,"and moves with the remote")
     opensSongMenu()
     picks("Stop the music")
     check(m.song = invalid and m.nowPlaying = invalid and m.pageName = "home","the last of them ends the music")
@@ -6582,7 +6645,24 @@ sub songMenuChecks()
 
     playsSongs(3,{path:"/Items?a=1",next:3,total:900})
     opensSongMenu()
-    check(instr(1,menuNames(),"Save the queue") = 0 and instr(1,menuNames(),"Clear the queue") > 0,"a queue that is not all here cannot be saved")
+    picks("Save the queue as a playlist")
+    check(m.top.request.kind = "queue" and m.pageName = "home","of a long queue the rest is fetched first")
+    onReplyOf("queue",{items:[{id:"s4",name:"S4",type:"Audio"}],totalRecordCount:900},m.queueSerial)
+    check(m.top.request.kind = "queue" and instr(1,asked(),"limit=296") > 0,"until there is as much as a queue holds")
+    m.mix.source.total = m.mix.source.next+1
+    onReplyOf("queue",{items:[{id:"s5",name:"S5",type:"Audio"}]},m.queueSerial)
+    check(m.pageName = "typing","then a name is asked for")
+    listNamed("All")
+    check(m.top.request.body.ids.join(" ") = "s1 s2 s3 s4 s5","for all of it")
+    playsSongs(3,{path:"/Items?a=1",next:3,total:900})
+    opensSongMenu()
+    picks("Save the queue as a playlist")
+    onReplyOf("queue",invalid,m.queueSerial)
+    listNamed("Some")
+    check(m.top.request.body.ids.join(" ") = "s1 s2 s3","a server that does not answer is not asked for ever")
+
+    playsSongs(3,{path:"/Items?a=1",next:3,total:900})
+    opensSongMenu()
     askQueue(50)
     picks("Clear the queue")
     onReplyOf("queue",songsFixture(4),m.queueSerial)
@@ -6607,6 +6687,156 @@ sub songMenuChecks()
     m.sleep = {after:true}
     startQueue(musicCards(songsFixture(1),true),0,false)
     check(m.sleep = invalid,"whoever starts something else is awake")
+
+    ' Mixed, it stays so.
+    playsSongs(3)
+    songButton(2)
+    m.mix.loop = 1
+    opensSongMenu()
+    picks("Clear the queue")
+    check(m.mix.original <> invalid and m.mix.loop = 1 and m.mix.items.count() = 1,"clearing the queue changes nothing else about it")
+    songButton(2)
+    check(m.mix.original = invalid and m.mix.index = 0,"and shuffle can be switched off")
+
+    ' The keys for playing are for the music, whatever is lit.
+    playsSongs(3)
+    opensSongMenu()
+    onKeyEvent("down",true)
+    onKeyEvent("down",true)
+    onKeyEvent("play",true)
+    check(m.song.node.control = "pause" and m.mix.items.count() = 3 and m.menu <> invalid,"play over the menu pauses")
+    onKeyEvent("fastforward",true)
+    check(m.mix.index = 1 and m.menu <> invalid,"and the next song is the next song")
+
+    ' While the queue gets its name.
+    picks("Save the queue as a playlist")
+    m.typing.text = "Rainn"
+    onKeyEvent("replay",true)
+    check(m.typing.text = "Rain" and m.nowPlaying = invalid,"the keys are for the letters")
+    showSong()
+    opensSongMenu()
+    picks("Sound and lyrics")
+    check(m.naming = invalid and m.typing = invalid,"whoever goes elsewhere has given it up")
+    m.options.busy = false
+    settingsKey("back")
+    check(m.pageName = "home" and m.nowPlaying <> invalid,"and comes back to the song over Home")
+
+    ' Over the settings.
+    playsSongs(1)
+    m.configuration = configurationFixture()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    enterSettings()
+    was = m.options
+    onKeyEvent("options",true)
+    onKeyEvent("options",true)
+    picks("Sound and lyrics")
+    check(m.pageName = "settings" and m.options.subjects <> invalid and m.nowPlaying = invalid,"the settings of music open over other settings")
+    settingsKey("back")
+    check(m.pageName = "settings" and m.nowPlaying <> invalid and isBeside() = (was.trail.count() = 0) and m.options.place = was.place,"and Back leads to those, below the song")
+    stopSong()
+
+    ' Over the guide.
+    playsSongs(1)
+    enterLive(3,invalid,false,"schedule")
+    m.tv.origin = "library"
+    showSong()
+    opensSongMenu()
+    picks("Sound and lyrics")
+    check(m.tv = invalid,"the guide is closed meanwhile")
+    settingsKey("back")
+    check(m.tv <> invalid and m.tv.place = 3 and m.tv.tab = "schedule" and m.tv.origin = "library" and m.nowPlaying <> invalid,"and is there again")
+    disposeLive()
+
+    ' What it leads to leads back to it.
+    playsSongs(1)
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    m.trail = []
+    opensSongMenu()
+    m.menu.card.albumId = "record"
+    m.menu.choices = cardChoices(m.menu.card,m.menu.facts,m.words)
+    picks("Go to the album")
+    m.pageName = "title"
+    m.item = {id:"record",type:"MusicAlbum",name:"Record"}
+    leaveTitle()
+    check(m.pageName = "home" and m.nowPlaying <> invalid and m.fromSong = invalid,"Back from the album leads to the song")
+
+    ' Its last minute.
+    m.menu = invalid
+    hideSong()
+    sleepsSoon(1755000)
+    sleepTick()
+    check(m.notice <> invalid and m.sleep.said and m.nowPlaying = invalid,"on another page it is said that the music stops")
+    showSong()
+    sleepTick()
+    v = m.nowPlaying
+    check(v.card <> invalid and v.asks and v.card.time.text = "Stops in 0:45" and v.note.text = "","on the page of the song it is a question")
+    onKeyEvent("down",true)
+    check(not v.asks and v.note.text = "Pause","Down leads to the buttons")
+    v.button = -1
+    onKeyEvent("up",true)
+    check(v.asks,"and Up back")
+    onKeyEvent("right",true)
+    check(v.card.index = 1,"it has two answers")
+    onKeyEvent("left",true)
+    onKeyEvent("OK",true)
+    check(v.card = invalid and not v.asks and sleepLeft() > 600000,"ten minutes more")
+    m.sleep.watch = {ms:m.sleep.length-50000,totalMilliseconds:sinceMark}
+    sleepTick()
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    check(v.card = invalid and m.sleep.hidden and m.song <> invalid,"or it is put away")
+    m.sleep.watch.ms = m.sleep.length
+    sleepTick()
+    check(m.song = invalid,"and then the music stops")
+
+    ' The buttons say what they are for.
+    playsSongs(2)
+    v = m.nowPlaying
+    says = []
+    for i = 0 to 8
+        v.button = i
+        paintSong()
+        says.push(v.note.text)
+    end for
+    check(says.join(", ") = "No lyrics for this song, Queue, Shuffle is off, Previous song, Pause, Next song, Repeat is off, Add to favourites, More","like in the other apps")
+    m.song.item.userData = {isFavorite:true}
+    songButton(2)
+    songButton(6)
+    says = []
+    for each i in [2,6,7]
+        v.button = i
+        paintSong()
+        says.push(v.note.text)
+    end for
+    v.button = 0
+    paintSong()
+    check(says.join(", ") = "Shuffle is on, Repeat everything, Remove from favourites" and v.buttons[7].icon.color = m.c.accent,"also once they were used")
+    songButton(6)
+    songButton(6)
+    m.song.length = 200
+    m.song.position = 60
+    playSong(1,true)
+    m.song.length = 200
+    m.song.position = 60
+    songButton(3)
+    check(m.mix.index = 1 and m.song.offset = 0,"a minute into a song, the way back leads to its start")
+    m.song.position = 2
+    songButton(3)
+    check(m.mix.index = 0,"and from there to the one before")
+    m.song.length = 200
+    songButton(3)
+    check(m.mix.index = 0,"which has none before it")
+    songButton(5)
+    songButton(5)
+    check(m.mix.index = 1 and m.song <> invalid and m.nowPlaying.buttons[5].icon.color = m.c.nothing,"nor is there one after the last")
+
+    ' A song that cannot be played, while somebody types a PIN.
+    m.pageName = "pin"
+    m.notice = invalid
+    m.song.node.isSameNode = sameNode
+    m.song.node.state = "error"
+    songState({getRoSGNode:eventNode,node:m.song.node})
+    check(m.song = invalid and m.menu = invalid and m.notice <> invalid,"it is said without taking the keys")
 
     playsSongs(1)
     m.pageName = "library"
@@ -6689,10 +6919,10 @@ sub songOverScreenChecks()
     m.menu = invalid
     m.song = ariaOn("s")
     m.song.sign = anyNode()
-    m.nowPlaying = {side:"lyrics",browsing:false,root:anyNode()}
+    m.nowPlaying = {asks:false,side:"lyrics",browsing:false,root:anyNode()}
     check(songKey("back") and m.nowPlaying = invalid and m.song <> invalid,"Back leaves the page of a song at once, also from its words")
     m.song = invalid
-    m.nowPlaying = {side:"lyrics"}
+    m.nowPlaying = {asks:false,side:"lyrics"}
     nobodyFor(4)
     check(m.rest = invalid,"words of a song stay for five")
     nobodyFor(5)

@@ -1625,15 +1625,14 @@ sub musicChecks()
     shuffleSongs(q)
     check(q.items[q.index].id = playing and q.items[0].id = "a","turning Shuffle off keeps the song and restores the order")
     q.index = 2
-    check(nextSongIndex(q,1,false,true) = -1,"a broken last song ends the queue instead of restarting")
-    check(nextSongIndex(q,1,true) = -1 and nextSongIndex(q,1) = 0,"the queue ends unless somebody asks for another song")
+    check(nextSongIndex(q,1,true) = -1 and nextSongIndex(q,1) = -1,"the queue ends with its last song, also for whoever wants another one")
     q.loop = 1
-    check(nextSongIndex(q,1,true) = 0,"repeat all starts over")
+    check(nextSongIndex(q,1,true) = 0 and nextSongIndex(q,1) = 0,"repeat all starts over")
     q.loop = 2
     q.index = 1
-    check(nextSongIndex(q,1,false,true) = 2,"a broken song is skipped even with repeat one")
+    check(nextSongIndex(q,1) = 2,"a broken song is skipped even with repeat one")
     q.index = 2
-    check(nextSongIndex(q,1,true) = 2 and nextSongIndex(q,-1) = 1,"repeat one still lets the listener go back")
+    check(nextSongIndex(q,1,true) = 2 and nextSongIndex(q,-1) = 1 and nextSongIndex(q,1) = -1,"repeat one still lets the listener go back, and goes round no more than without it")
     lines = songLines({lyrics:[invalid,{text:"first",start:0},{text:"next",start:20000000}]})
     check(lines.count() = 2 and sungLine(lines,1) = 0 and sungLine(lines,2) = 1,"lyrics move on the beat supplied by Jellyfin")
 end sub

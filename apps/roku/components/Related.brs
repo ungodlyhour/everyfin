@@ -1,9 +1,16 @@
 sub leaveTitle()
     m.turn++
+    ' What a song led to leads back to that, with the page it was played over.
+    from = m.fromSong
+    if from <> invalid
+        if m.item = invalid or m.item.id <> from.id then from = invalid else m.fromSong = invalid
+    end if
     m.item = invalid
     m.details = invalid
     if m.trail.count() = 0
-        if m.find <> invalid
+        if from <> invalid
+            showAgain(from.behind)
+        else if m.find <> invalid
             showSearch()
         else if m.grid <> invalid
             showLibrary()
@@ -23,6 +30,7 @@ sub leaveTitle()
         renewContents()
         if m.details.stale = true and entryList(m.item) then renewEntries(m.details)
     end if
+    if from <> invalid and m.song <> invalid then showSong()
 end sub
 
 ' Append in reading order, even if the examples arrive before Similar.

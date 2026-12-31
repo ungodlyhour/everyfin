@@ -42,7 +42,7 @@ sub showSong()
     root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
     root.color = m.c.background
     coverGlow(root,song.item)
-    view = {root:root,button:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
+    view = {root:root,asks:false,button:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
     m.nowPlaying = view
     frame = "Group"
     if m.smooth then frame = "MaskGroup"
@@ -170,30 +170,35 @@ sub paintSong()
     icons = m.icons
     words = m.words
     mix = m.mix
-    labels = [words.lyrics,words.queue,words.shuffle,words.previous_song,words.pause,words.next_song,words.repeat,words.favorite,words.more]
+    labels = [words.lyrics,words.queue,words.shuffle_off,words.previous_song,words.pause,words.next_song,words.repeat_off,words.favorite_add,words.more]
     glyphs = [icons.lyrics,icons.queue,icons.shuffle,icons.previous,icons.pause,icons.next,icons.repeat,icons.favoriteBorder,icons.more]
     if song.paused
         labels[4] = words.play
         glyphs[4] = icons.play
     end if
+    if mix.original <> invalid then labels[2] = words.shuffle_on
     if mix.loop = 1 then labels[6] = words.repeat_all
     if mix.loop = 2
         labels[6] = words.repeat_song
         glyphs[6] = icons.repeatOne
     end if
-    if isMap(song.item.userData) and song.item.userData.isFavorite = true then glyphs[7] = icons.favorite
+    isLoved = isMap(song.item.userData) and song.item.userData.isFavorite = true
+    if isLoved
+        labels[7] = words.favorite_remove
+        glyphs[7] = icons.favorite
+    end if
     if song.lines.count() = 0 then labels[0] = words.lyrics_none
     for i = 0 to 8
         control = v.buttons[i]
         control.icon.text = chr(glyphs[i])
-        control.ring.visible = i = v.button and not v.browsing
+        control.ring.visible = i = v.button and not v.browsing and not v.asks
         control.icon.color = m.c.text
-        if i = 0 and song.lines.count() = 0 then control.icon.color = m.c.textMuted
-        if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and mix.original <> invalid) or (i = 6 and mix.loop <> 0) then control.icon.color = m.c.accent
+        if (i = 0 and song.lines.count() = 0) or (i = 5 and nextSongIndex(mix,1) < 0) then control.icon.color = m.c.nothing
+        if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and mix.original <> invalid) or (i = 6 and mix.loop <> 0) or (i = 7 and isLoved) then control.icon.color = m.c.accent
         if control.ring.visible then control.icon.color = m.c.onFocus
     end for
     v.note.text = ""
-    if v.button >= 0 and not v.browsing
+    if v.button >= 0 and not v.browsing and not v.asks
         v.note.text = labels[v.button]
         v.note.translation = [v.buttons[v.button].nameAt*m.scale,v.note.translation[1]]
     end if
@@ -203,7 +208,7 @@ sub paintSong()
     if song.length > 0 then fraction = song.position/song.length
     if fraction > 1 then fraction = 1
     v.fill.width = fraction*v.width*m.scale
-    v.dot.visible = v.button = -1 and not v.browsing
+    v.dot.visible = v.button = -1 and not v.browsing and not v.asks
     v.dot.translation = [v.fill.translation[0]+v.fill.width-s.playerDot*m.scale,v.fill.translation[1]-s.playerDot*m.scale]
     if v.side = "" then return
     if v.side = "lyrics" and (not v.browsing or v.watch.totalMilliseconds() >= 8000)
@@ -293,7 +298,7 @@ sub songButton(index as integer)
         mixSongs()
         if v.side = "queue" then v.line = mix.index
     else if index = 3 or index = 5
-        playSong(nextSongIndex(mix,index-4),true)
+        skipSong(index-4)
     else if index = 4 or index = -1
         controlSong("toggle")
     else if index = 6
@@ -311,11 +316,7 @@ sub useSongWay(way as string, song as object)
     if way = "mix"
         gather(mixPath(song,m.user),"")
     else if way = "save"
-        ids = []
-        for each entry in m.mix.items
-            ids.push(entry.id)
-        end for
-        askListName("Playlist",ids)
+        saveQueue()
     else if way = "clear"
         keepOnlyCurrent(m.mix)
         if m.nowPlaying.side = "queue" then songSide("queue")
@@ -331,37 +332,116 @@ sub useSongWay(way as string, song as object)
     end if
 end sub
 
-' For what has a page of its own. Returns the one to go back to.
-function leaveSong() as string
+' For what has a page of its own. Returns the way back to what is behind the song.
+function leaveSong() as object
+    behind = {page:m.pageName}
     hideSong()
-    if m.tv <> invalid then disposeLive()
-    if m.pageName = "loading" then m.turn++
-    return m.pageName
+    tv = m.tv
+    if tv <> invalid
+        behind.live = {place:tv.place,card:tv.card,tab:tv.tab,origin:tv.origin}
+        disposeLive()
+    else if m.pageName = "settings"
+        behind.options = m.options
+    else if m.pageName = "loading"
+        m.turn++
+    else if m.pageName = "typing" and m.naming <> invalid
+        behind = m.naming.behind
+    else if m.pageName = "typing"
+        ' Only a password of one's own is typed while music plays.
+        behind = {page:"settings",options:m.options}
+        m.own = invalid
+    else if m.pageName = "pin"
+        behind.page = "home"
+        if m.find <> invalid then behind.page = "search"
+        m.guard = invalid
+    end if
+    m.naming = invalid
+    m.typing = invalid
+    return behind
 end function
 
-sub backToSong(behind as string)
+sub backToSong(behind as object)
     showAgain(behind)
     if m.song <> invalid then showSong()
 end sub
 
+' In the last minute before the music stops: a card with a question here, and a message on every other page.
+sub warnOverMusic()
+    v = m.nowPlaying
+    warns = sleepWarns()
+    if v = invalid
+        if warns and m.sleep.said <> true
+            m.sleep.said = true
+            notify(m.words.sleep_ends.replace("{time}",clockLabel(-int(-sleepLeft()/1000))),m.words.sleep_timer,"sleep")
+        end if
+        return
+    end if
+    if warns and v.card = invalid
+        m.sleep.said = true
+        v.card = {root:place(v.root,"Group",0,0),buttons:[],index:0}
+        drawSleep(v.card)
+        v.card.root.translation = [(m.s.canvas.w-m.s.gutter-v.card.width)*m.scale,m.s.songTop*m.scale]
+        v.asks = true
+        v.browsing = false
+        paintSong()
+    else if not warns and v.card <> invalid
+        v.root.removeChild(v.card.root)
+        v.card = invalid
+        v.asks = false
+        paintSong()
+    end if
+    if v.card = invalid then return
+    paintSleep(v.card)
+    for i = 0 to v.card.buttons.count()-1
+        focusAction(v.card.buttons[i],v.asks and i = v.card.index)
+    end for
+end sub
+
+' Whoever is half asleep has one key to press.
+function sleepKey(key as string) as boolean
+    v = m.nowPlaying
+    if key = "OK"
+        if v.card.index = 0
+            sleepLater()
+            return true
+        end if
+        m.sleep.hidden = true
+    else if key = "left" or key = "right"
+        v.card.index = 0
+        if key = "right" then v.card.index = 1
+    else if key = "down"
+        v.asks = false
+        paintSong()
+    else if key <> "up"
+        return false
+    end if
+    warnOverMusic()
+    return true
+end function
+
 function songKey(key as string) as boolean
     v = m.nowPlaying
+    ' There these keys are for the letters.
+    if v = invalid and m.pageName = "typing" and (key = "play" or key = "replay" or key = "options") then return false
     if key = "play"
         controlSong("toggle")
         return true
     else if key = "rewind" or key = "fastforward"
-        by = 1
-        if key = "rewind" then by = -1
-        playSong(nextSongIndex(m.mix,by),v <> invalid)
+        if key = "rewind" then skipSong(-1) else skipSong(1)
         return true
     else if v = invalid
         if key <> "options" and key <> "replay" then return false
         showSong()
         return true
     end if
+    if v.asks and sleepKey(key) then return true
     if key = "back"
         hideSong()
         return true
+    else if key = "up" and v.card <> invalid and ((v.browsing and v.line = 0) or (v.button < 0 and v.side = ""))
+        v.browsing = false
+        v.asks = true
+        warnOverMusic()
     else if v.browsing
         v.watch.mark()
         count = m.mix.items.count()

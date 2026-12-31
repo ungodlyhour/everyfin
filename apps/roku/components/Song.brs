@@ -83,6 +83,13 @@ sub queueReply(reply as object, ok as boolean)
         m.mix.shuffling = false
         shuffleSongs(m.mix)
     end if
+    if m.mix.saving = true
+        m.mix.saving = false
+        if m.nowPlaying <> invalid and m.menu = invalid
+            if ok then saveQueue() else nameQueue()
+            return
+        end if
+    end if
     v = m.nowPlaying
     if v <> invalid and v.side = "queue" and not v.browsing then v.line = m.mix.index
     paintSong()
@@ -95,6 +102,35 @@ sub mixSongs()
         askQueue(300-m.mix.items.count())
     else
         shuffleSongs(m.mix)
+    end if
+end sub
+
+' As much of it as a queue holds, which need not be here yet.
+sub saveQueue()
+    more = queueHasMore(m.mix) and m.mix.original = invalid and m.mix.items.count() < 300
+    m.mix.saving = more or (m.mix.source <> invalid and m.mix.source.asked = true)
+    if more
+        askQueue(300-m.mix.items.count())
+    else if not m.mix.saving
+        nameQueue()
+    end if
+end sub
+
+sub nameQueue()
+    ids = []
+    for each entry in m.mix.items
+        ids.push(entry.id)
+    end for
+    askListName("Playlist",ids)
+end sub
+
+' As on every music player, first to the beginning.
+sub skipSong(by as integer)
+    index = nextSongIndex(m.mix,by)
+    if by < 0 and m.song.length > 0 and (m.song.position > 5 or index < 0)
+        songSeek(0)
+    else if index >= 0
+        playSong(index,m.nowPlaying <> invalid)
     end if
 end sub
 
@@ -208,15 +244,16 @@ sub songState(event as object)
         if m.mix <> invalid and state <> "stopped" and not asleep
             if state = "error" then m.mix.failures++
             if m.mix.failures < 3
-                index = nextSongIndex(m.mix,1,state = "finished",state = "error")
+                index = nextSongIndex(m.mix,1,state = "finished")
                 if index >= 0 and (index <> m.mix.index or state = "finished")
                     playSong(index,m.nowPlaying <> invalid)
                     return
                 end if
             end if
         end if
+        name = m.song.item.name
         stopSong()
-        if state = "error" then openMenu(m.words.music_error_unplayable,[])
+        if state = "error" then notify(m.words.music_error_unplayable,name,"error")
         return
     end if
     if m.song.indicator <> invalid

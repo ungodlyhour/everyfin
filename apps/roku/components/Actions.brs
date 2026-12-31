@@ -93,8 +93,10 @@ sub useCard(choice as object, card as object)
     else if act = "music"
         useSongWay(choice.way,card)
     else if act = "open" and choice.id <> invalid
-        if m.nowPlaying <> invalid then leaveSong()
+        behind = invalid
+        if m.nowPlaying <> invalid then behind = leaveSong()
         openTitle(choice.id,false)
+        if behind <> invalid then m.fromSong = {id:choice.id,behind:behind}
     else if act = "open" and m.pageName = "title" and entryList(m.item)
         openTitle(card.id,false)
     else if act = "open"

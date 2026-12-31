@@ -35,7 +35,7 @@ end function
 function songWays(queue as object, sleep as dynamic, unnoted as object, words as object) as object
     ways = [{act:"music", way:"mix", name:words.instant_mix, icon:"mix"}]
     if queue.items.count() > 1
-        if queueIsWhole(queue) then ways.push({act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"})
+        ways.push({act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"})
         ways.push({act:"music", way:"clear", name:words.queue_clear, icon:"delete"})
     end if
     timer = {act:"music", way:"sleep", name:words.sleep_timer, icon:"sleep"}

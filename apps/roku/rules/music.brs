@@ -50,12 +50,6 @@ function queueHasMore(queue as object) as boolean
     return queue.source.asked <> true and queue.source.next < queue.source.total
 end function
 
-' Of a long list neither the end nor the start need be here.
-function queueIsWhole(queue as object) as boolean
-    if queue.source = invalid then return true
-    return queue.trimmed <> true and queue.source.next >= queue.source.total
-end function
-
 ' The next part comes well before the last song that is here. A shuffled queue stays as it is.
 function queueRunsOut(queue as object) as boolean
     return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.source.at
@@ -66,8 +60,10 @@ sub keepOnlyCurrent(queue as object)
     queue.items = [queue.items[queue.index]]
     queue.index = 0
     queue.source = invalid
-    queue.original = invalid
     queue.serial = invalid
+    if queue.original = invalid then return
+    queue.original = [queue.items[0]]
+    queue.order = [0]
 end sub
 
 sub extendQueue(queue as object, songs as object, received as integer)
@@ -82,7 +78,6 @@ sub extendQueue(queue as object, songs as object, received as integer)
         queue.items.shift()
     end for
     queue.index -= 100
-    queue.trimmed = true
     source.at -= 100
 end sub
 
@@ -112,16 +107,14 @@ sub joinQueue(queue as object, songs as object, comesNext as boolean)
     putSongs(queue.items,songs,at)
 end sub
 
-function nextSongIndex(queue as object, by as integer, automatic = false as boolean,failed = false as boolean) as integer
+function nextSongIndex(queue as object, by as integer, automatic = false as boolean) as integer
     if automatic and queue.loop = 2 then return queue.index
     target = queue.index+by
     count = queue.items.count()
     if count = 0 then return -1
-    if target < 0 or target >= count
-        if (queue.loop = 0 and automatic) or (failed and queue.loop <> 1) then return -1
-        return (target+count) mod count
-    end if
-    return target
+    if target >= 0 and target < count then return target
+    if queue.loop <> 1 then return -1
+    return (target+count) mod count
 end function
 
 sub shuffleSongs(queue as object)

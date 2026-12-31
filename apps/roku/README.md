@@ -127,7 +127,11 @@ A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
 Seeking starts a new response from that time in the same play session. The TV adds
 that offset to positions it sends for progress, pause, resume and stop.
 More on the page of a song is the menu of its card with `songWays` in front. Such a menu lies over all pages (`ofSong`) and
-stays while songs and pages change below it. What needs a page of its own puts the song away first (`leaveSong`).
+stays while songs and pages change below it. What needs a page of its own puts the song away first (`leaveSong`), which says
+how to get back (`backToSong`).
+"Don't note what I watch" is `components/Unnoted.brs` with `rules/unnoted.brs`. A film or a song hands its steps for taking
+back to `source/reports.brs`, a channel or a recording to `source/tuner.brs`, where they wait for what is on its way and are
+tried again while the server is away. The code in `source` runs on the network thread, which has none of the rules.
 
 ## Server replies
 

@@ -72,6 +72,14 @@ def digest(*parts):
 
 
 class Requests(unittest.TestCase):
+    def test_the_network_thread_uses_nothing_that_only_the_screen_has(self):
+        def named(folder):
+            return {name.lower() for p in (roku.APP / folder).glob("*.brs") for name in re.findall(r"(?mi)^\s*(?:sub|function) (\w+)\(", p.read_text())}
+        beyond = (named("rules") | named("components")) - named("source")
+        for file in (roku.APP / "source").glob("*.brs"):
+            code = re.sub(r"(?m)\"[^\"\n]*\"|'.*$", "", file.read_text())
+            self.assertEqual({name for name in re.findall(r"(?<![.\w])(\w+)\(", code) if name.lower() in beyond}, set(), file.name)
+
     def test_what_the_network_thread_does_itself_is_never_asked_of_a_server(self):
         app = roku.ROOT / "apps/roku"
         own = set(re.findall(r'request\.kind = "(\w+)"', (app / "source/main.brs").read_text()))

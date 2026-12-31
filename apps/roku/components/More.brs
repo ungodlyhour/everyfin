@@ -110,20 +110,7 @@ sub openMore(key as string)
         if onScreen().way <> invalid then lit = placeIn(rows, onScreen().way)
         openMenu(m.words.how_played, rows, lit)
     else if key = "person"
-        m.turn++
-        if stationOn()
-            disposeLive()
-        else
-            closeFilm(false)
-            forgetQueue()
-        end if
-        ' Nobody comes back to the page it was opened from.
-        m.item = invalid
-        m.details = invalid
-        m.trail = []
-        m.grid = invalid
-        m.find = invalid
-        showPeople()
+        openMenu(m.current.name, personChoices(m.people, m.current, [], m.words))
     end if
 end sub
 
@@ -357,6 +344,8 @@ sub showSleep()
         followSleep()
     else if m.video <> invalid and m.playing
         followVideo()
+    else if m.song <> invalid
+        warnOverMusic()
     end if
 end sub
 

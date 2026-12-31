@@ -247,15 +247,56 @@ sub openPersonMenu()
 end sub
 
 sub usePerson(option as object)
+    if stationOn() or m.video <> invalid then leaveVideo()
     if option.value = "add"
+        cameFrom = {account:m.current, policy:m.policy, unnoted:m.unnoted}
         addPerson()
+        m.cameFrom = cameFrom
     else if option.value = "manage"
         showPeople()
     else
+        ' What was asked for until now must not take the next page away.
+        m.turn++
         m.person = option.place
         choosePerson("watch")
         if m.guard <> invalid then m.guard.fromHere = true
     end if
+end sub
+
+' Whoever chooses another person ends the video. Nobody comes back to the page it was opened from.
+sub leaveVideo()
+    m.turn++
+    if stationOn()
+        disposeLive()
+    else
+        closeFilm(false)
+        forgetQueue()
+    end if
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+    m.grid = invalid
+    m.find = invalid
+end sub
+
+' Back to where whoever is watching was.
+sub leavePeople()
+    m.guard = invalid
+    if m.find <> invalid
+        showSearch()
+    else if m.rows.count() > 0
+        drawHome()
+    else
+        loadHome()
+    end if
+end sub
+
+' Nobody new came, so whoever was here goes on.
+sub stayHere()
+    was = m.cameFrom
+    signedIn(was.account)
+    m.policy = was.policy
+    setUnnoted(was.unnoted)
 end sub
 
 function peopleKey(key as string) as boolean
@@ -270,13 +311,7 @@ function peopleKey(key as string) as boolean
         return true
     end if
     if key = "back" and m.management < 0
-        if m.current = invalid
-            m.top.request = {kind:"exit"}
-        else if m.rows.count() > 0
-            drawHome()
-        else
-            loadHome()
-        end if
+        if m.current = invalid then m.top.request = {kind:"exit"} else leavePeople()
         return true
     end if
     if key = "OK"
@@ -284,6 +319,8 @@ function peopleKey(key as string) as boolean
             choosePerson(m.buttons[m.management].key)
         else if m.person = m.people.count()
             addPerson()
+        else if m.current <> invalid and m.person = personIndex(m.people,m.current)
+            leavePeople()
         else
             choosePerson("watch")
         end if
