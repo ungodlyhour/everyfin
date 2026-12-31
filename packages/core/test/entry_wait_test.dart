@@ -49,16 +49,56 @@ void main() {
       expect(ctx.answers.single, isA<EntryAddress>().having((word) => word.address, 'address', '10.0.0.5'));
     });
 
-    test('leads our page on to the server, once that waits for it', () async {
-      final boxes = FakeLetterBoxes()..hasMeeting = true;
+    group('our page', () {
       final key = LetterKey.random();
       final request = DeviceRequest(server: Uri.parse('http://10.0.0.5:8096'), codes: const ['123456'], device: 'TV');
-      expect(await leadOn(key, request, boxes: boxes), isFalse);
-      final links = await hearAsPage(key, boxes: boxes);
 
-      expect(await leadOn(key, request, boxes: boxes), isTrue);
+      test('is led on to the server once, as soon as it waits for that', () async {
+        final boxes = FakeLetterBoxes()..hasMeeting = true;
+        final time = FakeTime();
+        await time.run(() async => EntryPage(key, boxes: boxes).leadOn(request));
+        await time.pass(pageAgainDelay * 2.5);
+        final words = await hearAsPage(key, boxes: boxes);
 
-      expect(links, ['${request.getAddress()}']);
+        await time.pass(pageAgainDelay * pageTries);
+
+        expect(words, [
+          {'link': '${request.getAddress()}'},
+        ]);
+      });
+
+      test('gets the key of the next code when there was no server', () async {
+        final boxes = FakeLetterBoxes()..hasMeeting = true;
+        final next = LetterKey.random();
+        final words = await hearAsPage(key, boxes: boxes);
+
+        EntryPage(key, boxes: boxes).askAgain(next);
+        await pumpEventQueue();
+
+        expect(words, [
+          {'key': '$next'},
+        ]);
+      });
+
+      for (final (name, end) in <(String, void Function(EntryPage))>[
+        ('is told nothing more once that is over', (page) => page.stop()),
+        ('that never comes back is given up', (_) {}),
+      ]) {
+        test(name, () async {
+          final boxes = FakeLetterBoxes()..hasMeeting = true;
+          final time = FakeTime();
+          final page = EntryPage(key, boxes: boxes);
+          await time.run(() async => page.leadOn(request));
+          await time.settle();
+          end(page);
+          await time.pass(pageAgainDelay * pageTries);
+          final words = await hearAsPage(key, boxes: boxes);
+
+          await time.pass(pageAgainDelay * pageTries);
+
+          expect(words, isEmpty);
+        });
+      }
     });
 
     test('takes nothing that was written without the code, and waits on', () async {

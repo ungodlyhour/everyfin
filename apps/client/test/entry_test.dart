@@ -293,7 +293,7 @@ void main() {
       final ctx = await _startTv(tester, boxes: boxes, door: QuickConnectServer());
       ctx.server.answers['GET /QuickConnect/Enabled'] = true;
       final key = _codeOn(tester).key;
-      final links = await hearAsPage(key, boxes: boxes);
+      final words = await hearAsPage(key, boxes: boxes);
 
       unawaited(
         boxes.deliver(Uri.parse('$meetingAddress/${key.name}'), key.seal(const EntryAddress('http://server').toText())),
@@ -301,9 +301,34 @@ void main() {
       await ctx.settle();
       await ctx.settle();
 
-      final request = DeviceRequest.tryParse(links.single)!;
+      final request = DeviceRequest.tryParse(words.single['link']! as String)!;
       expect(request.server, Uri.parse('http://server'));
       expect(request.codes, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('has the page ask again after an address without a server, with the key of the new code', (
+      tester,
+    ) async {
+      final boxes = FakeLetterBoxes()..hasMeeting = true;
+      final ctx = await _startTv(tester, boxes: boxes, door: QuickConnectServer());
+      ctx.server.answers['GET /QuickConnect/Enabled'] = true;
+      Future<List<Map<String, Object?>>> type(String address, LetterKey key) async {
+        final words = await hearAsPage(key, boxes: boxes);
+        final letter = key.seal(EntryAddress(address).toText());
+        unawaited(boxes.deliver(Uri.parse('$meetingAddress/${key.name}'), letter));
+        await ctx.settle();
+        await ctx.settle();
+        return words;
+      }
+
+      final wrong = await type('not an address', _codeOn(tester).key);
+      expect(wrong, [
+        {'key': '${_codeOn(tester).key}'},
+      ]);
+
+      final right = await type('http://server', LetterKey.tryParse(wrong.single['key']! as String)!);
+      expect(right.single.keys, ['link']);
       await ctx.finish();
     });
 

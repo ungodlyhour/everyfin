@@ -41,8 +41,8 @@ class SignInScreen extends StatelessWidget {
   /// See [SignInByHand.onOtherServer].
   final VoidCallback? onOtherServer;
 
-  /// Somebody has typed the address on our page on the web, which goes on to the server once there is a code. See [leadOn].
-  final LetterKey? page;
+  /// Where somebody has typed the address. It goes on to the server once there is a code.
+  final EntryPage? page;
 
   @override
   Widget build(BuildContext context) => StepPage.suits(context)
@@ -56,7 +56,7 @@ class _SignInFromAfar extends StatefulWidget {
 
   final ServerInfo server;
   final Account? person;
-  final LetterKey? page;
+  final EntryPage? page;
 
   @override
   State<_SignInFromAfar> createState() => _SignInFromAfarState();
@@ -106,12 +106,11 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
   }
 
   void _leadPage() {
-    if ((widget.page, _services.letterBoxes) case (final LetterKey page, final LetterBoxes boxes)) {
+    if (widget.page case final EntryPage page) {
       _stopLeading = _quickConnect.code.listen((code) {
         if (code != null) {
           _stopLeading?.call();
-          final request = DeviceRequest.of(widget.server, codes: [code], device: _services.platform.deviceName);
-          unawaited(leadOn(page, request, boxes: boxes));
+          page.leadOn(DeviceRequest.of(widget.server, codes: [code], device: _services.platform.deviceName));
         }
       });
     }

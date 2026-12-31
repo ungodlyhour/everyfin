@@ -96,6 +96,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
   String? _message;
   String _lastTyped = '';
 
+  /// Where somebody has typed an address on a phone without the app.
+  EntryPage? _page;
+
+  /// Whether no server was there, and the page is to hear so with the next code.
+  bool _isPageWrong = false;
+
   /// Whose row was pressed and is waited for, by the ID of the server.
   String? _awaited;
 
@@ -103,7 +109,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   void initState() {
     super.initState();
     _sight = SightListener(_services.platform, onHide: _rest, onShow: _look);
-    _stopCode = _phone?.code.listen((code) => code == null || _hasCode ? null : setState(() => _hasCode = true));
+    _stopCode = _phone?.code.listen(_onCode);
     _askAround();
   }
 
@@ -119,6 +125,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     _sight.dispose();
     _stopCode?.call();
     _phone?.stop();
+    _page?.stop();
     _restSearch();
     super.dispose();
   }
@@ -136,6 +143,20 @@ class _ConnectScreenState extends State<ConnectScreen> {
     if (isWanted != _isWaiting) {
       _isWaiting = isWanted;
       isWanted ? unawaited(_showCode()) : _phone?.stop();
+    }
+  }
+
+  void _onCode(EntryCode? code) {
+    if (code == null) {
+      return;
+    }
+
+    if (_isPageWrong) {
+      _isPageWrong = false;
+      _page?.askAgain(code.key);
+    }
+    if (!_hasCode) {
+      setState(() => _hasCode = true);
     }
   }
 
@@ -198,11 +219,16 @@ class _ConnectScreenState extends State<ConnectScreen> {
     _isEntering = true;
     _waitForPhone();
     _comeBack();
+    _page?.stop();
+    _page = word is EntryAddress ? EntryPage(key, boxes: _services.letterBoxes!) : null;
     await switch (word) {
-      EntryAddress(:final address) => _connect(_lastTyped = address, page: key),
+      EntryAddress(:final address) => _connect(_lastTyped = address, page: _page),
       final EntryAnswer answer => enterWithAnswer(context, answer),
       EntryQuestion() => Future<void>.value(),
     };
+    if (!_isPageWrong) {
+      _page?.stop();
+    }
     _isEntering = false;
     if (mounted) {
       _waitForPhone();
@@ -212,7 +238,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// Whoever wants another server later on comes back to this page.
   void _comeBack() => Navigator.of(context).popUntil((route) => route == ModalRoute.of(context));
 
-  Future<void> _connect(String address, {LetterKey? page}) async {
+  Future<void> _connect(String address, {EntryPage? page}) async {
     if (_isConnecting) {
       return;
     }
@@ -238,6 +264,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         setState(() {
           _isConnecting = false;
           _message = describeConnectFailure(error.failure);
+          _isPageWrong = page != null;
         });
       }
     }

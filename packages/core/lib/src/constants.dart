@@ -52,6 +52,11 @@ const meetingAddress = 'https://meet.everyfin.org';
 const meetingPing = Duration(seconds: 30);
 const waitAgainDelay = Duration(seconds: 20);
 
+/// How often a device tells our page on the web something that did not hear it, and how long after the last time. A phone loses
+/// its line while it goes from one network to another, or somebody looks at another app for a moment.
+const pageTries = 10;
+const pageAgainDelay = Duration(seconds: 2);
+
 /// Our page on the web that has a phone open the app, or the page of the server where there is no app. AndroidManifest.xml
 /// and the folder `site` have the same address.
 const doorstepAddress = 'https://everyfin.org/in';

@@ -176,14 +176,41 @@ Future<bool> sendHome(EntryCode code, EntryAnswer answer, {required LetterBoxes 
 Future<bool> sendAnywhere(EntryCode code, EntryAnswer answer, {required LetterBoxes boxes}) =>
     _deliver(code, answer, boxes, limit: letterLimit, others: const [meetingAddress]);
 
-/// Our page on the web waits there after it has sent an [EntryAddress] with the [key]. This leads it on to where the server lets
-/// this device in, so that nobody scans a second code. Returns whether the page was still open.
-Future<bool> leadOn(LetterKey key, DeviceRequest request, {required LetterBoxes boxes}) => boxes
-    .deliver(
-      Uri.parse('$meetingAddress/${key.back.name}'),
-      key.back.seal(jsonEncode({'link': '${request.getAddress()}'})),
-    )
-    .timeout(letterLimit, onTimeout: () => false);
+/// Our page on the web that has sent an [EntryAddress], and waits at the meeting point for what this device says to it.
+class EntryPage {
+  /// With the key that the address came with.
+  EntryPage(LetterKey key, {required LetterBoxes boxes}) : _key = key.back, _boxes = boxes;
+
+  final LetterKey _key;
+  final LetterBoxes _boxes;
+  Timer? _again;
+  int _run = 0;
+
+  /// Leads it on to where the server lets this device in, so that nobody scans a second code.
+  void leadOn(DeviceRequest request) => _tell({'link': '${request.getAddress()}'});
+
+  /// No server was at the address. The page can send another one with the key of the code that is on the screen now.
+  void askAgain(LetterKey next) => _tell({'key': '$next'});
+
+  void stop() {
+    _run++;
+    _again?.cancel();
+  }
+
+  void _tell(Map<String, String> word) {
+    stop();
+    unawaited(_deliver(_key.seal(jsonEncode(word)), _run, tries: pageTries));
+  }
+
+  Future<void> _deliver(Uint8List letter, int run, {required int tries}) async {
+    final isHeard = await _boxes
+        .deliver(Uri.parse('$meetingAddress/${_key.name}'), letter)
+        .timeout(letterLimit, onTimeout: () => false);
+    if (!isHeard && run == _run && tries > 1) {
+      _again = Timer(pageAgainDelay, () => unawaited(_deliver(letter, run, tries: tries - 1)));
+    }
+  }
+}
 
 /// A device that has it closes both ways, so it is never told twice.
 Future<bool> _deliver(
