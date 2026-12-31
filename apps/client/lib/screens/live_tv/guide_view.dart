@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';

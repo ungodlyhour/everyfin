@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/item_menu.dart';
