@@ -155,5 +155,5 @@ sub settingsReply(reply as object,ok as boolean)
     end if
     if reply.refused = true and o.page = "libraries" then askViews()
     drawSettings()
-    if reply.refused = true then openMenu(m.words.page_failed,[])
+    if reply.refused = true then sayRefused(reply.status)
 end sub

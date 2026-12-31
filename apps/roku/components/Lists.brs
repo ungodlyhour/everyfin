@@ -141,20 +141,15 @@ sub sharedTaken(edit as object)
 end sub
 
 ' The server has not taken it, so what it took last still holds.
-sub sharedLost(edit as object)
+sub sharedLost(edit as object, status as integer)
     if not isMap(m.memory.kept) or m.memory.kept[edit.name] = invalid or m.memory.kept[edit.name] <> edit.value then return
     before = invalid
     if isMap(m.memory.taken) then before = m.memory.taken[edit.name]
     if before = invalid then m.memory.kept.delete(edit.name) else m.memory.kept[edit.name] = before
     if edit.name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
     if m.pageName <> "settings" then return
-    if m.menu <> invalid
-        m.options.stale = true
-        notify(m.words.page_failed)
-        return
-    end if
-    drawSettings()
-    openMenu(m.words.page_failed,[])
+    sayRefused(status)
+    if m.menu <> invalid then m.options.stale = true else drawSettings()
 end sub
 
 sub keptReply(reply as object, ok as boolean)
@@ -231,9 +226,7 @@ sub playListReply(reply as object, ok as boolean)
         if playable(item) then items.push(item)
     end for
     if items.count() = 0
-        message = m.words.nothing_to_play
-        if not ok then message = m.words.page_failed
-        notify(message)
+        if ok then notify(m.words.nothing_to_play) else sayRefused(reply.status)
         return
     end if
     startFilm(true,items.shift(),items)
@@ -269,7 +262,7 @@ end sub
 ' Not the same title twice in a row, unless there is no other.
 sub surpriseReply(reply as object, ok as boolean)
     if not ok
-        notify(m.words.page_failed)
+        sayRefused(reply.status)
         return
     end if
     for each item in itemsOf(reply.data)

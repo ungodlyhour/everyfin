@@ -20,9 +20,7 @@ sub gathered(reply as object, ok as boolean)
     m.gathering = invalid
     songs = musicCards(reply.data,true)
     if songs.count() = 0
-        message = m.words.nothing_to_play
-        if not ok then message = m.words.page_failed
-        notify(message)
+        if ok then notify(m.words.nothing_to_play) else sayRefused(reply.status)
     else if way = "mixed"
         startMixed(songs)
     else if way = ""

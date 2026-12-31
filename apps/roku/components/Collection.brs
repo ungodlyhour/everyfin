@@ -73,7 +73,7 @@ sub pageArrived(book as dynamic, reply as object, ok as boolean)
         book.index = lesser(book.index,intAtLeast(book.total-1,0))
     else
         book.pages[key] = {failed:true}
-        notify(m.words.page_failed)
+        sayRefused(reply.status)
     end if
     layoutTitle()
 end sub
@@ -182,7 +182,7 @@ sub insideReply(page as object, reply as object, ok as boolean)
     line = page.line
     if not ok
         page.shuffling = false
-        openMenu(m.words.page_failed,[])
+        sayRefused(reply.status)
         return
     end if
     cards = insideCards(itemsOf(reply.data),line.heard)

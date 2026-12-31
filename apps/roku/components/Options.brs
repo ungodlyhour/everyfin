@@ -155,6 +155,11 @@ sub paintLit()
 end sub
 
 ' A few words at the top right for a moment, over whatever is there: Notice in toasts.dart.
+' Why the server did not do something: attempt.dart. Whoever looks at a page meanwhile is not kept from it.
+sub sayRefused(status as integer)
+    notify(failureWords(status,m.words))
+end sub
+
 sub notify(text as string, title = "" as string, icon = "" as string)
     s = m.s
     endNotice()

@@ -29,7 +29,9 @@ sub entriesReply(reply as object, ok as boolean)
     else if reply.kind = "lineup"
         lineupReply(page,reply,ok)
     else if reply.kind = "entryChange"
-        entryChanged(page,ok)
+        renewEntries(page)
+        ' Look again after a failure as well. It can come after half of the change.
+        if not ok then sayRefused(reply.status)
     else
         entriesArrived(page,reply,ok)
     end if
@@ -300,12 +302,6 @@ sub changeEntry(page as object, edit as object)
     m.top.request = {kind:"document",document:"playlist",turn:m.turn,index:0,auth:authorization(),server:m.server,user:m.user,edit:edit}
 end sub
 
-' Look again after a failure as well. It can come after half of the change.
-sub entryChanged(page as object, ok as boolean)
-    renewEntries(page)
-    if not ok then openMenu(m.words.page_failed,[])
-end sub
-
 sub renewEntries(page as object)
     page.renewing = true
     page.stale = false
@@ -342,9 +338,7 @@ sub lineupReply(page as object, reply as object, ok as boolean)
         if (songs and validCard(item) and item.type = "Audio") or (not songs and playable(item)) then items.push(item)
     end for
     if items.count() = 0
-        message = m.words.nothing_to_play
-        if not ok then message = m.words.page_failed
-        openMenu(m.item.name,[{name:message}])
+        if ok then notify(m.words.nothing_to_play) else sayRefused(reply.status)
         return
     end if
     if page.mixed

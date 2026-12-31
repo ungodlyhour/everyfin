@@ -156,6 +156,6 @@ sub filesChanged(reply as object, about as object, ok as boolean)
         notify(m.words.deleted.replace("{name}", about.name))
         awaitFile(about)
     else
-        notify(failureWords(reply.status, m.words))
+        sayRefused(reply.status)
     end if
 end sub

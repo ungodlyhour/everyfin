@@ -42,9 +42,7 @@ sub showReply(reply as object, ok as boolean)
             page.enter = false
             page.tabs.column = page.chosen
             drawTabs()
-            message = m.words.library_empty
-            if not ok then message = m.words.page_failed
-            openMenu(message, [])
+            if ok then notify(m.words.library_empty) else sayRefused(reply.status)
             return
         end if
         acceptSeason(episodes, reply.index)
@@ -52,8 +50,10 @@ sub showReply(reply as object, ok as boolean)
     else if reply.kind = "shuffle"
         page.shuffling = false
         episodes = episodesOf(reply.data, page.seriesId)
-        if not ok or episodes.count() = 0
-            openMenu(m.words.page_failed, [])
+        if not ok
+            sayRefused(reply.status)
+        else if episodes.count() = 0
+            notify(m.words.nothing_to_play)
         else
             startFilm(true, episodes.shift(), episodes)
         end if

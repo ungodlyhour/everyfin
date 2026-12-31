@@ -591,7 +591,7 @@ sub controlChecks()
     bar.layers = []
     bar.dot = {}
     info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
-    playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
+    playerReply("timeline",{data:{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}}},true)
     check(bar.sheet <> invalid and bar.line.edges.count() = 1, "a play from the season gains preview pictures and chapters after the stream starts")
 end sub
 
@@ -1381,7 +1381,7 @@ sub livePageChecks()
     listingMenuKey("back")
     liveReply({kind:"timerState",index:page.serial,data:{id:"t",status:"New"}},true)
     check(m.menu = invalid and m.top.request.method = "DELETE","a planned one is called off at once")
-    liveReply({kind:"timerChange",index:0},false)
+    liveReply({kind:"timerChange",index:0,status:500},false)
     check(tv.changing = invalid and tv.changes = 2 and m.top.request.kind = "showing","after a failure the page looks how things are")
     page.index = page.buttons.count()-1
     overKey("OK")
@@ -1396,8 +1396,7 @@ sub livePageChecks()
     overKey("OK")
     check(m.top.request.kind = "software","a report can be sent from there")
     onReplyOf("report",invalid)
-    check(m.menu <> invalid and m.menu.title = m.words.report_send,"and what became of that is told")
-    closeMenu()
+    check(m.menu = invalid and m.notice <> invalid,"and what became of that is told")
     overKey("left")
     overKey("left")
     check(channel.side,"left leads back")
@@ -1621,8 +1620,8 @@ sub entryPageChecks()
     useEntry(page,"carry")
     entriesKey("up")
     entriesKey("OK")
-    entriesReply({kind:"entryChange",index:0},false)
-    check(m.menu <> invalid and placesOf(list) = "B C A","a refused change is told")
+    entriesReply({kind:"entryChange",index:0,status:500},false)
+    check(m.notice <> invalid and placesOf(list) = "B C A","a refused change is told")
     giveEntries(["B","A","C"])
     check(placesOf(list) = "B A C","and the order is as it was")
     closeMenu()
@@ -2391,7 +2390,7 @@ sub collectionPlayChecks()
     returnToTitle()
     titleKeys("OK")
     onReplyOf("inside",invalid)
-    check(m.menu.title = m.words.page_failed and m.details.shuffling = false,"a failure is told")
+    check(m.menu = invalid and tells(m.words.error_unexpected) and m.details.shuffling = false,"a failure is told")
     closeMenu()
     leaveTitle()
 
@@ -3175,7 +3174,7 @@ sub resetChecks()
     typeKeys(["OK"])
     forgets("Zoë")
     onReplyOf("forgot",invalid)
-    check(m.pageName = "code" and m.menu = invalid and m.door.message = m.words.page_failed,"anything else is a failure")
+    check(m.pageName = "code" and m.menu = invalid and m.door.message = m.words.error_unexpected,"anything else is a failure")
     m.door = invalid
 
     askQuestion("Title","",["No","Yes"],"test")
@@ -4069,8 +4068,7 @@ sub playbackPageChecks()
     edit = m.top.request.edit
     m.top.reply = {kind:"sections",turn:0,status:502,index:7,edited:true,quiet:true,edit:edit}
     onReply()
-    check(m.memory.kept.skipBackLength = invalid and settingNamed("Skip back").chosen = "10 seconds" and m.menu.title = m.words.page_failed,"what the server has not taken goes back, and the page says so")
-    settingsKey("back")
+    check(m.memory.kept.skipBackLength = invalid and settingNamed("Skip back").chosen = "10 seconds" and m.menu = invalid and tells(m.words.error_unexpected),"what the server has not taken goes back, and the page says so")
     sets("Skip back","5 seconds")
     sets("Skip back","15 seconds")
     m.top.reply = {kind:"sections",turn:0,status:200,index:7,edited:true,quiet:true,refused:true,edit:edit}
@@ -8020,15 +8018,15 @@ sub lostChangeChecks()
     first = m.top.request.edit
     keepShared("skipBackLength","15000")
     second = m.top.request.edit
-    sharedLost(first)
+    sharedLost(first,500)
     check(m.memory.kept.skipBackLength = "15000","the later change is still under way")
-    sharedLost(second)
+    sharedLost(second,500)
     check(m.memory.kept.skipBackLength = "20000","when both are lost there is what the server has")
     keepShared("skipBackLength","5000")
     m.top.reply = {kind:"sections",turn:0,status:200,index:7,edited:true,quiet:true,data:data,edit:m.top.request.edit}
     onReply()
     keepShared("skipBackLength","15000")
-    sharedLost(m.top.request.edit)
+    sharedLost(m.top.request.edit,500)
     check(m.memory.kept.skipBackLength = "5000","which is what it took last")
 
     data = configurationFixture()
@@ -8101,7 +8099,7 @@ sub lostChangeChecks()
     m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data,edited:true,refused:true,arranged:true}
     onReply()
     onReplyOf("arrangement",views)
-    check(m.options.views[0].id = "f" and m.menu <> invalid and m.menu.title = m.words.page_failed,"a library that the server has not moved goes back")
+    check(m.options.views[0].id = "f" and m.menu = invalid and tells(m.words.error_unexpected),"a library that the server has not moved goes back")
     blankSession()
 end sub
 

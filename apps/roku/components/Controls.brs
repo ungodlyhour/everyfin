@@ -463,7 +463,8 @@ sub switchTrack(option as object)
     if drawn then reopenVideo() else loadCaptions()
 end sub
 
-sub playerReply(kind as string, ok as boolean, data as dynamic)
+sub playerReply(kind as string, reply as object, ok as boolean)
+    data = reply.data
     bar = m.controls
     if kind = "segments"
         if ok
@@ -501,7 +502,7 @@ sub playerReply(kind as string, ok as boolean, data as dynamic)
             if m.details <> invalid then updateCards(m.details.rows, m.playItem)
             refreshTracks()
         else
-            openMenu(m.words.page_failed, [])
+            sayRefused(reply.status)
         end if
         bar.mark = invalid
     end if

@@ -40,9 +40,9 @@ sub drawPerson()
     drawLife(content)
     drawActions()
     if page.parts <> invalid
-        drawFins(content,s.gutter,m.detailsView.head,"statusFins")
+        drawFins(content,(s.canvas.w-s.fins)/2,m.detailsView.head+(s.personWork-s.fins)/2,"fins")
     else if page.rows.count() = 0 and page.status <> invalid
-        page.said = sayFailure(content,{x:s.gutter,y:m.detailsView.head,w:s.canvas.w-2*s.gutter,h:s.canvas.h-m.detailsView.head},page.status)
+        page.said = sayFailure(content,{x:s.gutter,y:m.detailsView.head,w:s.canvas.w-2*s.gutter,h:s.personWork},page.status)
         lightWork()
     else if page.rows.count() = 0
         empty = label(content,m.words.person_empty,s.gutter,m.detailsView.head,s.titleWidth,m.t.heading)
@@ -136,7 +136,7 @@ sub subjectReply(reply as object, ok as boolean)
     if subject = invalid or reply.turn <> subject.turn or reply.turn <> m.turn then return
     m.subject = invalid
     if not ok
-        notify(failureWords(reply.status,m.words))
+        sayRefused(reply.status)
         return
     end if
     if subject.heard

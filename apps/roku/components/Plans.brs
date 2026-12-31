@@ -157,7 +157,7 @@ sub savePlan(field as string, value as dynamic, timer as dynamic)
 end sub
 
 sub planSaved(reply as object, ok as boolean)
-    if ok and reply.refused <> true then plansChanged() else failedChange()
+    if ok and reply.refused <> true then plansChanged() else failedChange(reply.status)
 end sub
 
 sub rulePage(id as string, name as string)

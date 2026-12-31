@@ -206,11 +206,11 @@ sub pageReply(reply as object, ok as boolean)
         comingReply(page,reply,ok)
     else if topPage().serial = page.serial and m.menu = invalid
         if reply.kind = "timerState"
-            timerStateReply(page,reply.data,ok)
+            timerStateReply(page,reply,ok)
         else if ok
             timerPanel(reply.data)
         else
-            failedChange()
+            failedChange(reply.status)
         end if
     end if
 end sub

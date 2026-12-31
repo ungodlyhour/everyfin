@@ -136,7 +136,7 @@ sub songLiked(reply as object, ok as boolean)
     m.likes.delete(reply.index.toStr())
     if song = invalid or ok or song.liking <> reply.index then return
     turnLike(song)
-    notify(m.words.error_unexpected)
+    sayRefused(reply.status)
 end sub
 
 sub turnLike(song as object)

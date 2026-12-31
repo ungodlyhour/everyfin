@@ -318,10 +318,10 @@ sub cancelRule(id as string)
 end sub
 
 ' A recording can begin long before its programme, and nobody says when it does.
-sub timerStateReply(page as object, timer as dynamic, ok as boolean)
+sub timerStateReply(page as object, reply as object, ok as boolean)
     if not ok
-        failedChange()
-    else if timer.status = "InProgress"
+        failedChange(reply.status)
+    else if reply.data.status = "InProgress"
         askToStop(page.cell)
     else
         cancelTimer(page.cell,m.words.recording_cancelled)
@@ -341,7 +341,7 @@ sub timerReply(reply as object, ok as boolean)
         end if
     else if not ok
         tv.changing = invalid
-        failedChange()
+        failedChange(reply.status)
         return
     else
         notify(change.done)
@@ -361,9 +361,9 @@ sub timerReply(reply as object, ok as boolean)
 end sub
 
 ' It often means that things were not as they seemed, so look again.
-sub failedChange()
+sub failedChange(status as integer)
     plansChanged()
-    notify(m.words.error_unexpected)
+    sayRefused(status)
 end sub
 
 ' What can be done changes when it begins and when it is over.

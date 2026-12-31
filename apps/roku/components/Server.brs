@@ -314,7 +314,7 @@ sub onReply()
     if kind = "choices" or kind = "configuration" or kind = "sections"
         if m.sync = invalid or reply.index <> m.sync.serial then return
         if reply.quiet = true
-            if ok and reply.refused <> true then sharedTaken(reply.edit) else sharedLost(reply.edit)
+            if ok and reply.refused <> true then sharedTaken(reply.edit) else sharedLost(reply.edit,reply.status)
             return
         end if
         if kind = "choices"
@@ -413,7 +413,7 @@ sub onReply()
     else if kind = "shelf" or kind = "genreRow" or kind = "offered" or kind = "playList" or kind = "surprise"
         if m.pageName = "library" then listReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following" or kind = "earlier"
-        if m.pageName = "video" then playerReply(kind, ok, data)
+        if m.pageName = "video" then playerReply(kind, reply, ok)
     else if kind = "captions"
         captionsReply(ok,data,reply.index)
     else if kind = "intros"

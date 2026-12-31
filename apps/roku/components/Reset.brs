@@ -26,7 +26,7 @@ sub resetReply(reply as object, ok as boolean)
         else if reply.status = 404
             askForPin(m.words.reset_pin_wrong)
         else
-            resetFailed()
+            resetFailed(reply.status)
         end if
     else if ok and reply.data.action = "PinCode"
         door.file = ""
@@ -40,7 +40,7 @@ sub resetReply(reply as object, ok as boolean)
         ' Beside the lines for a password it would read as if nobody could sign in with one.
         tellAtDoor(m.words.error_server_forbids,m.words.reset_ask)
     else
-        resetFailed()
+        resetFailed(reply.status)
     end if
 end sub
 
@@ -48,8 +48,8 @@ sub askForPin(detail as string)
     askFor({key:"pin", title:m.words.reset_pin, detail:detail.replace("{file}",m.door.file)})
 end sub
 
-sub resetFailed()
-    m.door.message = m.words.page_failed
+sub resetFailed(status as integer)
+    m.door.message = loadWords(status,m.words)
     resumeDoor()
 end sub
 

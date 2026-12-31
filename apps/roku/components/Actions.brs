@@ -177,7 +177,7 @@ sub cardChanged(reply as object, ok as boolean)
         return
     end if
     if not ok
-        notify(failureWords(reply.status,m.words))
+        sayRefused(reply.status)
         return
     end if
     if reply.kind = "cardGone"

@@ -275,6 +275,7 @@ function clientLook() as object
             "songName": 320
             "songNameGap": 6
             "personRoom": 178
+            "personWork": 200
             "personBottom": 20
             "personGap": 26
             "personWords": 700

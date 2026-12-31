@@ -575,7 +575,7 @@ sub libraryReply(reply as object, ok as boolean)
         if jump = invalid or jump.serial <> reply.index then return
         if not ok
             g.jump = invalid
-            openMenu(m.words.page_failed,[])
+            sayRefused(reply.status)
             return
         end if
         jump[kind] = data.totalRecordCount

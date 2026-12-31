@@ -126,13 +126,13 @@ end function
 sub reportReply(reply as object, ok as boolean)
     if not offersReport() then return
     if reply.kind = "software"
-        if ok then sendReport(reply.data.version) else tellInPanel(m.words.report_send, [m.words.error_server_unreachable])
+        if ok then sendReport(reply.data.version) else sayRefused(reply.status)
     else if ok
         tellInPanel(m.words.report_sent, [m.words.report_sent_detail.replace("{file}", reply.data.fileName)])
     else if reply.status = 403
         tellInPanel(m.words.report_refused, [m.words.report_refused_detail])
     else
-        tellInPanel(m.words.report_send, [m.words.page_failed])
+        sayRefused(reply.status)
     end if
 end sub
 

@@ -426,6 +426,7 @@ def read(client=CLIENT):
     person = "screens/details/person_screen"
     sizes.update(
         personRoom=measure(person, r"_roomForLife = (\d+)\.0;", "room for a life"),
+        personWork=measure(person, r"id: 'instead', height: (\d+)", "room for what somebody is in before it is there"),
         personBottom=measure(person, r"copyWith\(bottom: (\d+)\),\s+alignment: AlignmentDirectional.bottomStart", "space below a portrait"),
         personGap=measure(person, r"spacing: (\d+) - Story.inset", "space beside a portrait"),
         personWords=measure(person, r"SizedBox\(\s+width: (\d+),", "words beside a portrait"),

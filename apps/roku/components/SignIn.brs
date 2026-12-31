@@ -147,7 +147,7 @@ sub submitLogin(password as string)
 end sub
 
 sub signInFailed(status as integer)
-    m.door.message = m.words.page_failed
+    m.door.message = loadWords(status,m.words)
     if status = 401 then m.door.message = m.words.sign_in_error_password
     if status = 403 then m.door.message = m.words.sign_in_error_refused
     resumeDoor()

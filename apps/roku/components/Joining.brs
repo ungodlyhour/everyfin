@@ -15,7 +15,7 @@ sub joinReply(reply as object, ok as boolean)
     if joining = invalid then return
     if reply.kind = "joinLists"
         if reply.index <> joining.serial then return
-        if not ok then notify(failureWords(reply.status,m.words))
+        if not ok then sayRefused(reply.status)
         for each list in itemsOf(reply.data)
             if validCard(list) and list.id <> joining.card.id then joining.lists.push({id:list.id,name:list.name,open:joining.kind = "BoxSet"})
         end for

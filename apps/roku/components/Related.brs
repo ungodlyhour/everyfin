@@ -73,7 +73,7 @@ sub titleReply(reply as object, ok as boolean)
         request = view.mark
         view.mark = invalid
         if not ok
-            openMenu(m.words.page_failed, [])
+            sayRefused(reply.status)
             return
         end if
         applyMark(request.item, request)
