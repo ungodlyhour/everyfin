@@ -39,8 +39,8 @@ export function handsOn(page) {
     },
     see: selector => wait(`document.querySelector(${JSON.stringify(selector)}) !== null`),
     gone: selector => wait(`document.querySelector(${JSON.stringify(selector)}) === null`),
-    text: selector => run(`(document.querySelector(${JSON.stringify(selector)}) || { innerText: null }).innerText`),
-    all: selector => run(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}), one => one.innerText)`),
+    text: selector => run(`(one => one && one.innerText.trim())(document.querySelector(${JSON.stringify(selector)}))`),
+    all: selector => run(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}), one => one.innerText.trim())`),
     says: text => wait(`document.body.innerText.includes(${JSON.stringify(text)})`),
     rest: time => run(`new Promise(done => setTimeout(done, ${time}))`),
   };

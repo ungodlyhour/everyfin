@@ -25,7 +25,7 @@ const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: '
 const { see, gone, press, run, wait, text, all, says, rest, down, up } = handsOn(page);
 const hold = async key => { await down(key); await rest(900); await up(key); };
 const names = () => all('.six-name');
-const buttons = () => run("Array.from(document.querySelectorAll('.simple-bar .large-button')).filter(one => one.offsetParent).map(one => one.innerText)");
+const buttons = () => run("Array.from(document.querySelectorAll('.simple-bar .large-button')).filter(one => one.offsetParent).map(one => one.innerText.trim())");
 const state = expected => wait(`tv.state === '${expected}'`);
 const isBare = () => wait("!!document.querySelector('.simple-watch') && !document.querySelector('.simple-watch.has-bar')");
 const chosen = () => text('.simple-watch .selected');
