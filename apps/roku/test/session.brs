@@ -94,6 +94,7 @@ sub main()
     cardMendChecks()
     playingChecks()
     introChecks()
+    refusalChecks()
     captionChecks()
     playbackPageChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -3125,6 +3126,67 @@ function captionText() as string
     if m.captions.key = "" then return ""
     return m.drawn.main
 end function
+
+sub refusalChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.refused = invalid
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    picture = {type:"Video",codec:"hevc",bitRate:9000000,width:1920,height:1080,bitDepth:8,videoRangeType:"SDR"}
+    source = {id:"file",container:"mkv",supportsDirectPlay:true,mediaStreams:[picture,{type:"Audio",index:1,codec:"dts",channels:6}],transcodingUrl:"/Videos/film/master.m3u8?VideoBitrate=9500000"}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    check(m.plan.method = "DirectPlay" and m.top.request.kind <> "stream","the file first")
+    m.video.state = "error"
+    onVideoState()
+    check(m.pageName = "loading" and m.top.request.kind = "stream" and not m.top.request.body.enableDirectPlay and m.top.request.body.allowVideoStreamCopy,"one that the player refuses comes in other packaging")
+    source.supportsDirectPlay = false
+    streams("two",source)
+    check(m.pageName = "video" and m.plan.kept,"with the same picture")
+    m.video.state = "playing"
+    onVideoState()
+    m.video.position = 5
+    onPosition()
+    m.video.state = "error"
+    onVideoState()
+    check(m.top.request.kind = "stream" and not m.top.request.body.allowVideoStreamCopy and m.top.request.body.startTimeTicks = 50000000,"refused as well, it is converted from the same place on")
+    streams("three",source)
+    check(m.pageName = "video" and not m.plan.kept,"without another question")
+    m.video.state = "playing"
+    onVideoState()
+    m.controls.watch = {totalMilliseconds:tenThousand}
+    m.controls.began = -20000
+    m.top.request = {}
+    m.video.state = "error"
+    onVideoState()
+    check(m.top.request.kind = "stream" and m.delivery = "converted","what had played for a while gets another try as it was")
+    streams("four",source)
+    m.video.state = "error"
+    onVideoState()
+    check(m.pageName = "error","then there is nothing left to try")
+    m.item = film
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    film.mediaSources = [source]
+    askStream()
+    check(not m.top.request.body.allowVideoStreamCopy,"the next time it begins the way that worked")
+    m.refused = {}
+    ' A picture that has to be made anew is asked for once more, in what every Roku plays.
+    picture.codec = "vp9"
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("five",source)
+    check(m.pageName = "loading" and m.made and m.top.request.body.deviceProfile.transcodingProfiles[0].container = "ts","a new picture comes in what every Roku plays")
+    streams("six",source)
+    check(m.pageName = "video" and not m.plan.kept,"after one more question")
+    endVideo()
+    m.turn++
+end sub
+
+sub streams(session as string, source as object)
+    onReplyOf("stream",{playSessionId:session,mediaSources:[source]})
+    if m.video <> invalid then m.video.duration = 7200
+end sub
 
 sub captionChecks()
     m.current = {userId:"one",name:"One",serverId:"s"}

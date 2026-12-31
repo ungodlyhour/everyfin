@@ -2,10 +2,11 @@ function condition(property as string, value as string, comparison = "LessThanEq
     return {Property: property, Condition: comparison, Value: value, IsRequired: false}
 end function
 
-function deviceProfile(facts as object, converting = false as boolean) as object
-    rates = {h264: 10000000, hevc: 40000000}
-    maximum = rates.h264
-    if facts.video.hevc and not converting then maximum = rates.hevc
+' What the TV says it can play. For a picture that the server has to make anew, "made" asks for the safest of all: H.264 in pieces of
+' TS. Otherwise the picture may only change its packaging, and HEVC needs pieces of MP4 for that.
+function deviceProfile(facts as object, made = false as boolean) as object
+    maximum = mostBits(facts, made)
+    if facts.most <> invalid and facts.most < maximum then maximum = facts.most
     audio = []
     video = []
     limits = []
@@ -19,21 +20,11 @@ function deviceProfile(facts as object, converting = false as boolean) as object
     for each codec in ["h264", "hevc"]
         if facts.video[codec]
             video.push(codec)
-            ranges = ["SDR"]
-            width = "1920"
-            height = "1080"
-            depth = "8"
-            if codec = "hevc" and facts.main10 then depth = "10"
-            if codec = "hevc" and facts.uhd
-                width = "3840"
-                height = "2160"
-                if facts.main10 and facts.hdr10 then ranges.push("HDR10")
-                if facts.main10 and facts.hlg then ranges.push("HLG")
-            end if
-            checks = [condition("Width", width), condition("Height", height), condition("VideoBitDepth", depth)]
-            checks.push(condition("VideoRangeType", ranges.join("|"), "EqualsAny"))
+            size = largestPicture(facts, codec)
+            checks = [condition("Width", size.w.toStr()), condition("Height", size.h.toStr()), condition("VideoBitDepth", deepest(facts, codec).toStr())]
+            checks.push(condition("VideoRangeType", shownRanges(facts, codec).join("|"), "EqualsAny"))
             if codec = "h264" then checks.push(condition("VideoLevel", "41"))
-            checks.push(condition("VideoBitrate", rates[codec].toStr()))
+            checks.push(condition("VideoBitrate", mostBits(facts, codec = "h264").toStr()))
             limits.push({Type: "Video", Codec: codec, Conditions: checks})
         end if
     end for
@@ -48,11 +39,83 @@ function deviceProfile(facts as object, converting = false as boolean) as object
         Type: "Video", Context: "Streaming", Protocol: "hls", Container: "ts"
         VideoCodec: "h264", AudioCodec: "aac", MaxAudioChannels: "2", BreakOnNonKeyFrames: false
     }
+    if facts.video.hevc and not made
+        hls.container = "mp4"
+        hls.videoCodec = "h264,hevc"
+    end if
+    ' A receiver gets all of its channels only as Dolby. The first of them is what the server makes of anything else.
+    if facts.audio.ac3 <> invalid and facts.audio.ac3 > 2 and facts.isStereo <> true
+        hls.audioCodec = "ac3,aac"
+        if facts.audio.eac3 <> invalid and facts.audio.eac3 > 2 then hls.audioCodec = "ac3,eac3,aac"
+        hls.maxAudioChannels = "6"
+    end if
     return {
         Name: "Everyfin Roku", MaxStreamingBitrate: maximum, MaxStaticBitrate: maximum
         DirectPlayProfiles: direct, CodecProfiles: limits, TranscodingProfiles: [hls]
         SubtitleProfiles: subtitleProfiles(facts.drawn)
     }
+end function
+
+' How many bits a second at the most, as Roku says about its players: the first of H.264.
+function mostBits(facts as object, first as boolean) as integer
+    if facts.video.hevc and not first then return 40000000
+    return 10000000
+end function
+
+function largestPicture(facts as object, codec as string) as object
+    if codec = "hevc" and facts.uhd then return {w:3840, h:2160}
+    return {w:1920, h:1080}
+end function
+
+function deepest(facts as object, codec as string) as integer
+    if codec = "hevc" and facts.main10 then return 10
+    return 8
+end function
+
+' What carries more for a better TV is shown as what it is without that.
+function shownRanges(facts as object, codec as string) as object
+    if codec <> "hevc" then return ["SDR"]
+    ranges = ["SDR", "DOVIWithSDR"]
+    if not facts.main10 or not facts.uhd then return ranges
+    if facts.hdr10 then ranges.append(["HDR10", "HDR10Plus", "DOVIWithHDR10", "DOVIWithHDR10Plus", "DOVIWithEL", "DOVIWithELHDR10Plus"])
+    if facts.hlg then ranges.append(["HLG", "DOVIWithHLG"])
+    if facts.dolbyVision = true then ranges.push("DOVI")
+    return ranges
+end function
+
+function streamOf(file as object, kind as string, index = invalid as dynamic) as dynamic
+    for each track in itemsOf(file.mediaStreams)
+        if isMap(track) and track.type = kind and (index = invalid or track.index = index) then return track
+    end for
+    return invalid
+end function
+
+' Whether the server takes over the picture as it is. Its address says how many bits it hands out and what it draws in, but not
+' that: conversion_address.dart.
+function keepsPicture(address as string, file as object, facts as object) as boolean
+    video = streamOf(file, "Video")
+    if video = invalid then return true
+    if not usableText(video.codec) or video.bitRate = invalid then return false
+    codec = lcase(video.codec)
+    if codec <> "h264" and (codec <> "hevc" or not facts.video.hevc) then return false
+    asked = {}
+    parts = address.split("?")
+    if parts.count() > 1
+        for each pair in parts[1].split("&")
+            sides = pair.split("=")
+            if sides.count() = 2 then asked[lcase(sides[0])] = sides[1]
+        end for
+    end if
+    if asked.subtitleMethod = "Encode" or asked.allowVideoStreamCopy = "false" then return false
+    if asked.videoBitrate <> invalid and video.bitRate > val(asked.videoBitrate, 10) then return false
+    size = largestPicture(facts, codec)
+    if (video.width <> invalid and video.width > size.w) or (video.height <> invalid and video.height > size.h) then return false
+    if video.bitDepth <> invalid and video.bitDepth > deepest(facts, codec) then return false
+    if not usableText(video.videoRangeType) then return true
+    for each shown in shownRanges(facts, codec)
+        if shown = video.videoRangeType then return true
+    end for
+    return false
 end function
 
 ' What the server draws into the picture. The app writes the rest itself.

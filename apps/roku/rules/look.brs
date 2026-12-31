@@ -419,6 +419,7 @@ function clientLook() as object
             "searchDelay": 400
             "finsRound": 1800
             "finsDelay": 400
+            "provenAfter": 20000
             "subtitlePatience": 2000
             "controlsTimeout": 4000
             "offerTimeout": 8000

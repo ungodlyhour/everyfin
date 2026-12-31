@@ -88,12 +88,12 @@ sub main()
     facts.audio.ac3 = 6
     profile = deviceProfile(facts)
     checks = profile.codecProfiles.peek().conditions
-    check(checks[0].value = "3840" and checks[3].value = "SDR|HDR10", "4K with HDR10 only")
+    check(checks[0].value = "3840" and checks[3].value = "SDR|DOVIWithSDR|HDR10|HDR10Plus|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus", "4K with HDR10, also what carries Dolby Vision on top of it")
     check(profile.directPlayProfiles[0].audioCodec.instr("ac3") >= 0, "surround sound available")
     facts.uhd = false
     profile = playbackRequest(facts, "one", 56000000000&).deviceProfile
     checks = profile.codecProfiles.peek().conditions
-    check(checks[0].value = "1920" and checks[3].value = "SDR", "the screen limits the decoder")
+    check(checks[0].value = "1920" and checks[3].value = "SDR|DOVIWithSDR", "the screen limits the decoder")
     facts.audio = {aac: 0}
     check(deviceProfile(facts).directPlayProfiles[0].container = "none", "no audio answer never means all files")
     source = {id: "s", container: "mkv", supportsDirectPlay: true}
@@ -123,7 +123,7 @@ sub main()
     facts.video.hevc = true
     facts.uhd = true
     check(playbackRequest(facts, "one", 0).maxStreamingBitrate = 40000000, "higher rate originals need HEVC")
-    converted = playbackRequest(facts, "one", 0, {sourceId:"cut"}, true)
+    converted = playbackRequest(facts, "one", 0, {sourceId:"cut"}, "original", true)
     check(converted.maxStreamingBitrate = 10000000 and converted.deviceProfile.maxStreamingBitrate = 10000000 and converted.mediaSourceId = "cut", "an AVC conversion on a 4K player keeps its own lower limit and cut")
     for each limit in deviceProfile(facts).codecProfiles
         if limit.type = "Video"
@@ -133,6 +133,7 @@ sub main()
             check(rate.property = "VideoBitrate" and rate.value = expected, "codec ceiling for " + limit.codec)
         end if
     end for
+    deliveryChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -2268,3 +2269,48 @@ function oneIsShown(cues as object, at as double) as boolean
     said = wordsAt(cues,linesAt(cues,at))
     return instr(1,plainWords(said.main)+plainWords(said.top),"One") > 0
 end function
+
+' How far the server goes: planner.dart.
+sub deliveryChecks()
+    facts = {video:{h264:true,hevc:true},audio:{aac:2,ac3:6,eac3:6},main10:true,uhd:true,hdr10:true,hlg:false,dolbyVision:false}
+    pieces = deviceProfile(facts).transcodingProfiles[0]
+    check(pieces.container = "mp4" and pieces.videoCodec = "h264,hevc" and pieces.audioCodec = "ac3,eac3,aac" and pieces.maxAudioChannels = "6","a picture in HEVC and sound for a receiver may stay as they are in pieces")
+    facts.isStereo = true
+    pieces = deviceProfile(facts,true).transcodingProfiles[0]
+    check(pieces.container = "ts" and pieces.videoCodec = "h264" and pieces.audioCodec = "aac" and pieces.maxAudioChannels = "2","a new picture comes in what every Roku plays, with stereo as it was")
+    facts.isStereo = false
+    old = {video:{h264:true,hevc:false},audio:{aac:2},main10:false,uhd:false}
+    check(deviceProfile(old).transcodingProfiles[0].container = "ts","an older player gets nothing else")
+    request = playbackRequest(facts,"one",0,{},"repackaged")
+    check(not request.enableDirectPlay and request.allowVideoStreamCopy and request.deviceProfile.transcodingProfiles[0].container = "mp4","repackaged leaves the picture")
+    request = playbackRequest(facts,"one",0,{},"converted")
+    check(not request.allowVideoStreamCopy and not request.allowAudioStreamCopy and request.maxStreamingBitrate = 10000000 and request.deviceProfile.transcodingProfiles[0].container = "ts","converted leaves nothing")
+    facts.most = 4000000
+    check(playbackRequest(facts,"one",0).maxStreamingBitrate = 4000000 and deviceProfile(facts).codecProfiles.peek().conditions.peek().value = "40000000","a wish for less is one for the whole stream")
+    facts.delete("most")
+
+    picture = {type:"Video",codec:"hevc",bitRate:25000000,width:3840,height:1608,bitDepth:10,videoRangeType:"HDR10"}
+    file = {mediaStreams:[{type:"Audio",index:1,codec:"dts",channels:6},picture]}
+    address = "/videos/a/master.m3u8?VideoCodec=h264,hevc&VideoBitrate=39000000&AudioCodec=ac3"
+    check(keepsPicture(address,file,facts),"only the sound of this one is converted")
+    check(not keepsPicture(address+"&SubtitleMethod=Encode",file,facts),"with words drawn into it the picture is a new one")
+    check(not keepsPicture(address.replace("39000000","8000000"),file,facts),"with fewer bits as well")
+    check(not keepsPicture(address,file,old),"and where HEVC does not play")
+    picture.videoRangeType = "DOVI"
+    check(not keepsPicture(address,file,facts),"Dolby Vision alone needs a TV for it")
+    facts.dolbyVision = true
+    check(keepsPicture(address,file,facts),"which takes it as it is")
+    picture.videoRangeType = "HDR10"
+    facts.uhd = false
+    check(not keepsPicture(address,file,facts),"4K does not go to a screen without it")
+    facts.uhd = true
+    picture.delete("bitRate")
+    check(not keepsPicture(address,file,facts) and keepsPicture(address,{mediaStreams:[]},facts),"the server makes a new one of what it knows too little about")
+
+    check(nextDelivery({method:"DirectPlay"},"original") = "repackaged" and nextDelivery({method:"DirectStream",kept:true},"repackaged") = "converted" and nextDelivery({method:"Transcode",kept:false},"original") = invalid and nextDelivery({method:"Transcode",kept:true},"converted") = invalid,"each failure leads one step further, and then no more")
+    source = {id:"s",container:"mkv",supportsDirectPlay:false,transcodingUrl:"/Videos/f/master.m3u8"}
+    check(streamPlan({mediaSources:[source]},"","f",{},true).method = "DirectPlay","somebody can insist on the file")
+    check(streamOf(file,"Audio",1).codec = "dts" and streamOf(file,"Audio",7) = invalid and streamOf({},"Video") = invalid,"a track by its number")
+    channel = channelRequest(facts,"one",false)
+    check(channel.deviceProfile.transcodingProfiles[0].container = "ts" and channel.deviceProfile.transcodingProfiles[0].audioCodec = "aac" and facts.isStereo = false,"channels come as before")
+end sub

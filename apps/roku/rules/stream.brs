@@ -1,9 +1,12 @@
-function playbackRequest(facts as object, user as string, ticks as longinteger, item = {} as object, converting = false as boolean) as object
-    profile = deviceProfile(facts, converting)
+' How far the server may go: "original" plays the file, "repackaged" keeps its picture, and "converted" keeps nothing.
+function playbackRequest(facts as object, user as string, ticks as longinteger, item = {} as object, delivery = "original" as string, made = false as boolean) as object
+    profile = deviceProfile(facts, made or delivery = "converted")
+    file = delivery = "original"
+    kept = delivery <> "converted"
     request = {
         UserId: user, DeviceProfile: profile, MaxStreamingBitrate: profile.maxStreamingBitrate, StartTimeTicks: ticks
-        EnableDirectPlay: true, EnableDirectStream: true, EnableTranscoding: true
-        AllowVideoStreamCopy: true, AllowAudioStreamCopy: true
+        EnableDirectPlay: file, EnableDirectStream: file, EnableTranscoding: true
+        AllowVideoStreamCopy: kept, AllowAudioStreamCopy: kept
     }
     if item.sourceId <> invalid then request.MediaSourceId = item.sourceId
     picked = pickedOf(item)
@@ -15,13 +18,20 @@ function playbackRequest(facts as object, user as string, ticks as longinteger, 
     return request
 end function
 
-function streamPlan(answer as dynamic, server as string, id as string, item = {} as object) as dynamic
+' What to try after this one was refused. Nothing where the server has already made a new picture.
+function nextDelivery(plan as object, delivery as string) as dynamic
+    if plan.method = "DirectPlay" then return "repackaged"
+    if plan.kept = true and delivery <> "converted" then return "converted"
+    return invalid
+end function
+
+function streamPlan(answer as dynamic, server as string, id as string, item = {} as object, forced = false as boolean) as dynamic
     if not isMap(answer) or type(answer.mediaSources) <> "roArray" then return invalid
     base = server + "/Videos/" + id
     for each source in answer.mediaSources
         if source.id <> invalid and (item.sourceId = invalid or sameSource(source.id, item.sourceId))
             plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source)}
-            if source.supportsDirectPlay = true
+            if source.supportsDirectPlay = true or forced
                 plan.method = "DirectPlay"
                 plan.format = "mp4"
                 if source.container = "mkv" then plan.format = "mkv"

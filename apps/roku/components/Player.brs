@@ -10,11 +10,13 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     if m.touched = invalid then touch()
     waiting()
     m.turn++
-    m.capped = false
     m.decoders = capabilities(m.info)
     m.decoders.drawn = hereSetting(m.here, "drawn_in_subtitles")
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
+    m.way = invalid
+    m.delivery = "original"
+    if m.refused = invalid then m.refused = {}
     '@trial trialStarting()
     jot("Open " + m.playItem.type + " " + m.playItem.id + " at " + int(m.position).toStr() + " s")
     if first and m.film = invalid and hasIntros(m.playItem, ticks, m.current)
@@ -56,8 +58,18 @@ sub nextIntro()
     startFilm(true, film.item, film.queue)
 end sub
 
-sub askStream()
-    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem))
+' "made" is for a picture that the server cannot take over as it is.
+sub askStream(made = false as boolean)
+    file = fileOf(m.playItem)
+    sound = streamOf(file, "Audio", heardTrack(m.playItem, file))
+    m.decoders.isStereo = sound <> invalid and sound.channels <> invalid and sound.channels <= 2
+    if m.way <> invalid
+        m.delivery = m.way
+    else if usableText(file.id) and m.refused[file.id] <> invalid
+        m.delivery = m.refused[file.id]
+    end if
+    m.made = made or m.delivery = "converted"
+    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem, m.delivery, made))
 end sub
 
 sub beginVideo(answer as object)
@@ -69,7 +81,7 @@ sub beginVideo(answer as object)
         askStream()
         return
     end if
-    m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem)
+    m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem, m.way = "original")
     if m.plan = invalid
         if m.film <> invalid
             nextIntro()
@@ -78,11 +90,12 @@ sub beginVideo(answer as object)
         trouble(m.words.player_error_unplayable)
         return
     end if
-    if m.plan.method = "Transcode" and not m.capped and m.decoders.video.hevc
-        request = playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem, true)
-        m.capped = true
-        ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", request)
-        return
+    if m.plan.method <> "DirectPlay"
+        m.plan.kept = m.delivery <> "converted" and keepsPicture(m.plan.url, m.plan.file, m.decoders)
+        if not m.plan.kept and not m.made and m.decoders.video.hevc
+            askStream(true)
+            return
+        end if
     end if
     m.retry = invalid
     jot(m.plan.method + ": " + describeFile(m.plan))
@@ -149,6 +162,7 @@ sub onVideoState()
     '@trial trialState(state)
     if state = "playing" and not m.playing
         m.playing = true
+        m.controls.began = m.controls.watch.totalMilliseconds()
         startTracks()
         reportProgress("")
         ' Lists omit chapters and preview sheets. Fetch just those of the title in use.
@@ -162,6 +176,8 @@ sub onVideoState()
     else if state = "error" and m.film <> invalid
         closeFilm(false)
         nextIntro()
+    else if state = "error" and playsOtherwise()
+        return
     else if state = "stopped" or state = "error"
         stopFilm(false)
         if state = "error" then trouble(m.words.player_error_unplayable)
@@ -200,6 +216,23 @@ sub reportProgress(path as string)
     m.top.request = request
 end sub
 
+' After a failure the server helps a little more each time. What had played for a while was fine, and gets another try as it was.
+function playsOtherwise() as boolean
+    if m.playing and m.controls.watch.totalMilliseconds() - m.controls.began > m.look.durations.provenAfter
+        jot("Opened again after a failure")
+        reopenVideo()
+        return true
+    end if
+    delivery = nextDelivery(m.plan, m.delivery)
+    if delivery = invalid then return false
+    jot("Refused, now " + delivery)
+    m.refused[m.plan.source] = delivery
+    m.way = invalid
+    m.delivery = delivery
+    reopenVideo()
+    return true
+end function
+
 ' Goes on from the same place with what was chosen since.
 sub reopenVideo()
     if m.video.position > 0 then m.position = m.video.position
@@ -207,7 +240,6 @@ sub reopenVideo()
     endVideo()
     waiting()
     m.turn++
-    m.capped = false
     askStream()
 end sub
 
