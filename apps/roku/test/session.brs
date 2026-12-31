@@ -6541,6 +6541,13 @@ sub songMenuChecks()
     check(m.menu = invalid and queued() = "s2 @0","only what plays now is left")
     opensSongMenu()
     check(instr(1,menuNames(),"queue") = 0,"which is no queue any more")
+    named = m.nowPlaying
+    closeMenu()
+    below = named.note.translation[0]+named.note.width/2
+    check(named.note.text = "More" and below > m.s.canvas.w/2+4*m.s.songButton,"the name of a button is below it")
+    onKeyEvent("left",true)
+    check(named.note.text = m.words.favorite and below-named.note.translation[0]-named.note.width/2 = m.s.songButton+m.s.songGap,"and moves with the remote")
+    opensSongMenu()
     picks("Stop the music")
     check(m.song = invalid and m.nowPlaying = invalid and m.pageName = "home","the last of them ends the music")
 

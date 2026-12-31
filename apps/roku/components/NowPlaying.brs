@@ -77,9 +77,10 @@ sub showSong()
     view.fill = panel(root,x+s.navWidth,y,view.width,s.smallGap)
     view.fill.color = m.c.accent
     view.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
-    view.note = label(root,"",s.gutter,s.canvas.h-s.playerBottom-s.lineInset,s.canvas.w-2*s.gutter,m.t.small)
-    view.note.horizAlign = "center"
     y = s.canvas.h-s.playerBottom-s.songMain/2-s.playerTitleGap-s.smallGap
+    view.note = label(root,"",0,y+s.songMain/2+s.songNameGap,s.songName,m.t.small)
+    view.note.horizAlign = "center"
+    view.note.color = m.c.text
     for i = 0 to 8
         width = s.songButton
         file = "songButton"
@@ -95,7 +96,7 @@ sub showSong()
         ring = picture(root,x-width/2,y-width/2,width,width,file+"-"+m.density)
         icon = label(root,"",x-width/2,y-s.playerIcon/2,width,m.t.playerIcon)
         icon.horizAlign = "center"
-        view.buttons.push({ring:ring,icon:icon})
+        view.buttons.push({ring:ring,icon:icon,nameAt:x-s.songName/2})
     end for
     songSide(openSide())
 end sub
@@ -192,7 +193,10 @@ sub paintSong()
         if control.ring.visible then control.icon.color = m.c.onFocus
     end for
     v.note.text = ""
-    if v.button >= 0 and not v.browsing then v.note.text = labels[v.button]
+    if v.button >= 0 and not v.browsing
+        v.note.text = labels[v.button]
+        v.note.translation = [v.buttons[v.button].nameAt*m.scale,v.note.translation[1]]
+    end if
     v.before.text = clockLabel(int(song.position))
     v.after.text = "-"+clockLabel(intAtLeast(int(song.length-song.position),0))
     fraction = 0

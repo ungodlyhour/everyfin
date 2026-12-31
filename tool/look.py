@@ -401,6 +401,8 @@ def read(client=CLIENT):
         songGap=measure(transport, r"_usualGap = (\d+)\.0;", "transport spacing"),
         songMain=measure(transport, r"mainSize = (\d+)\.0;", "pause button"),
         songButton=measure(transport, r"usualSize = (\d+)\.0;", "song buttons"),
+        songName=measure(transport, r"_labelWidth = (\d+)\.0;", "name of a song button"),
+        songNameGap=measure(transport, r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+SizedBox\(\s+height: mainSize", "space above the name of a song button"),
     )
     album = "screens/music/album_screen"
     artist = "screens/music/artist_screen"
