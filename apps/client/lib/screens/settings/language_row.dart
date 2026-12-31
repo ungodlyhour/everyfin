@@ -7,7 +7,6 @@ import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import 'language_choice.dart';
 import 'settings_page.dart';
@@ -78,9 +77,9 @@ SettingRow languageRow(
   final all = [Option(value: '', label: t('no_preference')), ...others];
   return SettingRow(
     label: label,
-    icon: AppIcons.language,
     setting: setting,
-    detail: () {
+    leadsOn: true,
+    chosen: () {
       final code = setting.value ?? '';
       return all.where((option) => option.value == code).firstOrNull?.label ?? names[code] ?? code;
     },
@@ -117,13 +116,15 @@ SettingRow? otherLanguagesRow(
   final places = [t('second_language'), t('third_language'), t('fourth_language')];
   return SettingRow(
     label: label,
-    icon: AppIcons.language,
-    detail: () => chosen.isEmpty ? t('no_preference') : chosen.map(nameOf).join(', '),
+    leadsOn: true,
+    chosen: () => chosen.isEmpty ? t('no_preference') : chosen.map(nameOf).join(', '),
     onSelect: (context) => openSettings(
       context,
       title: label,
       text: explain(nameOf(first!)),
-      rows: [for (final (index, other) in others.indexed) languageRow(other, names, label: places[index])],
+      groups: [
+        SettingGroup([for (final (index, other) in others.indexed) languageRow(other, names, label: places[index])]),
+      ],
     ),
   );
 }

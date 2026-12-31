@@ -9,7 +9,6 @@ import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
@@ -42,8 +41,8 @@ class PlaylistSharing extends StatelessWidget {
           rows: [
             SettingRow(
               label: t('playlist_everyone'),
-              icon: AppIcons.group,
-              detail: () => _describe(loaded.access.isPublic ? PlaylistRight.view : PlaylistRight.none),
+              detail: () => t('playlist_everyone_about'),
+              isOn: () => loaded.access.isPublic,
               onSelect: (context) =>
                   attempt(context, () => session.playlists.setPublic(_id, isPublic: !loaded.access.isPublic)),
             ),
@@ -61,8 +60,8 @@ class PlaylistSharing extends StatelessWidget {
     final right = choices.contains(own) ? own : PlaylistRight.view;
     return SettingRow(
       label: person.name ?? '',
-      icon: AppIcons.person,
-      detail: () => _describe(right),
+      chosen: () => _describe(right),
+      leadsOn: true,
       onSelect: (context) async {
         final choice = await showOptions(
           context,

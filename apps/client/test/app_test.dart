@@ -780,7 +780,7 @@ void main() {
       for (var month = 1; month <= 12; month++) 'month_$month',
       for (var day = 1; day <= 7; day++) 'weekday_$day',
       for (final zone in timeZones.keys) 'zone_$zone',
-      for (final page in ['profile', 'home', 'playback', 'subtitles', 'screensaver', 'launchers']) ...[
+      for (final page in ['profile', 'home', 'playback', 'subtitles', 'screensaver', 'launchers', 'downloads']) ...[
         page,
         '${page}_detail',
       ],

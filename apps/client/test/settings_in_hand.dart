@@ -1,5 +1,6 @@
 import 'package:client/components/digit_pad.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/setting_list.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,10 +66,23 @@ extension SettingsInHand on TestContext {
 
   String? detailOf(String label) => tester.widget<OptionRow>(rowOf(label)).option.detail;
 
+  /// What stands at the end of a row.
+  String? chosenOf(String label) => tester.widget<OptionRow>(rowOf(label)).option.chosen;
+
   /// As it is on the device now.
   Account get person => services.accounts.find(session.account.id)!;
 
+  /// Pulls the page up until the row is there.
+  Future<void> findRow(String label) async {
+    for (var i = 0; i < 12 && rowOf(label).evaluate().isEmpty; i++) {
+      final page = tester.getRect(find.byType(SettingList).last);
+      await fingers.pull(page.center, page.center - Offset(0, page.height * 0.3));
+      await settle();
+    }
+  }
+
   Future<void> tapRow(String label) async {
+    await findRow(label);
     await fingers.tap(tester.getCenter(rowOf(label)));
     await settle();
   }

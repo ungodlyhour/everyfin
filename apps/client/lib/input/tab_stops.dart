@@ -21,10 +21,11 @@ class TabPress {
   }
 }
 
-/// Goes to the next thing on the page in front that Tab stops at, or to the one before. After the last comes the first.
+/// Goes to the next thing on the page in front that Tab stops at, or to the one before. After the last comes the first. A
+/// scope that is only a part of the page says so with [TraversalEdgeBehavior.parentScope].
 void goToTabStop({required bool isForward}) {
   final focus = FocusManager.instance.primaryFocus;
-  final page = focus?.nearestScope;
+  final page = focus == null ? null : _pageOf(focus);
   if (focus == null || page == null) {
     return;
   }
@@ -36,6 +37,23 @@ void goToTabStop({required bool isForward}) {
     goAmongTabStops(page, TabPress(isForward: isForward, isEntering: true));
   }
 }
+
+FocusScopeNode? _pageOf(FocusNode focus) {
+  var scope = focus.nearestScope;
+  while (scope?.traversalEdgeBehavior == TraversalEdgeBehavior.parentScope) {
+    final around = scope?.enclosingScope;
+    if (_routeOf(around) != _routeOf(scope)) {
+      return scope;
+    }
+    scope = around;
+  }
+  return scope;
+}
+
+ModalRoute<Object?>? _routeOf(FocusNode? node) => switch (node?.context) {
+  final BuildContext context => ModalRoute.of(context),
+  null => null,
+};
 
 /// Goes on inside [node], which has other areas in it. Returns whether there was one more.
 bool goAmongTabStops(FocusNode node, TabPress press) {

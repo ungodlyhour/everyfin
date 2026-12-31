@@ -704,6 +704,19 @@ void main() {
       );
     });
 
+    test('asks once for whoever comes back a moment later, also when nothing was there', () async {
+      for (final answer in [null, 404]) {
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext(
+          answers: {if (answer != null) 'GET /api/v1/settings/public': answer},
+        );
+        final first = await sut.find();
+        final asked = server.requests.length;
+
+        expect(await sut.find(), same(first));
+        expect(server.requests.length, asked);
+      }
+    });
+
     test('finds nothing where nothing is', () async {
       final (server: _, :sut, store: _, kept: _, profile: _) = newContext(
         answers: {'GET /api/v1/settings/public': 404, 'GET /System/Info/Public': 503},

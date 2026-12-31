@@ -4,7 +4,7 @@ import 'package:client/components/desk_field.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/item_menu.dart';
 import 'package:client/screens/live_tv/live_tv_actions.dart';
-import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/settings/settings_page.dart';
 import 'package:client/screens/simple_home/care/care_page.dart';
 import 'package:client/screens/simple_home/care/places.dart';
 import 'package:core/core.dart';
@@ -149,8 +149,10 @@ class _Family {
     await ctx.start(phone: phone, edges: phone == null ? EdgeInsets.zero : phoneEdges);
     ctx.session.places.add(Place.settings);
     await ctx.settle();
-    if (phone != null) ctx.services.hands!.useFinger();
+    if (phone == null) return ctx.choose('Home');
+    ctx.services.hands!.useFinger();
     await ctx.settle();
+    await ctx.tapRow('Home');
   }
 
   Future<void> tap(String label) async {
@@ -169,56 +171,34 @@ class _Family {
 }
 
 void main() {
-  for (final delayed in [false, true]) {
-    testWidgets('Settings follows helpers arriving and leaving with a ${delayed ? "late" : "quick"} reply', (
-      tester,
-    ) async {
-      final f = _Family(tester, helper: false, helped: true);
-      final ctx = f.ctx;
-      const about = 'GET /everyfin/api/about';
-      final offer = ctx.server.answers[about];
-      ctx.server.answers[about] = 404;
-      await f.settings();
-      final names = Completer<Object?>();
-      if (delayed) ctx.server.answers['GET $_me'] = names;
-      ctx.server.answers[about] = offer;
-      await ctx.session.plugin.ask();
-      await ctx.settle();
-      expect(ctx.server.to(_me), hasLength(1));
-      if (!delayed) expect(find.text('Anna, James'), findsOneWidget);
-      ctx.server.answers[about] = 404;
-      await ctx.session.plugin.ask();
-      await ctx.settle();
-      expect(ctx.rows, isNot(contains('Who looks after my home page')));
-      if (delayed) {
-        ctx.server.answers[about] = offer;
-        ctx.server.answers['GET $_me'] = {
-          'helpers': ['Rose'],
-        };
-        await ctx.session.plugin.ask();
-        await ctx.settle();
-        names.complete({
-          'helpers': ['James'],
-        });
-        await ctx.settle();
-        expect(find.text('Rose'), findsOneWidget);
-      }
-      await ctx.finish();
-    });
-  }
-
-  testWidgets('only opening Settings asks who looks after my home page', (tester) async {
+  testWidgets('Settings follows helpers arriving and leaving, and asks for their names once somebody wants those', (
+    tester,
+  ) async {
     final f = _Family(tester, helper: false, helped: true);
     final ctx = f.ctx;
-    await ctx.start(phone: phoneSize);
-    expect(ctx.server.to(_me), isEmpty);
-    ctx.session.places.add(Place.settings);
+    const row = 'Who looks after my home page';
+    const about = 'GET /everyfin/api/about';
+    final offer = ctx.server.answers[about];
+    ctx.server.answers[about] = 404;
+    await f.settings();
+    expect(ctx.rows, isNot(contains(row)));
+
+    ctx.server.answers[about] = offer;
+    await ctx.session.plugin.ask();
     await ctx.settle();
-    expect(ctx.server.to(_me), hasLength(1));
+    expect(ctx.rows, contains(row));
     expect(ctx.rows, isNot(contains(_way)));
-    expect(ctx.rows, contains('Who looks after my home page'));
-    expect(find.text('Anna, James'), findsOneWidget);
+    expect(ctx.server.to(_me), isEmpty);
+    await ctx.tapRow(row);
+    expect(ctx.server.to(_me), hasLength(1));
     expect(ctx.server.to(_people), isEmpty);
+    expect(find.text('Anna\nJames'), findsOneWidget);
+    await ctx.back();
+
+    ctx.server.answers[about] = 404;
+    await ctx.session.plugin.ask();
+    await ctx.settle();
+    expect(ctx.rows, isNot(contains(row)));
     await ctx.finish();
   });
 
@@ -235,7 +215,7 @@ void main() {
     final f = _Family(tester, helper: false);
     await f.settings();
     expect(f.ctx.rows, isNot(contains(_way)));
-    final context = tester.element(find.byType(SettingsView));
+    final context = tester.element(find.byType(SettingsPage));
     expect(putOnHomePage(context, BaseItemDto(newFilm(1))), isNull);
     expect(f.ctx.server.requests.where((r) => r.uri.path.startsWith(_api) || r.uri.path.startsWith(_me)), isEmpty);
     await f.ctx.finish();
@@ -461,7 +441,7 @@ void main() {
   testWidgets('the helper can put each kind on a page, including a channel with its own menu', (tester) async {
     final f = _Family(tester);
     await f.settings();
-    final context = tester.element(find.byType(SettingsView));
+    final context = tester.element(find.byType(SettingsPage));
     for (final kind in [
       'Movie',
       'Series',
@@ -501,7 +481,7 @@ void main() {
     final f = _Family(tester, helper: false, own: true);
     await f.settings();
     expect(f.ctx.rows, isNot(contains(_way)));
-    final context = tester.element(find.byType(SettingsView));
+    final context = tester.element(find.byType(SettingsPage));
     final action = putOnHomePage(context, BaseItemDto(newFilm(1)))!;
     action.onSelect();
     await f.ctx.settle();

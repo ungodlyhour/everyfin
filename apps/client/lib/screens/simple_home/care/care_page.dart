@@ -329,7 +329,7 @@ class _CarePageState extends State<CarePage> {
                 ],
               ),
             ),
-            if (on == null) const Icon(AppIcons.chevron, color: Palette.textMuted) else FlagSwitch(on: on),
+            if (on == null) const Icon(AppIcons.chevron, color: Palette.textMuted) else FlagSwitch(isOn: on),
           ],
         ),
       ),

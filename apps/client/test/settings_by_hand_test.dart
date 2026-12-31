@@ -56,8 +56,6 @@ void main() {
     find.descendant(of: find.byType(SettingsPage), matching: find.text(text)).hitTestable(at: Alignment.centerLeft),
   );
 
-  Finder rowOf(String label) => find.ancestor(of: find.text(label), matching: find.byType(OptionRow));
-
   Future<void> scrollDown(TestContext ctx, {Size phone = _phone}) async {
     for (var i = 0; i < 4; i++) {
       await ctx.fingers.pull(Offset(200, phone.height - 60), const Offset(200, 160));
@@ -66,13 +64,13 @@ void main() {
   }
 
   group('a page of settings on a phone', () {
-    testWidgets('begins with its name in one line with its words, and all of it scrolls as one', (tester) async {
+    testWidgets('begins with its name in one line with the cards below it, and all of it scrolls as one', (
+      tester,
+    ) async {
       final ctx = await _open(tester, 'Display', phone: _smallPhone);
       final title = placeOf(tester, 'Display');
-      final icon = tester.getRect(
-        find.descendant(of: find.byType(OptionRow), matching: find.byType(Icon)).hitTestable().first,
-      );
-      expect((title.left, icon.left), (16, 16));
+      final words = placeOf(tester, 'Typeface');
+      expect((title.left, words.left), (16, 36));
       expectTargets(tester);
 
       await ctx.fingers.pull(const Offset(200, 560), const Offset(200, 460));
@@ -80,7 +78,7 @@ void main() {
       expect(find.text('Display').hitTestable(), findsNothing);
 
       await scrollDown(ctx, phone: _smallPhone);
-      final last = placeOf(tester, 'Pictures of episodes in Continue watching and Next up');
+      final last = placeOf(tester, 'Pictures of episodes on the home screen');
       expect(last.bottom, lessThan(640 - 34));
       await ctx.finish();
     });
@@ -91,7 +89,7 @@ void main() {
       final title = placeOf(tester, 'Display');
 
       await ctx.press([for (var i = 0; i < 20; i++) down]);
-      expect(ctx.isHighlighted('Pictures of episodes in Continue watching and Next up'), isTrue);
+      expect(ctx.isHighlighted('Pictures of episodes on the home screen'), isTrue);
       expect(find.text('Display').hitTestable(), findsNothing);
       await ctx.press([for (var i = 0; i < 20; i++) up]);
 
@@ -103,7 +101,7 @@ void main() {
       final ctx = await _open(tester, 'Playback');
       await ctx.fingers.tap(tester.getCenter(find.text('Play the next episode by itself')));
       await ctx.settle();
-      expect(tester.widget<OptionRow>(rowOf('Play the next episode by itself')).option.detail, 'Off');
+      expect(ctx.optionOf('Play the next episode by itself').isOn, isFalse);
 
       tester.view.physicalSize = _lying;
       await ctx.settle();
@@ -114,10 +112,12 @@ void main() {
 
     testWidgets('stays where it is when a setting that was changed adds a line', (tester) async {
       final ctx = await _open(tester, 'Playback');
-      await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 540));
+      await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 480));
       await ctx.settle();
       const label = 'Preferred audio language';
-      final place = placeOf(tester, label);
+      Rect rowNow() =>
+          tester.getRect(find.ancestor(of: find.text(label).hitTestable(), matching: find.byType(OptionRow)));
+      final place = rowNow();
       expect(find.text('Other audio languages'), findsNothing);
 
       await ctx.fingers.tap(place.center);
@@ -125,8 +125,8 @@ void main() {
       await ctx.fingers.tap(tester.getCenter(find.text('Danish')));
       await ctx.settle();
 
-      expect(placeOf(tester, 'Other audio languages').top, greaterThan(place.bottom));
-      expect(placeOf(tester, label), place);
+      expect(placeOf(tester, 'Other audio languages').top, greaterThan(rowNow().bottom));
+      expect(rowNow().topLeft, place.topLeft);
       await ctx.finish();
     });
 
@@ -172,7 +172,7 @@ void main() {
     ) async {
       final ctx = await _open(tester, 'Home', phone: phone, edges: edges, textScale: textScale);
       ctx.server.answers['GET /UserViews'] = 500;
-      await ctx.choose('Libraries');
+      await ctx.choose('Arrange libraries');
       ctx.services.hands!.useFinger();
       await ctx.settle();
       expect(placeOf(tester, 'Libraries').bottom, lessThan(tester.getRect(find.text('Try again')).top));

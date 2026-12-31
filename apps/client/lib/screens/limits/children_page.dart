@@ -48,16 +48,20 @@ class ChildrenPage extends StatelessWidget {
           children.all,
           builder: (context, all) => all == null || all.isEmpty
               ? UnderListHead(child: Text(t('children_none'), style: TextStyles.heading))
-              : SettingList(
-                  rows: [
-                    for (final child in all)
-                      SettingRow(
-                        label: child.name,
-                        detail: () => describeChild(child),
-                        picture: Avatar(account: _accountOf(context, child, account), size: Avatar.inList),
-                        onSelect: (context) =>
-                            Navigator.of(context).push(settingsRoute<void>(ChildPage(id: child.id, name: child.name))),
-                      ),
+              : SettingList.grouped(
+                  groups: [
+                    SettingGroup([
+                      for (final child in all)
+                        SettingRow(
+                          label: child.name,
+                          detail: () => describeChild(child),
+                          picture: Avatar(account: _accountOf(context, child, account), size: Avatar.inList),
+                          leadsOn: true,
+                          onSelect: (context) => Navigator.of(
+                            context,
+                          ).push(settingsRoute<void>(ChildPage(id: child.id, name: child.name))),
+                        ),
+                    ]),
                   ],
                 ),
         ),
@@ -108,13 +112,14 @@ class ChildPage extends StatelessWidget {
               null => null,
             },
             text: '${t('child_about')} ${t(child.devices == null ? 'child_downloads_none' : 'child_downloads_one')}',
-            rows: [
-              if (child.today case final TimeToday today when !today.isWholeDay) ..._rowsForToday(child),
-              ..._rowsForDays(child),
-              if (child.today != null && child.devices != null) _rowForDevice(child),
+            groups: [
+              if (child.today case final TimeToday today when !today.isWholeDay)
+                SettingGroup(title: t('today'), _rowsForToday(child)),
+              SettingGroup(title: t('child_days'), _rowsForDays(child)),
+              if (child.today != null && child.devices != null) SettingGroup([_rowForDevice(child)]),
             ],
           ),
-          null => SettingsPage(title: name, rows: const []),
+          null => SettingsPage(title: name),
         },
       ),
     );
@@ -154,7 +159,8 @@ class ChildPage extends StatelessWidget {
     return [
       SettingRow(
         label: t('child_every'),
-        detail: () => _describe(limit.every),
+        chosen: () => _describe(limit.every),
+        leadsOn: true,
         onSelect: (context) => _choose(
           context,
           title: t('child_every'),
@@ -166,7 +172,8 @@ class ChildPage extends StatelessWidget {
       for (var day = DateTime.monday; day <= DateTime.sunday; day++)
         SettingRow(
           label: t('weekday_$day'),
-          detail: () => limit.days.containsKey(day) ? _describe(limit.days[day]) : t('child_as_every'),
+          chosen: () => limit.days.containsKey(day) ? _describe(limit.days[day]) : t('child_as_every'),
+          leadsOn: true,
           onSelect: (context) => _choose(
             context,
             title: t('weekday_$day'),
@@ -181,6 +188,7 @@ class ChildPage extends StatelessWidget {
 
   SettingRow _rowForDevice(ChildTime child) => SettingRow(
     label: t('downloads'),
+    leadsOn: true,
     detail: () => switch (child.device) {
       final AwayDevice device => t('child_device_one', {'device_name': device.name}),
       null => t('child_device_none'),

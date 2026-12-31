@@ -235,7 +235,7 @@ def check_with(jellyfin, seerr):
     works = "It works. This is Seerr 3.5.2, and it knows 1 person."
     before = on_page()
     expect("not connected yet", before["state"], "Not connected.")
-    expect("testing before saving", test(), {"answer": works + " Press Save to use it.", "problem": None})
+    expect("testing before saving", test(), {"answer": works + " Save changes to use it.", "problem": None})
     expect("a wrong key when testing", test(key="nonsense"), {"answer": None, "problem": "Seerr does not take this key."})
     expect("nothing has changed", on_page(), before)
     expect("a wrong key", save(key="nonsense"), "Seerr does not take this key.")

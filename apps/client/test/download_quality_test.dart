@@ -5,6 +5,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
 import 'package:client/download_words.dart';
 import 'package:client/screens/downloads/download_settings.dart';
+import 'package:client/screens/settings/settings_page.dart';
 import 'package:client/screens/downloads/here_view.dart';
 import 'package:client/screens/downloads/take_along.dart';
 import 'package:client/screens/home_shell.dart';
@@ -519,17 +520,18 @@ void main() {
 
   group('among the settings', () {
     List<(String, String?)> settingRows(DownloadsHome home) => [
-      for (final row in downloadRows(around(home)).take(2)) (row.label, row.detail?.call()),
+      for (final group in DownloadSettings.groupsIn(around(home)))
+        for (final row in group.rows) (row.label, row.chosen?.call()),
     ];
 
     testWidgets('there is a quality for videos and one for music', (tester) async {
       final home = await start(tester);
-      expect(settingRows(home), [
+      expect(settingRows(home).take(2), [
         ('Quality of videos', 'As it is on your server'),
         ('Quality of music', 'As it is on your server'),
       ]);
 
-      unawaited(openDownloadSettings(around(home)));
+      unawaited(openSubject(around(home), const DownloadSettings()));
       await home.ctx.settle();
       await tap(home, find.text('Quality of videos'));
       expect(rows(home)['Up to 4 Mbps'], '1.8 GB an hour');
@@ -542,7 +544,7 @@ void main() {
 
     testWidgets('somebody puts one together, and it is remembered', (tester) async {
       final home = await start(tester);
-      unawaited(openDownloadSettings(around(home)));
+      unawaited(openSubject(around(home), const DownloadSettings()));
       await home.ctx.settle();
       Future<void> openCustom() async {
         await tap(home, find.text('Quality of videos'));
@@ -570,7 +572,7 @@ void main() {
       home.switchedOff.add('hevc');
       home.ctx.server.answers['GET /Items'] = newPage([home.items['film']!]);
       home.ctx.session.preferences.downloadQuality.value = _hevc;
-      unawaited(openDownloadSettings(around(home)));
+      unawaited(openSubject(around(home), const DownloadSettings()));
       await home.ctx.settle();
       await tap(home, find.text('Quality of videos'));
       await home.ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));

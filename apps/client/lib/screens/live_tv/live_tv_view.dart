@@ -37,15 +37,15 @@ List<LiveTvTab> liveTvTabsIn(Room room, Set<LiveTvTab> tabs) => [
 ];
 
 /// Where live TV opens, for a list of settings.
-SettingRow liveTvStart(BuildContext context, {required String label, IconData? icon}) {
+SettingRow liveTvStart(BuildContext context, {required String label}) {
   final Session(:liveTv) = SessionScope.of(context);
   final landing = liveTv.settings.landing;
   final tabs = liveTvTabsIn(Room.of(context), liveTv.tabs);
   return SettingRow(
     label: label,
-    icon: icon,
+    leadsOn: true,
     setting: landing,
-    detail: () => (landing.value ?? tabs.first).label,
+    chosen: () => (landing.value ?? tabs.first).label,
     onSelect: (context) async {
       final chosen = await showOptions(
         context,

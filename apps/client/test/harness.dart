@@ -1714,6 +1714,12 @@ class TestContext {
     return Rect.fromPoints(place.topLeft * perPoint, place.bottomRight * perPoint);
   }
 
+  /// What a list says of the row with that name, in front of all others with it.
+  Option<Object?> optionOf(String label) => tester
+      .widgetList<OptionRow>(find.byType(OptionRow, skipOffstage: false))
+      .lastWhere((row) => row.option.label == label)
+      .option;
+
   bool isHighlighted(String label) =>
       tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == Palette.onFocus);
 

@@ -10,6 +10,7 @@ import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
+import 'package:client/screens/settings/server_page.dart';
 import 'package:client/screens/settings/settings_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -33,7 +34,7 @@ extension on TestContext {
 
   List<String> get lines => [
     for (final option in tester.widget<OptionList<int>>(find.byType(OptionList<int>).last).options)
-      [option.label, ?option.detail].join(': '),
+      [option.label, if (option.isOn case final bool isOn) isOn ? 'On' : 'Off', ?option.detail].join(': '),
   ];
 
   Future<void> open() async {
@@ -174,14 +175,14 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('leaves the page as well when it is not for them', (tester) async {
+    testWidgets('reads why when it is not for them', (tester) async {
       final ctx = await open(tester, {'GET /QuickConnect/Enabled': false});
 
       await ctx.hear(sayRequests(isOn: false, state: 'not_for_you'));
 
       expect(find.text('Password for Zed'), findsNothing);
-      expect(find.byType(RequestsPage), findsNothing);
-      expect(find.byType(HomeShell), findsOneWidget);
+      expect(find.text('Not for your account'), findsOneWidget);
+      expect(ctx.rows, isEmpty);
       await ctx.finish();
     });
   });
@@ -296,9 +297,9 @@ void main() {
         expect(find.text('Discover'), findsNothing);
         await ctx.openSettings('Requests');
 
-        expect(find.text(title), findsWidgets);
+        expect(find.text(title), findsOneWidget);
         expect(find.text(detail), findsOneWidget);
-        expect(find.byType(RequestsPage), findsNothing);
+        expect(ctx.lines, isEmpty);
         await ctx.finish();
       });
     }
@@ -362,7 +363,8 @@ void main() {
       expect(find.text('Discover'), findsWidgets);
       ctx.session.places.add(Place.settings);
       await ctx.settle();
-      expect(ctx.lines, contains('Requests: Set up by your server'));
+      await ctx.choose('Requests');
+      expect(ctx.text, startsWith('Set up by your server.'));
       expect(ctx.server.requests.where((request) => request.uri.host != 'server'), isEmpty);
       await ctx.finish();
     });
@@ -371,11 +373,11 @@ void main() {
       final ctx = await open(tester, sayRequests(isOn: false, state: 'off'));
       ctx.session.places.add(Place.settings);
       await ctx.settle();
-      expect(ctx.lines.where((row) => row.startsWith('Requests')), isEmpty);
+      expect(find.text('Requests'), findsNothing);
 
       await ctx.hear(sayRequests());
 
-      expect(ctx.lines, contains('Requests: Set up by your server'));
+      expect(find.text('Requests'), findsOneWidget);
       await ctx.finish();
     });
 
@@ -394,6 +396,8 @@ void main() {
 
         expect(find.byType(RequestsPage), findsNothing);
         expect(ctx.lines.where((row) => row.startsWith('Requests')), isEmpty);
+        expect(ctx.isHighlighted('Server'), isTrue, reason: 'back on the list, at what took its place');
+        expect(find.byType(ServerPage), findsOneWidget);
         expect(ctx.server.requests.where((request) => request.uri.port == seerrPort), isEmpty);
         await ctx.finish();
       });

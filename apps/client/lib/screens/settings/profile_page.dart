@@ -9,7 +9,6 @@ import '../../components/setting_list.dart';
 import '../../components/step_page.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../form_screen.dart';
@@ -35,7 +34,7 @@ class ProfilePage extends StatelessWidget {
         title: account.userName,
         detail: account.serverName,
         picture: Avatar(account: account, size: _pictureSize),
-        rows: rowsIn(context),
+        groups: groupsIn(context),
       );
     },
   );
@@ -46,51 +45,59 @@ class ProfilePage extends StatelessWidget {
     ServicesScope.of(context).accounts.all,
   ];
 
-  static List<SettingRow> rowsIn(BuildContext context) {
+  static List<SettingGroup> groupsIn(BuildContext context) {
     final Services(:accounts, :platform, :preferences) = ServicesScope.of(context);
     final Session(:profile, preferences: wishes) = SessionScope.of(context);
     final account = _accountOf(context);
     final isCarried = platform.use == DeviceUse.carried;
     return [
-      if (profile.canChange) ...[
-        SettingRow(label: t('password_change'), icon: AppIcons.password, onSelect: _changePassword),
-        // The server never lets an administrator go without one.
-        if (!profile.isAdministrator)
-          SettingRow(label: t('password_remove'), icon: AppIcons.lockOpen, onSelect: _removePassword),
-        if (platform.pictureChooser case final PictureChooser chooser)
-          SettingRow(
-            label: t(account.imageTag == null ? 'picture_add' : 'picture_change'),
-            icon: AppIcons.addPicture,
-            onSelect: (context) => chooseOwnPicture(context, chooser),
+      SettingGroup(title: t('profile_own'), [
+        if (profile.canChange) ...[
+          SettingRow(label: t('password_change'), leadsOn: true, onSelect: _changePassword),
+          // The server never lets an administrator go without one.
+          if (!profile.isAdministrator) SettingRow(label: t('password_remove'), onSelect: _removePassword),
+          if (platform.pictureChooser case final PictureChooser chooser)
+            SettingRow(
+              label: t(account.imageTag == null ? 'picture_add' : 'picture_change'),
+              leadsOn: true,
+              onSelect: (context) => chooseOwnPicture(context, chooser),
+            ),
+          if (account.imageTag != null) SettingRow(label: t('picture_remove'), onSelect: _removePicture),
+        ],
+      ]),
+      SettingGroup(title: t('this_device'), [
+        if (isCarried) ..._pinRows(account),
+        SettingRow(
+          label: t('manage_people'),
+          detail: () => t('manage_people_about'),
+          leadsOn: true,
+          onSelect: managePeople,
+        ),
+        if (accounts.all.value.length > 1)
+          SettingRow.flag(
+            preferences.isAskingWho,
+            label: t(isCarried ? 'ask_who_always' : 'ask_who'),
+            about: isCarried ? t('ask_who_always_about') : null,
           ),
-        if (account.imageTag != null)
-          SettingRow(label: t('picture_remove'), icon: AppIcons.hidePicture, onSelect: _removePicture),
-      ],
-      if (isCarried) ..._pinRows(account),
-      SettingRow(
-        label: t('approve_device'),
-        detail: () => t('approve_device_detail'),
-        icon: AppIcons.devices,
-        onSelect: openDeviceApproval,
-      ),
-      SettingRow(label: t('manage_people'), icon: AppIcons.group, onSelect: managePeople),
-      if (accounts.all.value.length > 1)
-        SettingRow.flag(
-          preferences.isAskingWho,
-          label: t(isCarried ? 'ask_who_always' : 'ask_who'),
-          icon: AppIcons.switchPerson,
-          about: isCarried ? t('ask_who_always_about') : null,
+        if (platform.startPage != null)
+          SettingRow.flag(wishes.isOnStartPage, label: t('start_page'), about: t('start_page_about', {'app': appName})),
+      ]),
+      SettingGroup(title: t('profile_elsewhere'), [
+        SettingRow(
+          label: t('approve_device'),
+          detail: () => t('approve_device_detail'),
+          leadsOn: true,
+          onSelect: openDeviceApproval,
         ),
-      if (platform.startPage != null)
-        SettingRow.flag(
-          wishes.isOnStartPage,
-          label: t('start_page'),
-          icon: AppIcons.home,
-          about: t('start_page_about', {'app': appName}),
-        ),
-      if (profile.canChange)
-        SettingRow(label: t('sign_out_elsewhere'), icon: AppIcons.signOutAll, onSelect: _signOutElsewhere),
-      SettingRow(label: t('sign_out'), icon: AppIcons.signOut, onSelect: _signOut),
+        if (profile.canChange)
+          SettingRow(
+            label: t('sign_out_elsewhere'),
+            detail: () => t('sign_out_elsewhere_about'),
+            leadsOn: true,
+            onSelect: _signOutElsewhere,
+          ),
+      ]),
+      SettingGroup([SettingRow(label: t('sign_out'), onSelect: _signOut)]),
     ];
   }
 
@@ -98,17 +105,17 @@ class ProfilePage extends StatelessWidget {
   static List<SettingRow> _pinRows(Account account) => [
     SettingRow(
       label: t(account.pin == null ? 'pin_set' : 'pin_change'),
-      icon: AppIcons.lock,
+      leadsOn: true,
       onSelect: (context) => choosePin(context, account),
     ),
     if (account.pin != null) ...[
       SettingRow(
         label: t('pin_always'),
-        icon: AppIcons.lockClock,
-        detail: () => SettingRow.describeFlag(isOn: account.isPinAlwaysAsked, about: t('pin_always_about')),
+        detail: () => t('pin_always_about'),
+        isOn: () => account.isPinAlwaysAsked,
         onSelect: (context) => askPinAlways(context, account, isAlways: !account.isPinAlwaysAsked),
       ),
-      SettingRow(label: t('pin_clear'), icon: AppIcons.lockOpen, onSelect: (context) => clearPin(context, account)),
+      SettingRow(label: t('pin_clear'), onSelect: (context) => clearPin(context, account)),
     ],
   ];
 

@@ -260,8 +260,22 @@ class SeerrConnection {
     _begin();
   }
 
-  /// Looks on the hosts of the Jellyfin server. Null when it is not there.
+  /// What was there the last time, and since when that is known.
+  (SeerrFacts?, Stopwatch)? _found;
+
+  /// Looks on the hosts of the Jellyfin server. Null when it is not there. Whoever goes past the page about requests
+  /// several times has it asked once.
   Future<SeerrFacts?> find() async {
+    if (_found case (final facts, final since) when since.elapsed < seerrLookMemory) {
+      return facts;
+    }
+
+    final facts = await _find();
+    _found = (facts, Stopwatch()..start());
+    return facts;
+  }
+
+  Future<SeerrFacts?> _find() async {
     // The second one is what the server calls itself. Away from home that may be somebody else's machine.
     final hosts = {_client.baseUrl.host, ?await _findLocalHost()};
     try {
@@ -547,7 +561,7 @@ class SeerrConnection {
         rethrow;
       }
 
-      final found = _hasSearched ? null : await find();
+      final found = _hasSearched ? null : await _find();
       _hasSearched = true;
       if (found != null && isBeside(_client.baseUrl, found.baseUrl)) {
         // What the app finds by itself has this port. Anything else was typed by someone, who may have to do so again.

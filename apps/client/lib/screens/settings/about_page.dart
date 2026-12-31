@@ -15,7 +15,6 @@ import '../../components/tmdb_logo.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../licences.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
@@ -35,46 +34,51 @@ class AboutPage extends StatefulWidget {
   static bool _opensCode(BuildContext context) =>
       StepPage.suits(context) && ServicesScope.of(context).platform.otherApps != null;
 
-  static List<SettingRow> rowsIn(BuildContext context) {
+  static List<SettingGroup> groupsIn(BuildContext context) {
     final Services(:versions, :platform) = ServicesScope.of(context);
     final debug = SessionScope.of(context).debugInformation;
     return [
-      if (debug.until.value case final DateTime end)
-        SettingRow(
-          label: t('debug_until', {'time': formatDateTime(end)}),
-          detail: () => t('debug_off_here'),
-          icon: AppIcons.send,
-          onSelect: (_) => debug.turnOff(),
-        ),
       if (versions != null && versions.state.value.way != null)
-        ..._newVersionRows(versions, versions.state.value, canInstall: versions.canHave && !platform.isInCar),
-      SettingRow(
-        label: t('report_send'),
-        detail: () => t('report_send_detail'),
-        icon: AppIcons.send,
-        onSelect: (context) => unawaited(reportToServer(context)),
-      ),
-      SettingRow(
-        label: t('privacy'),
-        detail: () => privacyAddress,
-        icon: AppIcons.lock,
-        onSelect: (context) => hasBrowser(context)
-            ? openPage(context, Uri.parse('https://$privacyAddress'))
-            : Navigator.of(context).push(settingsRoute<void>(const _PrivacyPage())),
-      ),
-      SettingRow(
-        label: t('licences'),
-        detail: () => t('licences_detail'),
-        icon: AppIcons.book,
-        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _LicencesPage())),
-      ),
-      if (_opensCode(context))
-        SettingRow(
-          label: t('source_code'),
-          detail: () => sourceAddress,
-          icon: AppIcons.world,
-          onSelect: (context) => openPage(context, Uri.parse('https://$sourceAddress')),
+        SettingGroup(
+          title: t('about_versions'),
+          _newVersionRows(versions, versions.state.value, canInstall: versions.canHave && !platform.isInCar),
         ),
+      SettingGroup(title: t('about_help'), [
+        if (debug.until.value case final DateTime end)
+          SettingRow(
+            label: t('debug_until', {'time': formatDateTime(end)}),
+            detail: () => t('debug_off_here'),
+            onSelect: (_) => debug.turnOff(),
+          ),
+        SettingRow(
+          label: t('report_send'),
+          detail: () => t('report_send_detail'),
+          onSelect: (context) => unawaited(reportToServer(context)),
+        ),
+      ]),
+      SettingGroup(title: t('about_papers'), [
+        SettingRow(
+          label: t('privacy'),
+          detail: () => privacyAddress,
+          leadsOn: true,
+          onSelect: (context) => hasBrowser(context)
+              ? openPage(context, Uri.parse('https://$privacyAddress'))
+              : Navigator.of(context).push(settingsRoute<void>(const _PrivacyPage())),
+        ),
+        SettingRow(
+          label: t('licences'),
+          detail: () => t('licences_detail'),
+          leadsOn: true,
+          onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _LicencesPage())),
+        ),
+        if (_opensCode(context))
+          SettingRow(
+            label: t('source_code'),
+            detail: () => sourceAddress,
+            leadsOn: true,
+            onSelect: (context) => openPage(context, Uri.parse('https://$sourceAddress')),
+          ),
+      ]),
     ];
   }
 
@@ -82,14 +86,13 @@ class AboutPage extends StatefulWidget {
     SettingRow(
       label: t('new_version_look'),
       detail: () => _describeLook(state),
-      icon: AppIcons.search,
       onSelect: (_) => unawaited(versions.look()),
     ),
     if (state.newer case final Release newer when canInstall)
       SettingRow(
         label: t('new_version_offer', {'app': appTitle, 'version': '${newer.version}'}),
         detail: () => newer.news,
-        icon: AppIcons.star,
+        leadsOn: true,
         onSelect: showNewVersion,
       ),
   ];
@@ -140,7 +143,7 @@ class _AboutPageState extends State<AboutPage> {
         Text(t('about_tmdb'), style: TextStyles.small),
       ],
     ),
-    rows: AboutPage.rowsIn(context),
+    groups: AboutPage.groupsIn(context),
   );
 }
 
@@ -153,7 +156,6 @@ class _PrivacyPage extends StatelessWidget {
     title: t('privacy'),
     text: t('privacy_text', {'app': appName, 'address': privacyAddress}),
     aside: const QrView('https://$privacyAddress', size: _codeSize),
-    rows: const [],
   );
 }
 
@@ -187,6 +189,7 @@ class _LicencesPage extends StatelessWidget {
           for (final licence in licences)
             SettingRow(
               label: licence.name,
+              leadsOn: true,
               onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(_LicencePage(licence: licence))),
             ),
         ],

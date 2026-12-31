@@ -1337,7 +1337,8 @@ void main() {
       await ctx.openSettings('Playback');
       await tester.scrollUntilVisible(row('Chromecasts and speakers'), 200);
       await ctx.settle();
-      expect(detailOf(tester, 'Chromecasts and speakers'), startsWith('On  ·  Finds them on your network'));
+      expect(ctx.optionOf('Chromecasts and speakers').isOn, isTrue);
+      expect(detailOf(tester, 'Chromecasts and speakers'), startsWith('Finds them on your network'));
 
       await tap(ctx, row('Chromecasts and speakers'));
 

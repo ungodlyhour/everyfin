@@ -4,25 +4,27 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/desk_field.dart';
-import '../../components/dialog.dart';
 import '../../components/edges.dart';
+import '../../components/ended_by_back.dart';
+import '../../components/highlight.dart';
 import '../../components/keyboard_room.dart';
+import '../../components/kept_page.dart';
+import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
-import '../../components/step_page.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/front_screen.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
+import '../../input/tab_stops.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../downloads/download_settings.dart';
 import '../music/music_settings.dart';
-import '../simple_home/care/care.dart';
-import '../simple_home/simple_start.dart';
 import '../web_pages.dart';
 import 'about_page.dart';
 import 'display_page.dart';
@@ -38,19 +40,23 @@ import 'server_page.dart';
 import 'settings_page.dart';
 import 'subtitle_settings.dart';
 
-/// What leads to a page of settings, and what the search finds there: the settings themselves, as on their page. Languages
-/// have the names given to it.
+/// A page of settings, how it stands in the list of them, and what the search finds there: the settings themselves, as on
+/// the page. Languages have the names given to it.
 typedef _Subject = ({
-  SettingRow page,
-  List<SettingRow> Function(BuildContext context, Map<String, String> names)? rows,
+  String name,
+  String Function() detail,
+  IconData icon,
+  Widget page,
+  List<SettingGroup> Function(BuildContext context, Map<String, String> names) groups,
 });
 
-/// The settings, as pages about one subject each. In a hand there is a field to search all of them.
+/// The settings, as pages about one subject each. Where there is room, the page of the subject that is highlighted stands
+/// beside the list already. Whoever has something to type with can search all of them.
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key, required this.focusNode, this.onSubject, this.selected});
 
   final String? selected;
-  static String? choiceOf(BuildContext context) => context.findAncestorStateOfType<_SettingsViewState>()?._choice;
+  static String? choiceOf(BuildContext context) => context.findAncestorStateOfType<_SettingsViewState>()?._open;
 
   final void Function(Widget page, String? title)? onSubject;
 
@@ -61,215 +67,299 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  /// All ten are on a TV at once, with room below the last one.
-  static const _rowHeight = 60.0;
+  static const _listWidth = 300.0;
+  static const _between = 56.0;
 
-  String? _choice;
+  /// The same where there is less room than on a TV, such as on a tablet that stands upright.
+  static const _besideFrom = 740.0;
+  static const _smallListWidth = 240.0;
+  static const _smallBetween = 32.0;
+
+  /// Whoever goes through the list sees each page once they stay there.
+  static const _calm = Duration(milliseconds: 120);
+
+  /// The name of the subject that is open, beside the list where it can be.
+  late String? _open = widget.selected;
+
+  /// The one that the highlight is on, until it is open.
+  String? _next;
+  Timer? _calmDown;
+
+  /// It keeps its highlight when it goes from one form to the other.
+  final _list = GlobalKey();
   final _typed = TextEditingController();
   final _field = FocusNode();
-  late final void Function() _stop;
-  late final void Function() _stopPlugin;
-  late final void Function() _stopCare;
-  List<String> _helpers = const [];
-  int _request = 0;
+  final _side = FocusNode();
 
-  Future<void> _askHelpers(FeatureOffer? offer) async {
-    final request = ++_request;
-    _helpers = const [];
-    if (offer?.values['hasHelpers'] != true) return;
-    try {
-      final names = await Care(SessionScope.of(context)).helpers();
-      if (mounted && request == _request) setState(() => _helpers = names);
-    } on Exception {
-      // The next visit to Settings can try again.
-    }
-  }
+  /// Of the page beside the list.
+  final _page = FocusScopeNode(debugLabel: 'settings', traversalEdgeBehavior: TraversalEdgeBehavior.parentScope);
+  bool _isOnPage = false;
+
+  /// Whether they chose that page, and did not only pass it.
+  bool _isChosen = false;
+  bool _wasBeside = false;
+
+  /// Whether the page that they were on has no place beside the list any more, and is still to be opened by itself.
+  bool _isLeftOver = false;
+
+  /// Whether the page has something for the highlight.
+  final _hasRows = Observable(true);
+
+  /// Of the subjects, as they were last.
+  late List<String> _names;
+  late final List<void Function()> _stops;
 
   @override
   void initState() {
     super.initState();
-    final plugin = SessionScope.of(context).plugin;
-    final care = plugin.offer(PluginFeature.care);
-    unawaited(_askHelpers(care.value));
-    _stopCare = care.listen((offer) => unawaited(_askHelpers(offer)));
-    _stopPlugin = plugin.answer.listen((_) => setState(() {}));
-    _stop = SessionScope.of(context).seerr.isUpToServer.listen((_) => setState(() {}));
+    final Session(:plugin, :seerr) = SessionScope.of(context);
+    _names = _listNames();
+    _stops = [
+      plugin.answer.listen((_) => _follow()),
+      seerr.isUpToServer.listen((_) => _follow()),
+      seerr.state.listen((_) => _follow()),
+      _hasRows.listen((hasRows) => !hasRows && _isOnPage ? _goToList() : null),
+    ];
+  }
+
+  /// The subjects may be others now. In place of a page that has gone comes the one that the highlight is on then, and
+  /// whoever was on it is back on the list.
+  void _follow() {
+    final before = _names;
+    _names = _listNames();
+    setState(() {
+      if (_open case final String open when !_names.contains(open) && before.contains(open)) {
+        _open = _names[followHighlight(before.indexOf(open), from: before, to: _names)];
+        if (_isOnPage) {
+          _goToList();
+        }
+      }
+    });
+  }
+
+  List<String> _listNames() => [
+    for (final group in _listSubjects())
+      for (final subject in group) subject.name,
+  ];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isBeside = _isBeside;
+    if (_wasBeside && !isBeside) {
+      _isLeftOver = (_isChosen || _isOnPage) && !_isTyped;
+      _isChosen = _isOnPage = false;
+    } else if (isBeside && _isLeftOver) {
+      _isLeftOver = false;
+      _isChosen = true;
+    }
+    _wasBeside = isBeside;
+    // What the page led to may be in front. It is still in its place once they come back from there.
+    if (_isLeftOver && (ModalRoute.isCurrentOf(context) ?? true)) {
+      _isLeftOver = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openAlone());
+    }
+  }
+
+  /// Whoever is on a page stays there when a tablet is turned, a window gets smaller, or everything larger.
+  void _openAlone() {
+    if (mounted && KeptPage.isOpen(context)) {
+      unawaited(openSubject(context, _findOpen().page));
+    }
   }
 
   @override
   void dispose() {
-    _stopCare();
-    _stopPlugin();
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
+    _calmDown?.cancel();
     _typed.dispose();
     _field.dispose();
+    _side.dispose();
+    _page.dispose();
     super.dispose();
   }
 
-  /// Whoever adds a page puts it where people would look: the person, what they see, what they play, then the TV and the
-  /// server.
-  List<_Subject> _listSubjects() {
+  /// Whoever adds a page puts it where people would look: the person, what they see, what they play, then the server.
+  List<List<_Subject>> _listSubjects() {
     final services = ServicesScope.of(context);
     final session = SessionScope.of(context);
     // A page that a server hands out can ask nobody else, so neither another address nor a service for requests. For those
     // the server can ask itself.
     final isServerChosen = services.platform.page?.server == null;
     return [
-      (
-        page: _pageRow('profile', AppIcons.person, const ProfilePage()),
-        rows: (context, _) => ProfilePage.rowsIn(context),
-      ),
-      (
-        page: SettingRow(
-          label: t('display'),
-          detail: () => t('display_detail'),
-          icon: AppIcons.display,
-          onSelect: openDisplaySettings,
-        ),
-        rows: (context, _) => displayRows(context),
-      ),
-      (page: _pageRow('home', AppIcons.home, const HomeSettings()), rows: (context, _) => HomeSettings.rowsIn(context)),
-      if (session.plugin.offer(PluginFeature.simple).value != null) (page: simpleSwitch(session), rows: null),
-      if (looksAfter(session))
-        (
-          page: SettingRow(
-            label: t('care_people'),
-            detail: () => t('care_people_detail'),
-            icon: AppIcons.person,
-            onSelect: openCare,
+      [_subject('profile', AppIcons.person, const ProfilePage(), (context, _) => ProfilePage.groupsIn(context))],
+      [
+        _subject('home', AppIcons.home, const HomeSettings(), (context, _) => HomeSettings.groupsIn(context)),
+        _subject('display', AppIcons.display, const DisplayPage(), (context, _) => DisplayPage.groupsIn(context)),
+        if (services.platform.needsScreensaver || services.platform.fullScreen != null)
+          _subject(
+            'screensaver',
+            AppIcons.screensaver,
+            const ScreensaverPage(),
+            (context, _) => ScreensaverPage.groupsIn(context),
           ),
-          rows: null,
-        ),
-      if (_helpers.isNotEmpty)
-        (
-          page: SettingRow(
-            label: t('care_my_helpers'),
-            detail: () => _helpers.join(', '),
-            icon: AppIcons.person,
-            onSelect: (context) => tell(context, title: t('care_my_helpers'), detail: _helpers.join('\n')),
+        if (services.platform case WithLaunchers(launchers: final Launchers launchers))
+          _subject('launchers', AppIcons.computer, LauncherPage(launchers: launchers), (_, _) => const []),
+      ],
+      [
+        _subject('playback', AppIcons.play, const PlaybackSettings(), PlaybackSettings.groupsIn),
+        _subject('subtitles', AppIcons.subtitles, const SubtitleSettings(), SubtitleSettings.groupsIn),
+        _subject('music', AppIcons.music, const MusicSettings(), (context, _) => MusicSettings.groupsIn(context)),
+        if (session.here != null)
+          _subject(
+            'downloads',
+            AppIcons.download,
+            const DownloadSettings(),
+            (context, _) => DownloadSettings.groupsIn(context),
           ),
-          rows: null,
-        ),
-      (page: _pageRow('playback', AppIcons.play, const PlaybackSettings()), rows: PlaybackSettings.rowsIn),
-      (page: _pageRow('subtitles', AppIcons.subtitles, const SubtitleSettings()), rows: SubtitleSettings.rowsIn),
-      (
-        page: SettingRow(
-          label: t('music'),
-          detail: () => t('music_detail'),
-          icon: AppIcons.music,
-          onSelect: openMusicSettings,
-        ),
-        rows: (context, _) => musicRows(context),
-      ),
-      if (session.here != null)
-        (
-          page: SettingRow(
-            label: t('downloads'),
-            detail: () => t('downloads_detail'),
-            icon: AppIcons.download,
-            onSelect: openDownloadSettings,
+      ],
+      [
+        if (isServerChosen || session.seerr.isUpToServer.value)
+          _subject(
+            'requests',
+            AppIcons.requests,
+            const RequestsPage(),
+            (_, _) => const [],
+            detail: () => RequestsPage.describe(session),
           ),
-          rows: (context, _) => downloadRows(context),
-        ),
-      if (services.platform.needsScreensaver || services.platform.fullScreen != null)
-        (
-          page: _pageRow('screensaver', AppIcons.screensaver, const ScreensaverPage()),
-          rows: (context, _) => ScreensaverPage.rowsIn(context),
-        ),
-      if (isServerChosen || session.seerr.isUpToServer.value) (page: _requestsRow(session), rows: null),
-      (
-        page: SettingRow(
-          label: t('server'),
+        _subject(
+          'server',
+          AppIcons.server,
+          const ServerPage(),
+          (context, _) => _serverGroups(context, isServerChosen: isServerChosen),
           detail: () => session.account.serverName,
-          icon: AppIcons.server,
-          onSelect: _opens(const ServerPage()),
         ),
-        // They only make sense beside what the server says of itself.
-        rows: (_, _) => [
-          for (final (key, icon) in [
-            ('speed', AppIcons.speed),
-            if (isServerChosen) ...[('server_address', AppIcons.server), ('address_add', AppIcons.add)],
-          ])
-            SettingRow(label: t(key), icon: icon, onSelect: _opens(const ServerPage())),
-          ?keeperRow(context),
-          ?ownPageRow(context),
-          ...pluginRows(session),
-        ],
-      ),
-      if (services.platform case WithLaunchers(launchers: final Launchers launchers))
-        (page: _pageRow('launchers', AppIcons.computer, LauncherPage(launchers: launchers)), rows: null),
-      (
-        page: SettingRow(
-          label: '${t('about')} $appTitle',
+      ],
+      [
+        _subject(
+          'about',
+          AppIcons.info,
+          const AboutPage(),
+          (context, _) => AboutPage.groupsIn(context),
+          name: '${t('about')} $appTitle',
           detail: () => describeVersion(services),
-          setting: services.versions?.state,
-          icon: AppIcons.star,
-          onSelect: _opens(const AboutPage()),
         ),
-        rows: (context, _) => AboutPage.rowsIn(context),
-      ),
+      ],
     ];
   }
 
-  static SettingRow _pageRow(String key, IconData icon, Widget page) =>
-      SettingRow(label: t(key), detail: () => t('${key}_detail'), icon: icon, onSelect: _opens(page));
+  static _Subject _subject(
+    String key,
+    IconData icon,
+    Widget page,
+    List<SettingGroup> Function(BuildContext context, Map<String, String> names) groups, {
+    String? name,
+    String Function()? detail,
+  }) => (name: name ?? t(key), detail: detail ?? () => t('${key}_detail'), icon: icon, page: page, groups: groups);
 
-  static void Function(BuildContext context) _opens(Widget page) =>
-      (context) => openSubject(context, page);
+  /// They only make sense beside what the server says of itself.
+  static List<SettingGroup> _serverGroups(BuildContext context, {required bool isServerChosen}) => [
+    SettingGroup([
+      for (final key in [
+        'speed',
+        if (isServerChosen) ...['server_address', 'address_add'],
+      ])
+        SettingRow(label: t(key), leadsOn: true, onSelect: (context) => openSubject(context, const ServerPage())),
+    ]),
+    SettingGroup([?keeperRow(context), ?ownPageRow(context)]),
+    ...pluginGroups(SessionScope.of(context)),
+  ];
 
-  static SettingRow _requestsRow(Session session) {
-    final SeerrConnection(:state, :isUpToServer) = session.seerr;
-    return SettingRow(
-      label: t('requests'),
-      detail: () => switch (state.value) {
-        SeerrState.off => isUpToServer.value ? t('off') : t('requests_detail'),
-        SeerrState.ageLimited => t('requests_age_limit'),
-        SeerrState.leftOut => t('requests_left_out'),
-        SeerrState.signedOut => t('sign_in_again'),
-        SeerrState.on || SeerrState.noAccount when isUpToServer.value => t('requests_by_server'),
-        SeerrState.on ||
-        SeerrState.noAccount => t('on_as', {'name': session.profile.user.value?.name ?? session.account.userName}),
-      },
-      icon: AppIcons.requests,
-      setting: state,
-      onSelect: openRequestsPage,
-    );
+  SettingRow _rowTo(_Subject subject, {bool hasDetail = true}) => SettingRow(
+    label: subject.name,
+    detail: hasDetail ? subject.detail : null,
+    icon: subject.icon,
+    leadsOn: hasDetail,
+    onSelect: (context) => _choose(context, subject),
+  );
+
+  bool get _isTyped => _typed.text.trim().isNotEmpty;
+
+  bool get _areKeys => (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
+
+  /// Whether pages stand beside the list. On the two halves of a folded phone they do without this one's doing.
+  bool get _isBeside =>
+      widget.onSubject == null && !Room.of(context).isLow && MediaQuery.widthOf(context) >= _besideFrom;
+
+  _Subject _findOpen() {
+    final subjects = _listSubjects().expand((group) => group);
+    return subjects.where((subject) => subject.name == _open).firstOrNull ?? subjects.first;
   }
 
-  /// Those whose own name has the words that were typed come first, pages before settings. After them come all of a page
-  /// whose name has them.
-  List<SettingRow> _find(BuildContext context, Map<String, String> names) {
-    final subjects = _listSubjects();
-    final settings = [
-      for (final (:page, :rows) in subjects)
-        if (rows != null) (page: page.label, rows: rows(context, names)),
-      (page: t('skipping'), rows: PlaybackSettings.skippingRowsIn(context)),
-      (page: t('converting'), rows: PlaybackSettings.convertingRowsIn(context)),
-    ];
-    bool isWanted(Iterable<String> texts) => hasWords(texts, _typed.text);
-    return [
-      for (final (:page, rows: _) in subjects)
-        if (isWanted([page.label])) page,
-      for (final (:page, :rows) in settings)
-        for (final row in rows)
-          if (isWanted([row.label])) row.named(page),
-      for (final (:page, :rows) in settings)
-        for (final row in rows)
-          if (!isWanted([row.label]) && isWanted([page, row.label])) row.named(page),
-    ];
+  void _choose(BuildContext context, _Subject subject) {
+    _isChosen = _isBeside;
+    _show(subject.name);
+    if (!_isBeside) {
+      unawaited(openSubject(context, subject.page));
+    } else if (_areKeys) {
+      _goToPage();
+      // The second half of a double press is not for the first setting there.
+      if (_page.context case final BuildContext page) {
+        FrontScreen.noteChange(page, (at) => at == null);
+      }
+    }
+  }
+
+  void _show(String name) {
+    _calmDown?.cancel();
+    _next = null;
+    if (name != _open || _isTyped) {
+      _hasRows.value = true;
+    }
+    setState(() {
+      _open = name;
+      if (_isBeside) {
+        _typed.clear();
+      }
+    });
+  }
+
+  void _onHighlight(String name, {required bool isPointed}) {
+    _calmDown?.cancel();
+    _next = name;
+    if (!isPointed) {
+      _calmDown = Timer(_calm, () => _show(name));
+    }
+  }
+
+  void _goToList() {
+    _isChosen = false;
+    widget.focusNode.requestFocus();
+  }
+
+  void _goToPage() {
+    if (_next case final String next) {
+      _show(next);
+    }
+    if (_hasRows.value) {
+      _isChosen = true;
+      _page.requestFocus();
+    }
   }
 
   bool _onPress(RemotePress press) {
+    final isOnList = widget.focusNode.hasFocus;
     switch (press.key) {
-      case RemoteKey.up when widget.focusNode.hasFocus:
+      case RemoteKey.right when _isBeside && isOnList:
+        _goToPage();
+      case RemoteKey.left when _isOnPage:
+        _goToList();
+      case RemoteKey.up when isOnList && _hasField:
         _field.requestFocus();
       case RemoteKey.down when _field.hasFocus:
-        widget.focusNode.requestFocus();
+        _goBelowField();
       case _:
         return false;
     }
     return true;
   }
+
+  void _goBelowField() => _isBeside && _isTyped ? _goToPage() : widget.focusNode.requestFocus();
+
+  /// A remote has better ways to go to one of ten pages.
+  bool get _hasField => ServicesScope.of(context).platform.isNear;
 
   /// Whoever looks through what was found has typed enough.
   bool _onScroll(ScrollStartNotification scroll) {
@@ -280,96 +370,211 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   @override
-  Widget build(BuildContext context) => StepPage.suits(context)
-      ? AboveKeyboard(child: Builder(builder: _buildWithField))
-      : _buildFrame(
-          context,
-          top: Room.of(context).topBar,
-          child: SettingList(
-            focusNode: widget.focusNode,
-            rowHeight: _rowHeight,
-            selected: widget.selected,
-            onOpen: (label) => _choice = label,
-            rows: [for (final subject in _listSubjects()) subject.page],
+  Widget build(BuildContext context) => _hasField
+      ? AboveKeyboard(
+          child: NotificationListener<ScrollStartNotification>(
+            onNotification: _onScroll,
+            child: Builder(builder: _buildParts),
           ),
-        );
+        )
+      : _buildParts(context);
 
-  Widget _buildFrame(BuildContext context, {required double top, double inset = 0, required Widget child}) => Container(
-    alignment: Alignment.topCenter,
-    padding: Room.marginsOf(context, inset: inset).copyWith(top: top),
-    child: SizedBox(
-      width: SettingsPage.width,
-      child: EndsAboveFoot(child: child),
-    ),
+  Widget _buildParts(BuildContext context) =>
+      RemoteArea(canFocus: false, onPress: _onPress, child: _isBeside ? _buildBeside(context) : _buildAlone(context));
+
+  Widget _buildBeside(BuildContext context) {
+    final groups = _listSubjects();
+    final open = _findOpen();
+    final room = Room.of(context);
+    return Padding(
+      padding: Room.marginsOf(context, inset: OptionRow.inset).copyWith(top: room.isAmple ? room.topBar : room.headTop),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: room.isAmple ? _between : _smallBetween,
+        children: [
+          SizedBox(
+            width: room.isAmple ? _listWidth : _smallListWidth,
+            // Tab goes through the field and the list before the page.
+            child: RemoteArea(
+              focusNode: _side,
+              onPress: (_) => false,
+              onTab: (press) => goAmongTabStops(_side, press),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
+                children: [
+                  if (_hasField) _buildField(),
+                  Expanded(
+                    child: EndsAboveFoot(child: _buildList(groups, open: _isTyped ? null : open.name)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: SettingsPage.width),
+                child: _buildPage(open),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildList(List<List<_Subject>> groups, {required String? open}) => SettingList.names(
+    key: _list,
+    focusNode: widget.focusNode,
+    open: open,
+    onHighlight: _onHighlight,
+    groups: [
+      for (final group in groups) SettingGroup([for (final subject in group) _rowTo(subject, hasDetail: false)]),
+    ],
   );
 
-  Widget _buildWithField(BuildContext context) {
-    final Services(:preferences, :versions) = ServicesScope.of(context);
-    final Session(:profile, preferences: person) = SessionScope.of(context);
-    return RemoteArea(
-      canFocus: false,
-      onPress: _onPress,
-      child: NotificationListener<ScrollStartNotification>(
-        onNotification: _onScroll,
-        child: _buildFrame(
-          context,
-          top: widget.onSubject == null ? Room.of(context).headTop : 0,
-          inset: Room.of(context).isTight ? OptionRow.inset : 0,
-          child: LanguageNames(
-            isShown: _typed.text.isNotEmpty,
-            settings: [
-              profile.audioLanguage,
-              profile.subtitleLanguage,
-              ...person.otherAudioLanguages,
-              ...person.otherSubtitleLanguages,
-              ...ProfilePage.observedIn(context),
-              preferences.screensaver,
-              ?versions?.state,
-              SessionScope.of(context).debugInformation.until,
-            ],
-            builder: (context, names) {
-              final rows = _typed.text.trim().isEmpty
-                  ? [for (final subject in _listSubjects()) subject.page]
-                  : _find(context, names);
-              return ListHead(
-                head: _buildHead(isEmpty: rows.isEmpty),
-                child: SettingList(
-                  focusNode: widget.focusNode,
-                  rows: rows,
-                  search: _typed.text,
-                  selected: widget.selected,
-                  onOpen: (label) => _choice = label,
-                ),
-              );
-            },
+  Widget _buildPage(_Subject open) {
+    Widget build({required bool isLeftByBack}) => EndedByBack(
+      isBegun: _isOnPage && isLeftByBack,
+      onEnd: _goToList,
+      child: FocusScope(
+        node: _page,
+        onFocusChange: (isOnPage) => setState(() => _isOnPage = isOnPage),
+        child: FocusGate(
+          isOpen: _isOnPage,
+          child: BesideSettings(
+            hasRows: _hasRows,
+            child: _isTyped
+                ? _buildFound(
+                    (found) => SettingsPage(
+                      title: t('search'),
+                      text: found.isEmpty ? _describeNothing() : null,
+                      groups: found,
+                      search: _typed.text,
+                    ),
+                  )
+                : KeyedSubtree(key: ValueKey(open.name), child: open.page),
           ),
+        ),
+      ),
+    );
+    // With the mouse or a finger nobody went from the list to the page.
+    return switch (Hands.of(context)) {
+      final Hands hands => Observe(hands.inUse, builder: (_, hand) => build(isLeftByBack: hand == Hand.keys)),
+      null => build(isLeftByBack: true),
+    };
+  }
+
+  Widget _buildAlone(BuildContext context) {
+    final all = [
+      for (final group in _listSubjects()) SettingGroup([for (final subject in group) _rowTo(subject)]),
+    ];
+    Widget buildList(List<SettingGroup> groups) => SettingList.grouped(
+      key: _list,
+      focusNode: widget.focusNode,
+      groups: groups,
+      search: _isTyped ? _typed.text : null,
+      open: widget.selected,
+    );
+    return Container(
+      alignment: Alignment.topCenter,
+      padding: Room.marginsOf(context).copyWith(top: widget.onSubject == null ? Room.of(context).headTop : 0),
+      child: SizedBox(
+        width: SettingsPage.width,
+        child: EndsAboveFoot(
+          child: !_hasField
+              ? buildList(all)
+              : _buildFound(
+                  (found) => ListHead(
+                    head: Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 24,
+                        children: [
+                          _buildField(),
+                          if (_isTyped && found.isEmpty)
+                            Text(_describeNothing(), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                        ],
+                      ),
+                    ),
+                    child: buildList(_isTyped ? found : all),
+                  ),
+                ),
         ),
       ),
     );
   }
 
-  Widget _buildHead({required bool isEmpty}) => Padding(
-    padding: const EdgeInsets.fromLTRB(OptionRow.inset, 0, OptionRow.inset, 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 24,
-      children: [
-        DeskField(
-          controller: _typed,
-          label: t('settings_search'),
-          hint: t('settings_search'),
-          focusNode: _field,
-          isAutofocused: false,
-          isSearch: true,
-          onChanged: (_) => setState(() {}),
-          onDone: _field.unfocus,
-        ),
-        if (isEmpty)
-          Text(
-            t('search_empty', {'term': _typed.text.trim()}),
-            style: TextStyles.body.copyWith(color: Palette.textMuted),
-          ),
-      ],
-    ),
+  String _describeNothing() => t('search_empty', {'term': _typed.text.trim()});
+
+  Widget _buildField() => DeskField(
+    controller: _typed,
+    label: t('settings_search'),
+    hint: t('settings_search'),
+    focusNode: _field,
+    isAutofocused: false,
+    isSearch: true,
+    onChanged: (_) => setState(() {}),
+    onDone: () => _areKeys && _isTyped ? _goBelowField() : _field.unfocus(),
   );
+
+  Widget _buildFound(Widget Function(List<SettingGroup> found) build) {
+    final Services(:preferences, :versions) = ServicesScope.of(context);
+    final Session(:profile, preferences: person, :debugInformation) = SessionScope.of(context);
+    return LanguageNames(
+      isShown: _isTyped,
+      settings: [
+        profile.audioLanguage,
+        profile.subtitleLanguage,
+        ...person.otherAudioLanguages,
+        ...person.otherSubtitleLanguages,
+        ...ProfilePage.observedIn(context),
+        preferences.screensaver,
+        ?versions?.state,
+        debugInformation.until,
+      ],
+      builder: (context, names) => build(_isTyped ? _find(context, names) : const []),
+    );
+  }
+
+  /// First the pages whose name has the words that were typed, then their settings under the name of the page they are on:
+  /// those whose own name has them, all of a page or a group whose name has them, and last those that say them elsewhere.
+  List<SettingGroup> _find(BuildContext context, Map<String, String> names) {
+    final subjects = _listSubjects().expand((group) => group).toList();
+    final pages = [
+      for (final subject in subjects) (name: subject.name, groups: subject.groups(context, names)),
+      (name: t('skipping'), groups: PlaybackSettings.skippingIn(context)),
+      (name: t('converting'), groups: PlaybackSettings.convertingIn(context)),
+    ];
+    bool isWanted(Iterable<String> texts) => hasWords(texts, _typed.text);
+    final byName = <SettingGroup>[];
+    final others = <SettingGroup>[];
+    for (final (:name, :groups) in pages) {
+      final settings = [
+        for (final SettingGroup(:title, :rows) in groups)
+          for (final row in rows) (row: row, around: [name, ?title, row.label], detail: row.detail?.call()),
+      ];
+      final called = [
+        for (final (:row, around: _, detail: _) in settings)
+          if (isWanted([row.label])) row,
+      ];
+      final rest = [
+        for (final (:row, :around, :detail) in settings)
+          if (!called.contains(row) && (isWanted(around) || isWanted([...around, ?detail]))) row,
+      ];
+      if (called.isNotEmpty) {
+        byName.add(SettingGroup([...called, ...rest], title: name));
+      } else if (rest.isNotEmpty) {
+        others.add(SettingGroup(rest, title: name));
+      }
+    }
+    final named = [
+      for (final subject in subjects)
+        if (isWanted([subject.name])) _rowTo(subject),
+    ];
+    return [if (named.isNotEmpty) SettingGroup(named), ...byName, ...others];
+  }
 }

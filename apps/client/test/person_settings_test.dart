@@ -60,7 +60,7 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
 
       await ctx.tapRow('Always ask for my PIN');
-      expect(ctx.detailOf('Always ask for my PIN'), startsWith('On  ·  '));
+      expect(ctx.optionOf('Always ask for my PIN').isOn, isTrue);
       await putAway(ctx, lockedReturnLimit);
       expect(find.text('PIN for Zed'), findsOneWidget);
       expect(find.byType(SettingsPage).hitTestable(), findsNothing);
@@ -108,7 +108,7 @@ void main() {
     testWidgets('can be asked each time on a phone with several people', (tester) async {
       final ctx = await openAllSettings(tester, hasOthers: true);
       await ctx.tapRow('Profile');
-      expect(ctx.detailOf("Always show who's watching"), startsWith('Off  ·  '));
+      expect(ctx.optionOf("Always show who's watching").isOn, isFalse);
 
       await ctx.tapRow("Always show who's watching");
 
@@ -140,7 +140,7 @@ void main() {
       final ctx = await openAllSettings(tester, phone: null, hasOthers: true, pin: '1234');
       await ctx.choose('Profile');
 
-      expect(ctx.detailOf('Ask who is watching at the start'), 'On');
+      expect(ctx.optionOf('Ask who is watching at the start').isOn, isTrue);
       for (final row in ['Change PIN', 'Always ask for my PIN', 'Remove PIN']) {
         expect(find.text(row), findsNothing);
       }

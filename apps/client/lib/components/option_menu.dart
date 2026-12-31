@@ -10,6 +10,7 @@ import '../theme.dart';
 import 'avatar.dart';
 import 'detail_text.dart';
 import 'edges.dart';
+import 'flag_switch.dart';
 import 'highlight.dart';
 import 'highlight_scroll.dart';
 import 'outside_gate.dart';
@@ -24,7 +25,18 @@ import 'sheet.dart';
 import 'single_stop.dart';
 
 class Option<T> {
-  const Option({required this.value, required this.label, this.detail, this.icon, this.picture, this.isEnabled = true});
+  const Option({
+    required this.value,
+    required this.label,
+    this.detail,
+    this.icon,
+    this.picture,
+    this.isEnabled = true,
+    this.chosen,
+    this.isOn,
+    this.leadsOn = false,
+    this.begins,
+  });
 
   final T value;
   final bool isEnabled;
@@ -34,6 +46,25 @@ class Option<T> {
 
   /// Shown instead of an icon.
   final Widget? picture;
+
+  /// What is in force, at the end of the row. Where that has no room for it, it is the first of the [detail].
+  final String? chosen;
+
+  /// For what is either on or off. A switch at the end of the row shows it.
+  final bool? isOn;
+
+  /// Whether more opens, for which there is an arrow at the end of the row.
+  final bool leadsOn;
+
+  /// Those that this is the first of. They go on until others begin.
+  final OptionGroup? begins;
+}
+
+/// Options that belong together, on a card of their own under what they have in common.
+class OptionGroup {
+  const OptionGroup([this.title]);
+
+  final String? title;
 }
 
 /// Asks for one choice in a panel at the side. Returns null when dismissed.
@@ -94,9 +125,12 @@ class OptionList<T> extends StatefulWidget {
     required this.onSelect,
     this.selected,
     this.ticked = const {},
+    this.open,
+    this.onHighlight,
     this.focusNode,
     this.isAutofocused = false,
     this.rowHeight = defaultRowHeight,
+    this.isBare = false,
     this.search,
   });
 
@@ -110,9 +144,18 @@ class OptionList<T> extends StatefulWidget {
 
   /// Those in force, where there can be several.
   final Set<T> ticked;
+
+  /// The one that is open beside the list. The list starts there.
+  final T? open;
+
+  /// Called when the highlight comes to another one. When it [isPointed] at, that is the mouse on its way over the list.
+  final void Function(Option<T> option, {required bool isPointed})? onHighlight;
   final FocusNode? focusNode;
   final bool isAutofocused;
   final double rowHeight;
+
+  /// Whether options that belong together have no card behind them, and only stand closer together.
+  final bool isBare;
 
   /// What was typed, where these are what was found. With other words the list begins anew.
   final String? search;
@@ -139,18 +182,25 @@ class _OptionListState<T> extends State<OptionList<T>> {
   double _headHeight = 0;
 
   /// Whether names go on in another line where they do not fit. Under a finger none runs past, because nothing is
-  /// highlighted then, and in a small window or a large size they seldom fit.
+  /// highlighted then, and in a small window or a large size they seldom fit. On cards there is all there is to say.
   late bool _isWrapping;
+
+  /// Whether the options are on cards.
+  late bool _isCarded;
 
   /// Where each row begins then, and where the last one ends. Null while all are equally high.
   List<double>? _edges;
+
+  /// Those with what is chosen beside the name, as measured with that.
+  final _areBeside = <int>{};
 
   /// How wide the list was when they were measured, and how high a row at least. A long one is not measured again for each
   /// step of the highlight.
   (double, double)? _measuredFor;
 
   int get _selectedIndex {
-    final index = widget.options.indexWhere((option) => option.isEnabled && option.value == widget.selected);
+    final start = widget.selected ?? widget.open;
+    final index = widget.options.indexWhere((option) => option.isEnabled && option.value == start);
     return index < 0 ? 0 : index;
   }
 
@@ -165,7 +215,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
     final growth = RoomText.growthOf(context);
     _rowHeight = widget.rowHeight * growth;
     final isTouched = Hands.canTouch(context);
-    _isWrapping = growth > 1 || Room.of(context).isNarrow || isTouched;
+    _isCarded = widget.options.any((option) => option.begins != null);
+    _isWrapping = _isCarded || growth > 1 || Room.of(context).isNarrow || isTouched;
     _edges = null;
     _scroll.lower = WithinEdges.lowerOf(context);
   }
@@ -187,6 +238,9 @@ class _OptionListState<T> extends State<OptionList<T>> {
             to: [for (final option in widget.options) option.label],
           )
         : _selectedIndex;
+    if (widget.open != null && widget.open != old.open) {
+      _index = _selectedIndex;
+    }
     if (_index != before && !_isStill) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
@@ -221,6 +275,14 @@ class _OptionListState<T> extends State<OptionList<T>> {
   }
 
   bool _onTab(TabPress press) {
+    // Going through a page never opens another. The arrows do that here.
+    if (widget.open != null) {
+      if (press.isEntering && _index != _selectedIndex) {
+        setState(() => _index = _selectedIndex);
+      }
+      return press.isEntering;
+    }
+
     final next = press.from(_index, count: widget.options.length);
     if (next != null) {
       _highlight(next);
@@ -234,9 +296,13 @@ class _OptionListState<T> extends State<OptionList<T>> {
       return;
     }
 
+    final isOther = index != _index;
     setState(() => _index = index);
     if (!isPointed) {
       _scroll.reveal();
+    }
+    if (isOther) {
+      widget.onHighlight?.call(widget.options[index], isPointed: isPointed);
     }
   }
 
@@ -300,21 +366,31 @@ class _OptionListState<T> extends State<OptionList<T>> {
 
   List<double> _edgesIn(double width, {required double iconWidth}) {
     var edge = 0.0;
-    return [
-      edge,
-      for (final option in widget.options)
-        edge += max(
-          _rowHeight,
-          OptionRow.heightOf(
-            option,
-            context,
-            width: width,
-            iconWidth: iconWidth,
-            isSelected: _isSelected(option.value),
-          ),
-        ),
-    ];
+    _areBeside.clear();
+    double measure(int index, Option<T> option) {
+      final (:height, :isBeside) = OptionRow.measure(
+        option,
+        context,
+        width: _isCarded && !widget.isBare ? width - _Card.sides : width,
+        iconWidth: iconWidth,
+        isSelected: _isSelected(option.value),
+      );
+      if (isBeside) {
+        _areBeside.add(index);
+      }
+      return max(_rowHeight, height) + (_isCarded ? _cardAt(index).heightAround(context, width: width) : 0);
+    }
+
+    return [edge, for (final (index, option) in widget.options.indexed) edge += measure(index, option)];
   }
+
+  _Card _cardAt(int index, {Widget child = const SizedBox.shrink()}) => _Card(
+    begins: widget.options[index].begins,
+    isBare: widget.isBare,
+    isFirst: index == 0,
+    isLast: index == widget.options.length - 1 || widget.options[index + 1].begins != null,
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -383,16 +459,146 @@ class _OptionListState<T> extends State<OptionList<T>> {
     };
   }
 
-  Widget _buildRow(int index, double iconWidth) => Pressable(
-    onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-    onPress: widget.options[index].isEnabled ? () => widget.onSelect(widget.options[index]) : null,
-    child: OptionRow(
-      option: widget.options[index],
-      isFocused: _hasFocus && index == _index,
-      isSelected: _isSelected(widget.options[index].value),
-      iconWidth: iconWidth,
-      isWrapping: _isWrapping,
-    ),
+  Widget _buildRow(int index, double iconWidth) {
+    final option = widget.options[index];
+    final row = Pressable(
+      onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+      onPress: option.isEnabled ? () => widget.onSelect(option) : null,
+      child: OptionRow(
+        option: option,
+        isFocused: _hasFocus && index == _index,
+        isSelected: _isSelected(option.value),
+        isOpen: widget.open != null && option.value == widget.open,
+        iconWidth: iconWidth,
+        isWrapping: _isWrapping,
+        isBeside: _edges == null ? null : _areBeside.contains(index),
+      ),
+    );
+    return _isCarded ? _cardAt(index, child: row) : row;
+  }
+}
+
+/// The part of a card that is behind one row, and above the first one what the card is about.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.begins,
+    required this.isBare,
+    required this.isFirst,
+    required this.isLast,
+    required this.child,
+  });
+
+  /// Null for a row further down on the card.
+  final OptionGroup? begins;
+
+  /// See [OptionList.isBare].
+  final bool isBare;
+
+  /// Whether nothing is above it in the list.
+  final bool isFirst;
+
+  /// Whether the card ends here.
+  final bool isLast;
+  final Widget child;
+
+  /// Beside a row that is lit up.
+  static const _side = 4.0;
+  static const sides = 2 * _side;
+  static const _radius = Radius.circular(Sizes.radius + _side);
+  static const _line = 1.0;
+
+  /// Between two cards.
+  static const _gap = 16.0;
+  static const _titleGap = 26.0;
+  static const _underTitle = 8.0;
+  static const _words = EdgeInsets.symmetric(horizontal: _side + OptionRow.inset);
+
+  double get _above => switch (begins) {
+    null => 0,
+    _ when isFirst => 0,
+    OptionGroup(title: null) => _gap,
+    _ => _titleGap,
+  };
+
+  /// How much higher all of it is than the row.
+  double heightAround(BuildContext context, {required double width}) {
+    if (isBare) {
+      return _above;
+    }
+
+    final ends = isLast ? _side / 2 : 0.0;
+    return switch (begins) {
+      null => _line + ends,
+      OptionGroup(:final title) =>
+        _above +
+            (title == null
+                ? 0
+                : _underTitle +
+                      measureText(
+                        title,
+                        TextStyles.small,
+                        context,
+                        (text) => text.height,
+                        width: max(0, width - _words.horizontal),
+                      )) +
+            _side / 2 +
+            ends,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => isBare
+      ? Padding(
+          padding: EdgeInsets.only(top: _above),
+          child: child,
+        )
+      : _buildCard();
+
+  Widget _buildCard() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (begins != null) SizedBox(height: _above),
+      if (begins?.title case final String title)
+        Padding(
+          padding: _words.copyWith(bottom: _underTitle),
+          child: Semantics(container: true, header: true, child: Text(title, style: TextStyles.small)),
+        ),
+      Expanded(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Palette.surface,
+            borderRadius: BorderRadius.vertical(
+              top: begins == null ? Radius.zero : _radius,
+              bottom: isLast ? _radius : Radius.zero,
+            ),
+            // Rows seldom end where a pixel does. Without this there is a faint line between two of them.
+            boxShadow: [if (begins == null) const BoxShadow(color: Palette.surface, offset: Offset(0, -_line))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (begins == null)
+                const Padding(
+                  padding: _words,
+                  child: SizedBox(
+                    height: _line,
+                    child: ColoredBox(color: Palette.surfaceRaised),
+                  ),
+                )
+              else
+                const SizedBox(height: _side / 2),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _side),
+                  child: child,
+                ),
+              ),
+              if (isLast) const SizedBox(height: _side / 2),
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -426,14 +632,17 @@ class OptionRow extends StatelessWidget {
     required this.option,
     required this.isFocused,
     required this.isSelected,
+    this.isOpen = false,
     this.iconWidth = iconSize,
     this.isWrapping = false,
+    this.isBeside,
   });
 
   static const iconSize = 24.0;
   static const _margin = EdgeInsets.symmetric(vertical: 2);
   static const inset = 16.0;
   static const _gap = 14.0;
+  static const _arrowSize = 20.0;
 
   /// Above and below texts that go on in more lines.
   static const _air = 9.0;
@@ -442,6 +651,9 @@ class OptionRow extends StatelessWidget {
   final bool isFocused;
   final bool isSelected;
 
+  /// Whether what it leads to is there already, beside the list.
+  final bool isOpen;
+
   /// As wide as the faces in other rows, so that all labels start in one line.
   final double iconWidth;
 
@@ -449,8 +661,11 @@ class OptionRow extends StatelessWidget {
   /// it.
   final bool isWrapping;
 
-  /// How high a row is that is wrapping, when it is so [width].
-  static double heightOf(
+  /// Whether what is chosen goes beside the name, where a list has measured that. Otherwise each row does.
+  final bool? isBeside;
+
+  /// How high a row is that is wrapping, when it is so [width], and whether what is chosen goes beside the name.
+  static ({double height, bool isBeside}) measure(
     Option<Object?> option,
     BuildContext context, {
     required double width,
@@ -458,13 +673,44 @@ class OptionRow extends StatelessWidget {
     required bool isSelected,
   }) {
     final hasPicture = option.picture != null || option.icon != null;
-    final room = width - 2 * inset - (hasPicture ? iconWidth + _gap : 0) - (isSelected ? _gap + iconSize : 0);
+    final all =
+        width -
+        2 * inset -
+        (hasPicture ? iconWidth + _gap : 0) -
+        (option.isOn == null ? 0 : _gap + FlagSwitch.size.width) -
+        (option.leadsOn ? _gap + _arrowSize : 0) -
+        (isSelected ? _gap + iconSize : 0);
+    final beside = _besideIn(option, context, width: all);
+    final room = beside == null ? all : all - _gap - beside;
     double height(String text, TextStyle style) =>
         measureText(DetailText.hold(text), style, context, (text) => text.height, width: max(0, room));
-    return height(option.label, TextStyles.label) +
-        (option.detail == null ? 0 : height(option.detail!, TextStyles.small)) +
-        2 * _air +
-        _margin.vertical;
+    final below = _below(option, isBeside: beside != null);
+    return (
+      height:
+          height(option.label, TextStyles.label) +
+          (below == null ? 0 : height(below, TextStyles.small)) +
+          2 * _air +
+          _margin.vertical,
+      isBeside: beside != null,
+    );
+  }
+
+  /// How wide what is chosen is, where it goes beside the name without moving that to another line. The two have [width].
+  static double? _besideIn(Option<Object?> option, BuildContext context, {required double width}) {
+    final chosen = option.chosen;
+    if (chosen == null) {
+      return null;
+    }
+
+    double measure(String text, TextStyle style) =>
+        measureText(DetailText.hold(text), style, context, (text) => text.width).ceilToDouble();
+    final wide = measure(chosen, TextStyles.small);
+    return measure(option.label, TextStyles.label) + _gap + wide <= width ? wide : null;
+  }
+
+  static String? _below(Option<Object?> option, {required bool isBeside}) {
+    final parts = [if (!isBeside) ?option.chosen, ?option.detail];
+    return parts.isEmpty ? null : parts.join('  ·  ');
   }
 
   @override
@@ -474,19 +720,21 @@ class OptionRow extends StatelessWidget {
       true when isFocused => Palette.onFocus,
       true => isWrapping && isSelected ? Palette.accent : Palette.text,
     };
+    final quiet = isFocused && option.isEnabled ? Palette.surfaceRaised : Palette.textMuted;
     return Semantics(
-      button: true,
+      button: option.isOn == null,
+      toggled: option.isOn,
       enabled: option.isEnabled,
-      selected: isSelected,
+      selected: isSelected || isOpen,
       child: Container(
         margin: _margin,
         padding: const EdgeInsets.symmetric(horizontal: inset),
         decoration: BoxDecoration(
-          color: !isFocused
-              ? Palette.clear
-              : option.isEnabled
-              ? Palette.focus
-              : Palette.surfaceRaised,
+          color: switch (isFocused) {
+            true when option.isEnabled => Palette.focus,
+            false when !isOpen => Palette.clear,
+            _ => Palette.surfaceRaised,
+          },
           borderRadius: BorderRadius.circular(Sizes.radius),
         ),
         child: Row(
@@ -500,27 +748,50 @@ class OptionRow extends StatelessWidget {
                 child: Icon(icon, size: iconSize, color: color),
               ),
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _line(option.label, TextStyles.label.copyWith(color: color)),
-                  if (option.detail case final String detail)
-                    _line(
-                      detail,
-                      TextStyles.small.copyWith(
-                        color: isFocused && option.isEnabled ? Palette.surfaceRaised : Palette.textMuted,
-                      ),
-                    ),
-                ],
-              ),
+              child: switch (isBeside) {
+                _ when option.chosen == null => _buildWords(color, below: option.detail, quiet: quiet),
+                final bool isBeside => _buildChosen(color, quiet, isBeside: isBeside),
+                null => LayoutBuilder(
+                  builder: (context, room) =>
+                      _buildChosen(color, quiet, isBeside: _besideIn(option, context, width: room.maxWidth) != null),
+                ),
+              },
             ),
+            if (option.isOn case final bool isOn)
+              FlagSwitch(isOn: isOn, isFocused: isFocused, isEnabled: option.isEnabled),
+            if (option.leadsOn) Icon(AppIcons.chevron, size: _arrowSize, color: quiet),
             if (isSelected) Icon(AppIcons.check, size: iconSize, color: isFocused ? Palette.onFocus : Palette.accent),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildChosen(Color color, Color quiet, {required bool isBeside}) {
+    final words = _buildWords(
+      color,
+      below: _below(option, isBeside: isBeside),
+      quiet: quiet,
+    );
+    return !isBeside
+        ? words
+        : Row(
+            spacing: _gap,
+            children: [
+              Expanded(child: words),
+              DetailText(option.chosen!, style: TextStyles.small.copyWith(color: quiet)),
+            ],
+          );
+  }
+
+  Widget _buildWords(Color color, {required String? below, required Color quiet}) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _line(option.label, TextStyles.label.copyWith(color: color)),
+      if (below != null) _line(below, TextStyles.small.copyWith(color: quiet)),
+    ],
+  );
 
   Widget _line(String text, TextStyle style) =>
       isWrapping ? DetailText(text, style: style) : TextLine(text, style: style, isFocused: isFocused);

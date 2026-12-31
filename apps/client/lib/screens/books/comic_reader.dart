@@ -328,7 +328,8 @@ class _ComicReaderState extends State<ComicReader> {
         SettingRow(
           label: t('comic_pages'),
           setting: _books.preferences.comicView,
-          detail: () => _describeView(_view),
+          chosen: () => _describeView(_view),
+          leadsOn: true,
           onSelect: (context) => unawaited(_chooseView(context)),
         ),
         SettingRow.choice(

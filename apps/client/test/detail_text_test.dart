@@ -63,7 +63,7 @@ void main() {
           child: Builder(
             builder: (context) {
               button = BroadButton.measure(label, wide: width, around: context);
-              row = OptionRow.heightOf(option, context, width: width, iconWidth: 0, isSelected: false);
+              row = OptionRow.measure(option, context, width: width, iconWidth: 0, isSelected: false).height;
               return Center(
                 child: SizedBox(
                   width: width,

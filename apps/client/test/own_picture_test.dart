@@ -72,6 +72,10 @@ void main() {
       };
       return null;
     };
+    if (phone == tabletSize) {
+      // Beside the list it is open from the start.
+      await ctx.tapRow('Display');
+    }
     await ctx.tapRow('Profile');
     return ctx;
   }

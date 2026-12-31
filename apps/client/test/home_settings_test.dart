@@ -102,7 +102,7 @@ void main() {
   testWidgets('Continue watching takes in Next up, once someone wants that', (tester) async {
     final ctx = await open(tester);
 
-    await ctx.choose('Continue watching and Next up in one row');
+    await ctx.choose('Show both in one row');
     await ctx.back();
     await ctx.back();
     await ctx.press([for (var i = 0; i < 5; i++) left, down]);
@@ -124,7 +124,7 @@ void main() {
     ];
     ctx.server.answers['GET /Items'] = newPage([newFilm(7), newFilm(8), newFilm(9)]);
 
-    await ctx.choose('Suggestions below the other rows');
+    await ctx.choose('Suggestions');
     await ctx.back();
     await ctx.back();
     await ctx.press([for (var i = 0; i < 5; i++) left, for (var i = 0; i < 5; i++) down]);
@@ -190,7 +190,7 @@ void main() {
   });
 
   testWidgets('a library is moved with up and down, and Back puts it where it was', (tester) async {
-    final ctx = await open(tester, page: 'Libraries');
+    final ctx = await open(tester, page: 'Arrange libraries');
     expect(rows(tester), ['Films', 'Series', 'Sets']);
 
     await ctx.press([select]);
@@ -223,7 +223,7 @@ void main() {
     ];
 
     testWidgets('is pulled to its place by its grip', (tester) async {
-      final ctx = await open(tester, page: 'Libraries', phone: phone);
+      final ctx = await open(tester, page: 'Arrange libraries', phone: phone);
       expectTargets(tester);
 
       await ctx.fingers.pull(
@@ -241,7 +241,7 @@ void main() {
     });
 
     testWidgets('goes back when the system takes the finger away', (tester) async {
-      final ctx = await open(tester, page: 'Libraries', phone: phone);
+      final ctx = await open(tester, page: 'Arrange libraries', phone: phone);
       final finger = await ctx.fingers.touch(gripOf(tester, 'Films'));
       for (var i = 0; i < 10; i++) {
         await finger.moveBy(const Offset(0, 12));
@@ -258,7 +258,7 @@ void main() {
     });
 
     testWidgets('has no grip where nothing may be changed', (tester) async {
-      final ctx = await open(tester, page: 'Libraries', phone: phone, canChange: false);
+      final ctx = await open(tester, page: 'Arrange libraries', phone: phone, canChange: false);
 
       expect(rows(tester), ['Films', 'Series', 'Sets']);
       expect(find.byType(RowGrip), findsNothing);
@@ -267,7 +267,7 @@ void main() {
   });
 
   testWidgets('a hidden library leaves the row above, and can be shown again from here', (tester) async {
-    final ctx = await open(tester, page: 'Libraries');
+    final ctx = await open(tester, page: 'Arrange libraries');
 
     await ctx.press([down, down, select]);
     expect(find.text('Leave it out of the rows on the home screen'), findsNothing);
@@ -279,13 +279,14 @@ void main() {
     expect(find.text('Sets'), findsNothing);
 
     await ctx.press([select]);
-    await ctx.press([down, select]);
+    expect(ctx.isHighlighted('Arrange libraries'), isTrue, reason: 'that is where they were');
+    await ctx.press([select]);
     expect(rows(tester), ['Films', 'Series', 'Sets']);
     await ctx.finish();
   });
 
   testWidgets('a library opens on the tab chosen for it', (tester) async {
-    final ctx = await open(tester, page: 'Libraries');
+    final ctx = await open(tester, page: 'Arrange libraries');
 
     await ctx.press([select]);
     await ctx.choose('Opens on');
@@ -306,7 +307,7 @@ void main() {
     testWidgets('so does a library of $kind', (tester) async {
       final ctx = await open(
         tester,
-        page: 'Libraries',
+        page: 'Arrange libraries',
         libraries: [
           {'Id': 'other', 'Name': 'Other', 'Type': 'CollectionFolder', 'CollectionType': kind},
         ],
@@ -339,7 +340,7 @@ void main() {
     expect(find.text('Combine libraries'), findsNothing);
     expect(find.text("Leave out what I've watched from what is new"), findsNothing);
 
-    await ctx.choose('Libraries');
+    await ctx.choose('Arrange libraries');
     await ctx.press([select]);
 
     expect(find.text('Opens on'), findsOneWidget);

@@ -504,12 +504,12 @@ void _foldChanges() {
     await ctx.finish();
   });
 
-  testWidgets('the open settings subject is ticked, also after choosing another', (tester) async {
+  testWidgets('the open settings subject stands out, also after choosing another', (tester) async {
     final ctx = await openAllSettings(tester, phone: _outer);
     await ctx.tapRow('Display');
     await _fold(ctx, _inner, _crease(_inner));
     await ctx.settle();
-    bool marked(String name) => tester.widget<OptionRow>(ctx.rowOf(name)).isSelected;
+    bool marked(String name) => tester.widget<OptionRow>(ctx.rowOf(name)).isOpen;
     expect(marked('Display'), isTrue);
     await ctx.tapRow('Subtitles');
     expect(marked('Display'), isFalse);

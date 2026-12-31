@@ -7,6 +7,7 @@ import 'package:client/screens/open_item.dart';
 import 'package:client/screens/requests/outside_list.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -248,8 +249,9 @@ void main() {
         if (isConnected) {
           await ctx.connectSeerr();
         }
-        await ctx.start();
-        await ctx.press([up, for (var i = 0; i < 12; i++) right, down]);
+        await ctx.start(phone: const Size(390, 844));
+        ctx.session.places.add(Place.settings);
+        await ctx.settle();
 
         expect(find.text('Requests'), findsOneWidget);
         expect(find.text(detail), findsOneWidget);
@@ -269,7 +271,7 @@ void main() {
       await ctx.press([select]);
       await ctx.back();
 
-      expect(find.text('On, as Zed'), findsOneWidget);
+      expect(find.textContaining('Connected as Zed'), findsOneWidget);
       expect(ctx.isHighlighted('Requests'), isTrue);
       await ctx.finish();
     });

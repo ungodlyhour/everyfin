@@ -791,6 +791,20 @@ Whoever may only watch for so long each day (SRV-7) can take films along on one 
 
 **Check:** change the size of the subtitles and the clock on one TV, then start the app on another where the same person is signed in: both are there. Change one of them there, bring the app back into view on the first TV, and see it change. Take the second TV off the network, change something, connect it again: the first TV has it the next time the app comes into view. Remove the app, install it and sign in: everything is as it was.
 
+### PPL-13: finding a setting
+
+- The settings are pages about one subject each: Profile, then Home, Display and Screensaver, then Playback, Subtitles, Music and Downloads, then Requests and Server, and About last. What a device does not have is not there.
+- Where there is room for both, the list stands at the left and the page of the highlighted subject beside it: on a TV, in a large window and on a tablet held either way. A TV shows each page as the highlight comes to it. Right or OK goes over to the page, Left or Back returns to the list, and only Back from there leaves the settings. On a phone and in a small window the list has the whole width, says below each subject what is there, and opens it as a page of its own.
+- On a page the settings stand in groups on a surface, each with a heading that says what they are about. What is most used comes first.
+- What is on or off is a switch. What has several choices shows the chosen one at the end of its line, or below its name where there is no room for it. An arrow at the end says that something opens. So everybody sees before pressing what a press does.
+- A setting whose name alone does not tell what it does has a line below it that says so, in words that need no knowledge of files or servers.
+- Whoever looks for a setting and does not know its page types a word of it wherever somebody sits near the screen (PHN-35).
+- Turning a tablet, a smaller window or larger texts leave people on the page where they are.
+- Tab goes to the field, the open name in the list and then the page. It opens no other page; the arrows do that. A screen reader says of each switch whether it is on.
+- On all platforms these are the same settings in the same groups with the same names.
+
+**Check:** with a remote, go down the list without pressing anything: each page is there a moment later, and the highlight stays in the list. Press Right, change a switch, press Left and then Back. Do the same with a mouse, with fingers on a tablet held both ways, and with Tab in a window. Open Playback on a tablet and turn it, and make a window smaller while a page is open: the page stays. Ask somebody who has not seen it to turn off the offer of the next episode, to make subtitles larger, to hide a library and to give a child an hour a day, and count where they look first.
+
 ### PPL-6: signing in with a phone
 
 - Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code that leads over our page `https://everyfin.org/in`. On Android, an iPhone or an iPad the camera opens Everyfin where it is installed and allowed to open the link (PHN-34). Otherwise it opens Jellyfin in the browser with the number filled in (`<server>/web/#/quickconnect?code=<number>`), after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
@@ -863,11 +877,11 @@ For whoever may only watch for so long each day (SRV-7). Everybody else sees not
 
 **Check:** give somebody five minutes on the page of the plugin, and sign in as them. Look at the first screen, at the page of a film and of an episode. Play the film: the line comes with the last minute, and the page at the end. Press play once more, on another title and on a channel: the same page. Raise the limit meanwhile, or wait for the next minute: "Keep watching" has the highlight, and goes on where it was. Do it with the end of an episode, too: it finishes, and then the page comes instead of the next one. Then sign in as somebody without a limit: nothing of it is there.
 
-### PPL-10: time for children
+### PPL-10: screen time for children
 
 Whoever looks after a server sets here how long the others may watch (SRV-7), without a computer. Only administrators see it, and only on a server with the plugin.
 
-- It is "Time for children" on the page of the server in the settings. Once somebody has a limit it is behind one's own face as well, on every device.
+- It is "Screen time for children" on the page of the server in the settings. Once somebody has a limit it is behind one's own face as well, on every device.
 - Everybody who can have a limit is there, with how much they have watched today and how much is left. It goes on by itself.
 - "15 more minutes" is the first thing on the page of a child, and one press does it. It is for today alone. What was given can be taken back there.
 - Below that is the time for every day, and for each day of the week that has another: from nothing up to six hours, or no limit. What is chosen counts at once, and nothing on the way there does.
@@ -1071,7 +1085,7 @@ People who sit together in front of one device, each signed in on it, get films 
 - It is one row. On a page as narrow as a phone upright a video has two: what is seen, and what is heard. What does not fit is left out, first the kind of file, then the subtitles.
 - Their place is there from the start, so nothing below moves for them when the server has answered. Only where it knows nothing at all of a file, that place goes again on a phone. They take no question of their own.
 - They are no buttons, so the highlight never stops on them. A screen reader says them as one sentence, with what did not fit.
-- "Picture and sound quality on the pages of titles", in the settings under Display, turns them off for this person on all devices. Then the line of facts has one word for the size of the picture and one for its colours, as "4K" and "Dolby Vision".
+- "Picture and sound quality", in the settings under Display, turns them off for this person on all devices. Then the line of facts has one word for the size of the picture and one for its colours, as "4K" and "Dolby Vision".
 - About says which kinds of HDR the screen of this device shows.
 
 **Check:** open a film in each kind of HDR, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two, then another sound. Open a film with Atmos, and one that has the word only in the title of its sound. Open an album in FLAC, and one with songs of two kinds. Do it on a TV, on a phone upright and with the largest texts, on a slow line, and see that nothing below the labels moves. Turn them off and open the first film again. Compare the line in About with the specifications of the device.
@@ -2934,7 +2948,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-35: the settings in the hand
 
 - On a phone a page of settings begins with its name, and all of it scrolls as one. No name and no word is cut, whatever size the texts have: they go on in further lines.
-- Above the settings there is a field to search them, on phones and tablets and in a small window. It finds a page by its name, and every setting on any of them by the beginning of its words: "wifi" finds "Wi-Fi". First come those whose own name has the words, then all others of a page that is called so. Each says which page it is from and what it is set to, and a tap does the same as there. What someone may not change, or what this device has not, is not found. Whatever takes a PIN on its page takes it here as well.
+- Above the settings there is a field to search them, on phones, tablets and computers. Where a page stands beside the list, what was found takes its place. It finds a page by its name, and every setting on any of them by the beginning of its words: "wifi" finds "Wi-Fi". First come those whose own name has the words, then all others of a page that is called so. Each says which page it is from and what it is set to, and a tap does the same as there. What someone may not change, or what this device has not, is not found. Whatever takes a PIN on its page takes it here as well.
 - What was found is above the keyboard, which goes as soon as a finger scrolls. Whoever comes back from a page that was found there finds the words and the list as they were. With every other letter the list begins at its field and its best match again.
 - Under a finger the settings stay where they are when one of them is changed, also when that adds others or takes them away.
 - The profile of someone on a phone or a tablet has their PIN: to set one, to change it and to remove it, and once there is one, "Always ask for my PIN". With several people there is "Always show who's watching". Each says in a line when that is (PHN-4).
@@ -2943,7 +2957,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Nothing speaks of a remote, a screensaver or a clock where there is none.
 - Whoever looks after the server finds "Look after this server" at the end of its page. It opens the pages of the server in the browser, at the address that the app has it at now. Nobody else is told of them. On a computer it is there as well, and on a TV it is not.
 
-**Check:** on a phone, go through all pages of the settings with the usual texts and with the largest ones, held both ways. Search for "quality", "pin", "subtitle size" and for something that is not there, change something that was found, scroll through the list and type on, and open a page from there and go back. Choose a preferred language for the sound: "Other audio languages" comes, and the row that was tapped stays under the finger. Set a PIN in the profile, turn on "Always ask for my PIN", put the phone away for two minutes and come back. Turn it off again, with a wrong PIN first, and do the same through the search. Change the size and the position of the subtitles and watch the line above. Pull a library to another place, and look at the first page. On a TV and in a large window everything is as before.
+**Check:** on a phone, go through all pages of the settings with the usual texts and with the largest ones, held both ways. Search for "quality", "pin", "subtitle size" and for something that is not there, change something that was found, scroll through the list and type on, and open a page from there and go back. Choose a preferred language for the sound: "Other audio languages" comes, and the row that was tapped stays under the finger. Set a PIN in the profile, turn on "Always ask for my PIN", put the phone away for two minutes and come back. Turn it off again, with a wrong PIN first, and do the same through the search. Change the size and the position of the subtitles and watch the line above. Pull a library to another place, and look at the first page. On a TV there is no field, and a page is open beside the list from the start (PPL-13).
 
 ## On an iPhone or iPad
 
@@ -3249,6 +3263,8 @@ What someone has taken along to where the server cannot be reached.
 - An administrator adds one address to Jellyfin's repositories, installs Everyfin from the list and restarts the server. It is the same with Jellyfin 10.11 and 12.4.
 - Jellyfin finds and installs newer versions by itself. They count from the next restart on, and nothing of the older one stays.
 - The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it, says which version it is, and has the settings of each feature.
+- Each feature has a card with its name, what it does for people in one or two sentences, and whether it is on: a switch where that is all there is, and otherwise a word such as "Off" or who it is for. What more there is to set comes when the card is opened or its switch turned on. The cards stand in three groups: for everybody, for some people, and for when something is wrong. It is the same on a phone, and in the light and the dark look of the dashboard.
+- "Save changes" and "Undo" come up at the lower edge once something has changed, and go again when it is as it was. Only what was changed is saved.
 - Once it is taken off, the page is gone at once, also when Jellyfin cannot delete its files yet, and after a restart so is everything of it on the disk. What it had kept is deleted at once.
 
 **Check:** `tool/test_plugin_in_jellyfin.py` does all of it with new servers. Then once by hand after [plugin/README.md](../plugin/README.md), with the release: every name in there is on the screen.
@@ -3259,7 +3275,7 @@ What someone has taken along to where the server cannot be reached.
 - When something in the plugin fails, or a Jellyfin lacks a part that a feature needs, that feature is off. The page says so in place of its settings, and the log says why. The server, the web app and the other features go on.
 - Settings count as soon as they are saved, and are there after a restart, after an update of the plugin, and in a backup that Jellyfin makes. Whoever goes back to an older version and saves there loses nothing that the newer one had set. Only the server can read their file. A setting that makes no sense is not saved, and the page says what is wrong. Settings that cannot be shown are not saved over.
 - What the plugin has noted about somebody is gone within a day of their account.
-- "Delete everything" on the page asks first. Then all settings and notes of the plugin are gone, and it keeps nothing more until Jellyfin starts again.
+- "Delete" beside "Delete what Everyfin keeps" on the page asks first. Then all settings and notes of the plugin are gone, and it keeps nothing more until Jellyfin starts again.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which builds features into the plugin that miss a part of Jellyfin, and uses the page in a browser. What an app hears is in [plugin.md](plugin.md).
 
@@ -3276,11 +3292,11 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-5: requests through the server
 
 - An administrator connects Seerr once, with its address and its key, on the page in the dashboard. An address or key that does not work is not saved, and the page says in one sentence what is wrong. The key is never shown again, stays on the server, and goes to nobody but the Seerr at the address it was entered for.
-- Until an address is saved the page says "Not connected." Below the key, "Test the connection" tries what is in the fields without saving. A blank key uses the saved one only at the saved address. The button waits for the answer. Beside it stand Seerr's version and how many people it knows, with "Press Save to use it." for a change, or the same sentence as when saving fails. A change clears the answer.
-- If any part cannot be saved, an alert just above Save names it and says why, and says whether the other settings were saved. The next change or save clears it. A refused connection puts one warning in the log when saving, without the address or key.
+- Until an address is saved the page says "Not connected." and "Off". Below the key, "Test the connection" tries what is in the fields without saving. A blank key uses the saved one only at the saved address. The button waits for the answer. Beside it stand Seerr's version and how many people it knows, with "Save changes to use it." for a change, or the same sentence as when saving fails. A change clears the answer.
+- If any part cannot be saved, it is open, and an alert beside "Save changes" names it and says why, and says whether the other settings were saved. The next change or save clears it. A refused connection puts one warning in the log when saving, without the address or key.
 - Everybody asks as themselves. Their rights, limits and requests are those they have in Seerr, however they were changed there a moment ago. Nobody can ask as somebody else, and when it is not certain who somebody is in Seerr, nothing is asked at all.
 - When Seerr belongs to this Jellyfin it knows people by their Jellyfin accounts. Whoever is new to Seerr is added to it, once, if Seerr lets new people in by themselves.
-- When Seerr uses Plex or Emby, Test and Save say so. Only the administrator's page lists its people by name and e-mail address. For each person here the first choice is "Nobody". A Plex or Seerr username or the part of the address before @ gives a suggestion if it matches just one account, ignoring case. A suggestion is marked and only counts after Save.
+- When Seerr uses Plex or Emby, Test and Save say so. Only the administrator's page lists its people by name and e-mail address. For each person here the first choice is "Nobody". A Plex or Seerr username or the part of the address before @ gives a suggestion if it matches just one account, ignoring case. A suggestion is marked. It counts once somebody has had the card open and saved; until then the closed card says how many there are "to check".
 - The page says who has no match, whose account has gone and who shares an account. People sharing one share limits and see each other's requests. Nobody is added. Each match is checked before use, even if somebody else has the same number by now. A change of address or kind of server starts with no matches.
 - A new key and another test of the same address and kind keep the choices on the page. Save stops changes still waiting for an old account and answers still on their way from it. Choices for a tested connection are kept if Seerr cannot be reached, takes too long or reports a server error. If it refuses the key, has changed kind since the test or belongs to another Jellyfin, the earlier settings stay and the page says why.
 - Somebody with an age limit in Jellyfin does not get it, and neither does whoever an administrator leaves out. Tags are no limit. Seerr knows nothing of them: it says of a title that is kept from somebody that it is there, and they do not hear who asked for it (REQ-14).
@@ -3292,7 +3308,7 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Try a change before saving, change a field while the answer is on its way, then save with a wrong key and read the alert and the log. The tests use the page in a browser, set up a new Seerr beside each Jellyfin and ask as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turn Seerr off in between. Change Seerr to Plex and then Emby. Try 200 people, two with the same name, a match on the last page, a shared account and Nobody. Change the key and test again. Save with Seerr away and a change still waiting for the old account. Revoke a tested key before saving and check that the previous connection still works. Choose Nobody while the list of requests waits for the library and check that the list never arrives. Fail the first library read after a request succeeds, and stop the server during a read. Replace an account before it gives its rights and before retrying a change, and change the kind of server. Check after a restart and at another address. Look at what an app gets and who made the request in Seerr. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
 
-### SRV-6: subtitles always ready
+### SRV-6: subtitles without waiting
 
 - With the plugin, subtitles that are inside a film are there as soon as somebody turns them on, in every app for Jellyfin. Without it, the server reads the whole film first, while they wait.
 - The server has them ready for what people are likely to watch soon, in this order: what somebody goes on with, the next three episodes of their series, and what came in the last 14 days. Whoever has watched nothing for 30 days does not count.
@@ -3308,7 +3324,7 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which does all of it with films of its own. Then once with a real library: let the server alone for half an hour, and turn on subtitles on a TV in the next episode of a series. They are there at once. Watch a large film from a slow disk while the server would have something to do: it never stops. Watch the first episode of a series that nobody has begun, with subtitles on, and go on with the second: its subtitles are there at once.
 
-### SRV-7: time for children
+### SRV-7: screen time for children
 
 - An administrator says on the page of the plugin or in the client (PPL-10) how many minutes somebody may watch in a day, and if they like, which days have others. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
 - They can give 15 minutes more for today, as often as they like, and take them back, both in the client and on the page. The same press never counts twice. It works while a film runs and when the time is over, and is gone with the next day.
@@ -3365,13 +3381,13 @@ What someone has taken along to where the server cannot be reached.
 
 - An administrator can look after anyone's home page. On the plugin's page in the dashboard or through its API they can name any number of other people on this server to help one person. Nobody can be named for their own page.
 - A helper gets only the names and account IDs of the people they look after. Each person can see the names of those chosen for them under "Who looks after my home page" in Settings. Only Settings asks for these names. The list follows changes the server reports while Settings is open. Someone else cannot tell whether the account they ask about exists.
-- A change counts from the next question. Each person has their own revision, even after the last helper goes. An old copy cannot put anyone back. Disabling either account suspends the choice. A new account with the same name inherits nothing. Taking the plugin off or choosing "Delete everything" removes all the choices.
+- A change counts from the next question. Each person has their own revision, even after the last helper goes. An old copy cannot put anyone back. Disabling either account suspends the choice. A new account with the same name inherits nothing. Taking the plugin off or choosing "Delete what Everyfin keeps" removes all the choices.
 
 **Check:** Run `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Choose someone in the dashboard and through the API. Ask as the helper, the person and somebody else. As someone who only receives help, keep Settings open while a helper is added and removed. Let an old list of names arrive last. Take the helper off and try to put them back from an old tab. Try again with a disabled account and with a new one of the same name.
 
 ### SRV-12: the simple home page
 
-- The plugin keeps six numbered places, a switch and the choice of subtitles (off, on or large) for each person. The person and those who look after their page can change one thing at a time. Somebody working from an old copy gets the newer page back. Taking the plugin off or choosing "Delete everything" removes the pages.
+- The plugin keeps six numbered places, a switch and the choice of subtitles (off, on or large) for each person. The person and those who look after their page can change one thing at a time. Somebody working from an old copy gets the newer page back. Taking the plugin off or choosing "Delete what Everyfin keeps" removes the pages.
 - If one saved page is broken, the plugin keeps it under another name and logs a warning without the person's name. Only that person starts again with six empty places and the switch off. If the plugin cannot read the file or keep the broken copy, the page stays off. It refuses changes, asks the person to try again and reads the file again when next asked.
 - A place can hold a title the person may see or Carry on. Each change of a place records who made it, when and up to 200 characters in plain text. The person knows what is new from whom until they open the place. Only they hear what they opened or watched. Anyone else without permission gets the same answer as for a missing page.
 - Carry on follows the newest unfinished video outside the libraries, series and titles the person has left out. A film resumes and stays when watched. On Jellyfin 12 it resumes the last version played at its own position. A series starts with the next episode, a channel shows what is on now and goes live, music plays, pictures and books open. An empty place, a title gone or out of reach and the number zero all lead to Everything else.

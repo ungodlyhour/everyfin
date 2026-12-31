@@ -89,7 +89,7 @@ class _Family {
   Future<void> openOnTv() async {
     await ctx.start();
     await ctx.openPlace('Switch person');
-    await ctx.choose('Time for children');
+    await ctx.choose('Screen time for children');
   }
 
   Future<void> openOnPhone() async {
@@ -97,7 +97,7 @@ class _Family {
     await ctx.fingers.tap(ctx.tester.getCenter(find.text('Zed').last));
     await ctx.settleMessages();
     await ctx.settle();
-    await ctx.tapRow('Time for children');
+    await ctx.tapRow('Screen time for children');
   }
 }
 
@@ -136,14 +136,14 @@ void main() {
       final family = _Family(tester);
       await family.openOnTv();
       await family.ctx.press([select]);
-      expect(family.ctx.detailOf('Every day'), '2h');
-      expect(family.ctx.detailOf('Monday'), 'As every day');
+      expect(family.ctx.chosenOf('Every day'), '2h');
+      expect(family.ctx.chosenOf('Monday'), 'As every day');
 
       await family.ctx.choose('Monday');
       expect(family.ctx.isHighlighted('As every day'), isTrue);
       await family.ctx.shoot('choice-tv');
       await family.ctx.choose('45 min');
-      expect(family.ctx.detailOf('Monday'), '45 min');
+      expect(family.ctx.chosenOf('Monday'), '45 min');
       expect((family.lastSent! as Map)['days'], {'mon': 45, 'sat': 180, 'sun': 180});
 
       await family.ctx.choose('Saturday');
@@ -153,7 +153,7 @@ void main() {
 
       await family.ctx.choose('Sunday');
       await family.ctx.choose('No time');
-      expect(family.ctx.detailOf('Sunday'), 'No time');
+      expect(family.ctx.chosenOf('Sunday'), 'No time');
       await family.ctx.finish();
     });
 
@@ -212,7 +212,7 @@ void main() {
       await family.ctx.tapRow('Every day');
       await family.ctx.shoot('choice-phone');
       await family.ctx.tapRow('1h 30m');
-      expect(family.ctx.detailOf('Every day'), '1h 30m');
+      expect(family.ctx.chosenOf('Every day'), '1h 30m');
       await family.ctx.finish();
     });
 
@@ -222,7 +222,7 @@ void main() {
       await family.ctx.tapRow('Tom');
 
       expect(family.ctx.rows.first, 'Every day');
-      expect(family.ctx.detailOf('Every day'), 'No limit');
+      expect(family.ctx.chosenOf('Every day'), 'No limit');
       await family.ctx.finish();
     });
   });
@@ -328,7 +328,7 @@ void main() {
     await family.ctx.choose('Every day');
     await family.ctx.choose('45 min');
 
-    expect(family.ctx.detailOf('Every day'), '1h');
+    expect(family.ctx.chosenOf('Every day'), '1h');
     expect(find.text('Somebody else has changed this just now. Look at it again.'), findsOneWidget);
     await family.ctx.finish();
   });
@@ -350,7 +350,7 @@ void main() {
     await family.ctx.choose('45 min');
 
     expect(family.ctx.server.requests.where((request) => request.method == 'PUT'), isEmpty);
-    expect(family.ctx.detailOf('Every day'), '1h');
+    expect(family.ctx.chosenOf('Every day'), '1h');
     expect(find.text('Somebody else has changed this just now. Look at it again.'), findsOneWidget);
     await family.ctx.finish();
   });
@@ -364,7 +364,7 @@ void main() {
     await family.ctx.choose('Every day');
     await family.ctx.choose('45 min');
 
-    expect(family.ctx.detailOf('Every day'), '2h');
+    expect(family.ctx.chosenOf('Every day'), '2h');
     expect(find.byType(Notice), findsOneWidget);
     await family.ctx.finish();
   });
@@ -381,9 +381,9 @@ void main() {
     final family = _Family(tester);
     await family.ctx.start();
     await family.ctx.openSettings('Server');
-    expect(family.ctx.detailOf('Time for children'), 'On for 1 person');
+    expect(family.ctx.chosenOf('Screen time for children'), 'On for 1 person');
 
-    await family.ctx.choose('Time for children');
+    await family.ctx.choose('Screen time for children');
     expect(find.byType(ChildrenPage), findsOneWidget);
     await family.ctx.finish();
   });
@@ -392,9 +392,9 @@ void main() {
     final family = _Family(tester, isOn: false);
     await family.ctx.start();
     await family.ctx.openSettings('Server');
-    expect(family.ctx.detailOf('Time for children'), 'Off');
+    expect(family.ctx.chosenOf('Screen time for children'), 'Off');
 
-    await family.ctx.choose('Time for children');
+    await family.ctx.choose('Screen time for children');
     await family.ctx.choose('Kim');
     await family.ctx.choose('Every day');
     family.ctx.server.answers['GET /everyfin/api/about'] = {
@@ -411,7 +411,7 @@ void main() {
     await family.ctx.choose('1h');
     await family.ctx.back();
     await family.ctx.back();
-    expect(family.ctx.detailOf('Time for children'), 'On for 2 people');
+    expect(family.ctx.chosenOf('Screen time for children'), 'On for 2 people');
     await family.ctx.finish();
   });
 
@@ -421,7 +421,7 @@ void main() {
       await family.ctx.start();
       await family.ctx.openPlace('Switch person');
 
-      expect(find.text('Time for children'), findsNothing);
+      expect(find.text('Screen time for children'), findsNothing);
       expect(family.ctx.server.to(_people), isEmpty);
       await family.ctx.finish();
     }

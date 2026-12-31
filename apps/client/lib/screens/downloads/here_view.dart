@@ -33,6 +33,7 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import 'away_line.dart';
+import '../settings/settings_page.dart';
 import 'download_settings.dart';
 import 'take_along.dart';
 
@@ -168,7 +169,7 @@ class _HereViewState extends State<HereView> {
             context,
             id: 'settings',
             text: t('download_settings'),
-            onSelect: () => openDownloadSettings(context),
+            onSelect: () => openSubject(context, const DownloadSettings()),
           ),
         ],
       ),

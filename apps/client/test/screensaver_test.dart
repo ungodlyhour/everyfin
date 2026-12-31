@@ -362,7 +362,7 @@ void main() {
   testWidgets('can be shown at once, and the press that did it does not end it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    await ctx.press([up, right, right, right, down, down, down, down, down, down, down, select]);
+    await ctx.openSettings('Screensaver');
     expect(find.text('Show it now'), findsOneWidget);
     expect(find.text('5 minutes'), findsOneWidget);
     expect(find.text('30 seconds'), findsOneWidget);
@@ -381,25 +381,8 @@ void main() {
   testWidgets('can be turned off, and its other settings with it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    await ctx.press([
-      up,
-      right,
-      right,
-      right,
-      down,
-      down,
-      down,
-      down,
-      down,
-      down,
-      down,
-      select,
-      select,
-      down,
-      down,
-      down,
-      select,
-    ]);
+    await ctx.openSettings('Screensaver');
+    await ctx.press([select, down, down, down, select]);
 
     expect(find.text('Nothing, leave it to the TV'), findsOneWidget);
     expect(find.text('Starts after'), findsNothing);
@@ -465,11 +448,8 @@ void main() {
       await ctx.openSettings('Screensaver');
       expect(find.text('Starts after'), findsOneWidget);
       expect(find.text('Brightness'), findsNothing);
-      await ctx.shoot('desk_screensaver_page');
-
-      await ctx.back();
       expect(find.text('What shows in full screen when nobody is there'), findsOneWidget);
-      await ctx.shoot('desk_settings');
+      await ctx.shoot('desk_screensaver_page');
       await ctx.finish();
     });
 

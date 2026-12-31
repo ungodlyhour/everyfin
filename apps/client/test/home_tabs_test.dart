@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/library_view.dart';
+import 'package:client/screens/settings/settings_page.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,13 +144,15 @@ void main() {
       final (ctx, held) = await open(tester);
       ctx.server.answers['GET $_path'] = const ServerUnreachable('');
       await ctx.openSettings('About Everyfin');
+      await ctx.choose('Privacy');
 
       held.completeError(const ServerUnreachable(''));
       await ctx.settle();
       await ctx.press([down]);
-      expect(find.text('Send a report'), findsOneWidget);
+      expect(find.byType(SettingsPage), findsOneWidget);
       await ctx.back();
 
+      expect(find.byType(SettingsPage), findsNothing);
       expect(find.byType(SettingsView), findsNothing);
       await expectFailure(ctx);
       await ctx.finish();

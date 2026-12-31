@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../app.dart';
+import '../../../components/dialog.dart';
 import '../../../components/option_menu.dart';
+import '../../../components/setting_list.dart';
 import '../../../components/toasts.dart';
 import '../../../i18n.dart';
 import '../../../icons.dart';
@@ -120,6 +122,21 @@ class Care {
     }
   }
 }
+
+/// The ways to the home pages of others, for whoever looks after one, and to who looks after one's own.
+List<SettingRow> careRows(Session session) => [
+  if (looksAfter(session))
+    SettingRow(label: t('care_people'), detail: () => t('care_people_detail'), leadsOn: true, onSelect: openCare),
+  if (session.plugin.offer(PluginFeature.care).value?.values['hasHelpers'] == true)
+    SettingRow(label: t('care_my_helpers'), leadsOn: true, onSelect: (context) => _tellHelpers(context, session)),
+];
+
+Future<void> _tellHelpers(BuildContext context, Session session) => attempt(context, () async {
+  final helpers = await holdWhile(context, Care(session).helpers());
+  if (context.mounted) {
+    await tell(context, title: t('care_my_helpers'), detail: helpers.join('\n'));
+  }
+});
 
 void careNotice(BuildContext context, String text) =>
     ServicesScope.of(context).toasts.show(Toast(text, subject: 'care'));

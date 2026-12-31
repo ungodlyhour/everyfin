@@ -30,6 +30,7 @@ import '../player/hand_buttons.dart';
 import '../player/offer_view.dart';
 import '../player/playing_choices.dart';
 import '../remote/cast_button.dart';
+import '../settings/settings_page.dart';
 import '../unnoted.dart';
 import 'cover.dart';
 import 'lyrics_panel.dart';
@@ -204,7 +205,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           icon: AppIcons.visibilityOff,
           onSelect: () => switchUnnoted(context),
         ),
-      ItemAction(label: t('music_settings'), icon: AppIcons.volume, onSelect: () => openMusicSettings(context)),
+      ItemAction(
+        label: t('music_settings'),
+        icon: AppIcons.volume,
+        onSelect: () => openSubject(context, const MusicSettings()),
+      ),
       ItemAction(label: t(_isSong ? 'music_stop' : 'stop'), icon: AppIcons.stop, onSelect: _player.stop),
     ],
   );

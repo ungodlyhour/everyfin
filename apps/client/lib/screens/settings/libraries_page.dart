@@ -10,7 +10,6 @@ import '../../components/row_list.dart';
 import '../../components/row_pull.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
@@ -126,7 +125,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
     final library = _libraries[index];
     final rows = _settingsFor(library);
     if (rows.isNotEmpty) {
-      openSettings(context, title: library.name ?? '', rows: rows);
+      openSettings(context, title: library.name ?? '', groups: [SettingGroup(rows)]);
     }
   }
 
@@ -137,23 +136,21 @@ class _LibraryRowsState extends State<_LibraryRows> {
         if (_libraries.length > 1)
           SettingRow(
             label: t('move'),
-            icon: AppIcons.move,
+            detail: () => t('library_move_about'),
             onSelect: (context) {
               Navigator.of(context).pop();
               setState(() => _before = _libraries);
             },
           ),
-        SettingRow.flag(_arrangement.isHidden(library), label: t('library_hide'), icon: AppIcons.hidePicture),
-        if (hasNews(library))
-          SettingRow.flag(_arrangement.isLeftOut(library), label: t('library_leave_out'), icon: AppIcons.home),
+        SettingRow.flag(_arrangement.isHidden(library), label: t('library_hide')),
+        if (hasNews(library)) SettingRow.flag(_arrangement.isLeftOut(library), label: t('library_leave_out')),
       ],
       if (library.collectionType == CollectionType.livetv)
-        liveTvStart(context, label: t('library_start'), icon: AppIcons.look)
+        liveTvStart(context, label: t('library_start'))
       else if (tabs.length > 1)
         SettingRow.choice(
           _startOf(library),
           label: t('library_start'),
-          icon: AppIcons.look,
           // The first one is written as nothing, as in the official apps.
           choices: ['', ...tabs.keys.skip(1)],
           describe: (id) => tabs[id] ?? tabs.values.first,

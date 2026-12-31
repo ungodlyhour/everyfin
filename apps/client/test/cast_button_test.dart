@@ -148,7 +148,7 @@ void main() {
     });
 
     for (final (name, open) in <(String, void Function(BuildContext))>[
-      ('the settings', (context) => openSettings(context, title: 'Playback', rows: const [])),
+      ('the settings', (context) => openSettings(context, title: 'Playback', groups: const [])),
       ('the digits of a person', (context) => unawaited(enterPin(context, title: 'Zoe'))),
     ]) {
       testWidgets('not on a page for $name', (tester) async {

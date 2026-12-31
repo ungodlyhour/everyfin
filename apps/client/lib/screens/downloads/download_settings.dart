@@ -10,7 +10,6 @@ import '../../components/setting_list.dart';
 import '../../download_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../platform/platform.dart';
 import '../../quality_words.dart';
 import '../../scope.dart';
@@ -18,69 +17,88 @@ import '../custom_quality.dart';
 import '../settings/settings_page.dart';
 
 /// How things are taken along on this device.
-Future<void> openDownloadSettings(BuildContext context) async {
-  final Services(:platform, :logger) = ServicesScope.of(context);
-  var places = const <TitlePlace>[];
-  try {
-    places = await platform.titles!.findPlaces();
-  } on Exception catch (error, stack) {
-    logger.error('Nobody knows where downloads can go', error, stack);
+class DownloadSettings extends StatefulWidget {
+  const DownloadSettings({super.key});
+
+  /// With several [places] one of them can be chosen.
+  static List<SettingGroup> groupsIn(BuildContext context, {List<TitlePlace> places = const []}) {
+    final Services(:preferences) = ServicesScope.of(context);
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    final chosen = preferences.downloadPlace;
+    // Whoever gets everything as it is has nothing to choose, unless they chose something before.
+    bool isShown(Setting<Quality?> quality, BaseItemKind type) =>
+        profile.canShrink(BaseItemDto.of(type: type)) || quality.value != Quality.best;
+    return [
+      SettingGroup(title: t('quality'), [
+        if (isShown(person.downloadQuality, BaseItemKind.movie))
+          _qualityRow(
+            person.downloadQuality,
+            label: t('download_quality'),
+            steps: downloadQualitySteps,
+            custom: person.customDownloadQuality,
+          ),
+        if (isShown(person.musicDownloadQuality, BaseItemKind.audio))
+          _qualityRow(person.musicDownloadQuality, label: t('music_quality'), steps: musicQualitySteps),
+      ]),
+      SettingGroup(title: t('this_device'), [
+        SettingRow.flag(
+          preferences.downloadsMayCost,
+          label: t('download_over_mobile'),
+          about: t('download_over_mobile_about'),
+        ),
+        if (places.length > 1 || chosen.value.isNotEmpty)
+          SettingRow.choice(
+            chosen,
+            label: t('download_place'),
+            choices: {for (final place in places) place.id, chosen.value}.toList(),
+            describe: (id) => id.isEmpty
+                ? t('this_device')
+                : places.where((place) => place.id == id).firstOrNull?.name ?? t('download_card'),
+            explain: (id) => switch (places.where((place) => place.id == id).firstOrNull) {
+              final TitlePlace place => t('download_free', {'free': formatSize(place.free)}),
+              null => t('download_card_missing'),
+            },
+          ),
+        SettingRow.flag(
+          preferences.removesWatched,
+          label: t('download_removes_watched'),
+          about: t('download_removes_watched_about'),
+        ),
+      ]),
+      SettingGroup([SettingRow(label: t('download_remove_all'), onSelect: _removeAll)]),
+    ];
   }
-  if (context.mounted) {
-    openSettings(
-      context,
-      title: t('downloads'),
-      rows: downloadRows(context, places: places),
-    );
-  }
+
+  @override
+  State<DownloadSettings> createState() => _DownloadSettingsState();
 }
 
-/// With several [places] one of them can be chosen.
-List<SettingRow> downloadRows(BuildContext context, {List<TitlePlace> places = const []}) {
-  final Services(:preferences) = ServicesScope.of(context);
-  final Session(:profile, preferences: person) = SessionScope.of(context);
-  final chosen = preferences.downloadPlace;
-  // Whoever gets everything as it is has nothing to choose, unless they chose something before.
-  bool isShown(Setting<Quality?> quality, BaseItemKind type) =>
-      profile.canShrink(BaseItemDto.of(type: type)) || quality.value != Quality.best;
-  return [
-    if (isShown(person.downloadQuality, BaseItemKind.movie))
-      _qualityRow(
-        person.downloadQuality,
-        label: t('download_quality'),
-        steps: downloadQualitySteps,
-        custom: person.customDownloadQuality,
-      ),
-    if (isShown(person.musicDownloadQuality, BaseItemKind.audio))
-      _qualityRow(person.musicDownloadQuality, label: t('music_quality'), steps: musicQualitySteps),
-    SettingRow.flag(
-      preferences.downloadsMayCost,
-      label: t('download_over_mobile'),
-      icon: AppIcons.phone,
-      about: t('download_over_mobile_about'),
-    ),
-    if (places.length > 1 || chosen.value.isNotEmpty)
-      SettingRow.choice(
-        chosen,
-        label: t('download_place'),
-        icon: AppIcons.folder,
-        choices: {for (final place in places) place.id, chosen.value}.toList(),
-        describe: (id) => id.isEmpty
-            ? t('this_device')
-            : places.where((place) => place.id == id).firstOrNull?.name ?? t('download_card'),
-        explain: (id) => switch (places.where((place) => place.id == id).firstOrNull) {
-          final TitlePlace place => t('download_free', {'free': formatSize(place.free)}),
-          null => t('download_card_missing'),
-        },
-      ),
-    SettingRow.flag(
-      preferences.removesWatched,
-      label: t('download_removes_watched'),
-      icon: AppIcons.watched,
-      about: t('download_removes_watched_about'),
-    ),
-    SettingRow(label: t('download_remove_all'), icon: AppIcons.delete, onSelect: (context) => _removeAll(context)),
-  ];
+class _DownloadSettingsState extends State<DownloadSettings> {
+  List<TitlePlace> _places = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_findPlaces());
+  }
+
+  Future<void> _findPlaces() async {
+    final Services(:platform, :logger) = ServicesScope.of(context);
+    try {
+      final places = await platform.titles!.findPlaces();
+      if (mounted) {
+        setState(() => _places = places);
+      }
+    } on Exception catch (error, stack) {
+      logger.error('Nobody knows where downloads can go', error, stack);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingsPage(
+    title: t('downloads'),
+    groups: DownloadSettings.groupsIn(context, places: _places),
+  );
 }
 
 /// In what quality things come unless somebody says otherwise, and what an hour of that takes.
@@ -93,9 +111,9 @@ SettingRow _qualityRow(
   Setting<CustomQuality?>? custom,
 }) => SettingRow(
   label: label,
-  icon: AppIcons.quality,
   setting: setting,
-  detail: () => _describe(setting.value),
+  chosen: () => _describe(setting.value),
+  leadsOn: true,
   onSelect: (context) => _chooseQuality(context, setting, label: label, steps: steps, custom: custom),
 );
 

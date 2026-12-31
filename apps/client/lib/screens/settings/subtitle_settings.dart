@@ -6,7 +6,6 @@ import '../../components/edges.dart';
 import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../input/hands.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
@@ -19,39 +18,40 @@ import 'settings_page.dart';
 class SubtitleSettings extends StatefulWidget {
   const SubtitleSettings({super.key});
 
-  static List<SettingRow> rowsIn(BuildContext context, Map<String, String> names) {
+  static List<SettingGroup> groupsIn(BuildContext context, Map<String, String> names) {
     final Services(:platform, preferences: device) = ServicesScope.of(context);
     final Session(:profile, preferences: person) = SessionScope.of(context);
     return [
-      if (profile.canChange) ...[
-        SettingRow.choice(
-          profile.subtitleMode,
-          label: t('subtitle_mode'),
-          icon: AppIcons.subtitles,
-          choices: [for (final mode in SubtitleChoice.values) mode.value],
-          describe: (mode) => describeSubtitleMode(SubtitleChoice.of(mode)),
+      SettingGroup(title: t('subtitles_when'), [
+        if (profile.canChange) ...[
+          SettingRow.choice(
+            profile.subtitleMode,
+            label: t('subtitle_mode'),
+            choices: [for (final mode in SubtitleChoice.values) mode.value],
+            describe: (mode) => describeSubtitleMode(SubtitleChoice.of(mode)),
+          ),
+          languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
+        ],
+        ?otherLanguagesRow(
+          profile.subtitleLanguage.value,
+          person.otherSubtitleLanguages,
+          names,
+          label: t('other_subtitle_languages'),
+          explain: (language) => t('other_subtitle_languages_text', {'language': language}),
         ),
-        languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
-      ],
-      ?otherLanguagesRow(
-        profile.subtitleLanguage.value,
-        person.otherSubtitleLanguages,
-        names,
-        label: t('other_subtitle_languages'),
-        explain: (language) => t('other_subtitle_languages_text', {'language': language}),
-      ),
-      if (profile.canChange)
-        SettingRow.flag(profile.areSubtitlesRemembered, label: t('remember_subtitles'), icon: AppIcons.replay),
-      styledLookRow(person),
-      ...subtitleLookRows(person, platform),
+        if (profile.canChange) SettingRow.flag(profile.areSubtitlesRemembered, label: t('remember_subtitles')),
+      ]),
+      SettingGroup(title: t('subtitles_look'), [styledLookRow(person), ...subtitleLookRows(person, platform)]),
       if (profile.policy?.enableVideoPlaybackTranscoding != false)
-        SettingRow.choice(
-          device.drawnInSubtitles,
-          label: t('drawn_in_subtitles'),
-          icon: AppIcons.server,
-          choices: DrawnInSubtitles.values,
-          describe: describeDrawnIn,
-        ),
+        SettingGroup(title: t('from_server'), [
+          SettingRow.choice(
+            device.drawnInSubtitles,
+            label: t('drawn_in_subtitles'),
+            about: t('drawn_in_subtitles_about'),
+            choices: DrawnInSubtitles.values,
+            describe: describeDrawnIn,
+          ),
+        ]),
     ];
   }
 
@@ -72,9 +72,9 @@ class _SubtitleSettingsState extends State<SubtitleSettings> {
     final list = LanguageNames(
       key: _list,
       settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
-      builder: (context, names) => SettingList(rows: SubtitleSettings.rowsIn(context, names)),
+      builder: (context, names) => SettingList.grouped(groups: SubtitleSettings.groupsIn(context, names)),
     );
-    return Room.of(context).isAmple
+    return Room.of(context).isAmple && !BesideSettings.isIn(context)
         ? _buildBeside(context, sample: sample, list: list)
         : SettingsPage.of(title: t('subtitles'), sample: sample, child: list);
   }
@@ -114,7 +114,6 @@ class _SubtitleSettingsState extends State<SubtitleSettings> {
 SettingRow styledLookRow(PersonPreferences person) => SettingRow.choice(
   person.subtitleLook,
   label: t('styled_subtitles'),
-  icon: AppIcons.look,
   choices: SubtitleLook.values,
   describe: (look) => switch (look) {
     SubtitleLook.asMade => t('styled_as_made'),
@@ -131,7 +130,6 @@ List<SettingRow> subtitleLookRows(PersonPreferences person, ClientPlatform platf
     SettingRow.choice(
       person.hdrBrightness,
       label: t('hdr_brightness'),
-      icon: AppIcons.brightness,
       choices: const [100, 80, 60, 45, 30],
       describe: (brightness) => '$brightness %',
     ),
@@ -141,36 +139,31 @@ List<SettingRow> _ownLookRows(PersonPreferences person) => [
   SettingRow.choice(
     person.subtitleSize,
     label: t('subtitle_size'),
-    icon: AppIcons.zoomIn,
     choices: subtitleSizeChoices,
     describe: (size) => '$size %',
   ),
   SettingRow.choice(
     person.subtitleColor,
     label: t('subtitle_color'),
-    icon: AppIcons.edit,
     choices: SubtitleColor.values,
     describe: describeSubtitleColor,
   ),
   SettingRow.choice(
     person.subtitleBackground,
     label: t('subtitle_background'),
-    icon: AppIcons.photo,
     choices: SubtitleBackground.values,
     describe: describeSubtitleBackground,
   ),
   SettingRow.choice(
     person.subtitleEdge,
     label: t('subtitle_edge'),
-    icon: AppIcons.filter,
     choices: SubtitleEdge.values,
     describe: describeSubtitleEdge,
   ),
-  SettingRow.flag(person.isSubtitleBold, label: t('subtitle_bold'), icon: AppIcons.edit),
+  SettingRow.flag(person.isSubtitleBold, label: t('subtitle_bold')),
   SettingRow.choice(
     person.subtitleHeight,
     label: t('subtitle_position'),
-    icon: AppIcons.sort,
     choices: subtitleHeightChoices,
     describe: describeSubtitleHeight,
   ),

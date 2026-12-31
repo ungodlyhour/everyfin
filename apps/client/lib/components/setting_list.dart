@@ -3,12 +3,21 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../i18n.dart';
 import 'option_menu.dart';
 
 /// One line in a list of settings, showing the choice in force.
 class SettingRow {
-  const SettingRow({required this.label, required this.onSelect, this.detail, this.icon, this.picture, this.setting});
+  const SettingRow({
+    required this.label,
+    required this.onSelect,
+    this.detail,
+    this.chosen,
+    this.isOn,
+    this.leadsOn = false,
+    this.icon,
+    this.picture,
+    this.setting,
+  });
 
   /// Switches between on and off. The [about] says what it does, where the label does not.
   static SettingRow flag(Observable<bool> setting, {required String label, IconData? icon, String? about}) =>
@@ -16,13 +25,13 @@ class SettingRow {
         label: label,
         icon: icon,
         setting: setting,
-        detail: () => describeFlag(isOn: setting.value, about: about),
+        detail: about == null ? null : () => about,
+        isOn: () => setting.value,
         onSelect: (_) => setting.value = !setting.value,
       );
 
-  static String describeFlag({required bool isOn, String? about}) => [t(isOn ? 'on' : 'off'), ?about].join('  ·  ');
-
-  /// Opens a menu of choices. What is to know about one of them, [explain] says there.
+  /// Opens a menu of choices. The [about] says what is chosen there, where the label does not. What is to know about one
+  /// of the choices, [explain] says in the menu.
   static SettingRow choice<T>(
     Observable<T> setting, {
     required String label,
@@ -30,11 +39,14 @@ class SettingRow {
     required String Function(T value) describe,
     String? Function(T value)? explain,
     IconData? icon,
+    String? about,
   }) => SettingRow(
     label: label,
     icon: icon,
     setting: setting,
-    detail: () => describe(setting.value),
+    detail: about == null ? null : () => about,
+    chosen: () => describe(setting.value),
+    leadsOn: true,
     onSelect: (context) =>
         choose(context, setting, label: label, choices: choices, describe: describe, explain: explain),
   );
@@ -57,48 +69,82 @@ class SettingRow {
     }
   }
 
-  /// The same among settings of other pages: it says that it is one of [page].
-  SettingRow named(String page) => SettingRow(
-    label: label,
-    icon: icon,
-    picture: picture,
-    setting: setting,
-    detail: () => [page, ?detail?.call()].join('  ·  '),
-    onSelect: onSelect,
-  );
-
   final String label;
   final IconData? icon;
 
   /// Shown instead of an icon.
   final Widget? picture;
+
+  /// What there is to say about it, below the label.
   final String Function()? detail;
+
+  /// What is in force, at the end of the row.
+  final String Function()? chosen;
+
+  /// For what is either on or off, instead of [chosen].
+  final bool Function()? isOn;
+
+  /// Whether a page or a menu opens.
+  final bool leadsOn;
   final FutureOr<void> Function(BuildContext context) onSelect;
 
   /// The row shows its new state when this changes.
   final Observable<Object?>? setting;
 }
 
+/// Settings about one thing, and what that is.
+class SettingGroup {
+  const SettingGroup(this.rows, {this.title});
+
+  final String? title;
+  final List<SettingRow> rows;
+}
+
+enum _Form {
+  menu(OptionList.defaultRowHeight),
+  cards(54),
+  names(48);
+
+  const _Form(this.rowHeight);
+
+  /// Of one with nothing below its label. On cards the space around it is not a part of it.
+  final double rowHeight;
+}
+
 /// Settings under each other, always showing what is in force.
 class SettingList extends StatefulWidget {
-  const SettingList({
-    super.key,
-    required this.rows,
-    this.focusNode,
-    this.rowHeight = OptionList.defaultRowHeight,
-    this.search,
-    this.selected,
-    this.onOpen,
-  });
+  /// The few that a menu has.
+  SettingList({super.key, required List<SettingRow> rows, this.focusNode})
+    : groups = [SettingGroup(rows)],
+      _form = _Form.menu,
+      search = null,
+      open = null,
+      onHighlight = null;
 
-  final List<SettingRow> rows;
+  /// Each group on a card of its own, as on a page.
+  const SettingList.grouped({super.key, required this.groups, this.focusNode, this.search, this.open, this.onHighlight})
+    : _form = _Form.cards;
+
+  /// Only their names, for a list that leads to pages beside it.
+  const SettingList.names({
+    super.key,
+    required this.groups,
+    required this.focusNode,
+    required this.open,
+    required this.onHighlight,
+  }) : _form = _Form.names,
+       search = null;
+
+  final List<SettingGroup> groups;
+  final _Form _form;
   final FocusNode? focusNode;
-  final double rowHeight;
 
   /// See [OptionList.search].
   final String? search;
-  final String? selected;
-  final ValueChanged<String>? onOpen;
+
+  /// The label of what is open beside the list, see [OptionList.open].
+  final String? open;
+  final void Function(String label, {required bool isPointed})? onHighlight;
 
   @override
   State<SettingList> createState() => _SettingListState();
@@ -106,6 +152,9 @@ class SettingList extends StatefulWidget {
 
 class _SettingListState extends State<SettingList> {
   List<void Function()> _stops = const [];
+
+  /// All of them under each other, and where a group begins.
+  late List<(SettingRow, OptionGroup?)> _rows;
 
   @override
   void initState() {
@@ -126,10 +175,17 @@ class _SettingListState extends State<SettingList> {
     super.dispose();
   }
 
-  void _listen() => _stops = [
-    for (final row in widget.rows)
-      if (row.setting case final Observable<Object?> setting) setting.listen((_) => setState(() {})),
-  ];
+  void _listen() {
+    _rows = [
+      for (final SettingGroup(:title, :rows) in widget.groups)
+        for (final (index, row) in rows.indexed)
+          (row, widget._form != _Form.menu && index == 0 ? OptionGroup(title) : null),
+    ];
+    _stops = [
+      for (final (row, _) in _rows)
+        if (row.setting case final Observable<Object?> setting) setting.listen((_) => setState(() {})),
+    ];
+  }
 
   void _stop() {
     for (final stop in _stops) {
@@ -141,20 +197,28 @@ class _SettingListState extends State<SettingList> {
   Widget build(BuildContext context) => OptionList<int>(
     focusNode: widget.focusNode,
     isAutofocused: true,
-    rowHeight: widget.rowHeight,
+    rowHeight: widget._form.rowHeight,
+    isBare: widget._form == _Form.names,
     search: widget.search,
-    ticked: {
-      for (final (i, row) in widget.rows.indexed)
-        if (row.label == widget.selected) i,
+    open: widget.open == null ? null : _rows.indexWhere((row) => row.$1.label == widget.open),
+    onHighlight: switch (widget.onHighlight) {
+      null => null,
+      final onHighlight => (option, {required isPointed}) => onHighlight(option.label, isPointed: isPointed),
     },
-    onSelect: (option) {
-      final row = widget.rows[option.value];
-      widget.onOpen?.call(row.label);
-      row.onSelect(context);
-    },
+    onSelect: (option) => _rows[option.value].$1.onSelect(context),
     options: [
-      for (final (index, row) in widget.rows.indexed)
-        Option(value: index, label: row.label, detail: row.detail?.call(), icon: row.icon, picture: row.picture),
+      for (final (index, (row, begins)) in _rows.indexed)
+        Option(
+          value: index,
+          label: row.label,
+          detail: row.detail?.call(),
+          chosen: row.chosen?.call(),
+          isOn: row.isOn?.call(),
+          leadsOn: row.leadsOn,
+          icon: row.icon,
+          picture: row.picture,
+          begins: begins,
+        ),
     ],
   );
 }

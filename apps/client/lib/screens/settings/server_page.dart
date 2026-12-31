@@ -10,7 +10,6 @@ import '../../components/observe.dart';
 import '../../components/setting_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import '../find_server.dart';
 import '../web_pages.dart';
@@ -30,7 +29,7 @@ class _ServerPageState extends State<ServerPage> {
   late final KnownAddresses _addresses = addressesOf(context, _session.account);
   String _version = '';
   String _place = '';
-  String _speed = t('speed_measure');
+  String? _speed;
 
   @override
   void initState() {
@@ -114,7 +113,7 @@ class _ServerPageState extends State<ServerPage> {
       SettingRow(
         label: t('server_address'),
         detail: () => '${addresses.single}',
-        icon: AppIcons.server,
+        leadsOn: true,
         onSelect: (_) => _changeAddress(addresses.single),
       )
     else
@@ -122,13 +121,13 @@ class _ServerPageState extends State<ServerPage> {
         SettingRow(
           label: '$address',
           detail: () => _describeUse(address),
-          icon: AppIcons.server,
+          leadsOn: true,
           onSelect: (_) => _removeAddress(address),
         ),
     SettingRow(
       label: t('address_add'),
       detail: () => t('address_add_detail'),
-      icon: AppIcons.add,
+      leadsOn: true,
       onSelect: (_) => _addAddress(),
     ),
   ];
@@ -142,12 +141,18 @@ class _ServerPageState extends State<ServerPage> {
     return SettingsPage(
       title: _session.account.serverName,
       detail: [_version, _place].where((part) => part.isNotEmpty).join(' · '),
-      rows: [
-        SettingRow(label: t('speed'), detail: () => _speed, icon: AppIcons.speed, onSelect: (_) => _measure()),
-        if (ServicesScope.of(context).platform.page?.server == null) ..._listAddresses(addresses),
-        ?keeperRow(context),
-        ?ownPageRow(context),
-        ...pluginRows(_session),
+      groups: [
+        SettingGroup(title: t('server_connection'), [
+          SettingRow(
+            label: t('speed'),
+            detail: () => t('speed_measure'),
+            chosen: _speed == null ? null : () => _speed!,
+            onSelect: (_) => _measure(),
+          ),
+          if (ServicesScope.of(context).platform.page?.server == null) ..._listAddresses(addresses),
+        ]),
+        SettingGroup(title: t('server_browser'), [?keeperRow(context), ?ownPageRow(context)]),
+        ...pluginGroups(_session),
       ],
     );
   }

@@ -1144,6 +1144,9 @@ const seerrTimeout = Duration(seconds: 10);
 const seerrSlowTimeout = Duration(seconds: 30);
 const seerrActTimeout = Duration(seconds: 20);
 
+/// For so long nobody looks for the service again.
+const seerrLookMemory = Duration(minutes: 1);
+
 /// How many of its pages to ask for before a list ends that has little left once everything is left out that should be.
 const gatherLimit = 10;
 

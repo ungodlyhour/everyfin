@@ -18,6 +18,8 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../home_shell.dart';
 import '../libraries_view.dart';
+import '../simple_home/care/care.dart';
+import '../simple_home/simple_start.dart';
 import 'libraries_page.dart';
 import 'settings_page.dart';
 
@@ -29,53 +31,68 @@ class HomeSettings extends StatelessWidget {
   static const _nextUpDays = [30, 90, 180, 365, 0];
 
   @override
-  Widget build(BuildContext context) => SettingsPage(title: t('home'), rows: rowsIn(context));
+  Widget build(BuildContext context) {
+    final plugin = SessionScope.of(context).plugin;
+    return ObserveAll([
+      plugin.offer(PluginFeature.simple),
+      plugin.offer(PluginFeature.care),
+    ], builder: (context) => SettingsPage(title: t('home'), groups: groupsIn(context)));
+  }
 
-  static List<SettingRow> rowsIn(BuildContext context) {
-    final Session(:home, :profile, :preferences) = SessionScope.of(context);
+  static List<SettingGroup> groupsIn(BuildContext context) {
+    final session = SessionScope.of(context);
+    final Session(:home, :profile, :preferences) = session;
     final views = home.keptViews ?? const [];
     return [
-      SettingRow(
-        label: t('home_rows'),
-        icon: AppIcons.look,
-        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _RowsPage())),
-      ),
-      SettingRow(
-        label: t('libraries'),
-        detail: () => t('libraries_detail'),
-        icon: AppIcons.folder,
-        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const LibrariesPage())),
-      ),
-      if (HomeShell.hasBar(context) && views.isNotEmpty && !home.rows.offersRequests)
+      // Which of the two home pages it is, before what is on the usual one.
+      SettingGroup([
+        if (session.plugin.offer(PluginFeature.simple).value != null) simpleSwitch(session),
+        ...careRows(session),
+      ]),
+      SettingGroup(title: t('home_screen'), [
         SettingRow(
-          label: t('bar_library'),
-          icon: AppIcons.libraries,
-          setting: preferences.thirdPlace,
-          detail: () => home.thirdPlaceIn(views)?.name ?? '',
-          onSelect: (context) => unawaited(chooseThirdPlace(context, views)),
+          label: t('home_rows'),
+          detail: () => t('home_rows_about'),
+          leadsOn: true,
+          onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _RowsPage())),
         ),
-      SettingRow.choice(
-        preferences.nextUpDays,
-        label: t('next_up_days'),
-        icon: AppIcons.next,
-        choices: _nextUpDays,
-        describe: (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
-      ),
-      SettingRow.flag(preferences.isNextUpMerged, label: t('home_merged'), icon: AppIcons.collection),
-      SettingRow.flag(preferences.hasSuggestions, label: t('home_suggestions'), icon: AppIcons.star),
-      SettingRow.flag(preferences.isRewatching, label: t('next_up_rewatching'), icon: AppIcons.replay),
-      if (profile.canChange) ...[
-        SettingRow.flag(
-          profile.configured('HidePlayedInLatest', initial: true),
-          label: t('latest_hides_watched'),
-          icon: AppIcons.watched,
+        SettingRow.flag(preferences.hasSuggestions, label: t('home_suggestions'), about: t('home_suggestions_about')),
+        if (profile.canChange)
+          SettingRow.flag(profile.configured('HidePlayedInLatest', initial: true), label: t('latest_hides_watched')),
+      ]),
+      SettingGroup(title: t('home_going_on'), [
+        SettingRow.flag(preferences.isNextUpMerged, label: t('home_merged')),
+        SettingRow.choice(
+          preferences.nextUpDays,
+          label: t('next_up_days'),
+          choices: _nextUpDays,
+          describe: (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
         ),
+        SettingRow.flag(preferences.isRewatching, label: t('next_up_rewatching'), about: t('next_up_rewatching_about')),
+      ]),
+      SettingGroup(title: t('libraries'), [
         SettingRow(
-          label: t('libraries_combine'),
-          icon: AppIcons.collection,
-          onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _CombinePage())),
+          label: t('libraries_arrange'),
+          detail: () => t('libraries_detail'),
+          leadsOn: true,
+          onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const LibrariesPage())),
         ),
-      ],
+        if (profile.canChange)
+          SettingRow(
+            label: t('libraries_combine'),
+            detail: () => t('libraries_combine_about'),
+            leadsOn: true,
+            onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _CombinePage())),
+          ),
+        if (HomeShell.hasBar(context) && views.isNotEmpty && !home.rows.offersRequests)
+          SettingRow(
+            label: t('bar_library'),
+            setting: preferences.thirdPlace,
+            chosen: () => home.thirdPlaceIn(views)?.name ?? '',
+            leadsOn: true,
+            onSelect: (context) => unawaited(chooseThirdPlace(context, views)),
+          ),
+      ]),
     ];
   }
 }
@@ -96,24 +113,28 @@ class _RowsPage extends StatelessWidget {
       ],
       builder: (context) => SettingsPage(
         title: t('home_rows'),
+        text: t('home_rows_text'),
         rows: [
           for (final row in home.rows.all)
             switch (row) {
               HomeSlot(:final index) => SettingRow(
                 label: _nameOf(row),
                 setting: home.slots[index],
-                detail: () => _describeHere(context, home.sectionIn(index)),
+                chosen: () => _describeHere(context, home.sectionIn(index)),
+                leadsOn: true,
                 onSelect: (context) => unawaited(_choose(context, index)),
               ),
               RequestsRow() => SettingRow(
                 label: _nameOf(row),
                 setting: preferences.hasHomeRequests,
-                detail: () => t(preferences.hasHomeRequests.value ? 'on' : 'off'),
+                chosen: () => t(preferences.hasHomeRequests.value ? 'on' : 'off'),
+                leadsOn: true,
                 onSelect: (context) => unawaited(_move(context, row)),
               ),
               PinnedRow() => SettingRow(
                 label: row.name,
-                detail: () => _describeKind(row.type),
+                chosen: () => _describeKind(row.type),
+                leadsOn: true,
                 onSelect: (context) => unawaited(_move(context, row)),
               ),
             },
@@ -213,9 +234,11 @@ class _CombinePage extends StatelessWidget {
         onFailure: SettingsPage.showFailure,
         builder: (context, folders) => folders.isEmpty
             ? UnderListHead(child: Text(t('libraries_combine_none'), style: TextStyles.heading))
-            : SettingList(
-                rows: [
-                  for (final folder in folders) SettingRow.flag(arrangement.isGrouped(folder), label: folder.name),
+            : SettingList.grouped(
+                groups: [
+                  SettingGroup([
+                    for (final folder in folders) SettingRow.flag(arrangement.isGrouped(folder), label: folder.name),
+                  ]),
                 ],
               ),
       ),

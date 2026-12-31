@@ -30,7 +30,7 @@ SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.
     ? SettingRow(
         label: t('server_manage'),
         detail: () => t('server_manage_detail'),
-        icon: AppIcons.world,
+        leadsOn: true,
         onSelect: (context) => openPage(context, _serverPage(context, '/dashboard')),
       )
     : null;
@@ -41,7 +41,7 @@ SettingRow? ownPageRow(BuildContext context) => ServicesScope.of(context).platfo
     : SettingRow(
         label: t('server_own_page'),
         detail: () => t('server_own_page_detail'),
-        icon: AppIcons.world,
+        leadsOn: true,
         onSelect: (context) => openPage(context, SessionScope.of(context).client.resolve('/web/')),
       );
 

@@ -411,7 +411,7 @@ void main() {
 
       await ctx.press([up, for (var i = 0; i < 12; i++) right, down, for (var i = 0; i < 12; i++) down]);
       await ctx.shoot('new_version_told');
-      expect(find.text('Version $appVersion, on Test TV. $_newer is out'), findsOneWidget);
+      expect(find.textContaining('Version $appVersion, on Test TV. $_newer is out'), findsOneWidget);
       await ctx.press([select]);
       await ctx.shoot('new_version_told_about');
       expect(find.textContaining('$_newer is out. Looked on'), findsOneWidget);

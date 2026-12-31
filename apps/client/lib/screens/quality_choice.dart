@@ -8,7 +8,6 @@ import '../components/option_menu.dart';
 import '../components/setting_list.dart';
 import '../format.dart';
 import '../i18n.dart';
-import '../icons.dart';
 import '../quality_words.dart';
 import '../scope.dart';
 import 'custom_quality.dart';
@@ -68,9 +67,9 @@ Future<({Quality? quality})?> chooseQuality(
 SettingRow qualityRow(Setting<Quality> setting, {required String label, int? mostByItself, bool isMusic = false}) =>
     SettingRow(
       label: label,
-      icon: AppIcons.quality,
       setting: setting,
-      detail: () => describeQuality(setting.value),
+      chosen: () => describeQuality(setting.value),
+      leadsOn: true,
       onSelect: (context) async {
         final Session(:player, preferences: person) = SessionScope.of(context);
         final choice = await chooseQuality(

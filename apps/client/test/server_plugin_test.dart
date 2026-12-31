@@ -45,9 +45,12 @@ extension on TestContext {
 
   List<String> get lines => [
     for (final option in tester.widget<OptionList<int>>(find.byType(OptionList<int>).last).options)
-      '${option.label}: ${option.detail}',
+      [option.label, ?option.chosen, ?option.detail].join(' | '),
   ];
 }
+
+/// The last line about it.
+const _change = 'Change what it does | 0.5.0 | Whoever runs the server changes this in the Dashboard, under Everyfin.';
 
 void main() {
   testWidgets('is asked once, after everything on the home page', (tester) async {
@@ -86,7 +89,8 @@ void main() {
     ctx.socket.hangUp();
     await ctx.settle(const Duration(seconds: 10));
     expect(ctx.asked, 2);
-    expect(ctx.lines, [...before, 'Everyfin on this server: 0.5.0']);
+    expect(ctx.lines, [...before, _change]);
+    expect(find.text('Everyfin on this server'), findsOneWidget);
 
     ctx.server.answers[_about] = 404;
     ctx.socket.hangUp();
@@ -119,19 +123,19 @@ void main() {
       final ctx = await open(tester);
 
       expect(ctx.lines.sublist(3), [
-        'Everyfin on this server: 0.5.0  ·  Whoever runs the server changes this in the Dashboard, under Everyfin.',
-        'Subtitles always ready: On',
-        'Time for children: Off',
-        'Remove from Continue watching: On',
+        startsWith('Subtitles without waiting | On | '),
+        startsWith('Remove from Continue watching | On | '),
+        startsWith('Screen time for children | Off | '),
+        _change,
       ]);
       await ctx.shoot('server_plugin');
       await ctx.finish();
     });
 
     for (final (from, to, words) in [
-      ('01:00', '07:00', 'On  ·  from 01:00 to 07:00'),
-      ('03:00', '03:00', 'On  ·  at any hour'),
-      ('late', 'soon', 'On  ·  from late to soon'),
+      ('01:00', '07:00', 'from 01:00 to 07:00'),
+      ('03:00', '03:00', 'at any hour'),
+      ('late', 'soon', 'from late to soon'),
     ]) {
       testWidgets('an administrator reads when films are made: $words', (tester) async {
         final ctx = await open(
@@ -148,7 +152,7 @@ void main() {
             },
           },
         );
-        expect(ctx.lines.last, 'Downloads made overnight: $words');
+        expect(ctx.lines[3], startsWith('Downloads made overnight | $words | '));
         await ctx.finish();
       });
     }
@@ -170,9 +174,9 @@ void main() {
     testWidgets('a TV says where it is changed', (tester) async {
       final ctx = await open(tester);
 
-      await ctx.choose('Subtitles always ready');
+      await ctx.choose('Subtitles without waiting');
 
-      expect(find.text('Whoever runs the server changes this in the Dashboard, under Everyfin.'), findsOneWidget);
+      expect(find.text('Whoever runs the server changes this in the Dashboard, under Everyfin.'), findsNWidgets(2));
       await ctx.finish();
     });
 
@@ -180,7 +184,7 @@ void main() {
       final ctx = await open(tester, phone: phoneSize);
       await ctx.shoot('server_plugin_phone');
 
-      await ctx.tapRow('Subtitles always ready');
+      await ctx.tapRow('Subtitles without waiting');
 
       expect(ctx.platform.otherApps!.opened.map((page) => '$page'), [
         'http://server/web/#/configurationpage?name=Everyfin',
@@ -191,13 +195,15 @@ void main() {
     testWidgets('it is found by whoever searches the settings', (tester) async {
       final ctx = await open(tester, phone: phoneSize);
       await ctx.back();
+      await ctx.fingers.pull(const Offset(200, 200), const Offset(200, 700));
+      await ctx.settle();
       await ctx.tester.tap(find.byType(DeskField));
       await ctx.settle();
       tester.testTextInput.enterText('children');
       await ctx.settle();
 
-      expect(ctx.rowOf('Time for children'), findsOneWidget);
-      expect(find.text('Server  ·  Off'), findsOneWidget);
+      expect(ctx.chosenOf('Screen time for children'), 'Off');
+      expect(find.text('Server').hitTestable(), findsOneWidget, reason: 'the page it is on');
       await ctx.finish();
     });
   });

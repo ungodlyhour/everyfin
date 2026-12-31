@@ -6,6 +6,7 @@ import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/setting_list.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/components/row_list.dart';
 import 'package:client/components/shelf_row.dart';
@@ -224,25 +225,25 @@ void main() {
     testWidgets('no list of settings ends at the edge of the screen at $zoom %', (tester) async {
       final ctx = await _start(tester, zoom);
       final space = 24 * _screen.width / Sizes.canvas.width * zoom / 100 - 0.1;
-      Rect last() => tester.getRect(find.byType(OptionRow).last);
+      Finder rowsOf(Finder list) => find.descendant(of: list, matching: find.byType(OptionRow));
+      final names = rowsOf(find.byType(SettingList).first);
+      final settings = rowsOf(find.byType(SettingList).last);
 
       ctx.session.places.add(Place.settings);
       await ctx.settle();
       if (zoom <= 100) {
-        expect(find.byType(OptionRow), findsNWidgets(10));
-        expect(_screen.bottom - last().bottom, greaterThan(space), reason: 'all are there from the start');
+        expect(names, findsNWidgets(10));
+        expect(_screen.bottom - tester.getRect(names.last).bottom, greaterThan(space), reason: 'from the start');
       }
       await ctx.press([for (var i = 0; i < 12; i++) down]);
-      expect(tester.widget<OptionRow>(find.byType(OptionRow).last).isFocused, isTrue);
-      expect(_screen.bottom - last().bottom, greaterThan(space));
+      expect(tester.widget<OptionRow>(names.last).isFocused, isTrue);
+      expect(_screen.bottom - tester.getRect(names.last).bottom, greaterThan(space));
 
-      await ctx.press([for (var i = 0; i < 7; i++) up]);
       for (final page in ['Playback', 'Subtitles']) {
-        await ctx.press([down, select]);
-        expect(find.text(page), findsOneWidget);
+        await ctx.choose(page);
         await ctx.press([for (var i = 0; i < 30; i++) down]);
-        expect(tester.widget<OptionRow>(find.byType(OptionRow).last).isFocused, isTrue);
-        expect(_screen.bottom - last().bottom, greaterThan(space), reason: page);
+        expect(tester.widget<OptionRow>(settings.last).isFocused, isTrue);
+        expect(_screen.bottom - tester.getRect(settings.last).bottom, greaterThan(space), reason: page);
         await ctx.back();
       }
       await ctx.finish();

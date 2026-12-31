@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/option_menu.dart';
 import 'package:client/components/outside_gate.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/settings/requests_page.dart';
@@ -316,7 +317,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a limit that comes later closes the page', (tester) async {
+    testWidgets('a limit that comes later takes all of it away, and the page says why', (tester) async {
       final ctx = await start(tester);
 
       ctx.session.profile.user.value = UserDto.of(
@@ -326,8 +327,8 @@ void main() {
       );
       await ctx.settle();
 
-      expect(find.byType(RequestsPage), findsNothing);
-      expect(find.byType(HomeShell), findsOneWidget);
+      expect(find.text('Not for people with an age limit'), findsOneWidget);
+      expect(find.byType(OptionRow), findsNothing);
       await ctx.finish();
     });
   });
@@ -350,17 +351,30 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('with nothing to choose on its page the highlight stays on the list', (tester) async {
+    final ctx = TestContext(tester, newSeerrAnswers(policy: const {'MaxParentalRating': 9}));
+    await ctx.start();
+
+    await ctx.openSettings('Requests');
+
+    expect(find.text('Not for people with an age limit'), findsOneWidget);
+    expect(ctx.isHighlighted('Requests'), isTrue);
+    await ctx.press([right]);
+    expect(ctx.isHighlighted('Requests'), isTrue);
+    await ctx.finish();
+  });
+
   testWidgets('people with an age limit only hear why not', (tester) async {
     final ctx = TestContext(tester, newSeerrAnswers(policy: const {'MaxParentalRating': 9}));
     await ctx.start();
 
     await ctx.open();
 
-    expect(find.byType(RequestsPage), findsNothing);
     expect(find.text('Not for people with an age limit'), findsOneWidget);
-    await ctx.press([select]);
-    expect(find.text('Not for people with an age limit'), findsNothing);
+    expect(find.byType(OptionRow), findsNothing);
     expect(ctx.askedSeerr, isEmpty);
+    await ctx.back();
+    expect(find.byType(RequestsPage), findsNothing);
     await ctx.finish();
   });
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/dialog.dart';
+import 'package:client/components/flag_switch.dart';
 import 'package:client/components/focus_frame.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/option_menu.dart';
@@ -35,16 +36,20 @@ String _lit(WidgetTester tester) {
               widget.decoration is BoxDecoration &&
               (widget.decoration as BoxDecoration).color == Palette.focus,
         )
-        .evaluate(),
+        .evaluate()
+        // The knob of a switch is white too.
+        .where((element) => element.findAncestorWidgetOfExactType<FlagSwitch>() == null),
   ].single;
   final box = lit.renderObject! as RenderBox;
   final place = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
   expect((Offset.zero & _window).expandToInclude(place), Offset.zero & _window, reason: 'out of sight: $place');
 
   final card = lit.findAncestorWidgetOfExactType<ItemCard>();
+  final row = find.byWidgetPredicate((widget) => widget is OptionRow && widget.isFocused).evaluate().firstOrNull;
   final texts = find.descendant(of: find.byElementPredicate((element) => element == lit), matching: find.byType(Text));
   return card?.item.name ??
       texts.evaluate().map((element) => (element.widget as Text).data).firstOrNull ??
+      (row?.widget as OptionRow?)?.option.label ??
       lit.findAncestorWidgetOfExactType<Semantics>()?.properties.label ??
       '?';
 }
@@ -167,13 +172,18 @@ void main() {
   testWidgets('it goes through the settings line by line, also where they go on below the window', (tester) async {
     final ctx = await start(tester);
     await ctx.openSettings('Playback');
-    final options = tester.widget<OptionList<int>>(find.byType(OptionList<int>)).options;
+    List<String> namesIn(Finder list) =>
+        tester.widget<OptionList<int>>(list).options.map((option) => option.label).toList();
+    final lists = find.byType(OptionList<int>);
+    final settings = namesIn(lists.last);
 
-    expect(await _go(ctx, options.length + 1), [
-      ...options.skip(1).map((option) => option.label),
-      'Z',
-      options.first.label,
-    ]);
+    expect(await _go(ctx, settings.length), [...settings.skip(1), 'Z'], reason: 'on the page');
+    expect(await _go(ctx, 1), ['Settings']);
+    await ctx.press([_tab]);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+    expect(await _go(ctx, 1), ['Playback'], reason: 'of the names only the one that is open');
+    expect(await _go(ctx, 1), [settings.first], reason: 'and on to its page, which stays');
+    expect(await _go(ctx, 1, isBack: true), ['Playback']);
     await ctx.finish();
   });
 

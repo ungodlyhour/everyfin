@@ -11,7 +11,6 @@ import '../../components/question.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
@@ -21,13 +20,8 @@ import '../requests/request_texts.dart';
 import '../text_entry_screen.dart';
 import 'settings_page.dart';
 
-/// Connecting to the service for requests, or why that is not for this person. From anywhere that finds someone signed
-/// out.
-void openRequestsPage(BuildContext context) => unawaited(switch (SessionScope.of(context).seerr.state.value) {
-  SeerrState.ageLimited => tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail')),
-  SeerrState.leftOut => tell(context, title: t('requests_left_out'), detail: t('requests_left_out_detail')),
-  _ => openSubject(context, const RequestsPage()),
-});
+/// From anywhere that finds someone signed out.
+void openRequestsPage(BuildContext context) => unawaited(openSubject(context, const RequestsPage()));
 
 /// Stands where something from outside could not be loaded. Whoever was signed out has the way back beside it, and need
 /// not be told of it.
@@ -52,6 +46,20 @@ enum _Leaver { nobody, oneself, everyone }
 /// nothing to connect, and this only has a switch for whoever does not want it.
 class RequestsPage extends StatefulWidget {
   const RequestsPage({super.key});
+
+  /// How it stands with it, in a few words.
+  static String describe(Session session) {
+    final SeerrConnection(:state, :isUpToServer) = session.seerr;
+    return switch (state.value) {
+      SeerrState.off => isUpToServer.value ? t('off') : t('requests_detail'),
+      SeerrState.ageLimited => t('requests_age_limit'),
+      SeerrState.leftOut => t('requests_left_out'),
+      SeerrState.signedOut => t('sign_in_again'),
+      SeerrState.on || SeerrState.noAccount when isUpToServer.value => t('requests_by_server'),
+      SeerrState.on ||
+      SeerrState.noAccount => t('on_as', {'name': session.profile.user.value?.name ?? session.account.userName}),
+    };
+  }
 
   @override
   State<RequestsPage> createState() => _RequestsPageState();
@@ -91,10 +99,11 @@ class _RequestsPageState extends State<RequestsPage> {
       return;
     }
 
-    if (_seerr.isUpToServer.value) {
+    if (_seerr.isUpToServer.value || _isNotForThem) {
       _endSetUp();
     } else if (_hasOnlyServer) {
-      return closePage(context);
+      // Beside the list this page goes with its name there.
+      return BesideSettings.isIn(context) ? null : closePage(context);
     }
     _renew();
   }
@@ -104,7 +113,9 @@ class _RequestsPageState extends State<RequestsPage> {
     return steps().whenComplete(() => _isSettingUp = false);
   }
 
-  /// What is asked there is of no use once our server does it.
+  bool get _isNotForThem => const {SeerrState.ageLimited, SeerrState.leftOut}.contains(_seerr.state.value);
+
+  /// What is asked there is of no use once our server does it, or somebody has decided that this person may not.
   void _endSetUp() {
     final own = ModalRoute.of(context);
     if (_isSettingUp && (own?.isActive ?? false)) {
@@ -124,6 +135,16 @@ class _RequestsPageState extends State<RequestsPage> {
   ].join('\n');
 
   Future<_Content> _load() async => switch ((_seerr.state.value, _seerr.address)) {
+    (SeerrState.ageLimited, _) => (
+      detail: t('requests_age_limit'),
+      text: t('requests_age_limit_detail'),
+      rows: const <SettingRow>[],
+    ),
+    (SeerrState.leftOut, _) => (
+      detail: t('requests_left_out'),
+      text: t('requests_left_out_detail'),
+      rows: const <SettingRow>[],
+    ),
     (SeerrState.off, _) when _seerr.isUpToServer.value => (
       detail: null,
       text: t('requests_by_server_off'),
@@ -183,17 +204,13 @@ class _RequestsPageState extends State<RequestsPage> {
         text: [connected, t('requests_where'), ...await _describeRights()].join('\n'),
         rows: [
           ...before,
-          SettingRow(label: t('open_discover'), icon: AppIcons.look, onSelect: (_) => _openDiscover()),
+          SettingRow(label: t('open_discover'), leadsOn: true, onSelect: (_) => _openDiscover()),
           SettingRow(
             label: t('your_requests'),
-            icon: AppIcons.requests,
+            leadsOn: true,
             onSelect: (_) => openRequests(context, filter: RequestFilter.own),
           ),
-          SettingRow.flag(
-            _session.preferences.announcesArrivals,
-            label: t('arrival_messages'),
-            icon: AppIcons.requests,
-          ),
+          SettingRow.flag(_session.preferences.announcesArrivals, label: t('arrival_messages')),
           ...after,
         ],
       );
@@ -204,7 +221,7 @@ class _RequestsPageState extends State<RequestsPage> {
         text: '$connected\n${describeError(error)}.',
         rows: [
           ...before,
-          SettingRow(label: t('try_again'), icon: AppIcons.refresh, onSelect: (_) => _renew()),
+          SettingRow(label: t('try_again'), onSelect: (_) => _renew()),
           ...whileAway,
           ...after,
         ],
@@ -243,7 +260,7 @@ class _RequestsPageState extends State<RequestsPage> {
   SettingRow _connectRow(Uri url, {required String label}) => SettingRow(
     label: label,
     detail: () => _describeAddress(url),
-    icon: AppIcons.requests,
+    leadsOn: true,
     onSelect: (_) => _setUp(() => _connect(url)),
   );
 
@@ -252,8 +269,7 @@ class _RequestsPageState extends State<RequestsPage> {
     bool isOn() => _seerr.state.value != SeerrState.off;
     return SettingRow(
       label: t('discover_and_requests'),
-      detail: () => SettingRow.describeFlag(isOn: isOn()),
-      icon: AppIcons.requests,
+      isOn: isOn,
       setting: _seerr.state,
       onSelect: (_) => isOn() ? _seerr.disconnect() : _seerr.resume(),
     );
@@ -262,12 +278,11 @@ class _RequestsPageState extends State<RequestsPage> {
   SettingRow get _addressRow => SettingRow(
     label: t('connect_enter_address'),
     detail: () => t('requests_address_detail'),
-    icon: AppIcons.edit,
+    leadsOn: true,
     onSelect: (_) => _setUp(_enterAddress),
   );
 
-  SettingRow get _leaveRow =>
-      SettingRow(label: t('disconnect'), icon: AppIcons.disconnect, onSelect: (_) => _setUp(_leave));
+  SettingRow get _leaveRow => SettingRow(label: t('disconnect'), onSelect: (_) => _setUp(_leave));
 
   /// Asks for the address until the service is there, and connects.
   Future<void> _enterAddress() async {
@@ -358,16 +373,13 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => OutsideGate(
-    openIn: const {SeerrState.off, ...SeerrState.withPage},
-    child: ColoredBox(
-      color: Palette.background,
-      child: LoadView(
-        key: ValueKey(_turn),
-        load: _load,
-        builder: (context, content) =>
-            SettingsPage(title: t('requests'), detail: content.detail, text: content.text, rows: content.rows),
-      ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: LoadView(
+      key: ValueKey(_turn),
+      load: _load,
+      builder: (context, content) =>
+          SettingsPage(title: t('requests'), detail: content.detail, text: content.text, rows: content.rows),
     ),
   );
 }

@@ -32,10 +32,11 @@ SettingRow iconRow(IconChoice choice) => SettingRow(
     builder: (context, icon) => AppSign(icon: icon ?? AppIcon.values.first, size: _smallSign),
   ),
   setting: choice.icon,
-  detail: () => switch (choice.icon.value) {
+  chosen: () => switch (choice.icon.value) {
     final AppIcon icon => _describe(icon),
     null => '',
   },
+  leadsOn: true,
   onSelect: (context) => unawaited(Navigator.of(context).push(settingsRoute<void>(IconPage(choice: choice)))),
 );
 

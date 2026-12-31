@@ -120,8 +120,8 @@ function clientLook() as object
             "seasonHeight": 66
             "side": 360
             "splitGap": 30
-            "settingsTop": 60
-            "settingsGap": 24
+            "settingsTop": 0
+            "settingsGap": 20
             "asideGap": 40
             "noticeGap": 8
             "aboutCode": 180
@@ -132,9 +132,9 @@ function clientLook() as object
             "readingGap": 24
             "formatName": 200
             "optionWidth": 680
-            "subjectHeight": 60
+            "subjectHeight": 62
             "optionIcon": 24
-            "optionGap": 14
+            "optionGap": 16
             "optionHeight": 62
             "optionInset": 16
             "listExtra": 34

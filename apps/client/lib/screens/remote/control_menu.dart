@@ -49,7 +49,7 @@ List<SettingRow> _rows(RemotePlayer remote, {required bool isOnPage}) {
       SettingRow(
         label: t('repeat'),
         icon: repeat == RepeatMode.repeatOne ? AppIcons.repeatOne : AppIcons.repeat,
-        detail: () => switch (repeat) {
+        chosen: () => switch (repeat) {
           RepeatMode.repeatOne => t('repeat_this'),
           RepeatMode.repeatAll => t('repeat_queue'),
           _ => t('off'),
@@ -60,7 +60,7 @@ List<SettingRow> _rows(RemotePlayer remote, {required bool isOnPage}) {
       SettingRow(
         label: t('shuffle'),
         icon: AppIcons.shuffle,
-        detail: () => t(isShuffled ? 'on' : 'off'),
+        isOn: () => isShuffled,
         onSelect: (_) => unawaited(remote.setOrder(isShuffled ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle)),
       ),
     if (hasArrows && !isOnPage)

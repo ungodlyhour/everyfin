@@ -90,7 +90,8 @@ void main() {
       await ctx.shoot('playback-screen-rate');
 
       expect(isFollowing.value, isFalse);
-      expect(find.text('Off  ·  Smoother movement, but some screens go black for a moment'), findsOneWidget);
+      expect(ctx.optionOf('Match the screen to the film').isOn, isFalse);
+      expect(find.text('Smoother movement, but some screens go black for a moment'), findsOneWidget);
       expect(DevicePreferences(ctx.platform.store).isScreenFollowing.value, isFalse);
       await ctx.finish();
     });
@@ -105,7 +106,8 @@ void main() {
 
       expect(isSteppingBack.value, isFalse);
       expect(resumeStepBack.value, 0);
-      expect(find.text('Off  ·  Up to 10 seconds, to pick up the thread'), findsOneWidget);
+      expect(ctx.optionOf('Go back after a long pause').isOn, isFalse);
+      expect(find.text('Up to 10 seconds, to pick up the thread'), findsOneWidget);
       expect(find.text('Go back when you reopen a video'), findsOneWidget);
       await ctx.finish();
     });
@@ -115,8 +117,7 @@ void main() {
 
       await ctx.press([for (var i = 0; i < 20; i++) down]);
 
-      expect(ctx.isHighlighted('What this TV can play'), isTrue);
-      expect(find.text('Go back when you reopen a video'), findsOneWidget);
+      expect(ctx.isHighlighted('Go back when you reopen a video'), isTrue);
       for (final row in ['Match the screen to the film', _smallWindow, _screenOff, _levels]) {
         expect(find.text(row), findsNothing);
       }
@@ -309,7 +310,7 @@ void main() {
     testWidgets('says for each part of a video whether to skip it', (tester) async {
       final ctx = await open(tester, 'Playback');
 
-      await ctx.choose('Skipping parts of a video');
+      await ctx.choose('Intros, credits and adverts');
       await ctx.shoot('skipping');
       await ctx.choose('Intros');
       await ctx.choose('Skip');

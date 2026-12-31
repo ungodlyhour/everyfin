@@ -620,6 +620,7 @@ void main() {
       await ctx.start(window: window);
 
       await ctx.openSettings('Subtitles');
+      await ctx.press([for (var i = 0; i < 10; i++) down]);
 
       expect(find.text('Colour', skipOffstage: false), findsOneWidget);
       expect(find.text('Brightness in HDR', skipOffstage: false), answer);

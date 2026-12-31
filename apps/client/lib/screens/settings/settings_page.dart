@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
@@ -8,7 +9,6 @@ import '../../components/edges.dart';
 import '../../components/fold_page.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
-import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
@@ -20,12 +20,27 @@ import '../screen_corner.dart';
 import 'settings_view.dart';
 
 /// Opens a page of settings about one subject.
-void openSettings(BuildContext context, {required String title, required List<SettingRow> rows, String? text}) =>
-    unawaited(openSubject(context, SettingsPage(title: title, rows: rows, text: text)));
+void openSettings(BuildContext context, {required String title, required List<SettingGroup> groups, String? text}) =>
+    unawaited(openSubject(context, SettingsPage(title: title, groups: groups, text: text)));
+
+/// Has the pages in it stand beside the list that leads to them, and not on a screen of their own.
+class BesideSettings extends InheritedWidget {
+  const BesideSettings({super.key, required this.hasRows, required super.child});
+
+  /// Whether there is anything on the page that the remote could be on. The page says so once it is there.
+  final Observable<bool> hasRows;
+
+  static bool isIn(BuildContext context) => _of(context) != null;
+
+  static BesideSettings? _of(BuildContext context) => context.getInheritedWidgetOfExactType<BesideSettings>();
+
+  @override
+  bool updateShouldNotify(BesideSettings old) => false;
+}
 
 /// Only a subject reached from the list brings the list along. The same page may open from a film or a menu.
 Future<void> openSubject(BuildContext context, Widget page) async {
-  final from = context.findAncestorWidgetOfExactType<SettingsView>();
+  final from = BesideSettings.isIn(context) ? null : context.findAncestorWidgetOfExactType<SettingsView>();
   if (from == null) {
     await Navigator.of(context).push(settingsRoute<void>(page));
     return;
@@ -60,13 +75,16 @@ class SettingsPage extends StatefulWidget {
   SettingsPage({
     super.key,
     required this.title,
-    required List<SettingRow> rows,
+    List<SettingRow> rows = const [],
+    List<SettingGroup>? groups,
     this.detail,
     this.text,
     this.picture,
     this.aside,
     this.notice,
-  }) : child = SettingList(rows: rows),
+    String? search,
+  }) : child = SettingList.grouped(groups: groups ?? [SettingGroup(rows)], search: search),
+       hasRows = rows.isNotEmpty || (groups ?? const []).any((group) => group.rows.isNotEmpty),
        sample = null;
 
   /// With a [child] that is a list, or a [LoadView] with one. What that shows meanwhile is an [UnderListHead].
@@ -74,7 +92,8 @@ class SettingsPage extends StatefulWidget {
     : detail = null,
       picture = null,
       aside = null,
-      notice = null;
+      notice = null,
+      hasRows = true;
 
   static const width = 680.0;
 
@@ -100,6 +119,7 @@ class SettingsPage extends StatefulWidget {
   /// Shows what is set here. It stays in sight while there is room for it and for the list.
   final Widget? sample;
   final Widget child;
+  final bool hasRows;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -108,9 +128,29 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   /// Of the height of the page.
   static const _mostOfSample = 0.35;
+  static const _mostBeside = 0.25;
 
   /// The list stays as it is when the page takes another form.
   final _list = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _tellRows();
+  }
+
+  @override
+  void didUpdateWidget(SettingsPage old) {
+    super.didUpdateWidget(old);
+    _tellRows();
+  }
+
+  /// After this frame, because the page around it is built with it.
+  void _tellRows() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) {
+      BesideSettings._of(context)?.hasRows.value = widget.hasRows;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -120,20 +160,21 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     return ColoredBox(
       color: Palette.background,
-      child: Room.of(context).isTight
-          ? _buildSmall(list)
-          : PageColumn(
-              width: SettingsPage.width,
-              child: _buildAbove(
-                list,
-                above: [
-                  _buildHead(top: 60, bottom: 24),
-                  if (widget.sample case final Widget sample) _buildSample(sample),
-                ],
-              ),
-            ),
+      child: switch (widget.sample) {
+        _ when !BesideSettings.isIn(context) => Room.of(context).isTight ? _buildSmall(list) : _buildLarge(list),
+        null => _buildAsOne(list, head: [_buildHead(top: 0, bottom: 20)]),
+        final sample => _buildAbove(list, above: [_buildHead(top: 0, bottom: 20), _buildSample(sample)]),
+      },
     );
   }
+
+  Widget _buildLarge(Widget list) => PageColumn(
+    width: SettingsPage.width,
+    child: _buildAbove(
+      list,
+      above: [_buildHead(top: 60, bottom: 24), if (widget.sample case final Widget sample) _buildSample(sample)],
+    ),
+  );
 
   Widget _buildAbove(Widget list, {required List<Widget> above}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,7 +187,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildSample(Widget sample) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.heightOf(context) * _mostOfSample),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.heightOf(context) * (BesideSettings.isIn(context) ? _mostBeside : _mostOfSample),
+      ),
       child: sample,
     ),
   );
@@ -162,40 +205,29 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           Expanded(
             flex: 2,
-            child: _besideWords(
-              Padding(
-                padding: EdgeInsets.only(top: room.titleTop),
-                child: sample,
-              ),
+            child: Padding(
+              padding: EdgeInsets.only(top: room.titleTop),
+              child: sample,
             ),
           ),
           Expanded(flex: 3, child: _buildAsOne(list, head: [head])),
         ],
       ),
       final sample when RoomText.isLarge(context) => _buildAsOne(list, head: [head, _buildSample(sample)]),
-      final sample => _buildAbove(list, above: [_besideWords(head), _besideWords(_buildSample(sample))]),
+      final sample => _buildAbove(list, above: [head, _buildSample(sample)]),
     };
-    return Padding(
-      padding: Room.marginsOf(context, inset: OptionRow.inset),
-      child: page,
-    );
+    return Padding(padding: Room.marginsOf(context), child: page);
   }
 
   Widget _buildAsOne(Widget list, {required List<Widget> head}) => Center(
     child: SizedBox(
       width: SettingsPage.width,
       child: ListHead(
-        head: _besideWords(Column(crossAxisAlignment: CrossAxisAlignment.start, children: head)),
+        head: Column(crossAxisAlignment: CrossAxisAlignment.start, children: head),
         hasStop: false,
         child: list,
       ),
     ),
-  );
-
-  /// In one line with the words of the rows, which are lit a little further than those go.
-  static Widget _besideWords(Widget child) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: OptionRow.inset),
-    child: child,
   );
 
   Widget _buildHead({required double top, required double bottom}) {

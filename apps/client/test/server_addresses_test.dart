@@ -55,6 +55,7 @@ void main() {
     ctx.server.answers['GET /System/Endpoint'] = (ApiRequest request) =>
         request.uri.host == 'server' ? throw const ServerUnreachable('') : {'IsInNetwork': false};
     await ctx.back();
+    await ctx.press([up]);
     await ctx.choose('Server');
     await ctx.settle(otherAddressLimit);
     expect(ctx.rows.sublist(1, 3), ['$_outside: In use now', 'http://server: For when you are at home']);

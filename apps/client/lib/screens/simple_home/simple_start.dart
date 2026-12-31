@@ -9,7 +9,6 @@ import '../../components/setting_list.dart';
 import '../../components/sight_listener.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../attempt.dart';
@@ -26,9 +25,9 @@ import 'title.dart';
 
 SettingRow simpleSwitch(Session session) => SettingRow(
   label: t('simple_home'),
-  icon: AppIcons.home,
   setting: session.plugin.offer(PluginFeature.simple),
-  detail: () => SettingRow.describeFlag(isOn: session.usesSimpleHome, about: t('simple_about')),
+  detail: () => t('simple_about'),
+  isOn: () => session.usesSimpleHome,
   onSelect: (context) => attempt(context, () async {
     final wanted = !session.usesSimpleHome;
     final page = await session.simple.read();

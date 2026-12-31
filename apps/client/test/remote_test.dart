@@ -7,6 +7,7 @@ import 'package:client/screens/live_tv/guide_view.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -102,7 +103,7 @@ void main() {
       await ctx.press([down, select]);
 
       await obey(ctx, 'GoToSettings');
-      expect(find.text('Password, other devices and signing out'), findsOneWidget);
+      expect(find.byType(SettingsView), findsOneWidget);
 
       await obey(ctx, 'GoHome');
       expect(find.text('Continue watching'), findsOneWidget);

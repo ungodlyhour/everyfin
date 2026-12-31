@@ -8,6 +8,9 @@ import 'fingers.dart';
 import 'harness.dart';
 import 'settings_in_hand.dart';
 
+/// Too narrow for pages beside the list.
+const _smallTablet = Size(700, 1100);
+
 void main() {
   Future<void> search(TestContext ctx, String words) async {
     await ctx.fingers.tap(ctx.tester.getCenter(find.byType(DeskField)));
@@ -25,17 +28,18 @@ void main() {
 
       await search(ctx, 'subt');
       expect(ctx.rows.take(3), ['Subtitles', 'Show subtitles', 'Preferred subtitle language']);
-      expect(ctx.rows, contains('Background'), reason: 'its page has the name');
+      expect(ctx.rows, contains('Size'), reason: 'its page has the name');
       expect(ctx.server.to('/Localization/Cultures'), hasLength(1));
 
       await search(ctx, 'bold');
       expect(ctx.rows, ['Bold']);
+      expect(find.text('Subtitles').hitTestable(), findsOneWidget, reason: 'the page it is on');
       final before = ctx.session.preferences.isSubtitleBold.value;
-      expect(ctx.detailOf('Bold'), 'Subtitles  ·  ${before ? 'On' : 'Off'}');
+      expect(ctx.optionOf('Bold').isOn, before);
       await ctx.tapRow('Bold');
 
       expect(ctx.session.preferences.isSubtitleBold.value, !before);
-      expect(ctx.detailOf('Bold'), 'Subtitles  ·  ${before ? 'Off' : 'On'}');
+      expect(ctx.optionOf('Bold').isOn, !before);
       await ctx.finish();
     });
 
@@ -48,7 +52,8 @@ void main() {
       expect(ctx.rows.first, 'Profile');
 
       await search(ctx, 'credits');
-      expect(ctx.detailOf('Credits'), startsWith('Skipping parts of a video  ·  '));
+      expect(ctx.rows, contains('Credits'));
+      expect(ctx.optionOf('Credits').begins?.title, 'Intros, credits and adverts');
       await search(ctx, 'server speed');
       await ctx.tapRow('Speed');
 
@@ -91,9 +96,10 @@ void main() {
       await search(ctx, 'episode');
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await ctx.settle();
-      const label = 'Play the next episode by itself';
       await ctx.fingers.pull(const Offset(200, 370), const Offset(200, 270));
       await ctx.settle();
+      const label = "Show episodes you don't have";
+      final isOn = ctx.optionOf(label).isOn!;
       final place = tester.getRect(ctx.rowOf(label));
 
       tester.view.viewInsets = FakeViewPadding.zero;
@@ -101,7 +107,7 @@ void main() {
       expect(tester.getRect(ctx.rowOf(label)), place);
       await ctx.tapRow(label);
 
-      expect(ctx.detailOf(label), endsWith('Off'));
+      expect(ctx.optionOf(label).isOn, !isOn);
       expect(tester.getRect(ctx.rowOf(label)), place);
       await ctx.finish();
     });
@@ -176,7 +182,7 @@ void main() {
     });
 
     testWidgets('begins at its first line for keys that were on others before', (tester) async {
-      final ctx = await openAllSettings(tester, phone: tabletSize);
+      final ctx = await openAllSettings(tester, phone: _smallTablet);
       ctx.services.hands!.useKeys();
       await ctx.settle();
       await ctx.press([up]);
@@ -194,7 +200,7 @@ void main() {
     });
 
     testWidgets('is there for keys above the first page', (tester) async {
-      final ctx = await openAllSettings(tester, phone: tabletSize);
+      final ctx = await openAllSettings(tester, phone: _smallTablet);
       ctx.services.hands!.useKeys();
       await ctx.settle();
       expect(ctx.isHighlighted('Profile'), isTrue);
@@ -212,7 +218,8 @@ void main() {
       final ctx = await openAllSettings(tester, canChange: false);
       await search(ctx, 'password');
 
-      expect(ctx.rows, isEmpty);
+      expect(ctx.rows, isNot(contains('Change password')));
+      expect(ctx.rows, contains('Send a report'), reason: 'that says what it leaves out');
       await ctx.finish();
     });
 
@@ -231,14 +238,29 @@ void main() {
       await ctx.finish();
     });
 
-    for (final (name, window) in [('on a TV', null), ('at a desk', const Size(1280, 800))]) {
-      testWidgets('is not there $name', (tester) async {
-        final ctx = await openAllSettings(tester, phone: null, window: window);
+    testWidgets('is not there on a TV', (tester) async {
+      final ctx = await openAllSettings(tester, phone: null);
 
-        expect(find.text('Profile'), findsOneWidget);
-        expect(find.byType(DeskField), findsNothing);
-        await ctx.finish();
-      });
-    }
+      expect(find.text('Profile'), findsOneWidget);
+      expect(find.byType(DeskField), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('has what it found beside the list at a desk, and Enter leads there', (tester) async {
+      final ctx = await openAllSettings(tester, phone: null, window: const Size(1280, 800));
+      await ctx.press([up]);
+      tester.testTextInput.enterText('bold');
+      await ctx.settle();
+
+      expect(ctx.rows, containsAll(['Profile', 'Playback', 'Bold']));
+      expect(tester.getRect(ctx.rowOf('Bold')).left, greaterThan(tester.getRect(ctx.rowOf('Profile')).right));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await ctx.settle();
+      expect(ctx.isHighlighted('Bold'), isTrue);
+
+      await ctx.press([left, down]);
+      expect(ctx.rows, isNot(contains('Bold')), reason: 'they are on the page of something else now');
+      await ctx.finish();
+    });
   });
 }

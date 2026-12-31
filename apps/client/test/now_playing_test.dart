@@ -28,6 +28,7 @@ import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/search_view.dart';
+import 'package:client/screens/settings/settings_page.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
@@ -1191,7 +1192,7 @@ void main() {
   testWidgets('leaves no time for lyrics that are behind another page', (tester) async {
     final ctx = await _listen(tester, answers: _lyrics);
     ctx.services.preferences.screensaverMinutes.value = 1;
-    openMusicSettings(tester.element(find.byType(NowPlayingScreen)));
+    unawaited(openSubject(tester.element(find.byType(NowPlayingScreen)), const MusicSettings()));
     await ctx.press([down]);
 
     await ctx.settle(const Duration(minutes: 1, seconds: 1));

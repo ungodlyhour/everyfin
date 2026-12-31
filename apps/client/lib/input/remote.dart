@@ -125,6 +125,19 @@ final _numbers = {
     key: '-',
 };
 
+/// Has nothing in it take the focus by itself until that [isOpen], such as a page that people only look at so far. Then the
+/// focus goes to what would have taken it.
+class FocusGate extends InheritedWidget {
+  const FocusGate({super.key, required this.isOpen, required super.child});
+
+  final bool isOpen;
+
+  static bool isOpenIn(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FocusGate>()?.isOpen ?? true;
+
+  @override
+  bool updateShouldNotify(FocusGate old) => isOpen != old.isOpen;
+}
+
 /// A part of the screen that can hold focus and react to the remote.
 ///
 /// A whole shelf or grid is one area that moves its own highlight. That keeps
@@ -224,7 +237,7 @@ class _RemoteAreaState extends State<RemoteArea> {
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: widget.focusNode,
-    autofocus: widget.isAutofocused,
+    autofocus: widget.isAutofocused && FocusGate.isOpenIn(context),
     canRequestFocus: widget.canFocus,
     onFocusChange: _onFocusChange,
     onKeyEvent: (_, event) => _handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,

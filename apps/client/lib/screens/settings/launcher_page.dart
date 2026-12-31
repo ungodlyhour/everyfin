@@ -98,6 +98,7 @@ class LauncherPage extends StatelessWidget {
         if (state.menu != MenuEntry.package)
           Option(
             value: state.inMenu,
+            begins: const OptionGroup(),
             isEnabled: busy == null && state.inMenu != null,
             label: t('launchers_menu'),
             icon: AppIcons.apps,
@@ -111,6 +112,7 @@ class LauncherPage extends StatelessWidget {
           ),
         Option(
           value: state.inSteam,
+          begins: state.menu == MenuEntry.package ? const OptionGroup() : null,
           isEnabled: busy == null && state.inSteam != null,
           label: t('launchers_steam'),
           icon: AppIcons.gamepad,
