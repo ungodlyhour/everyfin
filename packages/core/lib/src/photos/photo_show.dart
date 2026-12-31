@@ -234,6 +234,8 @@ class PhotoShow {
 
     _endFailure();
     onMove?.call(reel.index - _firstIndex);
+    // Before it is asked for, or it would have to wait for all those that somebody has only passed.
+    keepOnly([item, ..._beside]);
     if (isRunning.value && _isShownVideo) {
       _playInShow();
       return;
@@ -259,12 +261,12 @@ class PhotoShow {
       return;
     }
 
-    final beside = [?reel.at(reel.position.value + 1), ?reel.at(reel.position.value - 1)];
-    keepOnly([item, ...beside]);
-    for (final other in beside) {
+    for (final other in _beside) {
       unawaited(loadPicture(other));
     }
   }
+
+  List<BaseItemDto> get _beside => [?_reel!.at(_reel!.position.value + 1), ?_reel!.at(_reel!.position.value - 1)];
 
   void _fail(Exception? failure) {
     if (failure == null) {

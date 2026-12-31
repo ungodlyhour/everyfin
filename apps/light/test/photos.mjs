@@ -486,6 +486,13 @@ async function checkTrouble() {
   await letGo();
   await advance(5000);
   await shows(photoId(5));
+
+  // Whoever goes on before the pictures have come does not wait for those they only passed.
+  holdBack(({ path, search }) => path.includes('/Images/') && search.includes('maxWidth=1920'));
+  await press(...Array(10).fill('Right'));
+  await wait(() => held.some(({ path }) => path.includes(photoId(15))));
+  await letGo();
+  await shows(photoId(15));
   await press('Escape');
   await see('.photo-tile.selected');
   console.log('Passed a broken picture, one that was late, and a server that was away');

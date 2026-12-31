@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/fake.dart';
@@ -49,6 +51,7 @@ class _Context {
       restDelay: const Duration(milliseconds: 250),
       loadPicture: (item) async {
         loaded.add(item.id!);
+        await arrival;
         return problems[item.id];
       },
       keepOnly: (items) => kept = [for (final item in items) item.id!],
@@ -73,6 +76,9 @@ class _Context {
   final loaded = <String>[];
   final played = <String>[];
   List<String> kept = [];
+
+  /// What each picture waits for before it is there.
+  Future<void>? arrival;
   bool isInFront = true;
   int moved = 0;
 }
@@ -94,6 +100,20 @@ void main() {
 
     expect((ctx.sut.item?.id, ctx.moved), ('p2', 2));
     expect(ctx.kept, ['p2', 'p3', 'p1']);
+  });
+
+  check('gives up what somebody passes before it has come', () async {
+    final ctx = _Context(kinds: 'pppppp');
+    await ctx.sut.find();
+    ctx.arrival = Completer<void>().future;
+
+    for (var i = 0; i < 4; i++) {
+      ctx.sut.move(1);
+      await time.settle();
+    }
+
+    expect(ctx.loaded.last, 'p4');
+    expect(ctx.kept, ['p4', 'p5', 'p3']);
   });
 
   check('says that there is nothing further', () async {
