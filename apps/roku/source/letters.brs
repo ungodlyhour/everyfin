@@ -3,8 +3,10 @@
 ' or read such a letter.
 sub waitForLetters(delivery as object, request as object, port as object)
     endLetters(delivery)
-    delivery.page = invalid
     key = newKey()
+    ' No server was at the address that somebody has typed there. The page can send another one with this key.
+    if request.again <> true then delivery.page = invalid
+    if delivery.page <> invalid then delivery.page.next = pageWord("key", keyText(key))
     delivery.post = {
         index:request.index, device:request.device, key:key, name:letterName(key), port:port, clock:CreateObject("roTimespan")
         lines:{}, addresses:[], openAt:0, meetAt:0, canMeet:true, isMet:false
@@ -26,29 +28,61 @@ end sub
 sub bringLetter(scene as dynamic, delivery as object, reply as dynamic)
     if reply = invalid then return
     if reply.kind = "entry"
-        if reply.data.address <> invalid then delivery.page = {key:backKey(delivery.post.key)}
+        delivery.page = invalid
+        if reply.data.address <> invalid then delivery.page = {key:backKey(delivery.post.key), port:delivery.post.port, clock:CreateObject("roTimespan"), tries:0, send:postLetter}
         ' The phone still has to hear that its letter has arrived.
         if delivery.post.meeting <> invalid then delivery.parting = {meeting:delivery.post.meeting, clock:CreateObject("roTimespan")}
         delivery.post.meeting = invalid
         endLetters(delivery)
+    else if delivery.page <> invalid and delivery.page.next <> invalid and reply.data.address <> ""
+        tellPage(delivery, delivery.page.next)
+        delivery.page.next = invalid
     end if
     if scene <> invalid then scene.reply = reply
 end sub
 
-' Our page on the web waits there after somebody has typed the address on it. This leads it on to where the server lets this TV
-' in, as leadOn in packages/core.
-sub leadOn(delivery as object, link as string)
+' Our page on the web waits there after somebody has typed the address on it: EntryPage in packages/core. It hears where the
+' server lets this TV in, or the key of the next code. A phone that sleeps may be back in a moment, so it is told again.
+sub tellPage(delivery as object, word as string)
+    if delivery.page = invalid then return
+    delivery.page.append({word:word, tries:10, at:0})
+end sub
+
+sub tendPage(delivery as object, elapsed as integer)
     page = delivery.page
-    if page = invalid or page.transfer <> invalid or not sealLetter(page.key, linkText(link)).writeFile("tmp:/letter") then return
-    page.transfer = CreateObject("roUrlTransfer")
-    page.transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
-    page.transfer.setUrl("https://meet.everyfin.org/" + letterName(page.key))
-    page.transfer.asyncPostFromFile("tmp:/letter")
+    if page = invalid or page.tries = 0 or elapsed < page.at then return
+    if page.transfer <> invalid
+        ' Nobody has said whether it was heard.
+        page.transfer.asyncCancel()
+        pageHeard(delivery, 0, elapsed)
+        return
+    end if
+    page.at = elapsed + 4000
+    page.transfer = page.send(page)
+end sub
+
+function postLetter(page as object) as dynamic
+    if not sealLetter(page.key, page.word).writeFile("tmp:/letter") then return invalid
+    transfer = CreateObject("roUrlTransfer")
+    transfer.setMessagePort(page.port)
+    transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
+    transfer.setUrl("https://meet.everyfin.org/" + letterName(page.key))
+    transfer.asyncPostFromFile("tmp:/letter")
+    return transfer
+end function
+
+' Once it has led somewhere the page is on its own.
+sub pageHeard(delivery as object, status as integer, elapsed as integer)
+    page = delivery.page
+    page.transfer = invalid
+    page.tries--
+    page.at = elapsed + 2000
+    if status >= 200 and status < 300 then page.tries = 0
 end sub
 
 ' Written out, as Roku may write the names of an associative array small.
-function linkText(link as string) as string
-    return "{" + chr(34) + "link" + chr(34) + ":" + formatJson(link) + "}"
+function pageWord(name as string, value as string) as string
+    return "{" + chr(34) + name + chr(34) + ":" + formatJson(value) + "}"
 end function
 
 sub endParting(delivery as object)
@@ -269,10 +303,13 @@ end function
 
 ' As EntryCode in packages/core. Behind a # no browser sends any of it to anyone.
 function entryAddress(key as object, device as string, addresses as object) as string
-    text = key.toBase64String().replace("+", "-").replace("/", "_").replace("=", "")
-    address = "https://everyfin.org/in#new?key=" + text + "&id=" + device
+    address = "https://everyfin.org/in#new?key=" + keyText(key) + "&id=" + device
     if addresses.count() > 0 then address += "&by=" + addresses.join(",")
     return address + "&on=Roku"
+end function
+
+function keyText(key as object) as string
+    return key.toBase64String().replace("+", "-").replace("/", "_").replace("=", "")
 end function
 
 function newKey() as object

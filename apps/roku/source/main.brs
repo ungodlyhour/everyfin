@@ -25,7 +25,7 @@ sub main()
     closing = invalid
     while true
         timeout = 0
-        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid or delivery.speed <> invalid then timeout = 100
+        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid or delivery.speed <> invalid or (delivery.page <> invalid and delivery.page.tries > 0) then timeout = 100
         event = wait(timeout, port)
         if type(event) = "roSGScreenEvent" and event.isScreenClosed()
             closing = CreateObject("roTimespan")
@@ -53,7 +53,7 @@ sub main()
             else if request.kind = "letters"
                 waitForLetters(delivery, request, port)
             else if request.kind = "lead"
-                leadOn(delivery, request.link)
+                tellPage(delivery, pageWord("link", request.link))
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
             else if request.kind = "here"
@@ -86,6 +86,7 @@ sub main()
             end if
         else if type(event) = "roUrlEvent"
             key = event.getSourceIdentity().toStr()
+            if delivery.page <> invalid and delivery.page.transfer <> invalid and delivery.page.transfer.getIdentity().toStr() = key then pageHeard(delivery, event.getResponseCode(), delivery.page.clock.totalMilliseconds())
             if delivery.speed <> invalid and delivery.speed.transfer.getIdentity().toStr() = key then bringSpeed(scene, delivery, speedPart(delivery.speed, event.getResponseCode()))
             call = pending[key]
             if call <> invalid
@@ -117,7 +118,9 @@ sub main()
         if delivery.speed <> invalid then bringSpeed(scene, delivery, speedLate(delivery.speed))
         endParting(delivery)
         if delivery.post <> invalid then bringLetter(scene, delivery, tendLetters(delivery.post, delivery.post.clock.totalMilliseconds()))
+        if delivery.page <> invalid then tendPage(delivery, delivery.page.clock.totalMilliseconds())
         if closing <> invalid
+            delivery.page = invalid
             endLook(delivery)
             endLetters(delivery)
             endSpeed(delivery)

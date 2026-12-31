@@ -2240,6 +2240,62 @@ sub typingRuleChecks()
     check(nearestKey(0,10,5) = 0 and nearestKey(9,10,5) = 4 and nearestKey(4,10,5) = 2 and nearestKey(1,5,10) = 2 and nearestKey(5,6,10) = 9,"up and down go to the nearest key")
 end sub
 
+function heldLetter(page as object) as object
+    page.sent.push(page.word)
+    return {asyncCancel:callOff}
+end function
+
+sub callOff()
+end sub
+
+' What a page on a phone hears that has brought an address.
+sub pageLetterChecks(key as object)
+    delivery = {}
+    tellPage(delivery,"lost")
+    tendPage(delivery,0)
+    check(delivery.page = invalid,"without a page nobody is told")
+    delivery.post = {key:key,lines:{}}
+    bringLetter(invalid,delivery,{kind:"entry",data:{address:"typed"}})
+    page = delivery.page
+    page.sent = []
+    page.send = heldLetter
+    tendPage(delivery,0)
+    check(page.sent.count() = 0 and delivery.post = invalid,"at first there is nothing to say to it")
+    tellPage(delivery,"link")
+    tendPage(delivery,100)
+    tendPage(delivery,200)
+    check(page.sent.join(" ") = "link","it is told once at a time")
+    pageHeard(delivery,404,1000)
+    tendPage(delivery,2900)
+    check(page.sent.count() = 1,"while nobody listens there is a pause")
+    tendPage(delivery,3000)
+    check(page.sent.join(" ") = "link link","before it is told again")
+    tendPage(delivery,7000)
+    tendPage(delivery,9000)
+    check(page.sent.count() = 3,"an answer that never comes is waited for no longer than four seconds")
+    pageHeard(delivery,204,9100)
+    tendPage(delivery,20000)
+    check(page.sent.count() = 3,"once it has heard there is silence")
+    tellPage(delivery,"link")
+    for i = 1 to 30
+        tendPage(delivery,20000 + i * 5000)
+        if page.transfer <> invalid then pageHeard(delivery,0,20000 + i * 5000)
+    end for
+    check(page.sent.count() = 13,"after ten times nobody is there")
+
+    delivery.page.next = pageWord("key",keyText(key))
+    page.sent = []
+    bringLetter(invalid,delivery,{kind:"entryCode",data:{address:""}})
+    tendPage(delivery,300000)
+    check(page.sent.count() = 0,"another code that no phone can reach is none")
+    bringLetter(invalid,delivery,{kind:"entryCode",data:{address:"https://everyfin.org/in#new"}})
+    tendPage(delivery,300000)
+    check(page.sent.count() = 1 and parseJson(page.sent[0]).key = keyText(key),"after a wrong address it hears of the next code")
+    delivery.post = {key:key,lines:{}}
+    bringLetter(invalid,delivery,{kind:"entry",data:{serverId:"k",addresses:[],secrets:[]}})
+    check(delivery.page = invalid,"the app on a phone says all at once, and needs no answer")
+end sub
+
 sub letterChecks()
     example = parseJson(readAsciiFile("pkg:/conformance/letter.json"))
     key = CreateObject("roByteArray")
@@ -2253,11 +2309,12 @@ sub letterChecks()
     letter[40] = differing(letter[40],1)
     check(openLetter(newKey(),letter) = "" and openLetter(key,bytesOf(letter,0,47)) = "","another key or half a letter opens nothing")
     check(letterName(backKey(key)) = example.back,"and the answer has a place of its own")
-    for each text in ["a",linkText("https://everyfin.org/in#http://a:8096?code=123456"),string(1500,"x")]
+    for each text in ["a",pageWord("link","https://everyfin.org/in#http://a:8096?code=123456"),string(1500,"x")]
         answer = sealLetter(backKey(key),text)
         check(openLetter(backKey(key),answer) = text and answer.count() mod 1024 = 48 and openLetter(key,answer) = "","only whoever has the key for the answers reads one")
     end for
-    check(parseJson(linkText("a" + chr(34) + "b")).link = "a" + chr(34) + "b","a link is written as it is")
+    check(parseJson(pageWord("link","a" + chr(34) + "b")).link = "a" + chr(34) + "b","a link is written as it is")
+    pageLetterChecks(key)
     first = newKey()
     check(first.count() = 16 and first.toHexString() <> newKey().toHexString(),"each key is a new one")
     check(entryAddress(key,"device-1",["192.168.1.5:50000","10.0.0.5:50000"]) = "https://everyfin.org/in#new?key=" + example.key + "&id=device-1&by=192.168.1.5:50000,10.0.0.5:50000&on=Roku","the code says who the TV is and where")

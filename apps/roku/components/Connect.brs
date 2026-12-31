@@ -6,6 +6,7 @@ sub showServers(message = "" as string)
     m.choose.moved = false
     m.entry = invalid
     lookForServers()
+    m.choose.byPage = false
     waitForPhone()
     drawServers()
 end sub
@@ -14,7 +15,8 @@ end sub
 sub waitForPhone()
     m.choose.letters++
     m.choose.code = invalid
-    m.top.request = {kind:"letters", turn:m.turn, index:m.choose.letters, device:m.boot.device}
+    m.top.request = {kind:"letters", turn:m.turn, index:m.choose.letters, device:m.boot.device, again:m.choose.byPage = true}
+    m.choose.byPage = false
 end sub
 
 sub lookForServers()
@@ -257,6 +259,7 @@ sub letterReply(reply as object)
     drawServers()
     if reply.data.address <> invalid
         c.typed = reply.data.address
+        c.byPage = true
         connectTo(c.typed)
         return
     end if
