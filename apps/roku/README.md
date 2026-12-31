@@ -260,7 +260,8 @@ The Home backdrop waits for a resting highlight, with a single load at a time. T
 rows and cards and keeps at most one extra row on either side. Models identified in
 `hasRoom` from [Roku's hardware table](https://developer.roku.com/dev/docs/hardware)
 have OpenGL ES and at least 1 GB. They include the 3830X stick and 4800X Ultra.
-They get backdrop fades, sliding rows, a growing focus frame and rounded idle cards. On the 512 MB 3840X,
+They get backdrop fades, sliding rows, a growing focus frame, rounded idle cards and long names that run past
+(`components/Passing.brs`). On the 512 MB 3840X,
 the 5000X without OpenGL and unidentified models those effects are off. Check the actual
 player for a highlight within 100 ms, Home with pictures in 3 seconds and app memory below 60%.
 
@@ -304,7 +305,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,colours,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Broadcasts,LiveBack,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Broadcasts,LiveBack,Plans,Song,Facts,Passing,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

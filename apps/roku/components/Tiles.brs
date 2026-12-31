@@ -20,7 +20,7 @@ function makeTile(parent as object) as object
     edge = picture(art, 0, 0, s.wide.w, s.wide.h, "wide-" + m.density)
     name = label(root, "", 0, 0, s.wide.w, m.t.small)
     detail = label(root, "", 0, 0, s.wide.w, m.t.detail)
-    return {root:root, art:art, fill:fill, poster:poster, clipped:clipped, bar:bar, progress:progress, tick:tick, badge:badge, mark:mark, edge:edge, name:name, detail:detail}
+    return {root:root, art:art, fill:fill, poster:poster, clipped:clipped, bar:bar, progress:progress, tick:tick, badge:badge, mark:mark, edge:edge, name:name, detail:detail, passing:0}
 end function
 
 sub bindTile(tile as object, item as object, row as object)
@@ -199,6 +199,9 @@ sub zoomTile(tile as object, active as boolean)
         scale = m.s.zoom
         name += "-focus"
         tile.name.color = m.c.text
+    end if
+    if tile.detail <> invalid
+        if active then tile.passing = lightLines({small:tile.name,detail:tile.detail},tile.passing) else dimLines(tile.passing)
     end if
     origin = [(1 - scale) * size.w * m.scale / 2, (1 - scale) * size.h * m.scale / 2]
     if animate

@@ -545,6 +545,9 @@ function clientLook() as object
             "retryDelay": 5000
             "outageLimit": 600000
             "holdDelay": 500
+            "runDelay": 1000
+            "runPause": 1200
+            "runReturn": 500
             "noticeDuration": 4000
         }
         icons: {
@@ -716,6 +719,7 @@ function clientLook() as object
             "mostDroughts": 2
             "subtitleTries": 15
             "displayLevels": [["80", 80], ["90", 90], ["100", 100], ["larger", 110], ["largest", 125]]
+            "runSpeed": 45
         }
     }
 end function

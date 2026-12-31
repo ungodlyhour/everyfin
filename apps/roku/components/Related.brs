@@ -280,6 +280,7 @@ end sub
 sub closeMenu()
     if m.menu = invalid then return
     menu = m.menu
+    stopLines()
     if menu.ofSong = true then m.top.removeChild(menu.root) else m.page.removeChild(menu.root)
     m.menu = invalid
     paintLit()

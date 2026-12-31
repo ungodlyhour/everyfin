@@ -128,6 +128,7 @@ sub main()
     videoQueueChecks()
     stayingChecks()
     colourChecks()
+    passingChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -965,7 +966,11 @@ function panel(parent as object,x as float,y as float,w as float,h as float) as 
 end function
 
 function anyNode() as object
-    return {setFocus:ignoreFocus,createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,insertChild:putChild,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+    return {setFocus:ignoreFocus,createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,insertChild:putChild,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0],getParent:anyNode,boundingRect:noBounds}
+end function
+
+function noBounds() as object
+    return {width:0}
 end function
 
 function noChildren() as integer
@@ -994,7 +999,8 @@ function place(parent as object,kind as string,x as float,y as float) as object
 end function
 
 function motion(name as string) as dynamic
-    return invalid
+    if m.smooth <> true then return invalid
+    return {animation:anyNode(),slide:{}}
 end function
 
 sub glide(node as object,effect as dynamic,dx as float,dy as float)
@@ -10074,5 +10080,129 @@ sub colourChecks()
     m.facts = invalid
     onReplyOf("colours",{b:{videoRangeType:"HLG"}},m.colours.serial)
     check(m.colours.known.b.videoRangeType = "HLG" and asked() = "","behind another page the colours are only kept")
+    blankSession()
+end sub
+
+function guideIsOff() as boolean
+    return false
+end function
+
+function noParent() as dynamic
+    return invalid
+end function
+
+function guideIsOn() as boolean
+    return true
+end function
+
+' How much of what is lit goes past after a second.
+function passed() as integer
+    if m.passing.timer.control <> "start" then return 0
+    passLines()
+    return m.passing.lines.count()
+end function
+
+sub passingChecks()
+    blankSession()
+    m.info = {isAudioGuideEnabled:guideIsOff}
+    m.passing = invalid
+    long = "The Extraordinary Voyages of a Lighthouse Keeper"
+    row = {shape:"poster",kind:"movies"}
+    m.pageName = "library"
+    m.smooth = false
+    tile = makeTile(anyNode())
+    bindTile(tile,{id:"a",type:"Movie",name:long,productionYear:2019},row)
+    zoomTile(tile,true)
+    check(m.passing = invalid,"on a slow player nothing moves")
+
+    m.smooth = true
+    tile = makeTile(anyNode())
+    bindTile(tile,{id:"a",type:"Movie",name:long,productionYear:2019},row)
+    zoomTile(tile,false)
+    zoomTile(tile,true)
+    check(m.passing.lines.count() = 0 and m.passing.timer.duration = 1,"a name rests for a second first")
+    check(passed() = 1 and tile.name.opacity = 0 and tile.detail.opacity = invalid,"then the one that is too long goes past")
+    line = m.passing.lines[0]
+    beyond = textWidth(long,m.t.small) - m.s.poster.w
+    check(abs(line.animation.duration - beyond / 45 - 1.7) < .1 and line.clip.clippingRect[2] = tile.name.width,"within its place, slowly enough to read along")
+    line.animation.state = "running"
+    linePassed()
+    check(m.passing.lines.count() = 1,"until it is back")
+    line.animation.state = "stopped"
+    linePassed()
+    check(m.passing.lines.count() = 0 and tile.name.opacity = 1,"it goes past once, and has its dots again")
+    zoomTile(tile,false)
+    zoomTile(tile,true)
+    passed()
+    zoomTile(tile,false)
+    check(m.passing.lines.count() = 0 and tile.name.opacity = 1 and m.passing.timer.control = "stop","nothing goes on once the remote is elsewhere")
+    zoomTile(tile,true)
+    bindTile(tile,{id:"b",type:"Movie",name:"Low Tide",productionYear:2019},row)
+    zoomTile(tile,true)
+    check(passed() = 0,"a name that fits stays where it is")
+    m.info = {isAudioGuideEnabled:guideIsOn}
+    bindTile(tile,{id:"a",type:"Movie",name:long},row)
+    zoomTile(tile,true)
+    check(passed() = 0,"and so does every name with a screen reader")
+    m.info = {isAudioGuideEnabled:guideIsOff}
+
+    other = makeTile(anyNode())
+    bindTile(other,{id:"c",type:"Movie",name:long},row)
+    zoomTile(other,true)
+    zoomTile(tile,false)
+    check(passed() = 1,"the card before does not stop the one after it")
+    line = m.passing.lines[0]
+    bindAgain([{tiles:[other]}])
+    bindTile(other,{id:"c",type:"Movie",name:long},row)
+    zoomTile(other,true)
+    check(m.passing.lines.count() = 1 and m.passing.timer.control = "start","and goes on when its card is looked at again")
+    line.animation.state = "stopped"
+    linePassed()
+    m.passing.timer.control = ""
+    bindAgain([{tiles:[other]}])
+    bindTile(other,{id:"c",type:"Movie",name:long},row)
+    zoomTile(other,true)
+    check(m.passing.timer.control = "","once it is past it rests, however often that happens")
+    bindTile(other,{id:"d",type:"Movie",name:long + " II"},row)
+    zoomTile(other,true)
+    check(passed() = 1,"another name there goes past")
+
+    choices = [{name:long + ", " + long + ", " + long,detail:"2019"},{name:"Low Tide",detail:long + ", " + long + ", " + long}]
+    m.pageName = "people"
+    openMenu("Films",choices)
+    check(other.name.opacity = 1,"behind a menu nothing goes past")
+    check(passed() = 1 and m.menu.list.slots[0].name.opacity = 0,"in a menu it is the row that is lit")
+    paintMenu()
+    check(m.passing.lines.count() = 1,"which goes on when it is painted again")
+    menuKey("down")
+    check(m.passing.lines.count() = 0 and m.menu.list.slots[0].name.opacity = 1,"and stops when the remote moves on")
+    check(passed() = 1 and m.menu.list.slots[1].detail.opacity = 0,"what stands below a name goes past as well")
+    closeMenu()
+    check(m.passing.lines.count() = 0 and m.passing.timer.control = "stop","with the menu it is over")
+
+    openLiveFixture(true)
+    m.pageName = "live"
+    m.smooth = true
+    m.tv.tab = "series"
+    liveNow(m.tv)
+    showListing()
+    rulePage("r","Boats")
+    page = topPage()
+    page.waiting = 1
+    ruleReply(page,{kind:"rule",data:planFixture("r")},true)
+    check(m.passing.timer.control = "start","the lit row of a page over live TV waits for its second")
+    lone = m.passing.labels.label
+    overKey("back")
+    check(m.passing.timer.control = "stop","and no longer once the page is gone")
+    lone.getParent = noParent
+    passLines()
+    check(m.passing.lines.count() = 0,"what is on no page any more does not go past")
+    for each way in ["hidden","renewed"]
+        lightLines({label:lone})
+        if way = "hidden" then hideListing() else showListing()
+        check(m.passing.timer.control = "stop","nor does anything of a list that is " + way)
+    end for
+    m.passing = invalid
+    m.smooth = false
     blankSession()
 end sub

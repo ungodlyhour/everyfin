@@ -5,6 +5,7 @@ end function
 
 sub showListing()
     tv = m.tv
+    stopLines()
     if tv.list <> invalid then m.page.removeChild(tv.list.root)
     s = m.s
     root = panel(m.page,0,0,s.canvas.w,s.canvas.h)

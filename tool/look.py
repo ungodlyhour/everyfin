@@ -663,6 +663,9 @@ def read(client=CLIENT):
     durations["retryDelay"] = int(re.search(r"const retryDelay = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     durations["outageLimit"] = int(re.search(r"const outageLimit = Duration\(minutes: (\d+)\);", CONSTANTS.read_text())[1]) * 60000
     durations["holdDelay"] = measure("constants", r"const holdDelay = Duration\(milliseconds: (\d+)\);", "press and hold")
+    durations["runDelay"] = measure("constants", r"const runDelay = Duration\(seconds: (\d+)\);", "rest before a long name goes past") * 1000
+    for name in ("runPause", "runReturn"):
+        durations[name] = measure("constants", r"const " + name + r" = Duration\(milliseconds: (\d+)\);", "how a long name goes past")
     durations["noticeDuration"] = measure("constants", r"const noticeDuration = Duration\(seconds: (\d+)\);", "message time") * 1000
     line = (client / (timeline + ".dart")).read_text()
     for key, pattern in (("track", "line"), ("trackRange", r"between\(first, last\)")):
@@ -735,6 +738,7 @@ def limits():
     found["mostDroughts"] = int(re.search(r"const mostDroughts = (\d+);", text)[1])
     found["subtitleTries"] = int(re.search(r"const subtitleArrivalTries = (\d+);", text)[1])
     found["displayLevels"] = display_levels()
+    found["runSpeed"] = int(re.search(r"const runSpeed = (\d+);", (CLIENT / "constants.dart").read_text())[1])
     return found
 
 

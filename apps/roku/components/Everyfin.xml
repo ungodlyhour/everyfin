@@ -27,6 +27,7 @@
   <script type="text/brightscript" uri="pkg:/components/Again.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Fins.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Facts.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Passing.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Player.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/subtitles.brs"/>

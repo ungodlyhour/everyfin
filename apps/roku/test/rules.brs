@@ -1618,6 +1618,10 @@ sub agendaChecks()
     check(firstOption(0,20,10) = 0 and firstOption(9,20,10) = 4 and firstOption(19,20,10) = 10 and firstOption(2,3,3) = 0,"a menu moves by whole rows")
     words = {day_day_first:"{weekday} {day} {month}",weekday_7:"Sunday",weekday_5:"Friday",month_1:"January",month_12:"December"}
     check(dayText(5,1,1,words) = "Friday 1 January" and dayText(0,27,12,words) = "Sunday 27 December","a day further away is written out")
+    path = passingPath(90,45,{runPause:1200,runReturn:500})
+    check(abs(path.duration - 3.7) < .001 and path.key.count() = path.places.count(),"a name goes past at reading speed, rests at its end and comes back")
+    check(abs(path.key[1] - 2 / 3.7) < .001 and abs(path.key[2] - 3.2 / 3.7) < .001 and path.places[1][0] = -90 and path.places[2][0] = -90,"the rest is as long as it should be")
+    check(abs(path.key[6] - 3.45 / 3.7) < .001 and path.places[6][0] = -45 and abs(path.key[10] - 1) < .001 and path.places[10][0] = 0,"on its way back it is in the middle after half the time")
 end sub
 
 sub answerChecks()

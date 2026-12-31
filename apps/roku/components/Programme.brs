@@ -27,6 +27,7 @@ end function
 
 sub popPage()
     tv = m.tv
+    stopLines()
     m.page.removeChild(tv.pages.pop().root)
     page = topPage()
     if page <> invalid
@@ -40,6 +41,7 @@ sub popPage()
 end sub
 
 sub closePages()
+    stopLines()
     for each page in m.tv.pages
         m.page.removeChild(page.root)
     end for

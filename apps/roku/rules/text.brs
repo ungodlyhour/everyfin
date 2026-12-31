@@ -141,3 +141,18 @@ function shortened(text as string, width as integer, style as object) as string
     end while
     return text + "…"
 end function
+
+' How a line goes past that is so much too long: to its end, slowly enough to read along, a rest there, and back.
+function passingPath(beyond as float, speed as float, durations as object) as object
+    there = 1000 * beyond / speed
+    total = there + durations.runPause + durations.runReturn
+    rest = (there + durations.runPause) / total
+    path = {duration:total / 1000, key:[0,there / total,rest], places:[[0,0],[-beyond,0],[-beyond,0]]}
+    ' Back as Curves.easeInOut, whose way in time bends at .42 and .58.
+    for i = 1 to 8
+        t = i / 8
+        path.key.push(rest + (1 - rest) * (3 * (1 - t) * t * (.42 * (1 - t) + .58 * t) + t * t * t))
+        path.places.push([-beyond * (1 - t * t * (3 - 2 * t)),0])
+    end for
+    return path
+end function

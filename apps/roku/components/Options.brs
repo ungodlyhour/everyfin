@@ -2,7 +2,7 @@
 function newOptions(parent as object, x as float, y as float, shape as string, width as float, extent as float) as object
     root = place(parent,"Group",x,y)
     edges = picture(root,0,m.s.overlap,width,extent-m.s.smallGap,shape+"-"+m.density)
-    return {root:root,edges:edges,width:width,extent:extent,room:int((m.s.canvas.h-y)/extent),slots:[]}
+    return {root:root,edges:edges,width:width,extent:extent,room:int((m.s.canvas.h-y)/extent),slots:[],passing:0,passed:-1}
 end function
 
 sub paintOptions(list as object, rows as object, index as integer, selected = -1 as integer)
@@ -33,6 +33,7 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         if row.face <> invalid then wide = s.listFace
     end for
     list.edges.visible = lit >= 0 and visible > 0
+    if lit < 0 then dimLines(list.passing)
     list.edges.translation = [0,((index-first)*list.extent+s.overlap)*m.scale]
     for i = 0 to list.slots.count()-1
         slot = list.slots[i]
@@ -93,6 +94,11 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         end if
         slot.glyph.color = slot.name.color
         if slot.sign <> invalid then slot.sign.color = slot.name.color
+        if first+i = lit
+            if list.passed <> i then list.passing = 0
+            list.passed = i
+            list.passing = lightLines({label:slot.name,small:slot.detail},list.passing)
+        end if
     end for
 end sub
 

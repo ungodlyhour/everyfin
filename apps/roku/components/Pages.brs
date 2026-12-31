@@ -154,6 +154,7 @@ sub newPage(name as string)
     m.poll.control = "stop"
     lookLater()
     m.fins = invalid
+    stopLines()
     if m.page.getChildCount() > 0 then m.page.removeChildrenIndex(m.page.getChildCount(), 0)
     if m.launched then m.posters = []
     m.shelves = invalid
