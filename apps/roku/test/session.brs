@@ -4919,8 +4919,74 @@ sub keptListChecks()
     m.top.request = {}
     keepList("","x")
     check(m.top.request.kind = invalid and m.grid.section = 0,"without knowing what is there nothing is written")
+    listsHereChecks()
     m.grid = invalid
     m.memory = {}
+end sub
+
+' As after the end of the app: only what was written is left.
+sub comesBack(collection as string)
+    m.current = parseJson(formatJson(m.people))[0]
+    m.memory = {lists:m.current.lists}
+    m.top.request = {}
+    openLibraryFixture(collection)
+end sub
+
+sub listsHereChecks()
+    people = m.people
+    current = m.current
+    persist = m.persist
+    m.persist = true
+    m.current = {userId:"a",name:"A",server:"http://nas:8096",serverId:"k",token:"one"}
+    m.people = [m.current]
+    m.memory = {}
+    openLibraryFixture("movies")
+    givePage("f",14,60)
+    openGroup("status",0)
+    libraryKey("OK")
+    m.top.request = {}
+    libraryKey("back")
+    check(m.top.request.kind = "library" and m.current.lists.count() = 1,"leaving the choices of a filter keeps them")
+    closeMenu()
+    comesBack("movies")
+    check(m.grid.left.choices.status.count() = 1 and instr(1,asked(),"filters=") > 0,"the list is narrowed down as before when the app comes back")
+    givePage("f",0,0)
+    libraryKey("down")
+    m.grid.focus = "cards"
+    libraryKey("OK")
+    check(m.grid.left.choices.count() = 0 and m.current.lists.count() = 0,"showing everything again is kept too")
+    givePage("f",14,60)
+    openLook(1)
+    libraryKey("OK")
+    closeMenu()
+    check(m.top.request.kind = "preferences","so are the names below the pictures")
+    comesBack("movies")
+    check(m.grid.left.names = false,"which stay away")
+
+    m.current.lists = []
+    m.people = [m.current]
+    openLibraryFixture("music")
+    chooseSection(1)
+    openOrders()
+    m.menu.index = 3
+    libraryKey("OK")
+    comesBack("music")
+    chooseSection(1)
+    check(m.grid.left.order = "added","the order of a music library as well")
+    openLibraryCard({type:"MusicGenre",id:"g",name:"Rock"},false)
+    check(m.grid.left.order = "name","another list has its own")
+    openOrders()
+    m.menu.index = 1
+    libraryKey("OK")
+    leaveList()
+    openLibraryCard({type:"MusicGenre",id:"h",name:"Jazz"},false)
+    check(m.grid.left.order = "album_artist","albums of a genre come as those of the last one")
+    leaveList()
+    account = identityFor([m.current],{userId:"a",server:"http://nas:8096",serverId:"k",token:"new"})
+    check(account.lists.count() = 2,"signing in again loses none of it")
+    m.people = people
+    m.current = current
+    m.persist = persist
 end sub
 
 sub leavingChecks()

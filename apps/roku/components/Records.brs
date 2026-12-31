@@ -298,7 +298,7 @@ sub recordAction(key as string)
     else if key = "mix"
         gather(mixPath(m.item,m.user),"")
     else if key = "songs"
-        page = listPage(m.grid,{name:m.item.name},songSection(m.words),{})
+        page = listPage(m.grid,{name:m.item.name},songSection(m.words),{lists:m.memory.lists})
         page.whole = m.item
         openList(page,"artistIds="+m.item.id)
     else if m.item.type = "MusicArtist"

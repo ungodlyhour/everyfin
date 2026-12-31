@@ -125,8 +125,17 @@ end sub
 
 ' The official apps keep these under the same names, so a choice made there counts here too.
 sub keepList(part as string, value as string)
+    if m.grid.heading <> invalid then return
     name = keptName(m.grid.view,m.grid.sections[m.grid.section])
     if name <> "" then keepShared(name + part,value)
+end sub
+
+sub keepHow()
+    name = ownName(m.grid)
+    if name = "" then return
+    m.current.lists = withKept(m.current.lists,name,leftHere(m.grid,m.words))
+    m.memory.lists = m.current.lists
+    cacheChoices()
 end sub
 
 sub keepShared(name as string, value as string)
@@ -170,7 +179,10 @@ function listMenuKey(key as string) as boolean
     choice = menu.choices[menu.index]
     if within <> invalid and key = "back"
         closeMenu()
-        if formatJson(within.before) <> formatJson(m.grid.left.choices) then reloadLibrary()
+        if formatJson(within.before) <> formatJson(m.grid.left.choices)
+            keepHow()
+            reloadLibrary()
+        end if
         openFilters(within.index)
         return true
     end if
@@ -183,12 +195,14 @@ function listMenuKey(key as string) as boolean
         closeMenu()
         chooseOrder(m.grid,choice.order,m.words)
         keepList("",keptOrder(m.grid,m.words))
+        if m.grid.sections[m.grid.section].music = true then keepHow()
         reloadLibrary()
     else if choice.group <> invalid
         openGroup(choice.group,menu.index)
     else if choice.reset = true
         closeMenu()
         m.grid.left.choices = {}
+        keepHow()
         reloadLibrary()
         openFilters(0)
     else if choice.look <> invalid
@@ -198,6 +212,8 @@ function listMenuKey(key as string) as boolean
             look = "Poster"
             if left.wide then look = "Thumb"
             keepList("-_view",look)
+        else
+            keepHow()
         end if
         index = menu.index
         closeMenu()

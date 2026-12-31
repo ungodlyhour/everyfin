@@ -308,12 +308,18 @@ function offeredChoices(group as string, data as dynamic) as object
     return offered
 end function
 
-' How a list was left. What it was narrowed down by is forgotten when the app ends.
-function listMemory(section as object, words as object, kept = invalid as dynamic, name = "" as string) as object
+' How a list was left. "here" is what only this TV knows of that.
+function listMemory(section as object, words as object, kept = invalid as dynamic, name = "" as string, here = {} as object) as object
     usual = listOrders(section)
     order = "name"
     if usual.count() > 0 then order = usual[0]
-    state = {order:order,choices:{},names:true,wide:section.shape = "wide"}
+    state = {order:order,choices:recalledChoices(here.choices,section),names:here.bare <> true,wide:section.shape = "wide"}
+    if section.music = true
+        for each key in usual
+            if key = here.order then state.order = key
+        end for
+        if here.turned = true then state.descending = not listOrder(state.order,words).descending
+    end if
     if name = "" or not isMap(kept) then return state
     if usableText(kept[name + "-_view"])
         ' The official apps add Card for the same picture with a border.
@@ -341,6 +347,43 @@ function keptName(view as object, section as object) as string
     if key = "films" then key = "movies"
     if key = "collections" and view.collection = "movies" then key = "moviecollections"
     return view.id + "-" + key
+end function
+
+function recalledChoices(kept as dynamic, section as object) as object
+    choices = {}
+    if not isMap(kept) then return choices
+    for each group in filterGroups(section)
+        values = []
+        for each value in itemsOf(kept[group])
+            if usableText(value) then values.push(value)
+        end for
+        if values.count() > 0 then choices[group] = values
+    end for
+    return choices
+end function
+
+' What this TV keeps how a list was left under. Some music belongs to no library. The page of a folder keeps nothing.
+function ownName(grid as object) as string
+    section = grid.sections[grid.section]
+    if section.key = "about" then return ""
+    if section.music = true and usableText(grid.view.id) then return grid.view.id + "-" + section.key
+    if section.music = true then return section.key
+    if grid.heading <> invalid then return ""
+    return keptName(grid.view,section)
+end function
+
+' What the server does not keep: filters, whether there are names, and the order of music. Only what is unlike the usual.
+function leftHere(grid as object, words as object) as object
+    left = grid.left
+    section = grid.sections[grid.section]
+    here = {}
+    if left.choices.count() > 0 and usableText(grid.view.id) then here.choices = left.choices
+    if not left.names then here.bare = true
+    if section.music <> true then return here
+    orders = listOrders(section)
+    if orders.count() > 0 and left.order <> orders[0] then here.order = left.order
+    if isTurned(grid,words) <> listOrder(left.order,words).descending then here.turned = true
+    return here
 end function
 
 function keptOrder(grid as object, words as object) as string
@@ -374,7 +417,7 @@ sub useSection(grid as object, index as integer)
     if section.rows = true then return
     key = section.key
     if grid.view.id <> invalid then key = grid.view.id+key
-    if grid.memory[key] = invalid then grid.memory[key] = listMemory(section,m.words,grid.memory.kept,keptName(grid.view,section))
+    if grid.memory[key] = invalid then grid.memory[key] = listMemory(section,m.words,grid.memory.kept,keptName(grid.view,section),keptUnder(grid.memory.lists,ownName(grid)))
     grid.left = grid.memory[key]
 end sub
 

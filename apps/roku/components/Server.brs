@@ -47,7 +47,7 @@ sub signedIn(account as object)
     m.find = invalid
     m.libraries = []
     m.grid = invalid
-    m.memory = {}
+    m.memory = {lists:account.lists}
     m.gathering = invalid
     m.features = invalid
     m.policy = invalid

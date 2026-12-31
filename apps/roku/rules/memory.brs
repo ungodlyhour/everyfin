@@ -96,26 +96,33 @@ function traitsOfOption(option as object, source as object, wishes as object) as
 end function
 
 function seriesTracks(person as dynamic, seriesId as dynamic) as object
-    if isMap(person) and usableText(seriesId)
-        for each kept in itemsOf(person.tracks)
-            if isMap(kept) and kept.id = seriesId and isMap(kept.chosen) then return kept.chosen
-        end for
-    end if
+    if isMap(person) and usableText(seriesId) then return keptUnder(person.tracks,seriesId)
     return {}
 end function
 
-' The series somebody chose something for last stand at the end, and the oldest one makes way.
 sub keepSeriesTracks(person as object, seriesId as string, chosen as object)
-    tracks = []
-    for each kept in itemsOf(person.tracks)
-        if isMap(kept) and kept.id <> seriesId then tracks.push(kept)
-    end for
-    tracks.push({id:seriesId, chosen:chosen})
-    while tracks.count() > 16
-        tracks.shift()
-    end while
-    person.tracks = tracks
+    person.tracks = withKept(person.tracks,seriesId,chosen)
 end sub
+
+function keptUnder(all as dynamic, id as string) as object
+    for each kept in itemsOf(all)
+        if isMap(kept) and kept.id = id and isMap(kept.chosen) then return kept.chosen
+    end for
+    return {}
+end function
+
+' Those that somebody chose something for last stand at the end, and the oldest one makes way.
+function withKept(all as dynamic, id as string, chosen as object) as object
+    rest = []
+    for each kept in itemsOf(all)
+        if isMap(kept) and kept.id <> id then rest.push(kept)
+    end for
+    if chosen.count() > 0 then rest.push({id:id, chosen:chosen})
+    while rest.count() > 16
+        rest.shift()
+    end while
+    return rest
+end function
 
 ' A film can have thirty of them. So those in the languages of whoever watches come first.
 function ownFirst(tracks as object, languages as object) as object

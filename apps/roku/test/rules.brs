@@ -3002,6 +3002,32 @@ sub keptChecks(words as object)
         kept["l-movies"] = broken
         check(listMemory(films,words,kept,"l-movies").order = "name","what makes no sense counts as nothing: "+broken)
     end for
+    ' What only this TV keeps.
+    check(leftHere(grid,words).count() = 0 and ownName(grid) = "l-movies","a list as usual is nothing to keep")
+    grid.left.choices = toggleChoice(toggleChoice({},"status","IsPlayed"),"series_status","Ended")
+    grid.left.names = false
+    grid.left.order = "added"
+    here = parseJson(formatJson(leftHere(grid,words)))
+    check(here.count() = 2 and here.bare,"what it was narrowed down by and that it has no names")
+    again = listMemory(films,words,invalid,"l-movies",here)
+    check(again.choices.count() = 1 and again.choices["status"][0] = "IsPlayed" and not again.names and again.order = "name","it comes back, without what nobody can choose in this list")
+    for each broken in [{choices:7},{choices:{status:"IsPlayed"}},{choices:{status:[7,""]}},{choices:{status:[]}}]
+        check(listMemory(films,words,invalid,"",broken).choices.count() = 0,"what makes no sense is not a filter")
+    end for
+    music = libraryList({id:"m",collection:"music"},[songSection(words),albumSection(words)],{lists:[{id:"m-songs",chosen:{order:"added",turned:true}}]})
+    check(music.left.order = "added" and music.left.descending = false and ownName(music) = "m-songs","the order of music is kept here as well, also the other way round")
+    check(leftHere(music,words).order = "added" and leftHere(music,words).turned = true,"and stays as it was")
+    chooseOrder(music,"album",words)
+    check(leftHere(music,words).count() = 0,"the usual one is nothing to keep")
+    useSection(music,1)
+    check(music.left.order = "name" and music.left.descending = invalid,"every tab has its own")
+    songs = listPage(invalid,{name:"Ann"},songSection(words),{})
+    songs.left.choices = toggleChoice({},"years","1999")
+    songs.left.order = "title"
+    check(ownName(songs) = "songs" and leftHere(songs,words).choices = invalid and leftHere(songs,words).order = "title","those of an artist have an order for all of them, and no filters")
+    check(ownName(listPage(invalid,{id:"f",name:"Folder"},folderSection("Folders"),{})) = "" and ownName(listPage(invalid,{id:"l",name:"Drama"},{key:"about",name:"Drama",kinds:"Movie",shape:"poster"},{})) = "","the page of a folder or a genre keeps nothing")
+    lists = withKept(withKept([],"a",{bare:true}),"b",{bare:true})
+    check(keptUnder(withKept(lists,"a",{}),"a").count() = 0 and withKept(lists,"a",{}).count() = 1,"a list that is as usual again takes no room")
     job = {document:"sections",edit:{key:"custom",name:"l-movies",value:"new"}}
     data = {customPrefs:{}}
     check(needsEdit(job,data) and applyEdit(job,data) and data.customPrefs["l-movies"] = "new" and not needsEdit(job,data),"only that one choice is written")

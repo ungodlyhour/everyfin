@@ -730,6 +730,7 @@ function cardsKey(g as object, key as string) as boolean
         if key = "up" then leaveCards()
         if key = "OK"
             g.left.choices = {}
+            keepHow()
             g.starts = invalid
             reloadLibrary()
         else
@@ -786,7 +787,7 @@ sub openLibraryCard(item as object, play as boolean)
             gather(holderPath(item,m.user),"")
             return
         end if
-        page = listPage(m.grid,{name:item.name},albumSection(m.words),{})
+        page = listPage(m.grid,{name:item.name},albumSection(m.words),{lists:m.memory.lists})
         page.whole = item
         openList(page,"genreIds="+item.id)
     else if item.type = "Studio"

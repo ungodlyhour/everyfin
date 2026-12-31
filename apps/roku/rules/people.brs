@@ -51,7 +51,7 @@ function identityFor(people as object, account as object) as object
     for each previous in people
         if not samePerson(previous,account) then continue for
         if isMap(previous.settings) then account.settings = newestChoices(previous.settings,account.settings)
-        for each key in ["serverId","pad","searches","serverName","tracks","playbackInfo"]
+        for each key in ["serverId","pad","searches","serverName","tracks","lists","playbackInfo"]
             if account.lookupCI(key) = invalid and previous.lookupCI(key) <> invalid then account[key] = previous.lookupCI(key)
         end for
         if account.pin = invalid and previous.pin <> invalid

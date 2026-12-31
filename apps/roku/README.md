@@ -58,7 +58,8 @@ tabs and tools. Right from the last card in a row reaches the letters in a long 
 It also builds the path for the server. A tab is a list or has rows, which are in `rules/shelves.brs`
 and `components/Shelves.brs`. `components/Lists.brs` has the menus of the tools. A panel whose choices take a request
 is opened with `loadMenu` in `components/Panels.brs`. How a tab was left stays
-in `m.memory` until the app ends or the person changes. Random lists ask once for the whole order and
+in `m.memory`. The server keeps its order and pictures as for the official apps. Its filters, whether there are names below
+the pictures and the order of music stand in `lists` beside the person, for the last sixteen lists (`leftHere`). Random lists ask once for the whole order and
 then for each page by its IDs, because the server would mix again for every page. A list over another page,
 such as all with a person, is a grid with a `heading` and its `parent`. `openList` opens it and `leaveList` goes back.
 
