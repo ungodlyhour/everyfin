@@ -43,6 +43,8 @@ sub init()
     m.launched = false
     m.wishes = trackWishes()
     m.dialogOpen = false
+    m.unnoted = false
+    m.signs = []
     m.persist = true
     m.top.setFocus(true)
 end sub
@@ -98,6 +100,8 @@ sub forgetAccount()
     m.suggested = invalid
     m.gathering = invalid
     m.features = invalid
+    m.policy = invalid
+    m.unnoted = false
     m.away = invalid
     m.line = invalid
     m.testing = invalid

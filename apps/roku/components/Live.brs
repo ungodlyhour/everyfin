@@ -123,7 +123,7 @@ sub liveReply(reply as object, ok as boolean)
             tag = invalid
             if isMap(station.imageTags) then tag = station.imageTags.primary
             favorite = isMap(station.userData) and station.userData.isFavorite = true
-            tv.all.push({name:station.name,id:station.id,number:number.toStr(),dial:channelDigits(number.toStr()),tag:tag,favorite:favorite})
+            tv.all.push({name:station.name,id:station.id,number:number.toStr(),dial:channelDigits(number.toStr()),tag:tag,favorite:favorite,userData:station.userData})
         end for
         offset = reply.index + items.count()
         if items.count() > 0 and data.totalRecordCount <> invalid and offset < data.totalRecordCount

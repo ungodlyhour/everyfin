@@ -25,6 +25,8 @@ sub knowPerson(data as object)
     m.configuration = invalid
     if completeConfiguration(data) then m.configuration = data.configuration
     policy = data.policy
+    m.policy = policy
+    checkUnnoted()
     m.converts = not isMap(policy) or policy.enableVideoPlaybackTranscoding <> false
     m.convertsSound = not isMap(policy) or policy.enableAudioPlaybackTranscoding <> false
     m.mayChange = isMap(policy) and (policy.isAdministrator = true or policy.enableUserPreferenceAccess = true)
@@ -59,7 +61,7 @@ sub rememberTrack(item as object, option as object)
     traits = traitsOfOption(option,fileOf(item),m.wishes)
     if traits.count() = 0 then return
     m.chosen = {seriesId:item.seriesId, tracks:mergedTracks(traits,chosenFor(item))}
-    if not usableText(item.seriesId) then return
+    if m.unnoted or not usableText(item.seriesId) then return
     keepSeriesTracks(m.current,item.seriesId,mergedTracks(traits,seriesTracks(m.current,item.seriesId)))
     cacheChoices()
 end sub

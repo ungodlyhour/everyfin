@@ -12,6 +12,7 @@ function moreWays() as object
     ways.delivery = m.way
     if m.way = invalid then ways.delivery = ""
     ways.insight = insightWanted()
+    ways.unnoted = unnotedChoices()
     ways.sleep = sleepText()
     if canMoveWords() and wordsMoved() <> 0 then ways.moved = shiftText(wordsMoved(), m.words)
     return ways
@@ -53,6 +54,8 @@ function chosenInMore(option as object) as boolean
         playWay(option.value)
     else if option.pick = "insight"
         switchInsight()
+    else if option.pick = "unnoted"
+        switchUnnoted()
     else if option.pick = "timing"
         openTiming()
     else if option.pick = "look"

@@ -242,7 +242,7 @@ end sub
 
 ' What is about whoever is watching, and everybody else within reach.
 sub openPersonMenu()
-    openMenu(m.current.name, personChoices(m.people, m.current, [], m.words))
+    openMenu(m.current.name, personChoices(m.people, m.current, unnotedChoices(), m.words))
     m.menu.isPerson = true
 end sub
 

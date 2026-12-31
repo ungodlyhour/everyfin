@@ -152,18 +152,40 @@ sub paintLit()
     end if
 end sub
 
-' A few words at the top right for a moment, over whatever is there.
-sub notify(words as string)
+' A few words at the top right for a moment, over whatever is there: Notice in toasts.dart.
+sub notify(text as string, title = "" as string, icon = "" as string)
     s = m.s
     endNotice()
-    width = textWidth(words,m.t.label)+2*s.actionInset
-    height = m.t.label.fontSize*m.t.label.height+2*s.noticeInset
+    style = m.t.label
+    if title <> "" then style = m.t.small
+    beside = 0
+    if icon <> "" then beside = s.optionIcon+s.noticeSpace
+    width = s.noticeWidth-2*s.actionInset-beside
+    lines = storyLines(text,width,5,style)
+    if lines.count() = 1
+        width = textWidth(text,style)
+        if textWidth(title,m.t.label) > width then width = textWidth(title,m.t.label)
+    end if
+    advance = style.fontSize*style.height
+    height = lines.count()*advance+2*s.noticeInset
+    if title <> "" then height += m.t.label.fontSize*m.t.label.height
     root = place(m.top,"Group",0,0)
-    picture(root,s.canvas.w-s.gutter-width,s.noticeTop,s.radius,height,"notice-left-"+m.density)
-    middle = panel(root,s.canvas.w-s.gutter-width+s.radius,s.noticeTop,width-2*s.radius,height)
-    middle.color = m.c.surfaceRaised
-    picture(root,s.canvas.w-s.gutter-s.radius,s.noticeTop,s.radius,height,"notice-right-"+m.density)
-    label(root,words,s.canvas.w-s.gutter-width+s.actionInset,s.noticeTop+s.noticeInset,width-s.actionInset,m.t.label)
+    x = s.canvas.w-s.gutter-width-beside-2*s.actionInset
+    raisedBox(root,x,s.noticeTop,width+beside+2*s.actionInset,height)
+    x += s.actionInset
+    if icon <> ""
+        glyph = label(root,chr(m.icons[icon]),x,s.noticeTop+(height-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
+        glyph.color = m.c.accent
+    end if
+    y = s.noticeTop+s.noticeInset
+    if title <> ""
+        label(root,title,x+beside,y,width+s.actionInset,m.t.label)
+        y += m.t.label.fontSize*m.t.label.height
+    end if
+    for each line in lines
+        label(root,line,x+beside,y,width+s.actionInset,style)
+        y += advance
+    end for
     m.notice = root
     keepRestInFront()
     ending = root.createChild("Timer")

@@ -8,6 +8,8 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.playItem = m.item
     m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
+    m.marks = serverMarks(m.playItem)
+    m.told = false
     m.offers = invalid
     m.resumePaused = false
     m.learning = invalid
@@ -334,7 +336,7 @@ sub onPosition()
     if m.video = invalid or m.turn <> turn then return
     if abs(m.lastSent - m.position) >= 5
         reportProgress("/Progress")
-    else
+    else if not m.unnoted
         m.top.request = playbackReport("/Stopped", "snapshot")
     end if
 end sub
@@ -347,7 +349,13 @@ end function
 
 sub reportProgress(path as string)
     m.lastSent = m.position
+    if m.unnoted
+        request = namelessReport(filmWay(), m.plan, path)
+        if request <> invalid then m.top.request = request
+        return
+    end if
     m.sending = true
+    m.told = true
     request = playbackReport(path, "progress")
     if path = "/Stopped"
         m.lastStop = m.turn
@@ -457,6 +465,9 @@ sub noteProgress(finished as boolean)
     if m.playing
         if finished and m.video.duration > 0 then m.position = m.video.duration
         reportProgress("/Stopped")
+        ' Nothing on the pages behind it moves on either.
+        if m.unnoted then return
+        stampWatched(m.playItem, CreateObject("roDateTime").toISOString())
         m.playItem.userData.playbackPositionTicks = positionTicks(m.position)
         if finished
             m.playItem.userData.playbackPositionTicks = 0

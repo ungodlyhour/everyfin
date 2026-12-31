@@ -582,6 +582,11 @@ def read(client=CLIENT):
         cornerSpace=measure("screens/screen_corner", r"_ => const SizedBox\(height: (\d+)\)", "space below the corner"),
         noticeTop=measure("components/toasts", r"isAtFoot \? null : (\d+)", "message"),
         noticeInset=measure("components/toasts", r"horizontal: 20, vertical: (\d+)", "message margin"),
+        noticeWidth=measure("components/toasts", r"const _width = (\d+)\.0;", "message width"),
+        noticeSpace=measure("components/toasts", r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+\?picture", "space beside its sign"),
+        signGap=measure("screens/home_shell", r"UnnotedSign\(padding: EdgeInsetsDirectional.only\(start: (\d+)\)\)", "space around the sign in the bar"),
+        signSpace=measure("screens/player_controls", r"spacing: (\d+),\s+children: \[\s+Expanded\(child: heading", "space around the sign over a video"),
+        songNoteGap=measure("screens/music/now_playing_screen", r"child: Row\(\s+spacing: (\d+),\s+children: \[\s+if \(note case", "space beside the sound of a song"),
     )
     # The rows stand beside a menu on two of the four pages with such a list.
     right = sizes["canvas"]["w"] - sizes["gutter"]

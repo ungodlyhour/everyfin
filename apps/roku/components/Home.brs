@@ -92,7 +92,9 @@ sub glide(node as object, effect as dynamic, dx as float, dy as float)
 end sub
 
 sub refreshTime()
-    if m.time <> invalid and m.tv = invalid then m.time.text = clockTime()
+    if m.time = invalid or m.tv <> invalid then return
+    m.time.text = clockTime()
+    signBeside(m.beside, m.time, m.t.fact, m.s.signGap)
 end sub
 
 sub loadBackdrop()

@@ -17,6 +17,7 @@ sub buildStrip()
     bar.next = label(root,"",s.gutter,y-s.playerLine-s.badgeGap,s.titleWidth,m.t.small)
     bar.clock = label(root,"",s.canvas.w-s.gutter-s.side,y-s.playerLine-s.badgeGap,s.side,m.t.label)
     bar.clock.horizAlign = "right"
+    bar.unnoted = unnotedSign(root,0,y-s.playerLine-s.badgeGap+(m.t.label.height*m.t.label.fontSize-s.icon)/2)
     bar.sign = label(root,"",s.gutter,y-s.playerIcon/2,s.playerIcon,m.t.playerIcon)
     bar.before = label(root,"",s.gutter+s.buttonHeight,y-s.factHeight/2,s.playerBefore-s.buttonHeight,m.t.label)
     bar.after = label(root,"",bar.x+bar.width,y-s.factHeight/2,s.playerAfter,m.t.label)
@@ -84,7 +85,7 @@ sub updateStrip()
     end if
     shows = showsBetween(tv,row,at,10800)
     cell = atTime(shows,at)
-    bar.clock.text = slotTime(tv.now)
+    writeClock(bar,slotTime(tv.now))
     write(bar.title, m.words.no_guide)
     write(bar.next, "")
     bar.before.text = slotTime(at)
@@ -123,7 +124,7 @@ sub updateStrip()
         span = recordingSpan(p.recording,tv.now,p.edge,p.complete)
         write(bar.title, p.recording.name)
         bar.notice.text = p.message
-        bar.clock.text = slotTime(tv.now)+"   "+m.words.ends_at.replace("{time}",slotTime(tv.now+int(span.total-recordingPoint(p))))
+        writeClock(bar,slotTime(tv.now)+"   "+m.words.ends_at.replace("{time}",slotTime(tv.now+int(span.total-recordingPoint(p)))))
         bar.available.visible = not p.complete
         bar.available.height = bar.base.height
         bar.available.translation = bar.base.translation

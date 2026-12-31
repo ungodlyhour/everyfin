@@ -43,6 +43,8 @@ sub signedIn(account as object)
     m.memory = {}
     m.gathering = invalid
     m.features = invalid
+    m.policy = invalid
+    m.unnoted = false
     m.collects = false
     m.administers = false
     m.mayChange = false

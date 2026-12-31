@@ -332,14 +332,7 @@ def pictures():
                     inside = max(inside, 1 - abs(math.hypot(x + radius, y) - radius))
                 return *white, round(255 * min(1, max(0, inside * scale + .5)))
             art[f"images/plan-{plan}-{suffix}.png"] = png(round(scale * (3 * radius + 1)), round(scale * 2 * (radius + 1)), mark)
-        height = round(scale * (data["styles"]["label"]["height"] * data["styles"]["label"]["fontSize"] + 2 * sizes["noticeInset"]))
         radius = round(scale * sizes["radius"])
-        for side in ("left", "right"):
-            def notice(x, y):
-                dx = radius - x - .5 if side == "left" else x + .5
-                dy = max(0, radius - min(y, height - 1 - y) - .5)
-                return *rgb("surfaceRaised"), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
-            art[f"images/notice-{side}-{suffix}.png"] = png(radius, height, notice)
         for corner in ("tl", "tr", "bl", "br"):
             def bend(x, y):
                 dx = radius - x - .5 if corner[1] == "l" else x + .5

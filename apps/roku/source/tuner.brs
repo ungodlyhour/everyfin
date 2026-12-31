@@ -2,6 +2,11 @@
 ' requested. Its owner lives on the message port, beyond the lifetime of a page.
 sub tunerMessage(d as object, request as object)
     lease = d.tuner
+    if request.kind = "liveQuiet"
+        quietTuner(d,request)
+        return
+    end if
+    if (request.kind = "liveStart" or request.kind = "livePulse") and request.quiet <> true and isMap(request.body) then d.steps = stepsWithout(itemsOf(d.steps),request.body.itemId)
     if request.kind = "liveOpen"
         d.wanted = request
         if lease <> invalid then lease.left = true
@@ -23,6 +28,41 @@ sub tunerMessage(d as object, request as object)
             lease.pulse = request
         end if
     end if
+end sub
+
+' Nobody is to know any more what is on. The server may know it from the last time it was opened, too.
+sub quietTuner(d as object, request as object)
+    lease = d.tuner
+    told = request.told = true
+    if lease <> invalid and lease.item = request.item
+        if lease.start <> invalid then lease.start.quiet = true
+        if lease.told = true then told = true
+        keepQuiet(lease)
+    end if
+    if d.steps = invalid then d.steps = []
+    if told then d.steps.append(request.steps)
+end sub
+
+' One after the other, also when nothing is open any more, and before anything else opens.
+function nextStep(d as object, now as double) as dynamic
+    steps = itemsOf(d.steps)
+    if steps.count() = 0 or (steps[0].dueAt <> invalid and now < steps[0].dueAt and d.closing <> true) then return invalid
+    d.stepping = d.steps.shift()
+    d.stepping.kind = "liveStep"
+    d.stepping.index = 0
+    return d.stepping
+end function
+
+function tunerIdle(d as object) as boolean
+    return d.tuner = invalid and d.stepping = invalid and itemsOf(d.steps).count() = 0
+end function
+
+' Nothing names what is on, not even the end of it. The pings go on.
+sub keepQuiet(lease as object)
+    lease.quiet = true
+    lease.told = false
+    lease.pulse = invalid
+    if lease.recording <> invalid then lease.report = {PlaySessionId:lease.session,Failed:true}
 end sub
 
 sub closeTuner(d as object)
@@ -128,11 +168,18 @@ function nextTuner(d as object, now as double) as dynamic
     lease = d.tuner
     if lease <> invalid
         if lease.recording = invalid and lease.heard <> invalid and lease.expired <> true and lease.endAt = invalid and not lease.returned and (now-lease.heard >= 50 or now < lease.heard)
-            if not lease.left then d.expired = {kind:"liveStart",turn:lease.turn,index:lease.index,status:408}
+            if not lease.left then d.said = {kind:"liveStart",turn:lease.turn,index:lease.index,status:408}
             lease.expired = true
             lease.left = true
             d.waitUntil = now+130
         end if
+    end if
+    if d.stepping <> invalid then return invalid
+    if lease = invalid or not lease.busy
+        one = nextStep(d,now)
+        if one <> invalid then return one
+    end if
+    if lease <> invalid
         if lease.left
             task = giveBack(lease,d.closing = true,now)
             if task <> invalid then return task
@@ -146,7 +193,7 @@ function nextTuner(d as object, now as double) as dynamic
         request = d.wanted
         d.wanted = invalid
         d.tuner = {index:request.index,turn:request.turn,server:request.server,auth:request.auth,device:request.device,
-            user:request.user,wasPlayed:request.wasPlayed,recording:request.recording,busy:true,listing:false,ending:false,returned:false,left:false,stage:"opening",retries:0}
+            user:request.user,wasPlayed:request.wasPlayed,recording:request.recording,item:request.item,busy:true,listing:false,ending:false,returned:false,left:false,stage:"opening",retries:0}
         return request
     end if
     if lease.busy then return invalid
@@ -154,8 +201,14 @@ function nextTuner(d as object, now as double) as dynamic
     if lease.stage = "handover" then return reportClaim(lease,false)
     if lease.start <> invalid
         request = lease.start
-        if lease.recording <> invalid then lease.report = request.body
         lease.start = invalid
+        if request.quiet = true
+            keepQuiet(lease)
+            d.said = {kind:"liveStart",turn:lease.turn,index:lease.index,status:204}
+            return invalid
+        end if
+        if lease.recording <> invalid then lease.report = request.body
+        lease.told = true
         lease.busy = true
         return request
     end if
@@ -172,6 +225,8 @@ function nextTuner(d as object, now as double) as dynamic
     if lease.pulse <> invalid
         request = lease.pulse
         if lease.recording <> invalid then lease.report = request.body
+        lease.told = true
+        lease.quiet = false
         lease.pulse = invalid
         lease.busy = true
         return request
@@ -194,9 +249,18 @@ end function
 
 ' The result says whether the page that issued the request still needs a reply.
 function tunerAnswer(d as object, call as object, status as integer, data as dynamic, now as double) as boolean
+    kind = call.kind
+    if kind = "liveStep"
+        one = d.stepping
+        d.stepping = invalid
+        later = nextStepIn(one,status)
+        if later < 0 or d.closing = true then return false
+        one.dueAt = now+later/1000
+        d.steps.unshift(one)
+        return false
+    end if
     lease = d.tuner
     if lease = invalid or lease.index <> call.index then return false
-    kind = call.kind
     ok = status >= 200 and status < 300
     if kind = "endConversion" or kind = "lateEnd"
         lease.ending = false
@@ -257,7 +321,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
             return false
         end if
         lease.returned = true
-        if lease.recording <> invalid and lease.wasPlayed <> true and usableText(lease.user) then lease.checkPlayed = true
+        if lease.recording <> invalid and lease.wasPlayed <> true and lease.quiet <> true and usableText(lease.user) then lease.checkPlayed = true
         if not ok and lease.recording = invalid then d.waitUntil = now+130
         return false
     else if kind = "ping" or kind = "livePulse"

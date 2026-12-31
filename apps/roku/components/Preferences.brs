@@ -44,6 +44,7 @@ sub choicesReply(reply as object, ok as boolean)
         if m.time <> invalid
             m.time.text = clockTime()
             m.time.visible = setting(m.current,"clock_shown") = "on"
+            signBeside(m.beside, m.time, m.t.fact, m.s.signGap)
         end if
         if m.pageName = "home" and (readable <> m.readable or size <> setting(m.current,"display_size")) then drawHome()
         if m.pageName = "settings" and m.menu = invalid then drawSettings()

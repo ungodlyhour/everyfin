@@ -61,6 +61,7 @@ sub showSong()
     view.record.color = m.c.textMuted
     sound = "MP3   "+m.words.roku_rate.replace("{rate}",int(val(song.rate)/1000).toStr())+"   "+m.words.music_converted
     view.sound = label(root,sound,0,0,s.songWidth,m.t.small)
+    view.unnoted = unnotedSign(root,0,0)
     x = s.gutter+s.songBeside+s.lyricSpace+s.lyricInset
     for i = 0 to 9
         view.lines.push(label(root,"",x,0,s.canvas.w-s.gutter-x,m.t.verse,2))
@@ -146,6 +147,8 @@ sub songSide(side as string)
         v.line = m.mix.index
         if side = "lyrics" then v.line = sungLine(m.song.lines,m.song.position)
     end if
+    beside = textWidth(v.sound.text,m.t.small)+s.songNoteGap
+    v.unnoted.translation = [v.sound.translation[0]+beside*m.scale,v.sound.translation[1]+(m.t.small.fontSize*m.t.small.height-s.icon)/2*m.scale]
     v.frame.translation = [x*m.scale,y*m.scale]
     if m.smooth
         mask = "songCover"
@@ -296,7 +299,7 @@ sub songButton(index as integer)
         song.mark = change.method <> "DELETE"
         ask("songMark",change.path+"?userId="+m.user,{},m.trackSerial,change)
     else if index = 8
-        openCardMenu(song.item,song.item.id,songWays(mix,sleepText(),m.words))
+        openCardMenu(song.item,song.item.id,songWays(mix,sleepText(),unnotedChoices(),m.words))
     end if
 end sub
 
@@ -315,6 +318,8 @@ sub useSongWay(way as string, song as object)
         paintSong()
     else if way = "sleep"
         openMore("sleep")
+    else if way = "unnoted"
+        switchUnnoted()
     else if way = "sound"
         openMusicSettings(leaveSong())
     else if way = "stop"

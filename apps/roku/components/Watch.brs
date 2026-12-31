@@ -20,6 +20,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     end if
     if p.tuned <> invalid and p.tuned.id <> station.id then p.previous = p.tuned
     if p.recording <> invalid or recording <> invalid
+        p.fresh = true
         detachStation()
         p.tuned = invalid
         p.recording = recording
@@ -34,6 +35,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     p.sounds = []
     p.subtitles = []
     p.station = station
+    p.fresh = true
     p.button = -1
     p.error = false
     p.message = ""
@@ -59,14 +61,20 @@ sub detachStation()
     end if
     if p.ticket <> invalid
         request = {kind:"liveLeave",index:p.ticket}
-        if p.recording <> invalid and p.plan <> invalid
+        if p.recording <> invalid and p.plan <> invalid and not m.unnoted
             request.finalReport = progressBody(p.plan,p.recording.id,p.position,p.paused)
             request.atEnd = p.complete and p.edge > 0 and p.position >= .9*p.edge
             if not request.atEnd then request.finalReport.failed = true
         end if
         m.top.request = request
         p.ticket = invalid
+        if p.note <> invalid and p.note.begun
+            if p.played then stampWatched(p.note.item,CreateObject("roDateTime").toISOString())
+            p.note.begun = false
+            p.note.before = true
+        end if
     end if
+    if p.fresh = true then p.note = invalid
     p.played = false
     p.paused = false
     p.plan = invalid
@@ -143,7 +151,7 @@ sub tuneStation()
         id = p.recording.id
         body.autoOpenLiveStream = false
     end if
-    request = {kind:"liveOpen",index:p.ticket,turn:m.turn,server:m.server,device:m.boot.device,auth:authorization(),
+    request = {kind:"liveOpen",index:p.ticket,item:id,turn:m.turn,server:m.server,device:m.boot.device,auth:authorization(),
         url:m.server + "/Items/" + id + "/PlaybackInfo?userId=" + m.user,body:body}
     if p.recording <> invalid
         request.recording = id
@@ -179,17 +187,50 @@ end sub
 
 sub liveReport(first as boolean)
     p = m.tv.player
-    id = p.tuned.id
-    if p.recording <> invalid then id = p.recording.id
-    body = progressBody(p.plan,id,p.position,p.paused)
-    kind = "livePulse"
-    path = "/Sessions/Playing/Progress"
     if first
-        kind = "liveStart"
-        path = "/Sessions/Playing"
+        p.fresh = false
+        item = tunedItem()
+        ' Opened once more, it has the marks from before the first time.
+        if p.note = invalid or p.note.item.id <> item.id then p.note = {item:item,marks:serverMarks(item),before:false}
+        p.note.begun = not m.unnoted
+        sendStation("liveStart","/Sessions/Playing")
+    else if m.unnoted
+        p.last = m.tv.watch.totalMilliseconds()
+    else if p.note.begun
+        sendStation("livePulse","/Sessions/Playing/Progress")
+    else
+        p.note.begun = true
+        sendStation("livePulse","/Sessions/Playing")
     end if
-    m.top.request = {kind:kind,index:p.ticket,turn:m.turn,auth:authorization(),url:m.server+path,body:body}
+end sub
+
+sub sendStation(kind as string, path as string)
+    p = m.tv.player
+    body = progressBody(p.plan,p.note.item.id,p.position,p.paused)
+    m.top.request = {kind:kind,index:p.ticket,turn:m.turn,auth:authorization(),url:m.server+path,body:body,quiet:m.unnoted}
     p.last = m.tv.watch.totalMilliseconds()
+end sub
+
+' What the server knows what is on by.
+function tunedItem() as dynamic
+    p = m.tv.player
+    if p.recording <> invalid then return p.recording
+    return p.tuned
+end function
+
+' Somebody wants it noted, or not any more, while it is on.
+sub noteStation()
+    p = m.tv.player
+    note = p.note
+    if note = invalid then return
+    if m.unnoted
+        m.top.request = {kind:"liveQuiet",item:note.item.id,told:note.before,steps:takingBack(filmWay(),note.item.id,note.marks)}
+        putMarksBack(note.item,note.marks)
+        note.before = false
+        note.begun = false
+    else if p.video <> invalid
+        liveReport(false)
+    end if
 end sub
 
 sub watchReply(reply as object, ok as boolean)

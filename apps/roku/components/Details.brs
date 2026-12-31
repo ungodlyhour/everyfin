@@ -59,6 +59,7 @@ sub titleFace(content as object)
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
     ownFace(cutOut(content, x, y, s.avatar, s.avatar, "avatar"), 0, 0)
+    unnotedSign(content, x - s.gap - s.icon, y + (s.avatar - s.icon) / 2)
 end sub
 
 sub drawHeading(content as object)

@@ -9,6 +9,8 @@ sub drawNavigation(parent = invalid as dynamic)
     m.time.visible = setting(m.current,"clock_shown") = "on"
     m.time.horizAlign = "right"
     m.time.color = m.c.textMuted
+    m.beside = unnotedSign(m.navRoot, 0, s.navTop + (s.navHeight - s.icon) / 2)
+    signBeside(m.beside, m.time, m.t.fact, s.signGap)
     timer = m.navRoot.createChild("Timer")
     timer.duration = 30
     timer.repeat = true

@@ -15,6 +15,8 @@ sub main()
     answerChecks()
     guideChecks()
     tunerChecks()
+    unnotedRules()
+    quietChannelChecks()
     growingChecks()
     planChecks()
     agendaChecks()
@@ -2033,6 +2035,254 @@ sub growingChecks()
         end if
         checkedReturns(d,"no recording tuner during "+stage)
     end for
+end sub
+
+sub unnotedRules()
+    check(mayGoUnnoted({},invalid) and mayGoUnnoted({blockUnratedItems:[],blockedTags:["x"]},{}),"most people may watch without a note")
+    check(not mayGoUnnoted(invalid,{}),"nobody may before it is known who they are")
+    check(not mayGoUnnoted({maxParentalRating:12},{}) and not mayGoUnnoted({blockUnratedItems:["Movie"]},{}),"a child with an age limit may not")
+    limited = parseJson(readAsciiFile("pkg:/plugin/examples/about/with-a-limit.json"))
+    check(not mayGoUnnoted({},limited.features),"nor anybody whose time is counted")
+
+    way = {server:"base",user:"me",auth:"mine",device:"a tv"}
+    check(serverMarks({id:"f"}) = invalid and serverMarks({userData:{},mediaSources:[{id:"a"},{id:"b"}]}) = invalid,"of several versions the marks are not all known")
+    marks = serverMarks({userData:{playbackPositionTicks:50000000000&,playCount:2,played:true,lastPlayedDate:"2026-12-01T00:00:00Z"},mediaSources:[{id:"f"}]})
+    steps = takingBack(way,"f",marks)
+    check(steps.count() = 2 and steps[0].url = "base/Sessions/Playing/Stopped" and steps[0].body.itemId = "f" and steps[0].body.failed,"it stops as if it had failed, which notes nothing")
+    check(steps[1].url = "base/UserItems/f/UserData?userId=me" and steps[1].body.playbackPositionTicks = 50000000000& and steps[1].body.playCount = 2 and steps[1].body.played and steps[1].body.lastPlayedDate = "2026-12-01T00:00:00Z","and everything is as it was before")
+    steps = takingBack(way,"f",serverMarks({userData:{}}))
+    check(steps.count() = 3 and steps[1].method = "DELETE" and steps[1].url = "base/UserPlayedItems/f?userId=me" and steps[2].body.lastPlayedDate = invalid and not steps[2].body.played,"the day of what nobody had watched is forgotten")
+    check(takingBack(way,"f",invalid).count() = 1,"what is not known is left alone")
+
+    item = {userData:{}}
+    marks = serverMarks(item)
+    stampWatched(item,"2026-12-31T00:00:00Z")
+    check(item.userData.playCount = 1 and serverMarks(item).lastPlayedDate = "2026-12-31T00:00:00Z","the next time knows of this one")
+    item.userData.playbackPositionTicks = 7
+    putMarksBack(item,marks)
+    check(item.userData.playCount = 0 and item.userData.playbackPositionTicks = 0 and item.userData.lastPlayedDate = invalid,"and does not when it was taken back")
+
+    check(namelessReport(way,{method:"DirectPlay",session:"s"},"/Progress") = invalid,"nothing at all is said of a file that plays as it is")
+    report = namelessReport(way,{method:"Transcode",session:"s"},"/Progress")
+    check(report.url = "base/Sessions/Playing/Ping?playSessionId=s" and report.body.count() = 0 and report.last.method = "DELETE","a conversion is kept going")
+    ending = namelessReport(way,{method:"Transcode",session:"s"},"/Stopped")
+    check(ending.url = "base/Videos/ActiveEncodings?deviceId=a%20tv&playSessionId=s" and ending.method = "DELETE" and ending.last = invalid,"and ended")
+
+    ' While it is on.
+    delivery = {reports:[],sending:false}
+    rememberPlayback(delivery,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
+    rememberPlayback(delivery,{kind:"progress",path:"/Progress",url:"base/Sessions/Playing/Progress",body:{itemId:"f"}})
+    takeBackPlayback(delivery,{steps:takingBack(way,"f",marks),last:ending})
+    check(delivery.reports.count() = 4 and delivery.reports[0].path = "" and delivery.reports[1].body.failed,"what was not sent yet is not sent any more")
+    nextReport(delivery,0)
+    reportSettled(delivery,204,0)
+    nextReport(delivery,0)
+    check(not reportSettled(delivery,503,0) and nextReport(delivery,500).body.failed,"it is tried again")
+    reportSettled(delivery,204,500)
+    ' An outage of a while.
+    away = {reports:[],sending:false}
+    takeBackPlayback(away,{steps:takingBack(way,"f",marks)})
+    now = 0
+    tries = 0
+    for i = 1 to 40
+        if nextReport(away,now) <> invalid
+            tries++
+            reportSettled(away,0,now)
+        end if
+        now += 1000
+    end for
+    check(away.reports.count() = 3 and tries > 6 and tries < 12,"the server is told once it is back")
+    rememberPlayback(away,{kind:"progress",path:"/Progress",url:"base/Sessions/Playing/Ping",body:{}})
+    check(nextReport(away,now).url = "base/Sessions/Playing/Ping","what plays is kept going meanwhile")
+    reportSettled(away,0,now)
+    check(nextReport(away,now+10000).body.failed,"in the order they stand")
+    reportSettled(away,204,now)
+    nextReport(away,now)
+    reportSettled(away,503,now)
+    rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"other"}})
+    check(away.reports.count() = 3,"another title changes nothing about it")
+    rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
+    check(away.reports.count() = 2 and away.reports[0].body.itemId = "other","what was tried in vain is left alone once the title is noted again")
+    away = {reports:[],sending:false,closing:true}
+    takeBackPlayback(away,{steps:takingBack(way,"f",marks),last:namelessReport(way,{method:"Transcode",session:"s"},"/Stopped")})
+    closePlayback(away)
+    now = 0
+    ending = ""
+    while nextReport(away,now) <> invalid
+        now += 500
+        ending = away.active.url
+        reportSettled(away,0,now)
+    end while
+    check(now = 2000 and instr(1,ending,"ActiveEncodings") > 0,"when the app ends each is said once, within the time there is")
+    closePlayback(delivery)
+    check(delivery.reports.count() = 3 and delivery.reports.peek().method = "DELETE" and delivery.reports.peek().body.count() = 0,"leaving the app ends the conversion without a name")
+    delivery = {reports:[],sending:false}
+    takeBackPlayback(delivery,{steps:takingBack(way,"f",marks)})
+    before = delivery.reports.count()
+    closePlayback(delivery)
+    check(delivery.reports.count() = before,"and says nothing of a file")
+end sub
+
+function quietSteps() as object
+    return takingBack({server:"base",user:"me",auth:"mine",device:"tv"},"channel",serverMarks({userData:{playCount:3,lastPlayedDate:"then"}}))
+end function
+
+sub quietChannelChecks()
+    ' Switched on while it plays.
+    d = preparedChannel()
+    settled(d,outgoing(d,"liveList"),200)
+    tunerMessage(d,{kind:"livePulse",index:1,body:{playSessionId:"play",itemId:"channel"}})
+    quiet(d)
+    first = outgoing(d,"liveStep")
+    check(first.body.failed and first.body.itemId = "channel","the server takes back that it is on, without another report")
+    noRequest(d,"one step after the other")
+    settled(d,first)
+    marks = outgoing(d,"liveStep")
+    check(marks.body.playCount = 3,"and has its marks again")
+    settled(d,marks)
+    d.time += 11
+    ping = outgoing(d,"ping")
+    check(ping.tag = "play" and ping.body.count() = 0,"the conversion goes on")
+    settled(d,ping)
+    ' Switched off again.
+    tunerMessage(d,{kind:"livePulse",index:1,url:"base/Sessions/Playing",body:{itemId:"channel"}})
+    pulse = outgoing(d,"livePulse")
+    check(pulse.body.itemId = "channel","it is noted again from there")
+    settled(d,pulse)
+    quiet(d)
+    leftChannel(d)
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveStep"))
+    release = outgoing(d,"released")
+    check(release.body.itemId = invalid and release.body.liveStreamId = "ours","a channel that is left in between is still taken back, then it is returned")
+    settled(d,release)
+    checkedReturns(d,"a quiet channel")
+
+    ' Before it plays.
+    for each moment in ["before","waiting","sending"]
+        d = tunerFixture()
+        queueChannel(d,1)
+        settled(d,outgoing(d,"liveOpen"),200)
+        settled(d,outgoing(d,"claim"))
+        settled(d,outgoing(d,"handover"))
+        tunerMessage(d,{kind:"liveStart",index:1,quiet:moment = "before",body:{itemId:"channel"}})
+        if moment = "sending"
+            start = outgoing(d,"liveStart")
+            quiet(d)
+            settled(d,start)
+            settled(d,outgoing(d,"liveStep"))
+            settled(d,outgoing(d,"liveStep"))
+        else
+            if moment = "waiting" then quiet(d)
+            noRequest(d,"the server does not hear of it "+moment)
+            check(d.said.kind = "liveStart" and d.said.status = 204 and d.said.index = 1,"the picture comes all the same")
+        end if
+        tunerMessage(d,{kind:"liveList",index:1})
+        settled(d,outgoing(d,"liveList"),200)
+        leftChannel(d)
+        settled(d,outgoing(d,"released"))
+        checkedReturns(d,"quiet "+moment)
+    end for
+
+    ' A recording that goes on.
+    answer = {playSessionId:"conversion",mediaSources:[{id:"file",transcodingUrl:"/list"}]}
+    d = tunerFixture()
+    queueChannel(d,1)
+    d.wanted.recording = "file"
+    d.wanted.user = "viewer"
+    d.wanted.wasPlayed = false
+    settled(d,nextTuner(d,0),200,answer)
+    tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"file",playSessionId:"conversion"}})
+    settled(d,outgoing(d,"liveStart"))
+    quiet(d)
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveStep"))
+    leftChannel(d)
+    release = outgoing(d,"released")
+    check(release.body.itemId = invalid and release.body.playSessionId = "conversion" and release.body.failed,"the end of a recording does not name it")
+    tunerAnswer(d,release,204,invalid,d.time)
+    checkedReturns(d,"a quiet recording is not looked at afterwards")
+
+    ' A server that is away for a while.
+    d = preparedChannel()
+    settled(d,outgoing(d,"liveList"),200)
+    quiet(d)
+    for each status in [503,0,-7,429]
+        settled(d,outgoing(d,"liveStep"),status)
+        check(nextStep(d,d.time) = invalid,"it is not asked again at once")
+        d.time += 2
+    end for
+    first = outgoing(d,"liveStep")
+    check(first.body.failed and first.body.itemId = "channel","the first step is tried until the server has heard it")
+    settled(d,first)
+    settled(d,outgoing(d,"liveStep"),404)
+    noRequest(d,"what it refuses is over")
+    quiet(d,true)
+    settled(d,outgoing(d,"liveStep"),503)
+    tunerMessage(d,{kind:"livePulse",index:1,url:"base/Sessions/Playing",body:{itemId:"channel"}})
+    settled(d,outgoing(d,"livePulse"))
+    noRequest(d,"whoever wants it noted again after all takes nothing back")
+    quiet(d)
+    settled(d,outgoing(d,"liveStep"),503)
+    d.tuner.lastPing -= 20
+    settled(d,outgoing(d,"ping"))
+    leftChannel(d)
+    d.time++
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"released"))
+    checkedReturns(d,"a channel with a server that comes and goes")
+
+    ' While the title opens again nothing of it is open.
+    d = preparedChannel()
+    settled(d,outgoing(d,"liveList"),200)
+    leftChannel(d)
+    release = outgoing(d,"released")
+    quiet(d,true)
+    noRequest(d,"what is on its way comes first")
+    settled(d,release)
+    settled(d,outgoing(d,"liveStep"))
+    queueChannel(d,2)
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveOpen"),200)
+    leftAll(d)
+    check(tunerIdle(d) = false,"the channel after that is still to be returned")
+    quiet(d,true)
+    check(d.steps.count() = 2 and d.tuner.quiet = true,"and what it had noted before is taken back from there as well")
+
+    ' A recording opened again: its end must not bring the place back.
+    d = tunerFixture()
+    queueChannel(d,1)
+    d.wanted.recording = "file"
+    d.wanted.item = "file"
+    settled(d,nextTuner(d,0),200,answer)
+    tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"file",playSessionId:"conversion"}})
+    settled(d,outgoing(d,"liveStart"))
+    tunerMessage(d,{kind:"liveLeave",index:1,finalReport:{itemId:"file",playSessionId:"conversion"}})
+    tunerMessage(d,{kind:"liveQuiet",item:"file",told:true,steps:quietSteps()})
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveStep"))
+    release = outgoing(d,"released")
+    check(release.body.itemId = invalid,"the end of a recording that opens again does not name it either")
+    tunerAnswer(d,release,204,invalid,d.time)
+
+    ' The app ends.
+    d = preparedChannel()
+    quiet(d)
+    closeTuner(d)
+    settled(d,outgoing(d,"liveStep"),0)
+    settled(d,outgoing(d,"liveStep"),0)
+    settled(d,outgoing(d,"released"))
+    checkedReturns(d,"what was cut off when the app ended is not said twice")
+    check(tunerIdle(d),"and nothing holds it up")
+end sub
+
+sub quiet(d as object,told = false as boolean)
+    tunerMessage(d,{kind:"liveQuiet",told:told,steps:quietSteps()})
+end sub
+
+sub leftAll(d as object)
+    d.wanted = invalid
 end sub
 
 function albumSong(name as string, disc as integer, artist = "a" as string) as object

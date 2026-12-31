@@ -38,6 +38,7 @@ sub drawControls()
     bar.top = y - s.playerLine / 2 - above
     bar.clock = label(heading, "", s.canvas.w - 2 * s.gutter - s.side, -s.playerGap - s.factHeight, s.side, m.t.label)
     bar.clock.horizAlign = "right"
+    bar.unnoted = unnotedSign(heading, 0, -s.playerGap - s.factHeight + (m.t.label.height * m.t.label.fontSize - s.icon) / 2)
     bar.sign = label(root, "", s.gutter, y - s.playerIcon / 2, s.playerIcon, m.t.playerIcon)
     bar.before = label(root, "", s.gutter + s.buttonHeight, y - s.factHeight / 2, s.playerBefore - s.buttonHeight, m.t.label)
     bar.after = label(root, "", bar.x + bar.width, y - s.factHeight / 2, s.playerAfter, m.t.label)
@@ -170,7 +171,7 @@ sub paintLine()
     if bar.second <> seconds or bar.lastPause <> bar.paused
         bar.second = seconds
         bar.lastPause = bar.paused
-        bar.clock.text = clockTime() + "   " + m.words.ends_at.replace("{time}", clockTime(invalid, leftOver))
+        writeClock(bar, clockTime() + "   " + m.words.ends_at.replace("{time}", clockTime(invalid, leftOver)))
     end if
     x = bar.width * target / length
     played = bar.width * m.position / length

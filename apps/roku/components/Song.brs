@@ -110,7 +110,7 @@ sub playSong(index as integer, open as boolean)
     session = m.info.getRandomUUID().replace("-","")
     rate = songRate(hereSetting(m.here,"max_music_bitrate"))
     m.song = {item:item,server:m.server,auth:authorization(),plan:{source:item.id,session:session,method:"Transcode"},
-        rate:rate,lines:[],offset:0,position:0,length:0,paused:false}
+        marks:serverMarks(item),rate:rate,lines:[],offset:0,position:0,length:0,paused:false}
     if item.runTimeTicks <> invalid then m.song.length = int(item.runTimeTicks/10000000#)
     openAudio(0)
     ask("lyrics","/Audio/"+item.id+"/Lyrics",invalid,m.trackSerial)
@@ -167,7 +167,10 @@ sub detachSong()
     hideSong()
     if m.song.sign <> invalid then m.top.removeChild(m.song.sign)
     audio = m.song.node
-    if m.song.started = true then reportSong("/Stopped")
+    if m.song.started = true
+        reportSong("/Stopped")
+        if not m.unnoted then stampWatched(m.song.item,CreateObject("roDateTime").toISOString())
+    end if
     removeAudio(audio)
     m.song = invalid
 end sub
@@ -237,6 +240,12 @@ end sub
 sub reportSong(path as string, snapshot = false as boolean)
     song = m.song
     if song.node.position > 0 or path <> "/Stopped" or snapshot then song.position = songPoint(song)
+    if m.unnoted
+        if snapshot then return
+        song.lastSent = song.position
+        m.top.request = namelessReport(songWay(),song.plan,path)
+        return
+    end if
     body = progressBody(song.plan,song.item.id,song.position,song.paused)
     body.canSeek = song.length <> invalid and song.length > 0
     kind = "progress"
@@ -244,6 +253,7 @@ sub reportSong(path as string, snapshot = false as boolean)
         kind = "snapshot"
     else
         song.lastSent = song.position
+        song.told = true
     end if
     m.top.request = {kind:kind,path:path,url:song.server+"/Sessions/Playing"+path,auth:song.auth,body:body}
 end sub

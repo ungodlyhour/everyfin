@@ -14,6 +14,7 @@ function moreChoices(way as object, words as object) as object
     if way.sleep = invalid then way.sleep = words.off
     rows.push(moreRow("sleep", "sleep", words.sleep_timer, way.sleep))
     rows.push(moreRow("person", "switchPerson", words.switch_person, way.person))
+    rows.append(itemsOf(way.unnoted))
     if way.converts then rows.push(moreRow("delivery", "server", words.how_played, namedIn(deliveryChoices(way, words), way.delivery)))
     shown = words.off
     if way.insight = true then shown = words.on
@@ -31,7 +32,7 @@ end function
 
 ' What stands under More while a song plays, beside what any song has: _showMore in now_playing_screen.dart. Only a whole
 ' queue can be saved.
-function songWays(queue as object, sleep as dynamic, words as object) as object
+function songWays(queue as object, sleep as dynamic, unnoted as object, words as object) as object
     ways = [{act:"music", way:"mix", name:words.instant_mix, icon:"mix"}]
     if queue.items.count() > 1
         if queueIsWhole(queue) then ways.push({act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"})
@@ -40,6 +41,9 @@ function songWays(queue as object, sleep as dynamic, words as object) as object
     timer = {act:"music", way:"sleep", name:words.sleep_timer, icon:"sleep"}
     if sleep <> invalid then timer.name += "  ·  " + sleep
     ways.push(timer)
+    for each choice in unnoted
+        ways.push({act:"music", way:"unnoted", name:choice.name + "  ·  " + choice.detail, icon:choice.icon})
+    end for
     ways.push({act:"music", way:"sound", name:words.music_settings, icon:"volume"})
     ways.push({act:"music", way:"stop", name:words.music_stop, icon:"stop"})
     return ways

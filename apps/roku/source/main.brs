@@ -26,7 +26,7 @@ sub main()
     closing = invalid
     while true
         timeout = 0
-        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid or delivery.speed <> invalid or (delivery.page <> invalid and delivery.page.tries > 0) then timeout = 100
+        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or not tunerIdle(delivery) or delivery.wanted <> invalid or delivery.speed <> invalid or (delivery.page <> invalid and delivery.page.tries > 0) then timeout = 100
         event = wait(timeout, port)
         if type(event) = "roSGScreenEvent" and event.isScreenClosed()
             closing = CreateObject("roTimespan")
@@ -38,10 +38,12 @@ sub main()
                 closing = CreateObject("roTimespan")
                 screen.close()
                 scene = invalid
-            else if request.kind = "liveOpen" or request.kind = "liveStart" or request.kind = "livePulse" or request.kind = "liveLeave" or request.kind = "liveList"
+            else if request.kind = "liveOpen" or request.kind = "liveStart" or request.kind = "livePulse" or request.kind = "liveLeave" or request.kind = "liveQuiet" or request.kind = "liveList"
                 if closing = invalid then tunerMessage(delivery,request)
             else if request.kind = "snapshot" or request.kind = "progress"
                 rememberPlayback(delivery, request)
+            else if request.kind = "takeBack"
+                takeBackPlayback(delivery, request)
             else if request.kind = "document"
                 delivery.documents.push(request)
             else if request.kind = "speed"
@@ -132,14 +134,14 @@ sub main()
         end if
         for each key in pending.keys()
             call = pending[key]
-            if closing <> invalid and call.kind = "progress" then call.timeout = 500
+            if closing <> invalid and (call.kind = "progress" or call.kind = "liveStep") then call.timeout = 500
             if transferExpired(call,call.clock.totalMilliseconds())
                 call.transfer.asyncCancel()
                 pending.delete(key)
                 deliver(scene, delivery, call, 0, invalid)
             end if
         end for
-        if delivery.tuner <> invalid or delivery.wanted <> invalid
+        if not tunerIdle(delivery) or delivery.wanted <> invalid
             now = tunerNow()
             while true
                 task = nextTuner(delivery,now)
@@ -147,8 +149,8 @@ sub main()
                 task.sentAt = now
                 sendRequest(task,port,pending,scene,delivery)
             end while
-            if delivery.expired <> invalid and scene <> invalid then scene.reply = delivery.expired
-            delivery.expired = invalid
+            if delivery.said <> invalid and scene <> invalid then scene.reply = delivery.said
+            delivery.said = invalid
         end if
         if delivery.recording <> invalid
             sendRequest(delivery.recording,port,pending,scene,delivery)
@@ -161,7 +163,7 @@ sub main()
         end while
         report = nextReport(delivery, delivery.clock.totalMilliseconds())
         if report <> invalid then sendRequest(report, port, pending, scene, delivery)
-        if closing <> invalid and delivery.tuner = invalid and not waitingForChanges(pending) and mayLeave(delivery, closing.totalMilliseconds()) then return
+        if closing <> invalid and tunerIdle(delivery) and not waitingForChanges(pending) and mayLeave(delivery, closing.totalMilliseconds()) then return
     end while
 end sub
 

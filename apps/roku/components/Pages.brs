@@ -176,6 +176,8 @@ sub newPage(name as string)
     m.subheading = invalid
     m.facts = invalid
     m.time = invalid
+    m.signs = []
+    if m.nowPlaying <> invalid then m.signs.push(m.nowPlaying.unnoted)
     m.summary = invalid
     m.selection = invalid
     m.counter = invalid

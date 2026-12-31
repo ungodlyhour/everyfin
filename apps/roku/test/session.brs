@@ -31,6 +31,8 @@ sub main()
     m.alone = false
     m.seen = CreateObject("roTimespan")
     m.idle = anyNode()
+    m.signs = []
+    m.unnoted = false
     retryChecks()
     homeChecks()
     discoveryChecks()
@@ -116,6 +118,7 @@ sub main()
     songOverScreenChecks()
     songMenuChecks()
     personMenuChecks()
+    unnotedChecks()
     lostChangeChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -176,6 +179,7 @@ sub liveChecks()
     watchTick(9600)
     watchReply({kind:"liveList",index:3,data:{length:300,first:0,finished:true}},true)
     check(p.complete and not p.catchUp and p.edge = 300,"only an end marker turns the growing video into a finished one")
+    p.note = {item:p.recording,begun:true}
     liveReport(false)
     check(m.top.request.body.itemId = "file" and m.top.request.body.liveStreamId = invalid,"progress belongs to the recording alone")
     m.tv = invalid
@@ -1011,6 +1015,9 @@ end sub
 function label(parent as object,words as string,x as float,y as float,w as float,style as object,lines = 1 as integer) as object
     node = anyNode()
     node.text = words
+    node.width = w
+    node.translation = [x,y]
+    node.visible = true
     return node
 end function
 
@@ -1315,7 +1322,8 @@ sub openLiveFixture(allowed as boolean)
     m.menu = invalid
     m.current = {}
     m.page = anyNode()
-    m.time = anyNode()
+    m.time = label(m.page,"",0,0,100,m.t.fact)
+    m.beside = label(m.page,"",0,0,24,m.t.icon)
     m.avatarEdge = anyNode()
     m.nav = {places:[],search:actionButton(anyNode(),{key:"search",icon:"search",label:""},0,0,true),strip:anyNode(),width:0,offset:0}
     m.top.request = {}
@@ -3098,6 +3106,9 @@ sub blankSession()
     m.grid = invalid
     m.find = invalid
     m.features = {}
+    m.policy = invalid
+    m.unnoted = false
+    m.signs = []
     m.rows = []
     m.row = 0
     m.bar = -1
@@ -5290,6 +5301,7 @@ sub liveMoreChecks()
     m.converts = true
     m.sleep = invalid
     m.menu = invalid
+    m.policy = {}
     p = channelOn()
     names = []
     p.previous = {id:"two",name:"Two"}
@@ -5299,7 +5311,7 @@ sub liveMoreChecks()
     end for
     check(names.join(" ") = "list:Channels number: last:Two guide:Guide favorite: more:More","the buttons of a channel stand as in the client, and the last one has its name")
     stationAction("more")
-    check(menuNames() = "Quality, Sleep timer, Switch person, How it is played, Playback information","More has what goes with a channel")
+    check(menuNames() = "Quality, Sleep timer, Switch person, Don't note what I watch, How it is played, Playback information","More has what goes with a channel")
     liveKey("back")
     check(m.menu = invalid and p.bar.root.visible,"Back leads to the buttons")
 
@@ -6315,6 +6327,190 @@ sub personMenuChecks()
     m.choose = invalid
     picks("Add someone")
     check(m.pageName = "servers" and m.current = invalid,"somebody new signs in")
+end sub
+
+sub unnotedChecks()
+    name = "Don't note what I watch"
+    blankSession()
+    m.policy = {}
+    m.people = []
+    playsEpisode("e1",["e2"])
+    m.playItem.userData = {playbackPositionTicks:70000000&,playCount:2,played:false,lastPlayedDate:"then"}
+    m.marks = serverMarks(m.playItem)
+    reaches(100)
+    check(m.top.request.path = "/Progress" and not m.controls.unnoted.visible,"what plays is noted")
+    playerAction("more")
+    check(instr(1,menuNames(),name) > 0,"More says that it need not be")
+    picks(name)
+    request = m.top.request
+    check(m.unnoted and request.kind = "takeBack" and request.steps.count() = 2 and request.steps[0].body.itemId = "e1" and request.last = invalid,"switched on, the server takes back what it noted at once")
+    check(request.steps[1].body.playbackPositionTicks = 70000000& and request.steps[1].body.playCount = 2,"and has the place from before")
+    check(m.controls.unnoted.visible and m.notice <> invalid,"a sign and a message say so")
+    m.top.request = {}
+    reaches(200)
+    reaches(202)
+    check(m.top.request.kind = invalid,"from then on it hears nothing")
+    rememberTrack(m.playItem,{kind:"subtitle",index:-1})
+    check(m.memory.taken = invalid and seriesTracks(m.current,"s").count() = 0,"a language that is chosen is not kept for the series")
+    m.video.state = "finished"
+    onVideoState()
+    m.announced.watch = invalid
+    playKeys("OK")
+    streamsNow("e2")
+    check(m.top.request.path <> "" and m.playItem.id = "e2" and m.unnoted,"the next episode goes on in the same way")
+    reaches(300)
+    playerAction("more")
+    picks(name)
+    check(not m.unnoted and m.top.request.path = "" and m.top.request.body.itemId = "e2" and m.top.request.body.positionTicks = positionTicks(300) and not m.controls.unnoted.visible,"switched off, it is noted again from where it is")
+    endVideo()
+
+    ' It opens once more just then.
+    blankSession()
+    m.policy = {}
+    playsEpisode("e1",[])
+    m.playItem.userData = {playCount:0}
+    m.marks = serverMarks(m.playItem)
+    reaches(100)
+    reopenVideo()
+    onReplyOf("stream",{playSessionId:"two",mediaSources:[{id:"e1",container:"mp4",supportsDirectPlay:true,mediaStreams:[]}]})
+    m.playing = false
+    check(m.video <> invalid and m.playItem.userData.playbackPositionTicks = positionTicks(100),"the film opens again, and is noted up to there")
+    setUnnoted(true)
+    check(m.top.request.kind = "takeBack" and m.top.request.steps[0].body.itemId = "e1" and m.playItem.userData.playbackPositionTicks = 0 and m.playItem.userData.playCount = 0,"what was noted is taken back before it plays")
+    m.top.request = {}
+    setUnnoted(false)
+    check(m.top.request.kind = invalid,"until then there is nothing to note")
+    setUnnoted(true)
+    check(m.top.request.kind = invalid,"nor to take back twice")
+    endVideo()
+
+    ' With a conversion there is something to keep going.
+    blankSession()
+    m.policy = {}
+    playsEpisode("e1",[])
+    m.plan.method = "Transcode"
+    m.plan.session = "conversion"
+    reaches(20)
+    setUnnoted(true)
+    check(m.top.request.steps.count() = 3 and m.top.request.last.method = "DELETE","a conversion is ended when the app is left")
+    reaches(50)
+    check(instr(1,asked(),"/Sessions/Playing/Ping?playSessionId=conversion") > 0,"it is kept going while it plays")
+    m.playItem.userData = {playbackPositionTicks:5&}
+    m.top.request = {}
+    stopFilm(false)
+    check(m.playItem = invalid or m.playItem.userData.playbackPositionTicks = 5,"the page stays where it was")
+
+    ' Music.
+    playsSongs(2)
+    m.policy = {}
+    m.song.started = true
+    reportSong("")
+    opensSongMenu()
+    check(instr(1,menuNames(),name+"  ·  Off") > 0,"music can go without a note as well")
+    picks(name+"  ·  Off")
+    check(m.top.request.kind = "takeBack" and m.top.request.steps[0].body.itemId = "s1" and m.top.request.last <> invalid and m.nowPlaying.unnoted.visible,"and what plays is taken back")
+    reportSong("/Progress")
+    check(instr(1,asked(),"/Sessions/Playing/Ping") > 0,"its conversion goes on")
+    m.top.request = {}
+    reportSong("/Stopped",true)
+    check(m.top.request.kind = invalid,"nothing is kept for the end of the app")
+    opensSongMenu()
+    check(instr(1,menuNames(),name+"  ·  On") > 0,"the menu says that it is on")
+    picks(name+"  ·  On")
+    check(m.top.request.path = "" and m.top.request.body.itemId = "s1" and not m.nowPlaying.unnoted.visible,"switched off, it is noted again")
+    stopSong()
+
+    ' A channel.
+    blankSession()
+    m.policy = {}
+    p = channelOn()
+    p.tuned.userData = {playCount:3}
+    p.note.marks = serverMarks(p.tuned)
+    showStrip()
+    stationAction("more")
+    picks(name)
+    check(m.top.request.kind = "liveQuiet" and m.top.request.item = "one" and not m.top.request.told and m.top.request.steps[0].body.itemId = "one" and p.bar.unnoted.visible,"a channel is taken back too")
+    clock = p.bar.clock
+    check(p.bar.unnoted.translation[0] > clock.translation[0] and p.bar.unnoted.translation[0] < clock.translation[0]+clock.width,"with the sign beside the time")
+    m.top.request = {}
+    liveReport(false)
+    check(m.top.request.kind = invalid,"and not reported any more")
+    chooseStation(m.tv.channels[1],false)
+    onReplyOf("liveOpen",{playSessionId:"x",mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",transcodingUrl:"/live.m3u8",mediaStreams:[]}]},p.ticket)
+    check(m.top.request.kind = "liveStart" and m.top.request.quiet,"nor is the next one")
+    channelComes("next")
+    setUnnoted(false)
+    check(m.top.request.kind = "livePulse" and m.top.request.url.endsWith("/Sessions/Playing") and m.top.request.body.itemId = "two" and m.top.request.quiet = false,"until it is switched off")
+    p.last = -20000
+    liveReport(false)
+    check(m.top.request.url.endsWith("/Progress"),"and from there on as usual")
+    setUnnoted(true)
+    chooseStation(m.tv.channels[0],false)
+    opened = {playSessionId:"y",mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",transcodingUrl:"/live.m3u8",mediaStreams:[]}]}
+    onReplyOf("liveOpen",opened,p.ticket)
+    setUnnoted(false)
+    onReplyOf("liveStart",{},p.ticket)
+    onReplyOf("liveList",{length:60,first:0},p.ticket)
+    liveReport(false)
+    check(m.top.request.url.endsWith("/Sessions/Playing") and m.top.request.body.itemId = "one","switched off before the first picture, the server hears of a start all the same")
+
+    ' It opens once more just then: another quality, or after a fault.
+    recorded = {playSessionId:"r",mediaSources:[{id:"file",container:"ts",transcodingUrl:"/r.m3u8",mediaStreams:[{type:"Video",index:0,codec:"h264"}]}]}
+    for each way in ["opening","waiting","asleep"]
+        m.unnoted = false
+        file = {id:"file",name:"Film",dateCreated:guideIso(9000),userData:{playCount:0}}
+        chooseStation(m.tv.channels[0],false,false,file)
+        p = m.tv.player
+        onReplyOf("recordOpen",recorded,p.ticket)
+        check(m.top.request.kind = "liveStart" and not m.top.request.quiet,"a recording is noted")
+        p.played = true
+        p.edge = 60
+        if way = "opening"
+            retuneStation()
+        else
+            detachStation()
+        end if
+        check(file.userData.playCount = 1,"it was on once")
+        m.top.request = {}
+        setUnnoted(true)
+        said = m.top.request
+        check(said.kind = "liveQuiet" and said.item = "file" and said.told and said.steps.count() = 3 and said.steps[2].body.playCount = 0,"while it is "+way+", what was noted of it is taken back, with the marks from before the first time")
+        check(file.userData.playCount = 0,"here as well")
+        m.unnoted = false
+        retuneStation()
+        onReplyOf("recordOpen",recorded,p.ticket)
+        p.played = true
+        chooseStation(m.tv.channels[0],false)
+        m.top.request = {}
+        setUnnoted(true)
+        check(m.top.request.kind = invalid,"what is over stays")
+    end for
+    disposeLive()
+
+    ' Whose it is.
+    blankSession()
+    here = {userId:"a",name:"Ann",server:"server",serverId:"one",token:"ta"}
+    other = {userId:"b",name:"Bo",server:"server",serverId:"one",token:"tb"}
+    m.people = [here,other]
+    m.current = here
+    m.user = "a"
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openPersonMenu()
+    check(instr(1,menuNames(),name) = 0,"before it is known who may, it is not offered")
+    closeMenu()
+    m.policy = {}
+    openPersonMenu()
+    check(m.menu.choices[1].name = name and m.menu.choices[1].detail = "Off","it is about who is watching, so it stands with them")
+    picks(name)
+    check(m.unnoted and m.menu = invalid,"OK switches it on")
+    m.features = {limits:{minutes:60}}
+    checkUnnoted()
+    check(not m.unnoted and m.unnoted = false,"whoever is given a limit does not keep it")
+    m.features = {}
+    setUnnoted(true)
+    openPersonMenu()
+    picks("Bo")
+    check(m.user = "b" and not m.unnoted,"the next one starts without it")
 end sub
 
 sub playsSongs(count as integer, source = invalid as dynamic)

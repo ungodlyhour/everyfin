@@ -409,6 +409,11 @@ function clientLook() as object
             "cornerSpace": 40
             "noticeTop": 32
             "noticeInset": 14
+            "noticeWidth": 440
+            "noticeSpace": 14
+            "signGap": 20
+            "signSpace": 24
+            "songNoteGap": 10
             "panelRow": 412
             "sideRow": 376
             "scheduleList": {"inset": 17, "extent": 84, "h": 76, "x": 56.0, "w": 1168.0}

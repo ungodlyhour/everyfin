@@ -60,6 +60,9 @@ sub useChoice(option as object)
     if option.pick = "person"
         usePerson(option)
         return
+    else if option.pick = "unnoted"
+        switchUnnoted()
+        return
     end if
     if m.pageName = "video"
         switchTrack(option)

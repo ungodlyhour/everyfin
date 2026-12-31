@@ -13,7 +13,7 @@ sub endJournal()
 end sub
 
 sub jot(text as string)
-    if m.journal = invalid then return
+    if m.journal = invalid or m.unnoted then return
     now = CreateObject("roDateTime")
     now.toLocalTime()
     writeLine(m.journal, left(now.toISOString(), 19), withoutSecrets(text, m.server))
@@ -46,7 +46,10 @@ end sub
 
 sub aboutReply(reply as object, ok as boolean)
     if m.debug = invalid or m.sync = invalid or reply.index <> m.sync.serial then return
-    if ok then m.features = reply.data.features
+    if ok
+        m.features = reply.data.features
+        checkUnnoted()
+    end if
     if not ok
         if refuses(reply.status) then stopSharing()
         return
@@ -156,7 +159,7 @@ end function
 
 sub sendDebug()
     share = sharing()
-    if share = invalid or share.sending <> invalid or openingVideo() then return
+    if share = invalid or share.sending <> invalid or openingVideo() or (m.unnoted and not share.declined) then return
     body = {period:share.period}
     if share.declined
         body.off = true

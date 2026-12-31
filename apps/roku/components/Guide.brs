@@ -140,6 +140,7 @@ sub drawListing()
         if tv.focus = "bar" then active = tv.place
         focusNavigation(active)
         m.time.text = slotTime(tv.now)
+        signBeside(m.beside, m.time, m.t.fact, m.s.signGap)
     end if
     for i = 0 to view.tabs.count()-1
         here = view.tabs[i].key = tv.tab
