@@ -146,7 +146,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .spotlight .heading { position: relative; bottom: calc(var(--overlap) / 2); }
 .spotlight .overview { position: relative; top: var(--overlap); }
 .detail .viewport { top: 0; }
-.detail .corner { position: absolute; right: var(--gutter); top: var(--barTop); }
+.corner { position: absolute; right: calc(var(--gutter) - var(--cornerInset) + (var(--cornerFace) - var(--avatar)) / 2); top: calc(var(--cornerTop) + (var(--corner) - var(--avatar)) / 2); }
 .hero {
   position: absolute;
   top: calc(0px - var(--detailHeight) - var(--buttonsHeight) - var(--detailSpace));

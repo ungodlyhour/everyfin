@@ -876,8 +876,9 @@ PHOTOS = [(name, "../screens/photos/" + file, pattern) for file, found in {
         ("photoFactSide", r"horizontal: (\d+)"),
         ("photoStep", r"_step = (\d+)"),
     ),
-    "../screen_corner": (("cornerFace", r"class _Person [\s\S]*?width = (\d+)"), ("cornerGap", r"_gap = (\d+)")),
-    "../../components/artwork_image": (("photoFallback", r"min\(width \* 0\.55, (\d+)\)"),),
+    "../screen_corner": (("cornerFace", r"class _Person [\s\S]*?width = (\d+)"), ("cornerGap", r"_gap = (\d+)"),
+                         ("cornerTop", r"_topIn\(Room room\) => room.isAmple \? (\d+)"),
+                         ("cornerInset", r"marginsOf\(context, inset: (\d+)\).end")),
     "../../components/zoom_hint": (
         ("zoomHint", r"only\(bottom: (\d+)\)"),
         ("zoomHintSide", r"horizontal: (\d+), vertical"),

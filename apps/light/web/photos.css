@@ -3,7 +3,7 @@
 .photo-tile { width: calc((var(--canvas-w) - 2 * var(--gutter) + var(--photoGap)) / var(--tiles) - var(--photoGap)); --frameHeight: var(--photoHeight); }
 .photo-tile.selected { z-index: 1; }
 .photo-tile .frame { border-radius: var(--photoRadius); }
-.photo-tile .missing-cover .glyph { font-size: var(--photoFallback); }
+.photo-tile .placeholder .glyph { font-size: var(--missing-fontSize); }
 .photo-tile .heart { position: absolute; z-index: 1; top: var(--photoHeart); right: var(--photoHeart); font-size: var(--photoIcon); color: var(--accent); }
 .photo-strip {
   position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center;
@@ -12,7 +12,6 @@
 .photo-strip .glyph { font-size: var(--photoIcon); margin-right: var(--photoSpace); }
 .photo-strip .words { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .alone .tools { top: var(--titleTop); }
-.alone .corner { position: absolute; right: var(--gutter); top: var(--barTop); }
 .alone .tools .type-title { margin-right: var(--photoTitleGap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alone .tool-buttons { flex: none; }
 .alone .count { padding-right: calc(var(--cornerFace) + var(--cornerGap) + var(--photoTitleGap)); }

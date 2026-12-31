@@ -322,7 +322,9 @@ class _PhotoTile {
     final isFolder = item.isPhotoFolder;
     final isVideo = item.type == BaseItemKind.video;
     if (item.wide == null) {
-      final label = add(_frame, 'placeholder type-small missing-cover', isFolder ? null : item.name);
+      final label = isFolder
+          ? add(_frame, 'placeholder')
+          : add(_frame, 'placeholder type-small missing-cover', item.name);
       add(label, 'glyph ${isFolder ? 'folder' : (isVideo ? 'movie' : 'photo')}');
     }
     if (item.isFavorite) add(_frame, 'heart glyph favorite');
