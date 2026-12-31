@@ -62,7 +62,7 @@ function progressBody(plan as object, id as string, seconds as double, paused as
         PositionTicks: positionTicks(seconds), IsPaused: paused, CanSeek: true
     }
     ' The server remembers the tracks for the next episode, but only when it is told.
-    if plan.heard <> invalid then body.AudioStreamIndex = plan.heard
+    if plan.heard <> invalid and plan.heard >= 0 then body.AudioStreamIndex = plan.heard
     if plan.shown <> invalid then body.SubtitleStreamIndex = plan.shown
     return body
 end function

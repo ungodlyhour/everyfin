@@ -38,6 +38,8 @@ function chosenInMore(option as object) as boolean
         goToEntry(option.value)
     else if option.pick = "playVersion"
         playVersion(option.value)
+    else if option.pick = "channelSound" or option.pick = "channelSubtitle"
+        playTrack(option)
     else if option.pick = "bits"
         playQuality(option.value)
     else if option.pick = "loop"

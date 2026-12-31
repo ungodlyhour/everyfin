@@ -2317,6 +2317,17 @@ sub deliveryChecks()
     source = {id:"s",container:"mkv",supportsDirectPlay:false,transcodingUrl:"/Videos/f/master.m3u8"}
     check(streamPlan({mediaSources:[source]},"","f",{},true).method = "DirectPlay","somebody can insist on the file")
     check(streamOf(file,"Audio",1).codec = "dts" and streamOf(file,"Audio",7) = invalid and streamOf({},"Video") = invalid,"a track by its number")
+    channel = channelRequest(facts,"one",false,{source:"s"})
+    check(channel.lookupCI("mediaSourceId") = invalid and channel.lookupCI("audioStreamIndex") = invalid,"a channel comes with its usual tracks")
+    channel = channelRequest(facts,"one",false,{source:"s",audio:2,subtitle:-1})
+    check(channel.lookupCI("mediaSourceId") = "s" and channel.lookupCI("audioStreamIndex") = 2 and channel.lookupCI("subtitleStreamIndex") = -1,"or with those that somebody chose")
+    tracks = {mediaStreams:[{type:"Audio",index:1,language:"eng"},{type:"Audio",index:2,language:"dan"},{type:"Subtitle",index:3,language:"dan",isTextSubtitleStream:false,codec:"DVBSUB"},{type:"Subtitle",index:4,language:"eng",isTextSubtitleStream:true,codec:"eia_608"}]}
+    named = {off:"Off"}
+    rows = channelSounds(tracks,named,[])
+    check(rows.count() = 2 and rows[1].value = 2 and rows[1].pick = "channelSound","a channel in two languages has a choice")
+    rows = channelSubtitles(tracks,named,[])
+    check(rows.count() = 2 and rows[0].value = -1 and rows[1].value = 3,"and of its subtitles those that the server can draw")
+    check(channelTrack(tracks,invalid,invalid,"Audio") = 1 and channelTrack(tracks,2,1,"Audio") = 2 and channelTrack(tracks,invalid,invalid,"Subtitle") = -1 and channelTrack({},invalid,invalid,"Audio") = -1,"what is on is known without being told")
     channel = channelRequest(facts,"one",false)
     check(channel.deviceProfile.transcodingProfiles[0].container = "ts" and channel.deviceProfile.transcodingProfiles[0].audioCodec = "aac" and facts.isStereo = false,"channels come as before")
 end sub

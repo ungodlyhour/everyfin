@@ -7,8 +7,8 @@ function conversionOf(answer as dynamic) as dynamic
     return invalid
 end function
 
-' The bitrates of a file are what the server knows or, of a channel, guesses. What was measured takes their place.
-function playbackFacts(plan as object, conversion as dynamic, words as object, languages = [] as object, measured = invalid as dynamic) as object
+' The bitrates of a file are what the server knows or, of a channel, guesses. What was counted takes their place.
+function playbackFacts(plan as object, conversion as dynamic, words as object, languages = [] as object, counted = invalid as dynamic) as object
     file = plan.file
     video = streamOf(file, "Video")
     if video = invalid then video = {}
@@ -17,10 +17,10 @@ function playbackFacts(plan as object, conversion as dynamic, words as object, l
     facts = []
     fileRate = file.bitrate
     pictureRate = video.bitRate
-    sentRate = measured
-    if measured <> invalid
+    sentRate = counted
+    if counted <> invalid
         fileRate = invalid
-        if conversion = invalid or conversion.isVideoDirect = true then pictureRate = measured
+        if conversion = invalid or conversion.isVideoDirect = true then pictureRate = counted
     else if conversion <> invalid
         sentRate = conversion.bitrate
     end if

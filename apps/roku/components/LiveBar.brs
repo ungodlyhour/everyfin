@@ -155,6 +155,8 @@ sub updateStrip()
     if growing then recording = invalid
     if recording <> invalid then choices.push(recording)
     if not growing then choices.push({key:"guide",icon:"guide",label:m.words.guide})
+    if p.sounds.count() > 1 then choices.push({key:"audio",icon:"audio",label:m.words.audio})
+    if p.subtitles.count() > 1 then choices.push({key:"subtitles",icon:"subtitles",label:m.words.subtitles})
     heart = "favoriteBorder"
     if growing
         if isMap(p.recording.userData) and p.recording.userData.isFavorite = true then heart = "favorite"
@@ -229,6 +231,10 @@ sub stationAction(key as string)
         p.button = -1
     else if key = "retry"
         toggleStation()
+    else if key = "audio" and p.plan <> invalid
+        openMenu(m.words.audio,p.sounds,placeIn(p.sounds,p.plan.heard))
+    else if key = "subtitles" and p.plan <> invalid
+        openMenu(m.words.subtitles,p.subtitles,placeIn(p.subtitles,p.plan.shown))
     else if key = "more"
         openMenu(m.words.more,moreChoices(liveWays(),m.words))
     end if

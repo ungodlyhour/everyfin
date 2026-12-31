@@ -84,7 +84,8 @@ the available buttons. Back cancels a pending jump, hides the controls and leave
 The sound panel uses the tracks Roku reports. Subtitles come from Jellyfin as lines with their times.
 `source/captions.brs` makes them ready on the network thread, `rules/subtitles.brs` reads them by the examples in
 `conformance/subtitles.json`, `components/Captions.brs` times them and `components/SubtitleView.brs` draws them. Pictures
-of words, and whatever else somebody leaves to the server, come in the picture. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
+of words, and whatever else somebody leaves to the server, come in the picture. `components/More.brs` has what stands
+under More, `components/LiveMore.brs` the same over a channel and `components/Insight.brs` the playback information. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
 The star and volume keys stay with Roku. When backing
 out of the app, allow up to 2.2 seconds to send the last stop. A forced exit can interrupt delivery.
 A temporary failure gets two retries, ahead of the next film. Returning to Home shows the

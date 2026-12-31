@@ -4829,7 +4829,8 @@ end function
 
 sub channelComes(session as string)
     p = m.tv.player
-    streams = [{type:"Video",index:0,codec:"h264",width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo"}]
+    streams = [{type:"Video",index:0,codec:"h264",width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo",language:"eng"}]
+    streams.append(itemsOf(m.moreStreams))
     onReplyOf("liveOpen",{playSessionId:session,mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",bitrate:20000000,defaultAudioStreamIndex:1,transcodingUrl:"/live.m3u8",mediaStreams:streams}]},p.ticket)
     onReplyOf("liveStart",{},p.ticket)
     onReplyOf("liveList",{length:60,first:0},p.ticket)
@@ -4860,6 +4861,35 @@ sub liveMoreChecks()
     liveKey("back")
     check(m.menu = invalid and p.bar.root.visible,"Back leads to the buttons")
 
+    ' A channel in two languages.
+    check(p.sounds.count() = 1,"one sound is no choice")
+    m.moreStreams = [{type:"Audio",index:2,codec:"mp2",language:"dan"},{type:"Subtitle",index:3,codec:"DVBSUB",language:"dan",isTextSubtitleStream:false}]
+    retuneStation()
+    channelComes("two sounds")
+    showStrip()
+    names = []
+    for each b in p.bar.buttons
+        names.push(b.key)
+    end for
+    check(names.join(" ") = "list number last guide audio subtitles favorite more","a channel in two languages has buttons for them")
+    stationAction("audio")
+    check(m.menu.selected = 0 and m.menu.choices.count() = 2,"the list says what is on")
+    ticket = p.ticket
+    takes("English")
+    check(p.ticket = ticket and p.video <> invalid,"which goes on when it is chosen again")
+    stationAction("audio")
+    takes("Dansk")
+    check(p.ticket = ticket+1 and m.top.request.body.audioStreamIndex = 2 and m.top.request.body.mediaSourceId = "source" and p.bar.buttons.count() = 8,"another language opens it again, and the buttons stay")
+    channelComes("danish")
+    check(p.plan.heard = 2,"and is what is on")
+    stationAction("subtitles")
+    takes("Dansk")
+    check(m.top.request.body.subtitleStreamIndex = 3 and m.top.request.body.audioStreamIndex = 2,"the server draws the subtitles")
+    m.moreStreams = invalid
+    p.picked = {}
+    retuneStation()
+    channelComes("first again")
+
     ' The information, with how far it is behind.
     stationAction("more")
     takes("Playback information")
@@ -4869,10 +4899,11 @@ sub liveMoreChecks()
         m.insight.clock = {ms:i*4000,totalMilliseconds:sinceMark}
         p.video.downloadedSegment = {status:0,segSize:2000000,segType:0,segStart:40+i*4,segDuration:"4"}
         pieceCame()
+        p.edgeAt = m.tv.watch.now-2000
         followInsight()
     end for
-    check(m.insight.graphs.count() = 3 and m.insight.graphs[1].key = "behind" and m.insight.graphs[1].number.text = "30.0 s" and m.insight.graphs[2].number.text = "22.0 s","and how far it is behind")
-    check(instr(1,m.insight.key,"Sound converted by your server") > 0 and instr(1,m.insight.key,"4 Mbps") > 0 and instr(1,m.insight.key,"20 Mbps") = 0,"with the bitrate that was measured")
+    check(m.insight.graphs.count() = 3 and m.insight.graphs[1].key = "behind" and m.insight.graphs[1].number.text = "32.0 s" and m.insight.graphs[2].number.text = "22.0 s","and how far it is behind")
+    check(instr(1,m.insight.key,"Sound converted by your server") > 0 and instr(1,m.insight.key,"4 Mbps") > 0 and instr(1,m.insight.key,"20 Mbps") = 0,"with the bitrate that was counted")
 
     ' Another quality and another way open it again.
     before = p.ticket
@@ -4893,6 +4924,7 @@ sub liveMoreChecks()
     check(instr(1,p.plan.url,"AllowVideoStreamCopy=false") > 0,"and gets it")
     chooseStation(m.tv.channels[1],false)
     check(p.way = invalid,"which does not hold for the next channel")
+    check(p.picked.audio = invalid and p.sounds.count() = 0,"nor does a language")
     channelComes("fourth")
     switchInsight()
 

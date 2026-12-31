@@ -52,7 +52,7 @@ function liveTarget(position as double, earliest as double, latest as double, by
     return target
 end function
 
-function channelRequest(facts as object, user as string, convert as boolean) as object
+function channelRequest(facts as object, user as string, convert as boolean, picked = {} as object) as object
     plain = {}
     plain.append(facts)
     plain.isStereo = true
@@ -62,7 +62,39 @@ function channelRequest(facts as object, user as string, convert as boolean) as 
     body.enableDirectStream = false
     body.allowAudioStreamCopy = false
     body.allowVideoStreamCopy = not convert
+    ' The server only listens to these for a source that is named.
+    if picked.audio <> invalid or picked.subtitle <> invalid then body.mediaSourceId = picked.source
+    if picked.audio <> invalid then body.audioStreamIndex = picked.audio
+    if picked.subtitle <> invalid then body.subtitleStreamIndex = picked.subtitle
     return body
+end function
+
+' The tracks of a channel that somebody can choose from. Its words cannot come on their own, so only those count that the server
+' can draw into the picture.
+function channelSounds(source as object, words as object, languages as object) as object
+    rows = soundChoices(source, words, languages)
+    for each row in rows
+        row.pick = "channelSound"
+    end for
+    return rows
+end function
+
+function channelSubtitles(source as object, words as object, languages as object) as object
+    rows = []
+    for each row in subtitleChoices(source, words, languages)
+        row.pick = "channelSubtitle"
+        if row.value < 0 or isDrawn(source, row.value) then rows.push(row)
+    end for
+    return rows
+end function
+
+function channelTrack(source as object, asked as dynamic, usual as dynamic, kind as string) as integer
+    if asked <> invalid then return asked
+    if usual <> invalid then return usual
+    if kind = "Subtitle" then return -1
+    sound = streamOf(source, kind)
+    if sound = invalid or sound.index = invalid then return -1
+    return sound.index
 end function
 
 function liveAddress(path as string, convert as boolean) as string

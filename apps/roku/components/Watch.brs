@@ -30,6 +30,9 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     end if
     p.active = false
     p.way = invalid
+    p.picked = {}
+    p.sounds = []
+    p.subtitles = []
     p.station = station
     p.button = -1
     p.error = false
@@ -128,7 +131,7 @@ sub tuneStation()
     tv.codecs.most = bitsAllowed(hereSetting(m.here,qualityKey(m.away)),m.away,m.line)
     tv.codecs.choices = conversionChoices(m.here)
     id = p.station.id
-    body = channelRequest(tv.codecs,m.user,isRemade(p))
+    body = channelRequest(tv.codecs,m.user,isRemade(p),p.picked)
     if p.recording <> invalid
         id = p.recording.id
         body.autoOpenLiveStream = false
@@ -188,7 +191,8 @@ sub watchReply(reply as object, ok as boolean)
         info = reply.data
         if p.recording <> invalid then source = recordingSource(info) else source = playableLiveSource(info)
         if ok and source <> invalid
-            p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,isRemade(p)),file:source,heard:source.defaultAudioStreamIndex}
+            p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,isRemade(p)),file:source}
+            keepTracks(source)
             liveReport(true)
             return
         end if
@@ -408,6 +412,10 @@ sub watchTick(now as integer)
     p.drawn = now
     p.position = p.video.position
     if p.recording = invalid and p.video.duration > p.edge then p.edge = p.video.duration
+    if p.edge <> p.edgeSeen
+        p.edgeSeen = p.edge
+        p.edgeAt = now
+    end if
     if p.recording <> invalid and not p.complete and not p.probing and now-p.lastList >= 2000
         p.lastList = now
         readPlaylist(p.media)

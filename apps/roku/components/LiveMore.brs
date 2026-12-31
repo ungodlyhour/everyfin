@@ -62,13 +62,16 @@ sub tuneAgain()
     tuneStation()
 end sub
 
-' How far it is behind what is sent, in seconds.
+' How far it is behind the newest there is on the server, in seconds.
 function behindLive() as dynamic
     if not stationOn() then return invalid
     p = m.tv.player
-    if p.edge <= 0 or (p.recording <> invalid and p.complete) then return invalid
-    if p.position > p.edge then return 0#
-    return p.edge - p.position
+    if p.edge <= 0 or p.edgeAt = invalid or (p.recording <> invalid and p.complete) then return invalid
+    ' The newest there is came a while ago. When nothing has come for longer, the channel itself is late.
+    since = (m.tv.watch.totalMilliseconds() - p.edgeAt) / 1000
+    if since > 12 then since = 0
+    if p.position > p.edge + since then return 0#
+    return p.edge + since - p.position
 end function
 
 ' The last minute before the sleep timer stops it.
@@ -82,4 +85,28 @@ sub followSleep()
         updateStrip()
     end if
     paintOffer()
+end sub
+
+' What there is to hear and to read on it, once the server has looked.
+sub keepTracks(source as object)
+    p = m.tv.player
+    p.picked.source = source.id
+    p.plan.heard = channelTrack(source, p.picked.audio, source.defaultAudioStreamIndex, "Audio")
+    p.plan.shown = channelTrack(source, p.picked.subtitle, source.defaultSubtitleStreamIndex, "Subtitle")
+    p.sounds = channelSounds(source, m.words, m.wishes.audio.languages)
+    p.subtitles = channelSubtitles(source, m.words, m.wishes.subtitles.languages)
+end sub
+
+' One stream has one sound and one picture here, so another one opens the channel again.
+sub playTrack(option as object)
+    p = m.tv.player
+    if p.plan = invalid then return
+    if option.pick = "channelSound"
+        if option.value = p.plan.heard then return
+        p.picked.audio = option.value
+    else
+        if option.value = p.plan.shown then return
+        p.picked.subtitle = option.value
+    end if
+    retuneStation()
 end sub
