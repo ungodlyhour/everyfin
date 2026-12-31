@@ -6649,19 +6649,30 @@ sub songMenuChecks()
     playsSongs(3,{path:"/Items?a=1",next:3,total:900})
     opensSongMenu()
     picks("Save the queue as a playlist")
-    check(m.top.request.kind = "queue" and m.pageName = "home","of a long queue the rest is fetched first")
+    check(m.top.request.kind = "queue" and m.pageName = "typing","of a long queue the rest comes while somebody types")
+    listNamed("All")
+    check(m.top.request.kind = "queue" and m.nowPlaying <> invalid,"which can take longer than that")
     onReplyOf("queue",{items:[{id:"s4",name:"S4",type:"Audio"}],totalRecordCount:900},m.queueSerial)
     check(m.top.request.kind = "queue" and instr(1,asked(),"limit=296") > 0,"until there is as much as a queue holds")
     m.mix.source.total = m.mix.source.next+1
     onReplyOf("queue",{items:[{id:"s5",name:"S5",type:"Audio"}]},m.queueSerial)
-    check(m.pageName = "typing","then a name is asked for")
-    listNamed("All")
-    check(m.top.request.body.ids.join(" ") = "s1 s2 s3 s4 s5","for all of it")
+    check(m.top.request.body.name = "All" and m.top.request.body.ids.join(" ") = "s1 s2 s3 s4 s5","then the playlist has all of it")
+    playsSongs(3,{path:"/Items?a=1",next:3,total:900})
+    m.mix.source.total = 4
+    saveQueue()
+    onReplyOf("queue",{items:[{id:"s4",name:"S4",type:"Audio"}]},m.queueSerial)
+    listNamed("Quick")
+    check(m.top.request.body.name = "Quick" and m.top.request.body.ids.count() = 4,"also when the rest was faster than the name")
+    playsSongs(3,{path:"/Items?a=1",next:3,total:900})
+    saveQueue()
+    listNamed("Stopped")
+    stopSong()
+    check(m.top.request.body.name = "Stopped" and m.top.request.body.ids.count() = 3,"and what is there when the music ends meanwhile")
     playsSongs(3,{path:"/Items?a=1",next:3,total:900})
     opensSongMenu()
     picks("Save the queue as a playlist")
-    onReplyOf("queue",invalid,m.queueSerial)
     listNamed("Some")
+    onReplyOf("queue",invalid,m.queueSerial)
     check(m.top.request.body.ids.join(" ") = "s1 s2 s3","a server that does not answer is not asked for ever")
 
     playsSongs(3,{path:"/Items?a=1",next:3,total:900})
@@ -6754,14 +6765,74 @@ sub songMenuChecks()
     playsSongs(1)
     oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
     m.trail = []
-    opensSongMenu()
-    m.menu.card.albumId = "record"
-    m.menu.choices = cardChoices(m.menu.card,m.menu.facts,m.words)
-    picks("Go to the album")
+    goesToAlbum()
+    check(m.pageName = "loading","its album has a page of its own")
+    onKeyEvent("back",true)
+    check(m.pageName = "home" and m.nowPlaying <> invalid and m.trail.count() = 0,"Back leads to the song before the album is there")
+    goesToAlbum()
+    m.pageName = "error"
+    onKeyEvent("back",true)
+    check(m.pageName = "home" and m.nowPlaying <> invalid,"also when it does not come")
+    goesToAlbum()
     m.pageName = "title"
     m.item = {id:"record",type:"MusicAlbum",name:"Record"}
+    m.details = {}
+    newPage("library")
+    newPage("settings")
+    m.pageName = "title"
     leaveTitle()
-    check(m.pageName = "home" and m.nowPlaying <> invalid and m.fromSong = invalid,"Back from the album leads to the song")
+    check(m.pageName = "home" and m.nowPlaying <> invalid and m.trail.count() = 0,"and after lists and settings that were opened from there")
+    hideSong()
+
+    ' From a song over a guide that was opened from the page of a film.
+    m.pageName = "title"
+    m.item = {id:"film",type:"Movie",name:"Film"}
+    m.details = {rows:[]}
+    m.tv = {place:3,tab:"guide",origin:"title",tick:anyNode()}
+    m.pageName = "live"
+    showSong()
+    goesToAlbum()
+    check(m.tv = invalid and m.trail.count() = 1 and m.trail[0].item.id = "film","the guide makes room")
+    onKeyEvent("back",true)
+    check(m.tv <> invalid and m.tv.origin = "title" and m.item.id = "film" and m.nowPlaying <> invalid,"Back leads to the song over that guide, with the film below")
+    hideSong()
+    disposeLive()
+    m.trail = []
+    m.item = invalid
+    m.pageName = "home"
+
+    ' Signing in another device, over which a song leads to its settings.
+    m.options = {page:"profile",name:"One",index:2,trail:[]}
+    m.guest = {id:"zed",name:"Zed"}
+    m.pageName = "approve"
+    showSong()
+    behind = leaveSong()
+    check(m.guest = invalid and m.approval = invalid,"nobody is chosen there meanwhile")
+    m.options = {page:"song",name:"Sound",index:0,trail:[]}
+    backToSong(behind)
+    check(m.pageName = "approve" and m.guest.name = "Zed" and m.options.page = "profile" and m.nowPlaying <> invalid,"and it is as before afterwards")
+    hideSong()
+    m.approval = invalid
+    m.guest = invalid
+    m.pageName = "home"
+
+    ' What stops after this song does so whatever page is looked at.
+    planSleep("after")
+    openTitle("film",false)
+    onKeyEvent("back",true)
+    check(sleepsAfterThis(),"a page that is left before it is there does not change that")
+    m.sleep = invalid
+
+    ' The screensaver over a keyboard.
+    m.pageName = "typing"
+    m.typing = {title:"Name",text:"Rai",row:0,column:0,rows:[]}
+    m.rest = {root:anyNode(),tick:anyNode(),kind:"black"}
+    m.song.node.control = ""
+    check(wakes("play",true) and m.song.node.control = "pause" and m.typing.text = "Rai","Play is for the music, and not for a name that nobody sees")
+    m.typing = invalid
+    m.waking = invalid
+    m.pageName = "home"
+    showSong()
 
     ' Its last minute.
     m.menu = invalid
@@ -6778,6 +6849,15 @@ sub songMenuChecks()
     v.button = -1
     onKeyEvent("up",true)
     check(v.asks,"and Up back")
+    songSide("queue")
+    v.asks = false
+    v.button = 4
+    songKeys("up up")
+    check(v.asks and not v.browsing,"the question is nearer than the queue")
+    onKeyEvent("up",true)
+    check(v.browsing and not v.asks,"which is the next one")
+    songSide("")
+    v.asks = true
     onKeyEvent("right",true)
     check(v.card.index = 1,"it has two answers")
     onKeyEvent("left",true)
@@ -6973,6 +7053,27 @@ sub songQueueChecks()
     check(v.before.color = m.c.text and v.base.height = m.s.songLineLit*m.scale,"the line is thicker with the remote on it")
     stopSong()
 
+    ' Mixed while a part is on its way.
+    playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
+    songButton(2)
+    paintSong()
+    check(m.mix.original = invalid and m.nowPlaying.buttons[2].icon.color = m.c.accent and m.top.request.kind = "queue","a long queue is mixed once more of it is there")
+    songButton(2)
+    paintSong()
+    check(m.nowPlaying.buttons[2].icon.color <> m.c.accent,"pressed again, it stays as it is")
+    songButton(2)
+    onReplyOf("queue",songsFixture(100),m.queueSerial)
+    check(m.mix.shuffling and instr(1,asked(),"limit=155") > 0,"until there are three hundred")
+    onReplyOf("queue",songsFixture(55),m.queueSerial)
+    check(m.mix.original <> invalid and m.mix.items.count() = 200 and m.mix.order.count() = 200,"or no more to come")
+    m.mix.source.total = 400
+    m.mix.source.asked = true
+    onReplyOf("queue",songsFixture(20),m.queueSerial)
+    playSong(219,true)
+    songButton(2)
+    check(m.mix.original = invalid and m.mix.items.count() = 220 and m.mix.index = 219,"what comes later has its place in both orders")
+    stopSong()
+
     ' Of a long queue, what is long gone makes room.
     playsSongs(300,{path:"/Songs?a=b",next:300,total:400})
     songButton(1)
@@ -6989,6 +7090,13 @@ sub songKeys(keys as string)
     for each key in keys.split(" ")
         onKeyEvent(key,true)
     end for
+end sub
+
+sub goesToAlbum()
+    opensSongMenu()
+    m.menu.card.albumId = "record"
+    m.menu.choices = cardChoices(m.menu.card,m.menu.facts,m.words)
+    picks("Go to the album")
 end sub
 
 function shownAt(index as integer) as string

@@ -94,7 +94,12 @@ function wakes(key as string, press as boolean) as boolean
     m.seen.mark()
     if m.rest = invalid then return false
     endRest()
-    if (key = "play" or key = "fastforward" or key = "rewind" or key = "replay") and (m.song <> invalid or m.pageName = "video" or (m.tv <> invalid and m.tv.player <> invalid)) then return false
+    if m.pageName = "typing" and m.song <> invalid
+        ' Nobody has seen the keyboard for a while, so none of these is meant for it.
+        if key = "play" then controlSong("toggle")
+    else if (key = "play" or key = "fastforward" or key = "rewind" or key = "replay") and (m.song <> invalid or m.pageName = "video" or (m.tv <> invalid and m.tv.player <> invalid))
+        return false
+    end if
     m.waking = key
     return true
 end function

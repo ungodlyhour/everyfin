@@ -97,8 +97,10 @@ sub useCard(choice as object, card as object)
     else if act = "open" and choice.id <> invalid
         behind = invalid
         if m.nowPlaying <> invalid then behind = leaveSong()
+        if behind <> invalid and m.pageName <> "title" then m.trail.push({item:m.item,details:m.details})
         openTitle(choice.id,false)
-        if behind <> invalid then m.fromSong = {id:choice.id,behind:behind}
+        ' The page of a song lies over another one, and Back leads to both.
+        if behind <> invalid then m.trail.peek().behind = behind
     else if act = "open" and m.pageName = "title" and entryList(m.item)
         openTitle(card.id,false)
     else if act = "open"
@@ -203,7 +205,7 @@ end sub
 sub listGrew(id as dynamic)
     if id = invalid then return
     for each previous in m.trail
-        if previous.item.id = id then previous.details.stale = true
+        if previous.item <> invalid and previous.item.id = id then previous.details.stale = true
     end for
     if m.pageName <> "title" or m.item.id <> id then return
     if entryList(m.item)

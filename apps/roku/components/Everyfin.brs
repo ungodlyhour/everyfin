@@ -110,7 +110,6 @@ sub forgetAccount()
     m.joining = invalid
     m.naming = invalid
     m.cameFrom = invalid
-    m.fromSong = invalid
     m.token = ""
     m.user = invalid
     m.trail = []

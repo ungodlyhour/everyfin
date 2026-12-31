@@ -127,6 +127,11 @@ sub extendQueue(queue as object, songs as object, received as integer)
     source.asked = false
     source.next += received
     if received = 0 then source.total = source.next
+    if queue.original <> invalid
+        joinQueue(queue,songs,false)
+        source.at = queue.original.count()
+        return
+    end if
     putSongs(queue.items,songs,source.at)
     source.at += songs.count()
     if queue.items.count() <= 300 or queue.index < 150 then return

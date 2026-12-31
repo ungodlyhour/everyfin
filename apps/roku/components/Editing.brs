@@ -58,6 +58,10 @@ end function
 function trailWithout(trail as object, card as object) as object
     kept = []
     for each previous in trail
+        if previous.item = invalid
+            kept.push(previous)
+            continue for
+        end if
         if isGoneWith(previous.item,card) then continue for
         page = previous.details
         dropCards(page.rows,card.id)

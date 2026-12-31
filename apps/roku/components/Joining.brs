@@ -43,10 +43,11 @@ sub joinList(choice as object, card as object)
     changeCard("cardJoin",path,invalid,{name:choice.name,list:choice.id},{method:"POST"})
 end sub
 
-sub askListName(kind as string, ids as object)
+' Of a whole [queue] it is said later which songs are in it, because the rest may be on its way.
+sub askListName(kind as string, ids as object, queue = invalid as dynamic)
     title = m.words.playlist_name
     if kind = "BoxSet" then title = m.words.collection_name
-    naming = {kind:kind,ids:ids,behind:{page:m.pageName},ofSong:m.nowPlaying <> invalid}
+    naming = {kind:kind,ids:ids,queue:queue,behind:{page:m.pageName},ofSong:m.nowPlaying <> invalid}
     if naming.ofSong then naming.behind = leaveSong()
     m.naming = naming
     askFor({key:"list",title:title,text:"",shortcuts:[]})
@@ -58,12 +59,18 @@ sub listNamed(text as string)
     if naming.ofSong then backToSong(naming.behind) else showAgain(naming.behind)
     name = text.trim()
     if name = "" then return
-    about = {name:name}
-    if naming.kind = "BoxSet"
-        changeCard("cardJoin","/Collections?name=" + name.encodeUriComponent() + "&ids=" + naming.ids[0],invalid,about,{method:"POST"})
+    if naming.queue <> invalid
+        naming.queue.savedAs = name
+        keepQueue(naming.queue)
+    else if naming.kind = "BoxSet"
+        changeCard("cardJoin","/Collections?name=" + name.encodeUriComponent() + "&ids=" + naming.ids[0],invalid,{name:name},{method:"POST"})
     else
-        changeCard("cardJoin","/Playlists",{Name:name,Ids:naming.ids,UserId:m.user,IsPublic:false},about,{method:"POST"})
+        createPlaylist(name,naming.ids)
     end if
+end sub
+
+sub createPlaylist(name as string, ids as object)
+    changeCard("cardJoin","/Playlists",{Name:name,Ids:ids,UserId:m.user,IsPublic:false},{name:name},{method:"POST"})
 end sub
 
 ' The page that was there before somebody typed, or before a song led elsewhere.
@@ -84,7 +91,11 @@ sub showAgain(behind as object)
             askForPage()
         end if
         drawSettings()
-    else if name = "loading"
+    else if name = "approve"
+        m.options = behind.options
+        m.guest = behind.guest
+        approvePage()
+    else if name = "loading" or name = "error"
         if m.rows.count() > 0 then leaveTitle() else loadHome()
     else
         drawHome()

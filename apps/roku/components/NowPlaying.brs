@@ -100,7 +100,6 @@ sub resumeSong(before as dynamic)
     if before = invalid or v = invalid then return
     v.button = before.button
     v.last = before.last
-    v.asked = before.card <> invalid and not before.asks
     if before.side = "queue" then songSide("queue")
     if before.browsing and before.side = "queue"
         v.browsing = true
@@ -232,7 +231,8 @@ sub paintSong()
         labels[4] = words.play
         glyphs[4] = icons.play
     end if
-    if mix.original <> invalid then labels[2] = words.shuffle_on
+    isMixed = mix.original <> invalid or mix.shuffling = true
+    if isMixed then labels[2] = words.shuffle_on
     if mix.loop = 1 then labels[6] = words.repeat_all
     if mix.loop = 2
         labels[6] = words.repeat_song
@@ -251,7 +251,7 @@ sub paintSong()
         control.ring.visible = lit or i = 4
         control.icon.color = m.c.text
         if (i = 0 and song.lines.count() = 0) or (i = 5 and nextSongIndex(mix,1) < 0) then control.icon.color = m.c.nothing
-        if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and mix.original <> invalid) or (i = 6 and mix.loop <> 0) or (i = 7 and isLoved) then control.icon.color = m.c.accent
+        if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and isMixed) or (i = 6 and mix.loop <> 0) or (i = 7 and isLoved) then control.icon.color = m.c.accent
         if lit then control.icon.color = m.c.onFocus
         if i = 4
             control.ring.blendColor = m.c.songMain
@@ -388,6 +388,7 @@ sub useSongWay(way as string, song as object)
     else if way = "save"
         saveQueue()
     else if way = "clear"
+        writeQueue(m.mix)
         keepOnlyCurrent(m.mix)
         paintSong()
     else if way = "sleep"
@@ -412,6 +413,17 @@ function leaveSong() as object
         disposeLive()
     else if m.pageName = "settings"
         behind.options = m.options
+    else if m.pageName = "approve"
+        behind.options = m.options
+        behind.guest = m.guest
+        m.approval = invalid
+        m.guest = invalid
+        m.turn++
+    else if m.pageName = "loading" and m.asksOwn = m.turn
+        ' The settings wait for what goes for this person.
+        behind = {page:"settings",options:m.options}
+        m.own = invalid
+        m.turn++
     else if m.pageName = "loading"
         m.turn++
     else if m.pageName = "typing" and m.naming <> invalid
@@ -457,10 +469,8 @@ sub warnOverMusic()
             action.ofSong = true
         end for
         v.card.root.translation = [(m.s.canvas.w-m.s.gutter-v.card.width)*m.scale,m.s.songTop*m.scale]
-        if v.asked <> true
-            v.asks = true
-            v.browsing = false
-        end if
+        v.asks = true
+        v.browsing = false
         paintSong()
     else if not warns and v.card <> invalid
         v.root.removeChild(v.card.root)
@@ -490,16 +500,16 @@ function sleepKey(key as string) as boolean
     else if key = "down"
         v.asks = false
         paintSong()
+    else if key = "up" and v.side <> ""
+        v.asks = false
+        v.browsing = true
+        v.watch.mark()
+        paintSong()
     else if key <> "up"
         return false
     end if
     warnOverMusic()
     return true
-end function
-
-function atTop(view as object) as boolean
-    if view.side = "queue" then return view.queue.list.index = 0
-    return view.line = 0
 end function
 
 function songKey(key as string) as boolean
@@ -524,8 +534,7 @@ function songKey(key as string) as boolean
     else if key = "back"
         hideSong()
         return true
-    else if key = "up" and v.card <> invalid and ((v.browsing and atTop(v)) or (v.button < 0 and v.side = ""))
-        v.browsing = false
+    else if key = "up" and v.card <> invalid and v.button < 0 and not v.browsing
         v.asks = true
         warnOverMusic()
     else if v.browsing and v.side = "queue"

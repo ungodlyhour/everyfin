@@ -1,16 +1,9 @@
 sub leaveTitle()
     m.turn++
-    ' What a song led to leads back to that, with the page it was played over.
-    from = m.fromSong
-    if from <> invalid
-        if m.item = invalid or m.item.id <> from.id then from = invalid else m.fromSong = invalid
-    end if
     m.item = invalid
     m.details = invalid
     if m.trail.count() = 0
-        if from <> invalid
-            showAgain(from.behind)
-        else if m.find <> invalid
+        if m.find <> invalid
             showSearch()
         else if m.grid <> invalid
             showLibrary()
@@ -21,6 +14,12 @@ sub leaveTitle()
         previous = m.trail.pop()
         m.item = previous.item
         m.details = previous.details
+        ' What a song led to leads back to that, with the page it was played over.
+        behind = previous.behind
+        if behind <> invalid and (behind.live <> invalid or behind.page <> "title")
+            backToSong(behind)
+            return
+        end if
         if m.details.lost = true
             ' Something of this series is gone.
             openTitle(m.item.id,false,true)
@@ -29,10 +28,10 @@ sub leaveTitle()
         showTitle()
         renewContents()
         if m.details.stale = true and entryList(m.item) then renewEntries(m.details)
-    end if
-    if from <> invalid and m.song <> invalid
-        showSong()
-        resumeSong(from.behind.view)
+        if behind <> invalid and m.song <> invalid
+            showSong()
+            resumeSong(behind.view)
+        end if
     end if
 end sub
 
@@ -165,6 +164,7 @@ sub syncCard(item as object, played = true as boolean)
         end if
     end if
     for each previous in m.trail
+        if previous.item = invalid then continue for
         if collectionPage(previous.item) then previous.details.stale = true
         updateBook(previous.details.book, item)
         if previous.item.id = item.id then previous.item.userData = item.userData

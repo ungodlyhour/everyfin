@@ -37,7 +37,6 @@ sub signedIn(account as object)
     m.cameFrom = invalid
     m.naming = invalid
     m.typing = invalid
-    m.fromSong = invalid
     m.server = account.server
     m.token = account.token
     m.user = account.userId
@@ -578,7 +577,8 @@ sub forgetQueue()
     m.earlier = []
     m.alone = false
     m.playItem = invalid
-    forgetPast()
+    ' With music on there was no video that is over now.
+    if m.song = invalid then forgetPast()
 end sub
 
 sub returnToTitle()

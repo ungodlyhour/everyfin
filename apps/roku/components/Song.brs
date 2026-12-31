@@ -79,47 +79,54 @@ sub queueReply(reply as object, ok as boolean)
     else
         m.mix.source.asked = false
     end if
+    if m.mix.savedAs <> invalid
+        if ok then keepQueue(m.mix) else writeQueue(m.mix)
+    end if
     if m.mix.shuffling = true
         m.mix.shuffling = false
-        shuffleSongs(m.mix)
-    end if
-    if m.mix.saving = true
-        m.mix.saving = false
-        if m.nowPlaying <> invalid and m.menu = invalid
-            if ok then saveQueue() else nameQueue()
-            return
-        end if
+        if ok then mixSongs() else shuffleSongs(m.mix)
     end if
     paintSong()
 end sub
 
 ' Of a long list, three hundred songs are mixed.
 sub mixSongs()
-    if m.mix.original = invalid and queueHasMore(m.mix) and m.mix.items.count() < 300
+    if m.mix.shuffling = true
+        m.mix.shuffling = false
+    else if queueComes(m.mix)
         m.mix.shuffling = true
-        askQueue(300-m.mix.items.count())
     else
         shuffleSongs(m.mix)
     end if
 end sub
 
-' As much of it as a queue holds, which need not be here yet.
+' Whether something is still missing from as much of it as a queue holds. That is asked for.
+function queueComes(queue as object) as boolean
+    if queue.over = true or queue.original <> invalid or queue.source = invalid then return false
+    if queue.source.asked = true then return true
+    if queue.items.count() >= 300 or not queueHasMore(queue) then return false
+    askQueue(300-queue.items.count())
+    return true
+end function
+
+' It comes while somebody types the name.
 sub saveQueue()
-    more = queueHasMore(m.mix) and m.mix.original = invalid and m.mix.items.count() < 300
-    m.mix.saving = more or (m.mix.source <> invalid and m.mix.source.asked = true)
-    if more
-        askQueue(300-m.mix.items.count())
-    else if not m.mix.saving
-        nameQueue()
-    end if
+    queueComes(m.mix)
+    askListName("Playlist",[],m.mix)
 end sub
 
-sub nameQueue()
+sub keepQueue(queue as object)
+    if not queueComes(queue) then writeQueue(queue)
+end sub
+
+sub writeQueue(queue as dynamic)
+    if queue = invalid or queue.savedAs = invalid then return
     ids = []
-    for each entry in m.mix.items
+    for each entry in queue.items
         ids.push(entry.id)
     end for
-    askListName("Playlist",ids)
+    createPlaylist(queue.savedAs,ids)
+    queue.savedAs = invalid
 end sub
 
 ' As on every music player, first to the beginning.
@@ -193,6 +200,8 @@ sub controlSong(action as string)
 end sub
 
 sub stopSong()
+    writeQueue(m.mix)
+    if m.mix <> invalid then m.mix.over = true
     m.mix = invalid
     m.gathering = invalid
     if m.menu <> invalid and m.menu.ofSong = true then closeMenu()
