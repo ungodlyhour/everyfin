@@ -159,6 +159,7 @@ sub runCaptions(runs as boolean)
     c.at = captionTime()
     c.clock.mark()
     c.runs = runs
+    if not runs then c.timer.control = "stop"
 end sub
 
 ' That they are on their way stands above the controls and comes and goes with them.

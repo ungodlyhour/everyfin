@@ -3,9 +3,11 @@ function condition(property as string, value as string, comparison = "LessThanEq
 end function
 
 ' What the TV says it can play. For a picture that the server has to make anew, "made" asks for the safest of all: H.264 in pieces of
-' TS. Otherwise the picture may only change its packaging, and HEVC needs pieces of MP4 for that.
+' TS. Otherwise the picture may only change its packaging, and HEVC needs pieces of MP4 for that. "own" in the facts is the codec of
+' the picture as it is, once that is known.
 function deviceProfile(facts as object, made = false as boolean) as object
-    maximum = mostBits(facts, made)
+    pictures = sentPictures(facts, made)
+    maximum = mostSent(facts, made)
     if facts.most <> invalid and facts.most < maximum then maximum = facts.most
     wish = facts.choices
     if wish = invalid then wish = {}
@@ -21,13 +23,15 @@ function deviceProfile(facts as object, made = false as boolean) as object
         end if
     end for
     for each codec in ["h264", "hevc"]
-        if facts.video[codec]
-            video.push(codec)
+        if facts.video[codec] then video.push(codec)
+        ' Of all pictures it may send, the server goes by the lowest limits, whichever it then sends. So it only hears of the one that
+        ' counts.
+        if facts.video[codec] and (codec = pictures[0] or (not made and facts.own = invalid))
             size = largestPicture(facts, codec)
             if wish.widthForAll = true and wish.width <> invalid and wish.width < size.w then size = {w:wish.width, h:size.h}
             checks = [condition("Width", size.w.toStr()), condition("Height", size.h.toStr()), condition("VideoBitDepth", deepest(facts, codec).toStr())]
             checks.push(condition("VideoRangeType", shownRanges(facts, codec).join("|"), "EqualsAny"))
-            if codec = "h264" then checks.push(condition("VideoLevel", "41"))
+            if codec = "h264" then checks.push(condition("VideoLevel", highestLevel().toStr()))
             checks.push(condition("VideoBitrate", mostBits(facts, codec = "h264").toStr()))
             limits.push({Type: "Video", Codec: codec, Conditions: checks})
         end if
@@ -39,8 +43,6 @@ function deviceProfile(facts as object, made = false as boolean) as object
         direct.push({Type: "Video", Container: "none"})
     end if
     ' The baseline on Roku is H.264 with stereo AAC in TS segments.
-    pictures = ["h264"]
-    if facts.video.hevc and (not made or wish.video = "hevc") then pictures = ["h264", "hevc"]
     sounds = madeSounds(facts)
     surround = sounds.count() > 1 and facts.isStereo <> true
     if surround
@@ -53,15 +55,31 @@ function deviceProfile(facts as object, made = false as boolean) as object
     if wish.channels <> invalid and wish.channels < channels then channels = wish.channels
     hls = {
         Type: "Video", Context: "Streaming", Protocol: "hls", Container: "ts"
-        VideoCodec: preferred(pictures, wish.video).join(","), AudioCodec: preferred(sounds, wish.audio).join(",")
+        VideoCodec: pictures.join(","), AudioCodec: preferred(sounds, wish.audio).join(",")
         MaxAudioChannels: channels.toStr(), BreakOnNonKeyFrames: false
     }
-    if pictures.count() > 1 then hls.container = "mp4"
+    if pictures.count() > 1 or pictures[0] = "hevc" then hls.container = "mp4"
     return {
         Name: "Everyfin Roku", MaxStreamingBitrate: maximum, MaxStaticBitrate: maximum
         DirectPlayProfiles: direct, CodecProfiles: limits, TranscodingProfiles: [hls]
         SubtitleProfiles: subtitleProfiles(facts.drawn)
     }
+end function
+
+' The pictures that the server may send, the one it should make first. One that stays as it is can only be what it is.
+function sentPictures(facts as object, made as boolean) as object
+    if not made and facts.own <> invalid then return [facts.own]
+    wish = facts.choices
+    if wish = invalid then wish = {}
+    if facts.video.hevc and (not made or wish.video = "hevc") then return preferred(["h264", "hevc"], wish.video)
+    return ["h264"]
+end function
+
+' The codec of the picture in a file, or nothing before the server has said it.
+function ownPicture(file as object) as dynamic
+    video = streamOf(file, "Video")
+    if video = invalid or not usableText(video.codec) then return invalid
+    return lcase(video.codec)
 end function
 
 ' What the server may make of a picture and of a sound for this TV. A receiver gets all of its channels only as Dolby.
@@ -117,10 +135,20 @@ function withinWidth(address as string, file as object, wish as dynamic) as stri
     return parts[0] + "?" + kept.join("&")
 end function
 
+' How many bits a second the server may send of what it makes, or of anything.
+function mostSent(facts as object, made as boolean) as integer
+    return mostBits(facts, made and sentPictures(facts, made)[0] = "h264")
+end function
+
 ' How many bits a second at the most, as Roku says about its players: the first of H.264.
 function mostBits(facts as object, first as boolean) as integer
     if facts.video.hevc and not first then return 40000000
     return 10000000
+end function
+
+' Of H.264, as the server counts it: 4.1.
+function highestLevel() as integer
+    return 41
 end function
 
 function largestPicture(facts as object, codec as string) as object
@@ -151,13 +179,13 @@ function streamOf(file as object, kind as string, index = invalid as dynamic) as
     return invalid
 end function
 
-' Whether the server takes over the picture as it is. Its address says how many bits it hands out and what it draws in, but not
-' that: conversion_address.dart.
+' Whether the server takes over the picture as it is. Its address says what it hands out and what it draws in, but not that:
+' conversion_address.dart. Of a channel it need not know how many bits it has.
 function keepsPicture(address as string, file as object, facts as object) as boolean
     video = streamOf(file, "Video")
     if video = invalid then return true
-    if not usableText(video.codec) or video.bitRate = invalid then return false
-    codec = lcase(video.codec)
+    codec = ownPicture(file)
+    if codec = invalid or (video.bitRate = invalid and file.liveStreamId = invalid) then return false
     if codec <> "h264" and (codec <> "hevc" or not facts.video.hevc) then return false
     asked = {}
     parts = address.split("?")
@@ -168,7 +196,11 @@ function keepsPicture(address as string, file as object, facts as object) as boo
         end for
     end if
     if asked.subtitleMethod = "Encode" or asked.allowVideoStreamCopy = "false" then return false
-    if asked.videoBitrate <> invalid and video.bitRate > val(asked.videoBitrate, 10) then return false
+    if asked.videoCodec <> invalid and instr(1, asked.videoCodec, codec) = 0 then return false
+    for each limit in [{has:video.bitRate, most:asked.videoBitrate}, {has:video.width, most:asked.maxWidth}, {has:video.height, most:asked.maxHeight}]
+        if limit.has <> invalid and limit.most <> invalid and limit.has > val(limit.most, 10) then return false
+    end for
+    if codec = "h264" and video.level <> invalid and video.level > highestLevel() then return false
     size = largestPicture(facts, codec)
     if (video.width <> invalid and video.width > size.w) or (video.height <> invalid and video.height > size.h) then return false
     if video.bitDepth <> invalid and video.bitDepth > deepest(facts, codec) then return false

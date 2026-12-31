@@ -1,7 +1,8 @@
-' How far the server may go: "original" plays the file, "repackaged" keeps its picture, and "converted" keeps nothing.
+' How far the server may go: "original" plays the file, "repackaged" keeps its picture, and "converted" keeps nothing. A picture that
+' is made anew is not in the file.
 function playbackRequest(facts as object, user as string, ticks as longinteger, item = {} as object, delivery = "original" as string, made = false as boolean) as object
     profile = deviceProfile(facts, made or delivery = "converted")
-    file = delivery = "original"
+    file = delivery = "original" and not made
     kept = delivery <> "converted"
     request = {
         UserId: user, DeviceProfile: profile, MaxStreamingBitrate: profile.maxStreamingBitrate, StartTimeTicks: ticks

@@ -56,6 +56,10 @@ function channelRequest(facts as object, user as string, convert as boolean, pic
     plain = {}
     plain.append(facts)
     plain.isStereo = true
+    ' A tuner only hands out TS, and there H.264 is all that every TV plays.
+    plain.choices = {}
+    if facts.choices <> invalid then plain.choices.append(facts.choices)
+    plain.choices.video = invalid
     body = playbackRequest(plain,user,0,{},"original",true)
     body.autoOpenLiveStream = true
     body.enableDirectPlay = false

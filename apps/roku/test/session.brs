@@ -104,6 +104,8 @@ sub main()
     captionChecks()
     playbackPageChecks()
     libraryPageChecks()
+    playerThirdChecks()
+    menuMendChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -368,7 +370,7 @@ sub homeChecks()
     check(m.turn = turn and not m.refresh and m.rows.count() = 0, "another person's stop cannot refresh this Home")
     m.words.nothing_to_play = "empty"
     answer("home", 200, {rows:[]})
-    check(m.pageName = "loading" and m.top.request.kind = "views", "an empty Home waits for the list of libraries on older servers")
+    check(m.pageName = "loading" and m.awaitingLibraries and m.wishes.askedFor = m.sync.serial, "an empty Home waits for the list of libraries on older servers, and the person is known all the same")
     answer("views", 503)
     check(m.pageName = "error", "an empty Home offers a retry when the libraries fail too")
 end sub
@@ -3211,8 +3213,12 @@ sub refusalChecks()
     check(m.pageName = "error" and troubleNames() = "again way report","then there is nothing left to try by itself")
     check(m.playItem.id = "film","it stays what plays")
     onKeyEvent("OK",true)
-    check(m.pageName = "loading" and m.top.request.kind = "stream" and m.top.request.body.startTimeTicks = 50000000,"Try again goes on from there")
+    check(m.pageName = "loading" and m.top.request.kind = "stream" and m.top.request.body.startTimeTicks = 50000000 and m.top.request.body.enableDirectPlay,"Try again goes on from there, and may have what comes first")
+    check(m.refused.count() = 0,"because nothing of it is remembered before something works")
     streams("five",source)
+    m.video.state = "error"
+    onVideoState()
+    streams("five again",source)
     m.video.state = "error"
     onVideoState()
     onKeyEvent("right",true)
@@ -3238,10 +3244,25 @@ sub refusalChecks()
     m.item = film
     plays(film)
     onReplyOf("intros",{items:[]})
+    streams("eight",source)
+    m.video.state = "error"
+    onVideoState()
+    streams("nine",source)
+    playsForLong()
+    check(m.refused.file = "converted","what plays for a while is remembered")
+    stopFilm(false)
+    plays(film)
+    onReplyOf("intros",{items:[]})
     film.mediaSources = [source]
     askStream()
     check(not m.top.request.body.allowVideoStreamCopy,"the next time it begins the way that worked")
-    m.refused = {}
+    streams("ten",source)
+    playWay("original")
+    streams("eleven",source)
+    playsForLong()
+    check(m.plan.method = "DirectPlay" and m.refused.count() = 0,"until the file plays after all for somebody who insists on it")
+    stopFilm(false)
+    film.delete("mediaSources")
     ' A picture that has to be made anew is asked for once more, in what every Roku plays.
     picture.codec = "vp9"
     plays(film)
@@ -3252,6 +3273,15 @@ sub refusalChecks()
     check(m.pageName = "video" and not m.plan.kept,"after one more question")
     endVideo()
     m.turn++
+end sub
+
+sub playsForLong()
+    m.video.state = "playing"
+    onVideoState()
+    m.controls.watch = {totalMilliseconds:tenThousand}
+    m.controls.began = -20000
+    m.video.position = 5
+    onPosition()
 end sub
 
 sub streams(session as string, source as object)
@@ -4456,10 +4486,16 @@ sub qualityLineChecks()
     m.video.state = "buffering"
     onVideoState()
     m.converts = false
+    m.video.state = "playing"
+    onVideoState()
+    m.video.state = "buffering"
+    onVideoState()
+    check(m.drought.duration = 30,"there is more patience with what cannot get any less")
     m.top.request = {}
     lineTooSlow()
-    check(m.top.request.kind = invalid,"a server that converts nothing has nothing less")
+    check(m.top.request.kind = "stream" and m.top.request.body.maxStreamingBitrate > 9000000,"a server that converts nothing has nothing less, so it is opened again as it is")
     m.converts = true
+    streams("four",source)
     m.video.state = "playing"
     onVideoState()
     lineTooSlow()
@@ -5171,4 +5207,498 @@ sub insightPanelChecks()
     stopFilm(false)
     check(m.insight = invalid,"it goes with the video")
     m.current.delete("playbackInfo")
+end sub
+
+' What a third look at the player found: quality, places and pauses.
+sub playerThirdChecks()
+    m.earlier = []
+    m.alone = false
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.boot = {device:"a b",version:"1"}
+    m.here = {}
+    m.refused = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.line = invalid
+    m.testing = invalid
+
+    ' An episode from a list only says in the answer what picture it has.
+    picture = {type:"Video",codec:"hevc",bitRate:25000000,width:3840,height:2160,bitDepth:10,videoRangeType:"HDR10"}
+    sound = {type:"Audio",index:1,codec:"dts",channels:6}
+    source = {id:"file",container:"mkv",bitrate:27000000,supportsDirectPlay:false,mediaStreams:[picture,sound],transcodingUrl:"/a.m3u8?VideoCodec=hevc&VideoBitrate=39000000&TranscodeReasons=AudioCodecNotSupported"}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    m.decoders.video.hevc = true
+    m.decoders.uhd = true
+    m.decoders.main10 = true
+    m.decoders.hdr10 = true
+    askStream()
+    check(m.top.request.body.deviceProfile.transcodingProfiles[0].videoCodec = "h264,hevc","a film of which nobody knows anything is asked for with all that plays")
+    streams("one",source)
+    body = m.top.request.body
+    check(m.pageName = "loading" and body.deviceProfile.transcodingProfiles[0].videoCodec = "hevc" and body.allowVideoStreamCopy and body.enableDirectPlay,"then with what goes for its own picture")
+    streams("two",source)
+    check(m.pageName = "video" and m.plan.kept and m.plan.url.endsWith("/a.m3u8?VideoCodec=hevc&VideoBitrate=39000000&TranscodeReasons=AudioCodecNotSupported"),"so 4K with HDR stays that when only its sound cannot be played")
+    source.mediaStreams[0].videoRangeType = "DOVI"
+    reopenVideo()
+    streams("three",source)
+    if m.pageName = "loading" and not m.made then streams("three",source)
+    check(m.pageName = "loading" and m.made and m.top.request.body.deviceProfile.transcodingProfiles[0].videoCodec = "h264","what it cannot show is made anew")
+    streams("four",{id:"file",container:"mkv",mediaStreams:source.mediaStreams,transcodingUrl:"/b.m3u8?VideoCodec=h264&TranscodeReasons=VideoCodecNotSupported"})
+    check(m.plan.reasons.count() = 1 and m.plan.reasons[0] = "AudioCodecNotSupported","and the reason is that of the file")
+    stopFilm(false)
+
+    ' Where somebody is.
+    source = {id:"file",container:"mkv",bitrate:9000000,supportsDirectPlay:true,transcodingUrl:"/a.m3u8?VideoCodec=h264&VideoBitrate=9500000",mediaStreams:[{type:"Video",codec:"h264",bitRate:8000000,width:1920,height:1080}]}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    playsFrom(600)
+    seekVideo(3600)
+    m.video.state = "buffering"
+    onVideoState()
+    lineTooSlow()
+    check(m.top.request.body.startTimeTicks = 36000000000&,"a jump that never landed goes on where it led to")
+    check(film.userData.playbackPositionTicks = 36000000000&,"and the page of the film knows of it while it loads")
+    streams("two",source)
+    if m.pageName = "loading" then streams("two",source)
+    playsFrom(3600)
+    seekVideo(60)
+    stopFilm(false)
+    check(film.userData.playbackPositionTicks = 600000000,"the same goes for whoever leaves")
+
+    ' A pause stays one.
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    playsFrom(600)
+    m.video.state = "paused"
+    onVideoState()
+    playQuality("4000000")
+    streams("two",source)
+    if m.pageName = "loading" then streams("two",source)
+    m.video.control = ""
+    m.video.state = "playing"
+    onVideoState()
+    check(m.video.control = "pause","a paused film is paused in another quality as well")
+    m.video.state = "paused"
+    onVideoState()
+    check(m.controls.wanted = invalid and m.controls.paused,"once")
+    togglePause()
+    m.video.state = "playing"
+    onVideoState()
+    check(not m.controls.paused,"and goes on when they say so")
+    stopFilm(false)
+
+    ' What was never on the screen leaves the server with nothing to do.
+    source.supportsDirectPlay = false
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("left",source)
+    if m.pageName = "loading" then streams("left",source)
+    m.top.request = {}
+    closeFilm(false)
+    check(m.top.request.kind = "encodingEnd" and m.top.request.method = "DELETE" and m.top.request.url.endsWith("/Videos/ActiveEncodings?deviceId=a%20b&playSessionId=left"),"a conversion that nobody waited for ends")
+    source.supportsDirectPlay = true
+
+    ' Less than what comes.
+    m.here = {}
+    source.bitrate = 60000000
+    source.mediaStreams[0].bitRate = 58000000
+    source.supportsDirectPlay = false
+    source.transcodingUrl = "/a.m3u8?VideoCodec=h264&VideoBitrate=10000000"
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    if m.pageName = "loading" then streams("one",source)
+    check(m.plan.kept = false and lowerBits() = 6000000,"what the server makes is less than the file already")
+    stopFilm(false)
+    source.bitrate = 9000000
+    source.mediaStreams[0].bitRate = 8000000
+    source.supportsDirectPlay = true
+
+    ' The original file by choice.
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    playWay("original")
+    streams("two",source)
+    playsFrom(20)
+    m.video.state = "buffering"
+    onVideoState()
+    lineTooSlow()
+    check(m.way = invalid and m.top.request.body.maxStreamingBitrate = 6000000,"a line that does not carry it does not have to")
+    streams("three",source)
+    if m.pageName = "loading" then streams("three",source)
+    playWay("original")
+    streams("four",source)
+    playsFrom(20)
+    playQuality("4000000")
+    check(m.way = invalid and m.top.request.body.maxStreamingBitrate = 4000000,"and neither does whoever chooses a quality")
+    streams("five",source)
+    if m.pageName = "loading" then streams("five",source)
+    stopFilm(false)
+
+    ' Somebody for whom the server converts nothing.
+    m.here = {}
+    m.away = true
+    m.converts = false
+    m.top.request = {}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    check(m.top.request.kind <> "speed" and bitsHere() = invalid,"the line is no matter when there is only the file")
+    streams("one",source)
+    m.video.state = "error"
+    onVideoState()
+    check(m.top.request.kind = "stream" and not m.top.request.body.enableDirectPlay,"other packaging may still do")
+    onReplyOf("stream",{errorCode:"NotAllowed",mediaSources:[]})
+    onKeyEvent("OK",true)
+    check(m.top.request.body.enableDirectPlay and m.refused.count() = 0,"and where it does not, the next try is the file again")
+    forgetQueue()
+    m.converts = true
+    m.away = false
+
+    ' A line of subtitles waits with the picture.
+    texts = [{type:"Subtitle",index:2,codec:"subrip",isTextSubtitleStream:true,displayTitle:"Danish",language:"dan"}]
+    source.defaultSubtitleStreamIndex = 2
+    source.mediaStreams.append(texts)
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    m.playing = true
+    m.video.state = "playing"
+    runCaptions(true)
+    onReplyOf("captions",timedTexts({TrackEvents:[{Text:"Goddag",StartPositionTicks:100000000,EndPositionTicks:120000000}]}),2)
+    m.video.position = 9.2
+    onPosition()
+    check(m.captions.timer.control = "start","the next line is planned")
+    m.video.state = "buffering"
+    onVideoState()
+    check(m.captions.timer.control = "stop","and not while the picture stands still")
+    stopFilm(false)
+
+    ' Another person may be at another server.
+    m.line = {bits:2000000,since:CreateObject("roTimespan")}
+    m.away = true
+    m.testing = 4
+    m.converts = false
+    m.sleep = {after:true}
+    signedIn({server:"server",userId:"two",token:"b",name:"Two"})
+    check(m.line = invalid and m.away = invalid and m.testing = invalid and m.converts = invalid and m.sleep = invalid,"nothing of the line, the rights and the sleep timer of the one before is left")
+    m.sleep = {after:true}
+    signedIn({server:"server",userId:"two",token:"b",name:"Two"})
+    check(m.sleep <> invalid,"it stays for the same person")
+    m.sleep = invalid
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.user = "one"
+    m.sync = {serial:7}
+end sub
+
+sub playsFrom(seconds as double)
+    m.video.state = "playing"
+    onVideoState()
+    m.video.position = seconds
+    onPosition()
+end sub
+
+' What a third look at the menus found: the sleep timer, the queue and channels.
+sub menuMendChecks()
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.memory = {kept:{}}
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.earlier = []
+    m.alone = false
+    m.row = 0
+    m.rows = []
+
+    ' The card of a paused film.
+    playsEpisode("e1",["e2","e3"])
+    sleepsSoon(1770000)
+    sleepTick()
+    check(m.controls.offer.kind = "sleep" and offerShown(),"the last minute says so")
+    m.video.state = "paused"
+    onVideoState()
+    playerAction("more")
+    takes("Sleep timer")
+    takes("Off")
+    check(offerNames() = "","it goes with the timer, also while the film is paused")
+    playKeys("up OK")
+    check(m.video <> invalid,"and nothing is left to press")
+
+    ' The time runs out between two episodes.
+    sleepsSoon(1799000)
+    playerAction("next")
+    m.sleep.watch.ms = 1800100
+    sleepTick()
+    check(m.pageName = "title" and m.playItem = invalid,"the next episode does not begin when the time is over")
+
+    ' The one before the first comes while the queue is open.
+    m.earlier = []
+    m.alone = false
+    m.queue = invalid
+    startFilm(true,{id:"e2",name:"e2",type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
+    streamsNow("e2")
+    items = []
+    for each id in ["e2","e3","e4","e5"]
+        items.push({id:id,name:id,type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
+    end for
+    onReplyOf("following",{items:items})
+    playerAction("more")
+    takes("Queue")
+    onReplyOf("earlier",{items:[{id:"e1",name:"e1",type:"Episode",seriesId:"s"},items[0],items[1]]})
+    takes("e4")
+    check(m.playItem.id = "e4" and m.earlier.count() = 3 and m.queue.count() = 1,"what was chosen in the queue is what plays")
+    streamsNow("e4")
+    stopFilm(false)
+
+    ' Repeat, at both ends.
+    m.earlier = []
+    m.queue = invalid
+    a = {id:"a",name:"a",type:"Movie",userData:{},runTimeTicks:27000000000&}
+    b = {id:"b",name:"b",type:"Movie",userData:{},runTimeTicks:27000000000&}
+    startFilm(true,a,[b])
+    streamsNow("a")
+    check(playerKeys() = "next favorite","nothing is before the first")
+    playerAction("more")
+    takes("Repeat")
+    takes("Everything in the queue")
+    check(playerKeys() = "previous next favorite","unless it goes round")
+    playerAction("previous")
+    check(m.playItem.id = "b" and m.earlier.count() = 1 and m.queue.count() = 0,"then it is the last")
+    streamsNow("b")
+    stopFilm(false)
+    playsEpisode("e1",[])
+    m.loop = "all"
+    m.controls.following = whatFollows()
+    m.controls.line.length = 2700
+    reaches(2690)
+    check(m.controls.offer = invalid or m.controls.offer.kind <> "next","the same episode is not offered as the next one")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.pageName = "loading" and m.playItem.id = "e1","it begins anew by itself")
+    stopsLoading()
+    m.loop = "off"
+
+    ' Trailers.
+    plays({id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&})
+    onReplyOf("intros",{items:[{id:"t1",name:"Trailer",type:"Video",userData:{}}]})
+    streamsNow("t1")
+    playerAction("more")
+    takes("Repeat")
+    takes("This one")
+    check(playerKeys() = "next favorite","the last trailer can be passed over also when it repeats")
+    m.loop = "off"
+    stopFilm(false)
+    m.film = invalid
+
+    ' The second subtitles.
+    texts = [
+        {type:"Subtitle",index:2,codec:"subrip",isTextSubtitleStream:true,displayTitle:"Danish",language:"dan"}
+        {type:"Subtitle",index:3,codec:"subrip",isTextSubtitleStream:true,displayTitle:"German",language:"ger"}
+    ]
+    m.chosen = invalid
+    startFilm(true,{id:"e1",name:"e1",type:"Episode",seriesId:"s",runTimeTicks:27000000000&},[{id:"e2",name:"e2",type:"Episode",seriesId:"s",runTimeTicks:27000000000&},{id:"e3",name:"e3",type:"Episode",seriesId:"s",runTimeTicks:27000000000&}])
+    recalls("one",{id:"e1",container:"mkv",supportsDirectPlay:true,mediaStreams:texts})
+    m.playing = true
+    m.video.state = "playing"
+    playerAction("subtitles")
+    takes("Danish")
+    onReplyOf("captions",timedTexts({TrackEvents:[]}),2)
+    playerAction("subtitles")
+    takes("Second subtitles")
+    takes("German")
+    m.captions.other.since = {ms:60000,totalMilliseconds:sinceMark,totalSeconds:sinceMark}
+    reaches(5)
+    check(m.captions.note.visible,"they are on their way")
+    playerAction("next")
+    recalls("two",{id:"e2",container:"mkv",supportsDirectPlay:true,mediaStreams:texts})
+    check(m.plan.shown = 2 and m.plan.second = 3,"the next episode has both as well")
+    m.captions.other.since = {ms:60000,totalMilliseconds:sinceMark,totalSeconds:sinceMark}
+    m.playing = true
+    m.captions.wanted = invalid
+    reaches(5)
+    playerAction("subtitles")
+    takes("Second subtitles")
+    takes("Off")
+    check(not m.captions.note.visible,"nobody waits for what was switched off")
+    playerAction("next")
+    recalls("three",{id:"e3",container:"mkv",supportsDirectPlay:true,mediaStreams:texts})
+    check(m.plan.shown = 2 and m.plan.second = invalid,"and it stays off")
+    stopFilm(false)
+    m.chosen = invalid
+    m.current.delete("tracks")
+
+    ' Somebody else.
+    openLibraryFixture("movies")
+    playsEpisode("e1",["e2"])
+    m.trail = [{item:{id:"old",type:"Movie",name:"Old",userData:{}},details:{rows:[]}}]
+    m.find = {}
+    m.faces = []
+    openMore("person")
+    check(m.pageName = "people" and m.item = invalid and m.grid = invalid and m.find = invalid and m.trail.count() = 0,"the pages of the one before are gone")
+
+    ' A channel that ends by itself.
+    p = channelOn()
+    sleepsSoon(1799000)
+    sleepTick()
+    stationAction("more")
+    check(m.menu <> invalid,"a menu is open")
+    m.sleep.watch.ms = 1800200
+    sleepTick()
+    check(m.tv.player = invalid and m.tv.list <> invalid and m.menu = invalid,"it goes with the channel")
+    p = channelOn()
+    sleepsSoon(1800200)
+    stationAction("number")
+    m.tv.arrival = {cell:{}}
+    m.finding = {}
+    sleepTick()
+    check(m.tv.player = invalid and m.tv.dial = invalid and m.tv.arrival = invalid and m.finding = invalid,"and so do the numbers and what was waited for")
+
+    ' A language that the channel does not have after all.
+    p = channelOn()
+    m.moreStreams = [{type:"Audio",index:2,codec:"mp2",language:"dan"}]
+    retuneStation()
+    channelComes("two sounds")
+    showStrip()
+    stationAction("audio")
+    takes("Dansk")
+    check(p.picked.audio = 2,"another language is asked for")
+    onReplyOf("liveOpen",invalid,p.ticket)
+    m.tv.watch.now = p.retry
+    watchTick(p.retry)
+    check(m.top.request.kind = "liveOpen" and m.top.request.body.lookupCI("audioStreamIndex") = invalid,"where it does not come, the channel comes as usual")
+    m.moreStreams = invalid
+
+    ' How large a channel may be.
+    m.here = {max_converted_width:"1280"}
+    p.way = "converted"
+    retuneStation()
+    channelComes("small")
+    check(instr(1,p.plan.url,"MaxWidth=1280") > 0,"a channel that is made anew keeps to the largest picture")
+    p.way = invalid
+    retuneStation()
+    channelComes("as it is")
+    check(instr(1,p.plan.url,"MaxWidth") = 0,"which is no reason to make it anew")
+    m.here = {}
+
+    ' The line is measured with nothing on it.
+    m.away = true
+    m.line = invalid
+    m.testing = invalid
+    p.played = true
+    chooseStation(m.tv.channels[1],false)
+    check(m.top.request.kind = "speed" and p.video = invalid and p.ticket = invalid,"the old channel ends before the line is measured")
+    m.away = false
+    m.testing = invalid
+
+    ' A running recording in another quality.
+    p = channelOn()
+    m.tv.now = 12700
+    file = {id:"file",name:"Film",overview:"On the sea",dateCreated:guideIso(10000),endDate:guideIso(16000),userData:{}}
+    chooseStation(m.tv.channels[0],false,false,file)
+    recordingComes(2700)
+    p.seek = invalid
+    p.landing = invalid
+    p.openingSeek = false
+    p.position = 1200
+    p.video.position = 1200
+    m.tv.watch.now = 100000
+    retuneStation()
+    recordingComes(12)
+    check(p.resumeAt = 1200 and p.video = invalid,"the new one is not at that place yet")
+    m.top.request = {}
+    m.tv.watch.now += 2100
+    watchTick(m.tv.watch.now)
+    check(m.top.request.kind = "liveList","the server is asked how far it is")
+    onReplyOf("liveList",{length:1300,first:0},p.ticket)
+    check(p.video <> invalid and p.video.content.playStart = 1200,"and it begins there")
+    p.video.state = "playing"
+    p.played = false
+    stationState({getRoSGNode:eventNode,node:p.video})
+    p.seek = invalid
+    p.landing = invalid
+    p.position = 1200
+    p.video.position = 1200
+    retuneStation()
+    recordingComes(12)
+    m.tv.watch.now += 30100
+    watchTick(m.tv.watch.now)
+    onReplyOf("liveList",{length:300,first:0},p.ticket)
+    check(p.video <> invalid and p.video.content.playStart = 0,"where that takes too long it begins at the start")
+    p.video.isSameNode = sameNode
+    p.video.state = "playing"
+    stationState({getRoSGNode:eventNode,node:p.video})
+    m.tv.watch.now += 20000
+    watchTick(m.tv.watch.now)
+    check(p.seek = 1200 and p.message = "","and does not give up")
+    p.edge = 1201
+    m.tv.watch.now += 600
+    watchTick(m.tv.watch.now)
+    check(p.seek = invalid and p.video.seek = 1200,"until it can go there")
+    disposeLive()
+    m.sleep = invalid
+
+    ' The playback information after a jump.
+    m.current = {userId:"one",name:"One",serverId:"s",playbackInfo:"on"}
+    source = {id:"file",container:"mkv",bitrate:9000000,supportsDirectPlay:true,mediaStreams:[{type:"Video",codec:"h264",width:1920,height:1080,bitRate:8000000}]}
+    plays({id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&})
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    m.playing = true
+    m.video.state = "playing"
+    for i = 0 to 5
+        m.insight.clock = {ms:i*3000,totalMilliseconds:sinceMark}
+        m.position = 600+i*3
+        m.video.downloadedSegment = {status:0,segSize:4000000,segType:0,segStart:630+i*3,segDuration:3}
+        pieceCame()
+        followInsight()
+    end for
+    before = m.insight.looks.peek()
+    check(before.incoming > 10000000 and before.buffer = 33,"it says what comes in")
+    m.insight.clock.ms = 60000
+    followInsight()
+    check(m.insight.looks.peek().incoming < 1000000,"and that nothing does any more")
+    key = m.insight.key
+    seekVideo(15)
+    m.position = 15
+    followInsight()
+    check(m.insight.looks.peek().incoming = invalid and m.insight.looks.peek().buffer = invalid and m.insight.key = key,"a jump leaves nothing of what was ahead, and the video takes what it took")
+    stopFilm(false)
+    m.current.delete("playbackInfo")
+end sub
+
+sub sleepsSoon(gone as integer)
+    m.sleep = invalid
+    planSleep("30")
+    m.sleep.watch = {ms:gone,totalMilliseconds:sinceMark}
+end sub
+
+' What was chosen for the series may lead to a second question.
+sub recalls(session as string, source as object)
+    if m.opening <> invalid then onReplyOf("intros",{items:[]})
+    streams(session,source)
+    if m.pageName = "loading" then streams(session,source)
+end sub
+
+sub stopsLoading()
+    m.turn++
+    forgetQueue()
+    newPage("title")
+end sub
+
+sub recordingComes(length as integer)
+    p = m.tv.player
+    onReplyOf("recordOpen",{playSessionId:"r",mediaSources:[{id:"file",transcodingUrl:"/r.m3u8",mediaStreams:[]}]},p.ticket)
+    onReplyOf("liveStart",{},p.ticket)
+    onReplyOf("liveList",{length:length,first:0},p.ticket)
+    if p.video = invalid then return
+    p.video.state = "playing"
+    p.video.isSameNode = sameNode
+    p.video.duration = 0
+    stationState({getRoSGNode:eventNode,node:p.video})
 end sub

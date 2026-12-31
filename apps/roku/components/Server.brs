@@ -29,6 +29,8 @@ end function
 
 sub signedIn(account as object)
     if m.song <> invalid then stopSong()
+    ' The sleep timer is for whoever set it.
+    if m.current = invalid or m.current.userId <> account.userId then m.sleep = invalid
     m.lastStop = invalid
     m.guard = invalid
     m.door = invalid
@@ -44,6 +46,10 @@ sub signedIn(account as object)
     m.collects = false
     m.administers = false
     m.mayChange = false
+    m.converts = invalid
+    m.away = invalid
+    m.line = invalid
+    m.testing = invalid
     m.configuration = invalid
     m.joining = invalid
     m.changing = {}
@@ -118,7 +124,7 @@ sub useRows(lists as object, complete = true as boolean)
     rows = homeRows(lists, m.headings)
     if setting(m.current,"merged_next_up") = "on" then rows = watchingRows(rows,m.words.keep_watching)
     if complete and m.pins <> invalid and m.pins.user = m.user then rows = withPinned(rows,pinnedRows(m.current),m.pins.answers,m.pins.sections)
-    if complete and rows.count() > 0 then askWishes()
+    if complete then askWishes()
     if complete then fetchPinned()
     m.refresh = not complete
     if complete then m.parts = invalid

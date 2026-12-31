@@ -3,7 +3,8 @@
 sub followVideo()
     bar = m.controls
     video = {length:bar.line.length, episode:m.playItem.type = "Episode", following:m.film = invalid and bar.following <> invalid and setting(m.current,"offer_next") = "on"}
-    if m.loop = "one" then video.following = false
+    ' Once more the same is not what comes next.
+    if m.loop = "one" or (video.following and bar.following.id = m.playItem.id) then video.following = false
     if sleepWarns()
         ' Until that is answered, it is all there is.
         found = {offer:{kind:"sleep"}}
@@ -204,7 +205,7 @@ sub endReached(chosen = false as boolean)
         stopFilm(true)
         return
     end if
-    if chosen or following.type <> "Episode" or (offered and goesOnAlone())
+    if chosen or following.type <> "Episode" or following.id = m.playItem.id or (offered and goesOnAlone())
         if chosen then touch()
         stopFilm(true, following, m.queue)
         return

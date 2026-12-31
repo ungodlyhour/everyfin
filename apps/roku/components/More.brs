@@ -44,7 +44,7 @@ function chosenInMore(option as object) as boolean
         playQuality(option.value)
     else if option.pick = "loop"
         m.loop = option.value
-        m.controls.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
+        m.controls.following = whatFollows()
         refreshTracks()
         reportProgress("/Progress")
     else if option.pick = "sleep"
@@ -115,6 +115,12 @@ sub openMore(key as string)
             closeFilm(false)
             forgetQueue()
         end if
+        ' Nobody comes back to the page it was opened from.
+        m.item = invalid
+        m.details = invalid
+        m.trail = []
+        m.grid = invalid
+        m.find = invalid
         showPeople()
     end if
 end sub
@@ -129,7 +135,8 @@ sub showQueue()
         if code <> "" then details.push(code)
         if usableText(entry.seriesName) then details.push(entry.seriesName)
         if details.count() = 0 then details = textsOf(cardFacts(entry, m.words))
-        rows.push({pick:"entry", value:rows.count(), name:entry.name, detail:details.join(" · "), picture:pictureOf(entry, true)})
+        ' Counted from what plays, because one more can still come in front of it.
+        rows.push({pick:"entry", value:rows.count() - m.earlier.count(), name:entry.name, detail:details.join(" · "), picture:pictureOf(entry, true)})
     end for
     rows[m.earlier.count()].playing = true
     openMenu(m.words.queue, rows)
@@ -148,8 +155,9 @@ function wholeQueue() as object
     return all
 end function
 
-sub goToEntry(index as integer)
-    if index = m.earlier.count() then return
+sub goToEntry(steps as integer)
+    if steps = 0 then return
+    index = m.earlier.count() + steps
     all = wholeQueue()
     following = all[index]
     m.earlier = []
@@ -180,6 +188,7 @@ sub playVersion(id as string)
     m.way = invalid
     m.delivery = "original"
     m.found = invalid
+    m.learning = invalid
     reopenVideo()
     ' Its intro may be somewhere else.
     m.offers = invalid
@@ -188,7 +197,12 @@ end sub
 sub playQuality(chosen as string)
     keepHere(qualityKey(m.away), chosen)
     m.found = invalid
-    if stationOn() then retuneStation() else reopenVideo()
+    if stationOn()
+        retuneStation()
+        return
+    end if
+    leaveOriginal()
+    reopenVideo()
 end sub
 
 sub playWay(way as string)
@@ -198,10 +212,15 @@ sub playWay(way as string)
         retuneStation()
         return
     end if
+    chooseWay(way)
+    reopenVideo()
+end sub
+
+sub chooseWay(way as dynamic)
     m.way = invalid
     m.delivery = "original"
-    if way <> "" then m.way = way
-    reopenVideo()
+    m.learning = invalid
+    if usableText(way) then m.way = way
 end sub
 
 ' How the words look, one row for each choice, with the video beside them.
@@ -320,7 +339,16 @@ sub planSleep(chosen as string)
     if chosen = "after" then m.sleep = {after:true}
     minutes = val(chosen, 10)
     if minutes > 0 then sleepIn(minutes * 60000)
-    if stationOn() then followSleep() else paintOffer()
+    showSleep()
+end sub
+
+' Its card comes and goes also while the picture stands still.
+sub showSleep()
+    if stationOn()
+        followSleep()
+    else if m.video <> invalid and m.playing
+        followVideo()
+    end if
 end sub
 
 sub sleepIn(length as integer)
@@ -358,7 +386,7 @@ sub sleepLater()
     left = sleepLeft()
     if left < 0 then left = 0
     sleepIn(left + m.look.durations.sleepExtension)
-    if stationOn() then followSleep() else followVideo()
+    showSleep()
 end sub
 
 ' "This" was what is not on any more, and when the time came while nothing played, whoever is there now is awake.
@@ -373,21 +401,20 @@ sub sleepTick()
         return
     end if
     if sleepLeft() > 0
-        if m.video <> invalid and m.playing then followVideo()
-        if stationOn() then followSleep()
+        showSleep()
         return
     end if
     isRecent = sleepLeft() > -m.look.durations.sleepGrace
     m.sleep = invalid
     m.sleepTimer.control = "stop"
     if not isRecent
-        if stationOn() then followSleep()
+        showSleep()
         return
     end if
     if m.video <> invalid
         m.turn++
         stopFilm(false)
-    else if m.pageName = "next"
+    else if m.pageName = "next" or (m.pageName = "loading" and m.playItem <> invalid)
         m.turn++
         returnToTitle()
     else if stationOn()

@@ -234,8 +234,8 @@ sub applyMark(item as object, request as object)
     end if
 end sub
 
-sub updateCards(rows as object, item as object)
-    for each row in rows
+sub updateCards(rows as dynamic, item as object)
+    for each row in itemsOf(rows)
         for i = 0 to row.items.count() - 1
             card = row.items[i]
             if card.id = item.id and hasCardMenu(card)

@@ -10,9 +10,9 @@ sub drawControls()
     line.ahead = skipLength(m.memory.kept, "skipForwardLength", 30)
     bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers(), watchedFrom:m.position}
     if m.offers <> invalid then bar.offers = m.offers
+    if m.resumePaused = true then bar.wanted = true
     m.controls = bar
-    bar.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
-    if m.film <> invalid and bar.following = invalid then bar.following = m.film.item
+    bar.following = whatFollows()
     nameVideo(chapters, m.playItem.id)
     bar.sheet = previewLayout(m.playItem, m.plan.source, s.playerPreview * m.scale)
     bar.y = s.canvas.h - s.playerBottom - s.playerButtons
@@ -62,6 +62,20 @@ sub drawControls()
     showBar()
 end sub
 
+' After what the server plays before a film comes the film.
+function whatFollows() as dynamic
+    following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
+    if m.film <> invalid and (following = invalid or itemsOf(m.queue).count() = 0) then return m.film.item
+    return following
+end function
+
+' To the entry before this one. When it all goes round, the last one is before the first.
+function stepsBack() as integer
+    if m.earlier.count() > 0 then return -1
+    if m.loop = "all" then return itemsOf(m.queue).count()
+    return 0
+end function
+
 sub closeControls()
     for each timer in [m.controls.tick, m.controls.timeout]
         timer.control = "stop"
@@ -81,7 +95,7 @@ sub refreshTracks()
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
     bar.buttons = []
     x = m.s.gutter
-    way = {chapters:itemsOf(bar.chapters).count(), before:m.earlier.count() > 0 and m.film = invalid, following:bar.following}
+    way = {chapters:itemsOf(bar.chapters).count(), before:stepsBack() <> 0 and m.film = invalid, following:bar.following}
     for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, way)
         b = actionButton(bar.row, action, x, bar.y, true)
         if b.key = selected then bar.index = bar.buttons.count()
@@ -255,6 +269,7 @@ sub seekVideo(target as double)
     bar.went = target
     bar.seekTime = bar.watch.totalMilliseconds()
     m.video.seek = target
+    beginPieces()
     if m.captions <> invalid then showCaptions(target)
 end sub
 
@@ -288,7 +303,7 @@ end sub
 
 function videoKey(key as string, press as boolean) as boolean
     bar = m.controls
-    if m.timing <> invalid then return timingKey(key, press)
+    if m.timing <> invalid and key <> "play" then return timingKey(key, press)
     way = 0
     if key = "left" or key = "rewind" or key = "replay" then way = -1
     if key = "right" or key = "fastforward" then way = 1
@@ -390,10 +405,7 @@ sub playerAction(key as string)
             seekVideo(0)
             return
         end if
-        queue = m.queue
-        if queue = invalid then queue = []
-        queue.unshift(m.playItem)
-        stopFilm(false, m.earlier.pop(), queue)
+        goToEntry(stepsBack())
     else if key = "chapters"
         choices = chapterChoices(bar.chapters, bar.chaptersOf)
         openMenu(m.words.chapters, choices, chapterAt(choices, placeNow()))
@@ -417,13 +429,15 @@ sub switchTrack(option as object)
     end if
     if chosenInMore(option) then return
     pickOption(m.playItem, option)
+    rememberTrack(m.playItem, option)
     if option.pick = "second"
         m.plan.second = option.value
         fetchWords(m.captions.other, option.value)
+        if m.captions.wanted = invalid and m.captions.other.wanted = invalid then m.captions.long = false
+        paintWait()
         moveCaptions()
         return
     end if
-    rememberTrack(m.playItem, option)
     if option.pick = "audio"
         m.plan.heard = option.value
         id = playerSound(m.plan, m.video.availableAudioTracks, option.value)
@@ -450,7 +464,7 @@ sub playerReply(kind as string, ok as boolean, data as dynamic)
         end if
     else if kind = "following"
         if ok then m.queue = episodesAfter(data, m.playItem)
-        bar.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
+        bar.following = whatFollows()
         refreshTracks()
     else if kind = "earlier"
         before = invalid

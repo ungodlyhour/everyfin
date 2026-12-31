@@ -67,8 +67,7 @@ sub numberKey(key as string)
     dial = tv.dial
     digit = channelKey(key)
     if key = "back"
-        m.page.removeChild(dial.root)
-        tv.dial = invalid
+        closeNumber()
         return
     end if
     if key = "OK"
@@ -114,6 +113,12 @@ sub numberKey(key as string)
     if not dial.more then acceptNumber()
 end sub
 
+sub closeNumber()
+    if m.tv.dial = invalid then return
+    m.page.removeChild(m.tv.dial.root)
+    m.tv.dial = invalid
+end sub
+
 sub acceptNumber()
     tv = m.tv
     dial = tv.dial
@@ -123,8 +128,7 @@ sub acceptNumber()
         drawNumber()
         return
     end if
-    m.page.removeChild(dial.root)
-    tv.dial = invalid
+    closeNumber()
     if dial.matches.count() = 0 then return
     index = dial.matches[dial.pick]
     if tv.filter

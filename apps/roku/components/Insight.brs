@@ -34,6 +34,13 @@ sub closeInsight()
     m.insight = invalid
 end sub
 
+' After a jump nothing of what has come is ahead any more.
+sub beginPieces()
+    if m.insight = invalid then return
+    m.insight.pieces = []
+    m.insight.reach = invalid
+end sub
+
 sub pieceCame()
     view = m.insight
     if view = invalid or onScreen().video = invalid then return
@@ -57,7 +64,7 @@ sub followInsight()
         view.asked = now
         ask("conversion", "/Sessions?deviceId=" + m.boot.device.encodeUriComponent(), invalid, m.turn)
     end if
-    view.looks.push({at:now, incoming:incomingRate(view.pieces, m.look.durations.incomingSpan), buffer:bufferedAhead(view.reach, onScreen().position), behind:behindLive()})
+    view.looks.push({at:now, incoming:incomingRate(view.pieces, m.look.durations.incomingSpan, now), buffer:bufferedAhead(view.reach, onScreen().position), behind:behindLive()})
     while now - view.looks[0].at > m.look.durations.liveStatsWindow
         view.looks.shift()
     end while
@@ -73,7 +80,9 @@ end sub
 ' Only what has changed is made anew.
 sub drawInsight()
     view = m.insight
-    facts = playbackFacts(onScreen().plan, view.conversion, m.words, m.wishes.subtitles.languages, neededRate(view.pieces))
+    needed = neededRate(view.pieces)
+    if needed <> invalid then view.needed = needed
+    facts = playbackFacts(onScreen().plan, view.conversion, m.words, m.wishes.subtitles.languages, view.needed)
     graphs = []
     for each graph in [{key:"incoming", name:m.words.info_incoming}, {key:"behind", name:m.words.info_behind_live}, {key:"buffer", name:m.words.info_buffer}]
         for each look in view.looks

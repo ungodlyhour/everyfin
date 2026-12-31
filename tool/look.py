@@ -575,7 +575,7 @@ def read(client=CLIENT):
     if len(subtitles) != 4 or "subtitle-solid" not in palette:
         raise ValueError("Cannot read the colours in subtitle_view.dart.")
     durations["infoRefresh"] = measure("constants", r"const infoRefresh = Duration\(seconds: (\d+)\);", "refresh of the playback information") * 1000
-    for name, unit in (("liveStatsWindow", "seconds"), ("incomingSpan", "seconds"), ("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds"),
+    for name, unit in (("liveStatsWindow", "seconds"), ("incomingSpan", "seconds"), ("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds"), ("convertedSeekLimit", "seconds"),
                        ("sleepWarning", "minutes"), ("sleepExtension", "minutes"), ("sleepGrace", "minutes")):
         found = int(re.search(r"const " + name + r" = Duration\(" + unit + r": (\d+)\);", CONSTANTS.read_text())[1])
         durations[name] = found * (1000 if unit == "seconds" else 60000)

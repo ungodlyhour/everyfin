@@ -69,6 +69,8 @@ end function
 
 sub tryAgain()
     if m.playItem <> invalid
+        ' What was wrong may have gone by.
+        chooseWay(m.way)
         m.turn++
         waiting()
         if m.opening <> invalid then askIntros()
@@ -88,8 +90,6 @@ end sub
 
 ' The video that did not come, in another way and from the same place.
 sub tryWay(way as string)
-    m.way = invalid
-    m.delivery = "original"
-    if way <> "" then m.way = way
+    chooseWay(way)
     tryAgain()
 end sub

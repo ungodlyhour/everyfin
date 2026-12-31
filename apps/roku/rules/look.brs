@@ -453,6 +453,7 @@ function clientLook() as object
             "droughtLimit": 3000
             "droughtMemory": 300000
             "picturesApart": 12000
+            "convertedSeekLimit": 30000
             "sleepWarning": 60000
             "sleepExtension": 600000
             "sleepGrace": 60000

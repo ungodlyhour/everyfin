@@ -32,7 +32,9 @@ function playbackFacts(plan as object, conversion as dynamic, words as object, l
     if conversion = invalid then return facts
     tellFact(facts, words.info_sent_as, [codecKnown(conversion.videoCodec), extentText(conversion.width, conversion.height), codecKnown(conversion.audioCodec), rateKnown(sentRate)])
     reasons = []
-    for each reason in itemsOf(conversion.transcodeReasons)
+    told = plan.reasons
+    if told = invalid then told = conversion.transcodeReasons
+    for each reason in itemsOf(told)
         reasons.push(reasonText(reason, words))
     end for
     tellFact(facts, words.info_reason, reasons)
@@ -131,6 +133,15 @@ function subtitleFacts(plan as object, words as object, languages as object) as 
     return []
 end function
 
+' Why the server does not hand out the file, from the address of what it hands out instead.
+function reasonsIn(address as string) as dynamic
+    for each pair in address.split("?").peek().split("&")
+        sides = pair.split("=")
+        if lcase(sides[0]) = "transcodereasons" and sides.count() = 2 and sides[1] <> "" then return sides[1].decodeUriComponent().split(",")
+    end for
+    return invalid
+end function
+
 ' "ContainerNotSupported" as "Container not supported". The server has no texts of its own for these.
 function reasonText(reason as string, words as object) as string
     if reason = "DirectPlayError" then return words.info_reason_asked
@@ -138,14 +149,16 @@ function reasonText(reason as string, words as object) as string
 end function
 
 ' How fast it comes, from the pieces of the last while: each has its time in milliseconds and its bytes. A piece only says how
-' long the one before it was ago.
-function incomingRate(pieces as object, span as integer) as dynamic
+' long the one before it was ago. When the next one is late, it gets less with every moment.
+function incomingRate(pieces as object, span as integer, now as integer) as dynamic
     newest = pieces.count() - 1
     if newest < 1 then return invalid
+    last = pieces[newest].at
+    if now - last > last - pieces[newest - 1].at then last = now
     bytes = 0#
     for i = newest to 1 step -1
         bytes += pieces[i].bytes
-        took = pieces[newest].at - pieces[i - 1].at
+        took = last - pieces[i - 1].at
         if took >= span or i = 1
             if took <= 0 then return invalid
             return bytes * 8000 / took

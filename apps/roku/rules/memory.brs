@@ -71,6 +71,10 @@ function recalledTracks(chosen as object, source as object, wishes as object) as
             picked.subtitle = -1
         end if
     end if
+    if wishes.subtitles.isKept and isMap(chosen.second)
+        second = alikeTrack(chosen.second, source, "Subtitle")
+        if second <> invalid and (picked.subtitle = invalid or (picked.subtitle >= 0 and picked.subtitle <> second)) then picked.second = second
+    end if
     return picked
 end function
 
@@ -83,6 +87,10 @@ function traitsOfOption(option as object, source as object, wishes as object) as
         if option.value < 0 then return {subtitle:false}
         traits = traitsOf(source, "Subtitle", option.value)
         if traits <> invalid then return {subtitle:traits}
+    else if option.pick = "second" and wishes.subtitles.isKept
+        if option.value < 0 then return {second:false}
+        traits = traitsOf(source, "Subtitle", option.value)
+        if traits <> invalid then return {second:traits}
     end if
     return {}
 end function

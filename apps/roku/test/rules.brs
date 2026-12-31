@@ -2284,6 +2284,21 @@ sub deliveryChecks()
     pieces = deviceProfile(facts,true).transcodingProfiles[0]
     check(pieces.container = "ts" and pieces.videoCodec = "h264" and pieces.audioCodec = "aac" and pieces.maxAudioChannels = "2","a new picture comes in what every Roku plays, with stereo as it was")
     facts.isStereo = false
+    ' A server goes by the lowest of the limits it is told, whichever picture they are about.
+    facts.own = "hevc"
+    profile = deviceProfile(facts)
+    check(profile.transcodingProfiles[0].container = "mp4" and profile.transcodingProfiles[0].videoCodec = "hevc" and boundOf(profile,"Width") = "3840" and boundOf(profile,"VideoLevel") = "","of a film in HEVC it only hears what goes for that")
+    check(profile.directPlayProfiles[0].videoCodec = "h264,hevc","what the TV plays is all there")
+    facts.own = "h264"
+    profile = deviceProfile(facts)
+    check(profile.transcodingProfiles[0].container = "ts" and profile.transcodingProfiles[0].videoCodec = "h264" and boundOf(profile,"Width","h264") = "1920" and boundOf(profile,"VideoLevel","h264") = "41" and boundOf(profile,"Width","hevc") = "","and of one in H.264 what goes for that")
+    check(boundOf(deviceProfile(facts,true),"Width","h264") = "1920" and not playbackRequest(facts,"one",0,{},"original",true).enableDirectPlay,"a new picture is not in the file")
+    facts.choices = {video:"hevc"}
+    profile = deviceProfile(facts,true)
+    check(boundOf(profile,"Width") = "3840" and profile.maxStreamingBitrate = 40000000,"one in HEVC may be as large as that plays")
+    check(channelRequest(facts,"one",true).deviceProfile.transcodingProfiles[0].container = "ts" and channelRequest(facts,"one",true).deviceProfile.transcodingProfiles[0].videoCodec = "h264","but not that of a channel, which only comes in TS")
+    facts.delete("choices")
+    facts.delete("own")
     old = {video:{h264:true,hevc:false},audio:{aac:2},main10:false,uhd:false}
     check(deviceProfile(old).transcodingProfiles[0].container = "ts","an older player gets nothing else")
     request = playbackRequest(facts,"one",0,{},"repackaged")
@@ -2301,6 +2316,14 @@ sub deliveryChecks()
     check(not keepsPicture(address+"&SubtitleMethod=Encode",file,facts),"with words drawn into it the picture is a new one")
     check(not keepsPicture(address.replace("39000000","8000000"),file,facts),"with fewer bits as well")
     check(not keepsPicture(address,file,old),"and where HEVC does not play")
+    check(not keepsPicture(address+"&MaxWidth=1920",file,facts) and not keepsPicture(address+"&MaxHeight=1080",file,facts) and keepsPicture(address+"&MaxWidth=3840&MaxHeight=2160",file,facts),"and where it may not be as large")
+    check(not keepsPicture(address.replace("h264,hevc","h264"),file,facts),"or has to be in another codec")
+    older = {type:"Video",codec:"h264",bitRate:8000000,width:1920,height:1080,bitDepth:8,videoRangeType:"SDR",level:41}
+    check(keepsPicture(address,{mediaStreams:[older]},facts),"H.264 is taken over")
+    older.level = 51
+    check(not keepsPicture(address,{mediaStreams:[older]},facts),"up to a level")
+    older = {type:"Video",codec:"h264",width:1920,height:1080}
+    check(keepsPicture(address,{liveStreamId:"l",mediaStreams:[older]},facts) and not keepsPicture(address,{mediaStreams:[older]},facts),"of a channel nobody has to know its bitrate")
     picture.videoRangeType = "DOVI"
     check(not keepsPicture(address,file,facts),"Dolby Vision alone needs a TV for it")
     facts.dolbyVision = true
@@ -2412,10 +2435,11 @@ function timeOf() as integer
     return m.ms
 end function
 
-function boundOf(profile as object, name as string) as string
+function boundOf(profile as object, name as string, codec = "" as string) as string
     for each limit in profile.codecProfiles
+        isMeant = limit.codec = codec or (codec = "" and limit.codec <> "h264" and limit.codec <> "aac")
         for each entry in limit.conditions
-            if entry.property = name and limit.codec <> "h264" and limit.codec <> "aac" then return entry.value
+            if entry.property = name and isMeant then return entry.value
         end for
     end for
     return ""
@@ -2576,7 +2600,9 @@ sub insightChecks()
     check(instr(1,factsText(playbackFacts(plan,conversion,words,[],5250000)),"23.976 fps  ·  8.8 Mbps") > 0,"but not for a picture that was made anew")
     check(neededRate([{bytes:3000000,length:6},{bytes:500000},{bytes:2500000,length:6}]) = 4000000 and neededRate([{bytes:3}]) = invalid,"the pieces say what a video takes")
     pieces = [{at:0,bytes:9000000},{at:4000,bytes:2000000},{at:8000,bytes:2000000},{at:20000,bytes:3000000}]
-    check(incomingRate(pieces,12000) = 2000000 and incomingRate([pieces[0]],12000) = invalid and abs(incomingRate(pieces,60000) - 2800000) < 1,"how fast it comes over the last seconds")
+    check(incomingRate(pieces,12000,21000) = 2000000 and incomingRate([pieces[0]],12000,500) = invalid and abs(incomingRate(pieces,60000,21000) - 2800000) < 1,"how fast it comes over the last seconds")
+    check(incomingRate(pieces,12000,48000) = 600000 and incomingRate(pieces,12000,128000) = 200000,"and that it gets less while nothing comes")
+    check(reasonsIn("/a.m3u8?a=b&TranscodeReasons=AudioCodecNotSupported%2CContainerNotSupported").join(" ") = "AudioCodecNotSupported ContainerNotSupported" and reasonsIn("/a.m3u8?TranscodeReasons=") = invalid and reasonsIn("/a.m3u8") = invalid,"the address says why it is not the file")
     check(bufferedAhead(66,60.5) = 5.5 and bufferedAhead(50,60) = 0 and bufferedAhead(invalid,60) = invalid,"what is there already")
     check(graphTop(17) = 20 and graphTop(23) = 30 and graphTop(.2) = 2 and graphTop(170) = 200 and graphTop(51) = 100,"a graph ends at a round number")
     check(graphTop(19,30) = 30 and graphTop(15,30) = 20 and graphTop(31,30) = 50,"and does not jump for a little")

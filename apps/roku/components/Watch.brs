@@ -84,6 +84,11 @@ end sub
 sub leaveWatch()
     tv = m.tv
     if tv.player = invalid then return
+    ' Nothing that was over it may take the keys of what comes now, or tune in again.
+    closeMenu()
+    closeNumber()
+    tv.arrival = invalid
+    m.finding = invalid
     detachStation()
     hideListing()
     tv.player.bar.offer = invalid
@@ -114,6 +119,8 @@ sub tuneStation()
         updateStrip()
         return
     end if
+    ' With the old one still coming in, the line would seem slow.
+    if isLineMissing() then detachStation()
     if waitsForLine()
         p.pending = true
         return
@@ -128,7 +135,7 @@ sub tuneStation()
     m.tuneNumber++
     p.ticket = m.tuneNumber
     if tv.codecs = invalid then tv.codecs = capabilities(m.info)
-    tv.codecs.most = bitsAllowed(hereSetting(m.here,qualityKey(m.away)),m.away,m.line)
+    tv.codecs.most = bitsHere()
     tv.codecs.choices = conversionChoices(m.here)
     id = p.station.id
     body = channelRequest(tv.codecs,m.user,isRemade(p),p.picked)
@@ -156,6 +163,8 @@ sub tuneFailed()
         if tv.watch.totalMilliseconds()-p.firstPlay >= 10000 then p.attempt = 0
         keepPoint()
     end if
+    ' It may be the language, which the channel need not have any more.
+    if not p.played then p.picked = {}
     detachStation()
     if p.pending then return
     if p.attempt >= 3 or tv.watch.totalMilliseconds()-p.changed >= 180000
@@ -192,6 +201,7 @@ sub watchReply(reply as object, ok as boolean)
         if p.recording <> invalid then source = recordingSource(info) else source = playableLiveSource(info)
         if ok and source <> invalid
             p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,isRemade(p)),file:source}
+            if not keepsPicture(p.plan.url,source,tv.codecs) then p.plan.url = withinWidth(p.plan.url,source,tv.codecs.choices)
             keepTracks(source)
             liveReport(true)
             return
@@ -226,7 +236,7 @@ sub watchReply(reply as object, ok as boolean)
             end if
             p.first = info.first
             p.lastList = tv.watch.totalMilliseconds()
-            if p.video = invalid then playStation()
+            if p.video = invalid and not isPlaceMissing(p) then playStation()
             if p.catchUp = true and p.played then catchRecording()
             if p.wantLive = true then goLive()
         else if p.video = invalid
@@ -234,6 +244,13 @@ sub watchReply(reply as object, ok as boolean)
         end if
     end if
 end sub
+
+' A new version of a running recording begins at its start, and takes a moment to get to where they were. When that takes long, it
+' plays from the start until then.
+function isPlaceMissing(p as object) as boolean
+    if p.recording = invalid or p.complete or p.edge >= p.resumeAt then return false
+    return m.tv.watch.totalMilliseconds()-p.started < m.look.durations.convertedSeekLimit
+end function
 
 sub readPlaylist(url as string)
     p = m.tv.player
@@ -389,7 +406,11 @@ sub watchTick(now as integer)
         return
     end if
     if not p.played
-        if p.ticket <> invalid and now-p.changed >= 180000 then tuneFailed()
+        if p.ticket <> invalid and now-p.changed >= 180000
+            tuneFailed()
+        else if p.video = invalid and p.media <> invalid and not p.probing and now-p.lastList >= 2000
+            readPlaylist(p.media)
+        end if
         return
     end if
     if p.recording = invalid and p.paused and now-p.pauseAt >= 3600000
@@ -399,7 +420,8 @@ sub watchTick(now as integer)
         showStrip()
         return
     end if
-    if p.seek <> invalid and now >= p.seekAt
+    if p.seek <> invalid and now >= p.seekAt and (p.openingSeek <> true or p.complete or p.edge >= p.seek)
+        beginPieces()
         p.requested = p.seek
         p.video.seek = p.seek
         p.seek = invalid

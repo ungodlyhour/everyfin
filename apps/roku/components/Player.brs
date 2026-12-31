@@ -9,6 +9,8 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
     m.offers = invalid
+    m.resumePaused = false
+    m.learning = invalid
     if first and m.film = invalid
         m.loop = "off"
         forgetPast()
@@ -34,9 +36,20 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     if waitsForLine() then m.awaiting = m.turn else askStream()
 end sub
 
+' How many bits a second they may have here at the most. When the server converts nothing for them, less would be nothing at all.
+function bitsHere() as dynamic
+    if m.converts = false then return invalid
+    return bitsAllowed(hereSetting(m.here, qualityKey(m.away)), m.away, m.line)
+end function
+
 ' What the line to a server elsewhere carries has to be known before it is asked for a video.
+function isLineMissing() as boolean
+    if m.converts = false or m.away <> true or hereSetting(m.here, "max_bitrate_away") <> "automatic" then return false
+    return not lineKnown(m.line, m.look.durations)
+end function
+
 function waitsForLine() as boolean
-    if m.away <> true or hereSetting(m.here, "max_bitrate_away") <> "automatic" or lineKnown(m.line, m.look.durations) then return false
+    if not isLineMissing() then return false
     if m.testing <> invalid then return true
     m.tested = nextSerial(m.tested)
     m.testing = m.tested
@@ -93,19 +106,22 @@ sub nextIntro()
     startFilm(true, item, film.queue)
 end sub
 
-' "made" is for a picture that the server cannot take over as it is.
-sub askStream(made = false as boolean)
+' "made" is for a picture that the server cannot take over as it is. An episode from a list only has a codec in the answer.
+sub askStream(made = false as boolean, own = invalid as dynamic)
     file = fileOf(m.playItem)
     sound = streamOf(file, "Audio", heardTrack(m.playItem, file))
-    m.decoders.most = bitsAllowed(hereSetting(m.here, qualityKey(m.away)), m.away, m.line)
+    if own = invalid then own = ownPicture(file)
+    m.decoders.own = own
+    if own <> invalid and m.decoders.video[own] <> true then made = true
+    m.decoders.most = bitsHere()
     if m.found <> invalid and (m.decoders.most = invalid or m.found < m.decoders.most) then m.decoders.most = m.found
     m.decoders.isStereo = sound <> invalid and sound.channels <> invalid and sound.channels <= 2
     if m.way <> invalid
         m.delivery = m.way
-    else if usableText(file.id) and m.refused[file.id] <> invalid
+    else if m.delivery = "original" and usableText(file.id) and m.refused[file.id] <> invalid
         m.delivery = m.refused[file.id]
     end if
-    m.made = made or m.delivery = "converted"
+    m.made = made or m.delivery = "converted" or sentPictures(m.decoders, false).join(",") = sentPictures(m.decoders, true).join(",")
     ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem, m.delivery, made))
 end sub
 
@@ -128,13 +144,24 @@ sub beginVideo(answer as object)
         return
     end if
     if m.plan.method <> "DirectPlay"
+        own = ownPicture(m.plan.file)
+        if m.decoders.own = invalid and own <> invalid
+            askStream(false, own)
+            return
+        end if
+        m.plan.reasons = m.reasons
+        m.reasons = invalid
         m.plan.kept = m.delivery <> "converted" and keepsPicture(m.plan.url, m.plan.file, m.decoders)
-        if not m.plan.kept and not m.made and m.decoders.video.hevc
+        if not m.plan.kept and not m.made and m.converts <> false
+            ' The next answer no longer says what was wrong with the file.
+            m.reasons = reasonsIn(m.plan.url)
             askStream(true)
             return
         end if
         if not m.plan.kept then m.plan.url = withinWidth(m.plan.url, m.plan.file, m.decoders.choices)
     end if
+    ' What was chosen for another episode may be a picture here.
+    if placeIn(secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words), m.plan.second) < 0 then m.plan.second = invalid
     m.retry = invalid
     jot(m.plan.method + ": " + describeFile(m.plan))
     newPage("video")
@@ -239,6 +266,8 @@ sub watchLine(state as string)
         if bar.dry <> invalid then return
         bar.dry = {at:now, jumped:bar.jump <> invalid}
         m.drought.duration = patienceOf(m.droughts, bar.dry.jumped, m.look) / 1000
+        ' Opened again as it is, it only loses what has come.
+        if lowerBits() = invalid then m.drought.duration = 2 * m.look.durations.stallLimit / 1000
         m.drought.control = "stop"
         m.drought.control = "start"
     else if bar.dry <> invalid
@@ -248,18 +277,32 @@ sub watchLine(state as string)
     end if
 end sub
 
-' Nothing gets better by waiting, so what comes next needs less of the line.
-sub lineTooSlow()
-    if m.video = invalid or m.controls.dry = invalid or m.converts = false or m.way = "original" then return
-    most = m.decoders.most
-    if most = invalid then most = m.look.limits.qualitySteps[0]
-    file = m.plan.file.bitrate
-    if file <> invalid and file > 0 and file < most then most = file
+' The next lower quality than what comes in now, or nothing where there is none.
+function lowerBits() as dynamic
+    if m.converts = false then return invalid
+    most = m.look.limits.qualitySteps[0]
+    if m.plan.method <> "DirectPlay" then most = mostSent(m.decoders, m.made)
+    for each limit in [m.decoders.most, m.plan.file.bitrate]
+        if limit <> invalid and limit > 0 and limit < most then most = limit
+    end for
     lower = lowerQuality(most, m.look.limits)
-    if lower >= most then return
+    if lower >= most then return invalid
+    return lower
+end function
+
+' Nothing gets better by waiting, so what comes next needs less of the line. Where there is nothing less, the player may just hang.
+sub lineTooSlow()
+    if m.video = invalid or m.controls.dry = invalid then return
+    lower = lowerBits()
+    m.droughts = []
+    if lower = invalid
+        jot("Stood still, opened again")
+        reopenVideo()
+        return
+    end if
     jot("Stood still, now up to " + rateText(lower))
     m.found = lower
-    m.droughts = []
+    leaveOriginal()
     reopenVideo()
     if hereSetting(m.here, qualityKey(m.away)) = "automatic"
         ' Whoever follows the line asked for just that.
@@ -267,6 +310,13 @@ sub lineTooSlow()
     else
         notify(m.words.player_notice_quality)
     end if
+end sub
+
+' The file has the quality it has.
+sub leaveOriginal()
+    if m.way <> "original" then return
+    m.way = invalid
+    m.delivery = "original"
 end sub
 
 sub pausedProgress(event as object)
@@ -277,6 +327,7 @@ end sub
 sub onPosition()
     if m.video = invalid or not m.playing then return
     m.position = m.video.position
+    learnDelivery()
     turn = m.turn
     videoAdvanced()
     ' That can have been the end of it.
@@ -305,17 +356,32 @@ sub reportProgress(path as string)
     m.top.request = request
 end sub
 
+function isProven() as boolean
+    return m.controls.began <> invalid and m.controls.watch.totalMilliseconds() - m.controls.began > m.look.durations.provenAfter
+end function
+
+' What plays in the end is remembered for this file, and so is that it plays after all once somebody insisted on it.
+sub learnDelivery()
+    if m.controls.learned = true or not isProven() then return
+    m.controls.learned = true
+    if m.learning <> invalid then m.refused[m.learning.source] = m.learning.delivery
+    if m.way = "original" then m.refused.delete(m.plan.source)
+    m.learning = invalid
+end sub
+
 ' After a failure the server helps a little more each time. What had played for a while was fine, and gets another try as it was.
 function playsOtherwise() as boolean
-    if m.playing and m.controls.watch.totalMilliseconds() - m.controls.began > m.look.durations.provenAfter
+    if isProven()
         jot("Opened again after a failure")
         reopenVideo()
         return true
     end if
     delivery = nextDelivery(m.plan, m.delivery)
-    if delivery = invalid then return false
+    if delivery = invalid or (delivery = "converted" and m.converts = false) then return false
     jot("Refused, now " + delivery)
-    m.refused[m.plan.source] = delivery
+    ' Whoever chose this way only learns that it does not go.
+    m.learning = invalid
+    if m.way = invalid then m.learning = {source:m.plan.source, delivery:delivery}
     m.way = invalid
     m.delivery = delivery
     reopenVideo()
@@ -325,10 +391,11 @@ end function
 
 ' Goes on from the same place with what was chosen since.
 sub reopenVideo()
-    if m.video.position > 0 then m.position = m.video.position
-    if m.playing then reportProgress("/Stopped")
-    ' What was put away stays away.
+    noteProgress(false)
+    ' What was put away stays away, and a video that was paused stays so.
     offers = m.controls.offers
+    m.resumePaused = m.controls.paused
+    if m.controls.wanted <> invalid then m.resumePaused = m.controls.wanted
     endVideo()
     m.offers = offers
     waiting()
@@ -380,8 +447,14 @@ sub closeFilm(finished as boolean)
 end sub
 
 sub noteProgress(finished as boolean)
+    if m.video.position > 0 then m.position = m.video.position
+    ' The picture may never have got to where they went.
+    if m.controls.jump <> invalid then m.position = m.controls.jump
+    if not m.playing and m.plan.method <> "DirectPlay" and usableText(m.plan.session)
+        ' The server only hears of the end of what has begun.
+        ask("encodingEnd", "/Videos/ActiveEncodings?deviceId=" + m.boot.device.encodeUriComponent() + "&playSessionId=" + m.plan.session, {}, 0, {method:"DELETE"})
+    end if
     if m.playing
-        if m.video.position > 0 then m.position = m.video.position
         if finished and m.video.duration > 0 then m.position = m.video.duration
         reportProgress("/Stopped")
         m.playItem.userData.playbackPositionTicks = positionTicks(m.position)
