@@ -72,7 +72,7 @@ class _PhotoList {
     _menu = _Options(page, 'library-options');
     if (tabs == null) avatar(add(page.root, 'corner'), session, session.account);
     final bar = add(page.root, 'tools');
-    if (tabs == null) add(bar, 'photo-title type-title', parent.name);
+    if (tabs == null) add(bar, 'type-title', parent.name);
     _tools = _addTools(add(bar, 'tool-buttons'));
     _count = add(bar, 'count type-small');
     _area = add(page.root, 'photo-grid');
@@ -97,7 +97,7 @@ class _PhotoList {
         _tiles.clear((tile) => tile.remove());
       };
     tabs?.attach(page, () {
-      _isAbove = _total == 0;
+      _isAbove = _items.total == 0;
       _draw();
     });
     final latest = session.library.revision.value;

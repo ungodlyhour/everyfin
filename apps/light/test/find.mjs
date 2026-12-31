@@ -176,7 +176,7 @@ async function find() {
   assert.ok(await run('document.querySelector(".selected .frame").clientWidth > document.querySelector(".selected .frame").clientHeight'));
   await press('ok');
   await see('.grid .card.selected');
-  assert.equal(await text('.tools .name'), studio);
+  assert.equal(await text('.tools .type-title'), studio);
   await press('back');
   await see('.favorites .card.selected');
   assert.equal(await text('.favorites .card.selected .caption'), studio);

@@ -876,6 +876,7 @@ PHOTOS = [(name, "../screens/photos/" + file, pattern) for file, found in {
         ("photoFactSide", r"horizontal: (\d+)"),
         ("photoStep", r"_step = (\d+)"),
     ),
+    "../screen_corner": (("cornerFace", r"class _Person [\s\S]*?width = (\d+)"), ("cornerGap", r"_gap = (\d+)")),
     "../../components/artwork_image": (("photoFallback", r"min\(width \* 0\.55, (\d+)\)"),),
     "../../components/zoom_hint": (
         ("zoomHint", r"only\(bottom: (\d+)\)"),

@@ -135,7 +135,7 @@ async function checkList() {
 async function checkFolder() {
   await press(...Array(6).fill('Left'), 'Enter');
   await see('.alone .photo-tile.selected');
-  assert.equal(await text('.photo-title'), 'By the Lake');
+  assert.equal(await text('.tools .type-title'), 'By the Lake');
   await wait("document.querySelectorAll('.photo-tile').length === 9");
   await press('Escape');
   await see('.photos:not(.alone) .photo-tile.selected');

@@ -117,14 +117,15 @@ class _LibraryList {
   late Page page;
   late web.HTMLElement count;
   void show() {
-    final here = page = app.open('library', back);
+    final here = page = app.open(nested ? 'library alone' : 'library', back);
     // Everything can be larger since somebody was here last.
     if (layout() case final room when room.columns != grid.columns) grid = room..follow(grid);
     final drawer = menu = _Options(here, 'library-options');
     if (music) here.root.classList.add('music');
     if (!titles) here.root.classList.add('pictures-only');
+    if (nested) avatar(add(here.root, 'corner'), session, session.account);
     final bar = add(here.root, 'tools');
-    if (sections == null) add(bar, 'name type-label', artist?.name ?? view.name);
+    if (sections == null) add(bar, nested ? 'type-title' : 'name type-label', artist?.name ?? view.name);
     final buttons = add(bar, 'tool-buttons');
     final highlighted = add(bar, 'highlighted type-label');
     count = add(bar, 'count type-small');
@@ -136,7 +137,10 @@ class _LibraryList {
     final cards = Window<_Card>();
     final shape = format;
     final height = shape.height + (titles ? size('labelHeight') : 0) + size('gridGap');
-    final room = heightOf('canvas') - size('topBar') - 2 * (size('navHeight') + size('buttonGap')) - size('gridTop');
+    final above = nested
+        ? size('titleTop') + size('navHeight') + size('photoTools')
+        : size('topBar') + 2 * (size('navHeight') + size('buttonGap'));
+    final room = heightOf('canvas') - above - size('gridTop');
     final viewport = room - size('gridBottom') + size('gridGap');
     final columns = grid.columns;
     var hasLetters = false;
