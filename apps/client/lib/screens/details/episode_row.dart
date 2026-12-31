@@ -1,3 +1,4 @@
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -12,7 +13,6 @@ import '../../scope.dart';
 import '../downloads/here_sign.dart';
 import '../play_item.dart';
 import '../requests/coming_episodes.dart';
-import 'season_episodes.dart';
 
 /// One episode under the others of its season, with what it is about. For a mouse and fingers its picture plays it.
 class EpisodeRow extends StatelessWidget {
@@ -53,7 +53,7 @@ class EpisodeRow extends StatelessWidget {
   String _describe(BuildContext context) {
     if (episode.isMissing) {
       final now = ServicesScope.of(context).now();
-      return describeAbsence(episode, now, coming: ComingScope.find(context, episode));
+      return describeMissing(episode, now, coming: ComingScope.find(context, episode));
     }
 
     final Room(:isAmple, :isNarrow) = Room.of(context);

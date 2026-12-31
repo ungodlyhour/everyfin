@@ -10,7 +10,6 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../item_menu.dart';
@@ -96,17 +95,3 @@ class SeasonEpisodes extends StatelessWidget {
 /// [currentId]. The first one when that is in another season.
 int findCurrent(List<BaseItemDto> episodes, {required String? currentId, required LastPlayed? lastPlayed}) =>
     max(0, lastPlayed?.placeIn(episodes) ?? episodes.indexWhere((episode) => episode.id == currentId));
-
-/// Like any episode of its series, or when it comes out or is here if there is nothing to watch yet.
-Caption captionEpisode(BaseItemDto episode, DateTime now, {Download? coming}) => episode.isMissing
-    ? (
-        title: episode.name ?? (coming == null ? '' : nameByNumber(episode.indexNumber!)),
-        detail: [?episode.episodeCode, describeAbsence(episode, now, coming: coming)].join(' · '),
-      )
-    : captionInSeries(episode);
-
-String describeAbsence(BaseItemDto episode, DateTime now, {Download? coming}) => switch (coming) {
-  final coming? => describeComingShortly(coming, now: now).join(' · '),
-  null when episode.isUnaired(now) => t('airs_on', {'date': formatDate(episode.premiereDate!)}),
-  null => t('not_on_server'),
-};

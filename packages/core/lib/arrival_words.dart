@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'captions.dart';
 import 'core.dart';
 import 'format.dart';
 import 'words.dart';
@@ -186,4 +189,22 @@ String? _explain(Download download) => switch (download.stage) {
   DownloadStage.paused => t('coming_paused_detail'),
   DownloadStage.unreachable => t('coming_unreachable_detail'),
   DownloadStage.failed => t('coming_failed_detail'),
+};
+
+/// Of an episode that has no name yet.
+String nameByNumber(int number) => t('episode_named', {'number': number});
+
+/// Like any episode of its series, or when it comes out or is here if there is nothing to watch yet.
+Caption captionEpisode(BaseItemDto episode, DateTime now, {Download? coming}) => episode.isMissing
+    ? (
+        title: episode.name ?? (coming == null ? '' : nameByNumber(episode.indexNumber!)),
+        detail: [?episode.episodeCode, describeMissing(episode, now, coming: coming)].join(' · '),
+      )
+    : captionInSeries(episode);
+
+/// Of an episode that is not here, or not yet.
+String describeMissing(BaseItemDto episode, DateTime now, {Download? coming}) => switch (coming) {
+  final coming? => describeComingShortly(coming, now: now).join(' · '),
+  null when episode.isUnaired(now) => t('airs_on', {'date': formatDate(episode.premiereDate!)}),
+  null => t('not_on_server'),
 };

@@ -74,9 +74,6 @@ void _tell(BuildContext context, EpisodeRef episode, Download download) {
 
 String _nameEpisode(EpisodeRef episode) => nameByNumber(episode.number);
 
-/// Of an episode that has no name yet.
-String nameByNumber(int number) => t('episode_named', {'number': number});
-
 /// The episodes that are on their way, in a row for each season but [except].
 List<Section> comingSections(BuildContext context, Download? download, {Set<int?> except = const {}}) {
   final seasons = {for (final episode in download?.episodes ?? const <EpisodeRef>[]) episode.season};
