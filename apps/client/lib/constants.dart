@@ -240,10 +240,6 @@ const artistLinkLimit = 3;
 /// How far the keys go along the line of a song.
 const songStep = Duration(seconds: 10);
 
-/// Rows moved at once by how long the key has been held, in lists long enough for it.
-const rowSteps = [1, 1, 3, 10, 30, 100, 200];
-const repeatsPerRowStep = 6;
-
 /// How often a list asks for the songs it is passing. A held key passes more than anyone reads.
 const passingDelay = Duration(milliseconds: 200);
 

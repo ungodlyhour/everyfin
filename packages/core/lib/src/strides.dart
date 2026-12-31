@@ -17,3 +17,17 @@ class Strides {
   /// The key was let go.
   void rest() => _held = 0;
 }
+
+/// How far a press goes in a list. A short one goes row by row, and the longer it is, the faster a held key covers it.
+class RowStrides {
+  /// Lists shorter than this many rows are moved through one by one.
+  static const _rowsPerStep = 50;
+
+  final _strides = Strides(const [1, 1, 3, 10, 30, 100, 200]);
+
+  int take({required bool isRepeat, required int count}) =>
+      min(_strides.take(isRepeat: isRepeat), max(1, count ~/ _rowsPerStep));
+
+  /// The key was let go.
+  void rest() => _strides.rest();
+}

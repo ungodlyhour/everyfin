@@ -122,9 +122,6 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
   /// Rows around the highlight that have to be there soon.
   static const _near = 20;
 
-  /// Lists shorter than this many rows are moved through one by one.
-  static const _rowsPerStep = 50;
-
   late final MusicPlayer _music = SessionScope.of(context).music;
   late final Session _session = SessionScope.of(context);
   late final void Function() _stop;
@@ -145,7 +142,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   /// Whether the highlight passes over songs too fast to read them.
   bool _isFlying = false;
-  int _heldSteps = 0;
+  final _strides = RowStrides();
   late double _rowHeight;
   late double _headingHeight;
   late EdgeInsets _padding;
@@ -326,11 +323,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   /// Holding the key covers ground faster and faster, in lists where there is ground to cover.
   void _step(RemotePress press, int direction) {
-    _heldSteps = press.isRepeat ? _heldSteps + 1 : 0;
-    final step = min(
-      rowSteps[(_heldSteps ~/ repeatsPerRowStep).clamp(0, rowSteps.length - 1)],
-      max(1, _count ~/ _rowsPerStep),
-    );
+    final step = _strides.take(isRepeat: press.isRepeat, count: _count);
     _isFlying = step > 1;
     _moveBy(direction * step);
   }
@@ -389,7 +382,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   void _onFocusChange(bool hasFocus) {
     _hasFocus.value = hasFocus;
-    _heldSteps = 0;
+    _strides.rest();
   }
 
   /// Headings make no odds here: there are few, and it is about getting close.
