@@ -17,8 +17,12 @@ extension Find on App {
       names: session.names,
       begun: session.home.begun,
       library: scope,
+      beyond: _SearchOutside.beyond(session, scope),
     );
     var search = openSearch();
+
+    /// What was found last, to be there at once for whoever comes back.
+    ({String typed, List<Shelf> shelves})? found;
 
     void show() {
       final page = open('search', back);
@@ -33,7 +37,16 @@ extension Find on App {
       Guess? guess;
       var useNumbers = false;
       (bool, String?, String, bool)? layout;
-      late Action edit;
+      late Action edit, update, offer;
+      final outside = _SearchOutside(
+        session,
+        onOffers: () => offer(),
+        onState: () {
+          search = openSearch();
+          found = null;
+          update();
+        },
+      );
 
       void type(String text) {
         typed += text;
@@ -114,6 +127,7 @@ extension Find on App {
           key(scope == null ? t('search_in', {'library': view.name ?? ''}) : t('search_everywhere'), () {
             scope = scope == null ? view : null;
             search = openSearch();
+            found = null;
             edit();
           });
         }
@@ -137,6 +151,11 @@ extension Find on App {
       void display(List<Shelf> shelves, {bool complete = false}) {
         final rows = <Titles>[];
         for (final shelf in shelves) {
+          if (_SearchOutside.has(shelf)) {
+            final row = _outsideTitles(session, shelf);
+            if (row.items.isNotEmpty) rows.add(row);
+            continue;
+          }
           final items = shelf.items.value
               ?.where(
                 (item) => item.isProgramme
@@ -150,7 +169,9 @@ extension Find on App {
           final titles = Titles.fromShelf(session, shelf, items);
           rows.add(session.usesSimpleHome ? titles.enlarged : titles);
         }
-        results?.dispose();
+        final before = results;
+        outside.unfollow();
+        before?.dispose();
         results = null;
         note.textContent = '';
         if (rows.isEmpty && complete) {
@@ -159,9 +180,16 @@ extension Find on App {
           note.textContent = failure == null ? t('search_empty', {'term': withDigits(typed)}) : problem(failure);
         }
         if (rows.isNotEmpty) {
-          final remote = Remote([1, for (final row in rows) row.items.length], row: resultRow.clamp(1, rows.length));
-          remote.remember(remote.row, resultColumn);
-          results = Cards(
+          final Remote remote;
+          if (amongResults && before != null) {
+            remote = _keepPlaces(before.remote, before.rows, rows, buttons: 1);
+            resultRow = remote.row;
+            resultColumn = remote.column;
+          } else {
+            remote = Remote([1, for (final row in rows) row.items.length], row: resultRow.clamp(1, rows.length));
+            remote.remember(remote.row, resultColumn);
+          }
+          final cards = results = Cards(
             page,
             session,
             remote,
@@ -169,7 +197,9 @@ extension Find on App {
             [],
             width: widthOf('canvas') - size('keyboard') - size('gutter'),
             bind: false,
-          )..draw(select: amongResults, moving: !complete);
+          )..isLit = () => amongResults;
+          outside.follow(shelves, cards, () => display(shelves, complete: true));
+          cards.draw(moving: !complete);
         }
         drawKeys();
         page.root.classList.toggle('ready', complete);
@@ -179,9 +209,9 @@ extension Find on App {
         bool current() => page.active && request == version;
         try {
           final term = typed.trim();
-          final found = term.isEmpty ? await search.getSuggestions() : await search.find(term, guess: guess);
+          final answer = term.isEmpty ? await search.getSuggestions() : await search.find(term, guess: guess);
           if (!current()) return;
-          final rows = found.where((shelf) {
+          final rows = answer.where((shelf) {
             if (shelf.kind != ShelfKind.itemKind) return true;
             final kind = shelf.all!.kinds.first;
             return LightPlatform.titles.contains(kind) ||
@@ -192,20 +222,49 @@ extension Find on App {
                   BaseItemKind.musicArtist,
                 }.contains(kind);
           }).toList();
-          await Future.wait(rows.map((s) => s.ensure()));
+          found = (typed: typed, shelves: rows);
+          if (term.isEmpty) return offer();
+          await _ensure(rows);
           if (current()) display(rows, complete: true);
         } on Exception catch (error) {
           if (current()) note.textContent = problem(error);
         }
       }
 
-      void update() {
+      Future<void> renew(List<Shelf> shelves, int request) async {
+        final known = [for (final shelf in shelves) shelf.items.value];
+        await Future.wait([
+          for (final shelf in shelves)
+            if (!_SearchOutside.has(shelf)) shelf.renew(),
+        ]);
+        if (!page.active || request != version) return;
+        if (shelves.indexed.any((at) => at.$2.items.value != known[at.$1])) display(shelves, complete: true);
+      }
+
+      offer = () async {
+        final request = version;
+        final usual = found;
+        if (usual == null || usual.typed.trim().isNotEmpty || typed.trim().isNotEmpty) return;
+        final rows = scope == null ? outside.offersAmong(usual.shelves) : usual.shelves;
+        await _ensure(rows);
+        if (!page.active || request != version) return;
+        display(rows, complete: true);
+        if (scope == null) unawaited(outside.suggest().onError<Exception>((_, _) {}));
+      };
+
+      update = () {
         pause?.cancel();
         final request = ++version;
         guess = search.guess(typed);
+        if (found case (typed: final before, :final shelves) when before == typed) {
+          if (typed.trim().isEmpty) return offer();
+          display(shelves, complete: true);
+          unawaited(renew(shelves, request));
+          return;
+        }
         display([?guess?.shelf]);
         pause = Timer(delay('searchDelay'), () => find(request));
-      }
+      };
 
       edit = () {
         amongResults = false;
@@ -214,8 +273,9 @@ extension Find on App {
         update();
       };
       page.hold = () {
-        if (amongResults && results != null) itemMenu(session, results!.selected, show);
+        if (amongResults && results?.selected.id != null) itemMenu(session, results!.selected, show);
       };
+      outside.open();
       session.names.want();
       final stop = session.names.revision.listen((_) {
         if (hasNumberKeys(typed)) update();
@@ -223,6 +283,7 @@ extension Find on App {
       page.leave = () {
         pause?.cancel();
         stop();
+        outside.close();
         results?.dispose();
       };
       page.onDigit = (value) {
@@ -253,8 +314,11 @@ extension Find on App {
           if (key == Key.up && remote.row == 1) return page.upToMusic();
           if (key == Key.ok) {
             final term = hasNumberKeys(typed) ? guess?.reading ?? withDigits(typed).trim() : typed.trim();
+            final row = cards.rows[remote.row - 1];
+            if (row.waiting) return unawaited(row.shelf!.retry());
             if (term.isNotEmpty) prefs.rememberSearch(term);
-            return title(session, cards.rows[remote.row - 1].items[remote.column], show);
+            if (cards.selected.id == null) return showAllOutside(session, row, show);
+            return title(session, cards.selected, show);
           }
           if (remote.move(key)) {
             resultRow = remote.row;
@@ -289,4 +353,9 @@ extension Find on App {
 
     show();
   }
+
+  Future<void> _ensure(List<Shelf> rows) => Future.wait([
+    for (final row in rows)
+      if (!_SearchOutside.has(row)) row.ensure(),
+  ]);
 }

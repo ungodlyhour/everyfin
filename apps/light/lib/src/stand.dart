@@ -1,0 +1,112 @@
+part of 'pages.dart';
+
+typedef _StandAction = ({String icon, String label, bool isMain, Action choose});
+
+/// The page of a title that is not ours: what it is about, a note that always has the same room, what there is to do about
+/// it, and rows below. It finds its places again when it opens another time.
+class _Stand {
+  _Stand(this.app, this.session, this.back, {required this.style});
+
+  final App app;
+  final Session session;
+  final Action back;
+
+  /// Has as many units for the note as the size of this name with "Height".
+  final String style;
+
+  late void Function(BaseItemDto) onTitle, onHold;
+
+  /// Hears whenever the highlight has moved.
+  Action? onMove;
+
+  late Page page;
+  late web.HTMLElement note;
+  late web.HTMLElement _face, _hero, _copy, _line;
+  late Backdrop _backdrop;
+  Cards? _cards;
+
+  List<Titles> rows = const [];
+  Remote remote = Remote([1]);
+  List<_StandAction> _actions = const [];
+
+  /// On the button that had the highlight, to find it again when others come before it.
+  String? _label;
+
+  BaseItemDto get selected => _cards!.selected;
+
+  Page open(Artwork? behind) {
+    page = app.open('detail stands $style outside', back);
+    _backdrop = Backdrop(page, session)..show(behind);
+    _face = add(page.root, 'corner');
+    avatar(_face, session, session.account);
+    _hero = add(page.root, 'hero');
+    _copy = add(_hero, 'copy');
+    note = add(_hero, 'stand-note');
+    _line = add(_hero, 'actions');
+    return page;
+  }
+
+  void draw(BaseItemDto item, List<_StandAction> actions, List<Titles> latest) {
+    _cards?.dispose();
+    remote = _keepPlaces(remote, rows, latest, buttons: actions.length);
+    rows = latest;
+    _actions = actions;
+    final same = actions.indexWhere((action) => action.label == _label);
+    remote.remember(0, same < 0 ? max(0, actions.indexWhere((action) => action.isMain)) : same);
+    _copy.textContent = '';
+    _heading(_copy, session, item, item, null);
+    _line.textContent = '';
+    final buttons = <web.HTMLElement>[];
+    for (final action in actions) {
+      final button = add(_line, 'button');
+      add(button, 'glyph ${action.icon}');
+      button.appendChild(web.Text(action.label));
+      buttons.add(button);
+    }
+    final head = size('detailHeight') + size('${style}Height') + size('buttonsHeight') + size('detailSpace');
+    final cards = _cards = Cards(page, session, remote, rows, buttons, bind: false, head: head)
+      ..onAction = (() => _actions[remote.column].choose())
+      ..onTitle = onTitle
+      ..onHold = onHold;
+    cards.track.appendChild(_hero);
+    page.press = (key) {
+      cards.press(key);
+      if (page.active) _update();
+    };
+    page.hold = () => onHold(selected);
+    cards.draw();
+    _update();
+  }
+
+  void _update() {
+    _face.concealed = remote.row != 0;
+    if (remote.row == 0) _label = _actions[remote.column].label;
+    onMove?.call();
+  }
+
+  /// What is said about the titles in the rows may have changed.
+  void refresh() => _cards?.refresh();
+
+  void dispose() {
+    _cards?.dispose();
+    _backdrop.dispose();
+  }
+}
+
+/// The remote for the rows in [now] below so many [buttons]. Each that was among those [before] keeps its place, and the
+/// highlight stays on what it was on.
+Remote _keepPlaces(Remote remote, List<Titles> before, List<Titles> now, {required int buttons}) {
+  String nameOf(Titles row) => row.id ?? row.name;
+  final next = Remote([buttons, for (final row in now) row.items.length])..remember(0, remote.at(0));
+  for (final (index, row) in now.indexed) {
+    final old = before.indexWhere((earlier) => nameOf(earlier) == nameOf(row));
+    if (old < 0) continue;
+    final column = remote.at(old + 1);
+    final id = before[old].items[column].id;
+    final same = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    next.remember(index + 1, same < 0 ? column : same);
+  }
+  if (remote.row == 0 || before.isEmpty) return next;
+  final at = now.indexWhere((row) => nameOf(row) == nameOf(before[remote.row - 1]));
+  return next..row = at < 0 ? min(remote.row, now.length) : at + 1;
+}

@@ -8,7 +8,7 @@ extension HomePage on App {
       for (final shelf in shelves) {
         final items = session.itemsOnHome(shelf).toList();
         if (items.isEmpty) continue;
-        yield Titles.fromShelf(session, shelf, items);
+        yield shelf.id == Home.requestsId ? _outsideTitles(session, shelf) : Titles.fromShelf(session, shelf, items);
       }
     }
 
@@ -34,7 +34,10 @@ extension HomePage on App {
       final played = session.played;
       final home = session.home.shelves;
       var revision = home.revision.value;
-      final shown = [for (final shelf in shelves) (shelf, shelf.items.value)];
+      final shown = [
+        for (final shelf in shelves)
+          if (shelf.id != Home.requestsId) (shelf, shelf.items.value),
+      ];
       bool stillShown(List<Shelf> visible) {
         if (visible.length < shown.length) return false;
         for (final (i, old) in shown.indexed) {
@@ -50,44 +53,26 @@ extension HomePage on App {
           return present(home.visible.value ?? []);
         }
         final page = open('home', askExit);
-        final backdrop = Backdrop(page, session);
-        final head = _Heading(page.root);
+        final spotlight = _Spotlight(page, session);
         if (rows.isEmpty) {
           add(page.root, 'empty', t('library_empty'));
           page.bar!.enter();
         }
         final cards = Cards(page, session, remote, rows, []);
-        cards.onTitle = (item) => title(session, item, show);
-        var first = true;
-        cards.onHighlight = (item) {
-          page.settling?.cancel();
-          void highlight() {
-            head.update(item, session);
-            backdrop.show(item.backdrop ?? item.wide);
-          }
-
-          void enlarge() {
-            if (page.bar?.focused == false) page.focus?.classList.add('enlarged');
-          }
-
-          if (first) {
-            first = false;
-            highlight();
-            enlarge();
-          } else {
-            backdrop.pause();
-            page.settling = Timer(delay('focusDuration'), () {
-              highlight();
-              page.settling = Timer(delay('backdropDelay'), enlarge);
-            });
-          }
+        cards.onTitle = (item) =>
+            item.id == null ? showAllOutside(session, rows[remote.row - 1], show) : title(session, item, show);
+        cards.onHighlight = spotlight.follow;
+        cards.onHold = (item) => item.id == null ? null : itemMenu(session, item, show);
+        final asked = _HomeRequests(session, page, cards);
+        page.press = (key) {
+          cards.press(key);
+          if (page.active) asked.hold();
         };
-        cards.onHold = (item) => itemMenu(session, item, show);
         if (rows.isNotEmpty) cards.draw();
         page.control = (request) {
           if (request case ControlPress(
             button: ControlButton.play || ControlButton.playPause,
-          ) when page.bar?.focused == false && rows.isNotEmpty) {
+          ) when page.bar?.focused == false && rows.isNotEmpty && cards.selected.id != null) {
             playCard(session, cards.selected, show);
           }
         };
@@ -116,12 +101,17 @@ extension HomePage on App {
             if (visible == null) return;
             // Core releases the initial rows in order. They can be added
             // together, even under a menu, without disturbing the first row.
-            if (rows.isNotEmpty && stillShown(visible)) {
-              final more = visible.skip(shown.length);
+            final others = [
+              for (final shelf in visible)
+                if (shelf.id != Home.requestsId) shelf,
+            ];
+            if (rows.isNotEmpty && stillShown(others)) {
+              final more = others.skip(shown.length);
               cards.append(titles(more));
               for (final shelf in more) {
                 shown.add((shelf, shelf.items.value));
               }
+              asked.follow();
               revision = home.revision.value;
               return;
             }
@@ -150,10 +140,10 @@ extension HomePage on App {
             stop();
           }
           refresh?.cancel();
-          page.settling?.cancel();
           tick.cancel();
+          asked.close();
           cards.dispose();
-          backdrop.dispose();
+          spotlight.dispose();
         };
         pending?.then((_) => replace());
         if (tabs._live == null) {
@@ -163,6 +153,7 @@ extension HomePage on App {
       }
 
       tabs = places = Places(this, session, show);
+      offerDiscover(session, tabs);
       tabs.preview = current?.bar?.focused ?? false;
       show();
     }
@@ -184,7 +175,8 @@ class _Heading {
   late final line = add(root, 'facts type-fact');
   late final overview = add(root, 'overview type-body');
 
-  void update(BaseItemDto item, Session session) {
+  /// A [summary] takes the place of what the title is about.
+  void update(BaseItemDto item, Session session, {String? summary}) {
     final episode = item.type == BaseItemKind.episode;
     final name = (episode ? item.seriesName : null) ?? item.name ?? '';
     title.textContent = name;
@@ -203,7 +195,7 @@ class _Heading {
       ...formatFacts(item),
     ]);
     final lines = size(second?.isNotEmpty ?? false ? 'summaryBelow' : 'summaryLines');
-    overview.textContent = lines == 0 ? '' : plainText(item.overview ?? '');
+    overview.textContent = lines == 0 ? '' : plainText(summary ?? item.overview ?? '');
     overview.style.setProperty('-webkit-line-clamp', '$lines');
   }
 }
@@ -256,10 +248,14 @@ class Backdrop {
     }
     final image = _pending = web.HTMLImageElement();
     image.className = 'art';
-    image.src = art
-        .uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
-        .toString();
     try {
+      if (readOutsideId(art.itemId) != null) {
+        await session.outside.show(image, art, pixels(widthOf('backdrop')));
+      } else {
+        image.src = art
+            .uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
+            .toString();
+      }
       await image.decode().toDart;
       if (page.active && art == _wanted) {
         _image?.remove();

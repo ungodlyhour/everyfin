@@ -41,4 +41,3 @@
 .care-choice .glyph { flex: none; font-size: var(--careArrow); color: var(--textMuted); }
 .care-words { flex: 1; min-width: 0; margin-right: var(--careFlag); }
 .large-title.pick-title { margin-bottom: var(--pickBelow); }
-.question-detail { white-space: pre-line; }

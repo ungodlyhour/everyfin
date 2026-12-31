@@ -134,11 +134,6 @@
 .simple-watch.has-offer .captions { bottom: calc(var(--titleTop) + var(--topBar)); }
 .simple-watch.has-bar.has-offer .captions { bottom: calc(var(--playingHigh) + var(--topBar)); }
 
-.asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
-.question { width: var(--questionWidth); padding: var(--questionTop) var(--questionInset); border-radius: var(--questionRadius); background: var(--surface); text-align: center; }
-.question-detail { margin-top: var(--questionGap); }
-.question-answers { display: flex; justify-content: center; margin-top: var(--questionActions); }
-.question-answers .button + .button { margin-left: var(--buttonGap); }
 .who .avatar { flex: none; width: var(--inList); height: var(--inList); line-height: var(--inList); }
 .who .glyph:not(.chevron) { width: var(--inList); text-align: center; }
 .above { position: absolute; left: var(--gutter); top: var(--aboveTop); }

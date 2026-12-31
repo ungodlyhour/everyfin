@@ -1,0 +1,85 @@
+.tab-count { display: inline; margin-left: var(--buttonIconGap); }
+.strip { display: flex; }
+.strip .button { flex: none; display: flex; align-items: center; height: var(--navHeight); margin-right: var(--buttonGap); }
+.sign { position: absolute; z-index: 1; top: var(--lineInset); right: var(--lineInset); font-size: var(--tick); border-radius: 50%; background: var(--scrim); color: var(--text); }
+.sign.add { background: var(--focus); color: var(--onFocus); }
+.sign.onItsWay { color: var(--accent); }
+.nothing-here, .person-empty { position: absolute; top: 0; color: var(--textMuted); }
+.nothing-here { display: none; }
+.bare .nothing-here { display: block; }
+.person-empty { line-height: var(--emptyHeight); }
+.home.bare .spotlight, .home.bare .backdrop { display: none; }
+.bare .row { margin-top: calc(var(--heading-fontSize) * var(--heading-height) + var(--emptySpace)); }
+.outside-list .grid { top: calc(var(--titleTop) + var(--title-fontSize) * var(--title-height) + var(--listTop)); }
+.standing { --note: var(--standingHeight); }
+.wish { --note: var(--wishHeight); }
+.stands .hero { top: calc(0px - var(--detailHeight) - var(--note) - var(--buttonsHeight) - var(--detailSpace)); }
+.stand-note { height: var(--note); max-width: 100%; }
+.standing .stand-note { width: var(--standingWidth); }
+.stand-note .type-heading { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wish-amount { margin-top: var(--wishGap); color: var(--textMuted); }
+.standing-text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.standing-line { position: relative; width: var(--standingLine); height: var(--barHeight); margin-top: var(--standingGap); background: var(--ahead); border-radius: var(--barHeight); }
+.number { color: var(--text); }
+.person-copy { flex-direction: row; align-items: flex-end; justify-content: flex-start; padding-bottom: var(--personBottom); }
+.person-copy.copy > * + * { margin-top: 0; }
+.person-photo { width: var(--poster-w); height: var(--poster-h); margin-right: var(--personGap); }
+.person-words { width: var(--personWords); }
+.person-below { height: var(--personRoom); padding-top: var(--personLife); }
+.person-life { font-size: var(--life-fontSize); }
+.person-below .overview { height: auto; margin-top: calc(var(--personStory) + var(--storySpace)); -webkit-line-clamp: 3; }
+.person-below .longer { -webkit-line-clamp: 4; }
+.story { height: 100%; overflow: hidden; }
+.story-text { width: var(--storyWidth); margin: 0 auto; padding: var(--storyAround) 0; }
+.story-text > * + * { margin-top: var(--storyGap); }
+.story-tagline, .story-life, .story-label { color: var(--textMuted); }
+.story-overview, .story-life { white-space: pre-line; }
+.story-fact { display: flex; }
+.story-fact + .story-fact { margin-top: var(--storyLine); }
+.story-label { flex: none; width: var(--storyLabel); }
+.season-window { background: var(--surface); border-radius: var(--questionRadius); }
+.season-window { width: var(--seasonsWidth); padding: var(--seasonsMargin) var(--seasonsMargin) 0; display: flex; flex-direction: column; }
+.season-window > .type-title { flex: none; padding: 0 var(--seasonsInset); }
+.held { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; }
+.season-columns { flex: 1; min-height: 0; display: flex; margin-top: var(--seasonsGap); }
+.season-list { flex: 1; min-width: 0; overflow: hidden; }
+.season-list .choices { display: flex; flex-direction: column; }
+.season-side { flex: none; width: var(--seasonsSide); margin-left: var(--seasonsMargin); padding-bottom: var(--seasonsMargin); display: flex; flex-direction: column; }
+.season-words { flex: 1; min-height: 0; overflow: hidden; padding: var(--seasonWords) var(--seasonsInset); }
+.season-words > * + * { margin-top: var(--seasonWordsGap); }
+.season-left { color: var(--textMuted); }
+.season-words > .season-note { margin-top: calc(var(--seasonWordsGap) + var(--seasonWords)); }
+.season-line {
+  flex: none; display: flex; align-items: center; margin: var(--overlap) 0; padding: 0 var(--seasonsInset);
+  height: calc(var(--seasonRow) - 2 * var(--overlap));
+}
+.season-line:not(.selected) { background: var(--clear); }
+.season-line .glyph { flex: none; width: var(--seasonIcon); margin-right: var(--optionGap); font-size: var(--seasonIcon); }
+.season-line .option-chosen { color: var(--textMuted); }
+.season-line.selected .option-chosen { color: var(--surfaceRaised); }
+.season-line.barred:not(.selected) .option-label { color: var(--textMuted); }
+.season-line:not(.selected) .onItsWay { color: var(--accent); }
+.toasts { position: absolute; z-index: 7; top: var(--noticeTop); right: var(--gutter); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.toasts .recording-notice { position: static; max-width: var(--toastWidth); display: flex; align-items: center; }
+.recording-notice + .recording-notice { margin-top: var(--toastGap); }
+.toast-words { min-width: 0; white-space: pre-line; }
+.request-list { height: 100%; }
+.request-list .list-name { top: var(--titleAbove); }
+.request-lines { position: absolute; left: calc(var(--gutter) - var(--requestInset)); right: calc(var(--gutter) - var(--requestInset)); top: calc(var(--topBar) + var(--listTop)); bottom: 0; overflow: hidden; }
+.tabbed .request-lines { top: calc(var(--topBar) + var(--navHeight) + var(--cardGap) + var(--border)); }
+.tabbed .sub-bar .button + .button { margin-left: var(--smallGap); }
+.request-line { left: 0; height: calc(var(--requestRow) - var(--requestApart)); }
+.request-line .cover { width: var(--requestPicture-w); height: var(--requestPicture-h); }
+.request-line .entry-text { flex: 5 1 0; margin: 0 var(--requestGap); }
+.request-line .entry-text .type-small, .request-state .type-small { margin-top: var(--requestSpace); }
+.request-line .type-label, .request-line .entry-text .type-small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.request-state { flex: 4 1 0; min-width: 0; }
+.request-standing { display: flex; align-items: center; }
+.request-standing .glyph { flex: none; margin-right: var(--requestSignGap); font-size: var(--requestSign); }
+.request-standing .onItsWay { color: var(--accent); }
+.request-progress { position: relative; height: var(--barHeight); margin: calc(var(--requestSpace) + var(--requestLineAir)) 0; background: var(--ahead); border-radius: var(--barHeight); }
+.request-asker { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.text-bar { width: var(--textBar); height: var(--textBarHeight); margin: var(--textBarAir) 0; border-radius: var(--badgeGap); background: var(--surfaceRaised); }
+.arrival-cover { position: relative; overflow: hidden; flex: none; width: var(--arrivalPicture-w); height: var(--arrivalPicture-h); margin-right: var(--headGap); border-radius: var(--arrivalRadius); background: var(--surface); }
+.card.season .glyph { margin-right: var(--buttonIconGap); }
+.row-note { white-space: pre; }

@@ -323,7 +323,7 @@ try {
   assert.match(await selected(), /Sharing debug information with your server until.*Turn off on this device/);
   await press('Enter');
   await wait(() => debug.some(batch => batch.off));
-  assert.ok(!await run("document.body.innerText.includes('Sharing debug information')"));
+  assert.ok(!await run("document.querySelector('.setting-pane').innerText.includes('Sharing debug information')"));
   assert.match(await selected(), /Send a report/);
   // As from a part of the app that nobody waits for.
   const words = await run('Object.values(localStorage).join()');

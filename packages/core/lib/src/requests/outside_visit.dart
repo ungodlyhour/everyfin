@@ -14,14 +14,17 @@ enum _Need { title, allowance }
 
 /// The page of something outside while it is open: what is on it, and when that has to be asked for again.
 class OutsideVisit {
+  /// With what is [shown] already, for a page that somebody comes back to.
   OutsideVisit(
     this.item, {
     required Requests requests,
     required SeerrConnection connection,
     required void Function(BaseItemDto? ours) onArrival,
+    OutsideFacts? shown,
     Future<void>? Function()? untilFree,
   }) : _requests = requests,
        _onArrival = onArrival,
+       _facts = shown,
        _untilFree = untilFree {
     _stops = [
       requests.revision.listen((_) => _compare()),

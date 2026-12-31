@@ -1,0 +1,38 @@
+part of 'pages.dart';
+
+extension Stories on App {
+  /// The whole story of an [item], and everything else the server knows about it.
+  void about(BaseItemDto item, Action back) {
+    final page = open(item.isOutside ? 'story outside' : 'story', back);
+    final text = add(page.root, 'story-text');
+    add(text, 'type-title', item.name);
+    if (item.type == BaseItemKind.person) {
+      final life = describeLife(item, platform.clock.now());
+      if (life.isNotEmpty) add(text, 'story-life type-body', life.join('\n'));
+    } else if (item.taglines.firstOrNull case final tagline? when tagline.isNotEmpty) {
+      add(text, 'story-tagline type-heading', tagline);
+    }
+    if (item.overview case final overview? when overview.isNotEmpty) add(text, 'story-overview type-body', overview);
+    final facts = item.type == BaseItemKind.person ? const <Fact>[] : describeAbout(item);
+    if (facts.isNotEmpty) {
+      final list = add(text, 'story-facts');
+      for (final (:label, :value) in facts) {
+        final line = add(list, 'story-fact type-body');
+        add(line, 'story-label', label);
+        add(line, 'story-value', value);
+      }
+    }
+    var top = 0;
+    page.press = (key) {
+      if (key == Key.back) return back();
+      if (key == Key.up && top == 0) return page.upToMusic();
+      final step = switch (key) {
+        Key.up => -size('storyStep'),
+        Key.down => size('storyStep'),
+        _ => 0,
+      };
+      top = max(0, min(top + step, text.offsetHeight - heightOf('canvas')));
+      text.style.transform = 'translateY(-${top}px)';
+    };
+  }
+}

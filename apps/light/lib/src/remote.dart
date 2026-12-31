@@ -41,6 +41,25 @@ class Remote {
     _columns.add(0);
   }
 
+  /// Another row comes before the one at [row].
+  void insert(int row, int length) {
+    lengths.insert(row, length);
+    _columns.insert(row, 0);
+    if (this.row >= row) this.row++;
+  }
+
+  void removeAt(int row) {
+    lengths.removeAt(row);
+    _columns.removeAt(row);
+    if (this.row > row || this.row == lengths.length) this.row--;
+  }
+
+  /// A row has other cards now. The highlight comes to the one at [column].
+  void change(int row, int length, int column) {
+    lengths[row] = length;
+    remember(row, column);
+  }
+
   bool move(Key key) {
     final (back, on) = lists.contains(row) ? (Key.up, Key.down) : (Key.left, Key.right);
     switch (key) {
@@ -119,6 +138,19 @@ class Window<T extends Object> {
     if (isDropped) release(thing);
     return isDropped;
   });
+
+  /// Makes the one at [index] anew.
+  void renew(int index, T Function(int) create, void Function(T) release) {
+    release(_kept.remove(index)!);
+    _kept[index] = create(index);
+  }
+
+  /// For when others take the places from [index] on.
+  void dropFrom(int index, void Function(T) release) {
+    for (final late in _kept.keys.where((i) => i >= index).toList()) {
+      release(_kept.remove(late)!);
+    }
+  }
 
   void clear(void Function(T) release) {
     _kept.values.forEach(release);

@@ -32,6 +32,14 @@ void main() {
     remote.move(Key.down);
   }
   check(remote.row == 4 && remote.column == 0 && remote.move(Key.right), 'The new row can be reached');
+  remote.insert(1, 3);
+  check(remote.row == 5 && remote.column == 1 && remote.at(2) == 8, 'A row above it leaves the highlight where it is');
+  remote.removeAt(1);
+  check(remote.row == 4 && remote.column == 1 && remote.at(1) == 8, 'So does one that goes');
+  remote.change(1, 4, 8);
+  check(remote.at(1) == 3, 'A row with fewer cards keeps its last one');
+  remote.removeAt(4);
+  check(remote.row == 3 && remote.column == 0, 'The highlight goes up when its row was the last');
 
   final among = Remote([2, 3, 4], lists: {1});
   among.move(Key.right);
@@ -76,6 +84,11 @@ void main() {
   show(999);
   check(released.contains(neighbour), 'The first covers have gone at the end of the row');
   final last = window[999];
+  window.dropFrom(999, release);
+  check(!window.has(999) && window.has(998) && released.contains(last), 'What moves on is made again');
+  final before = window[998];
+  window.renew(998, (_) => Object(), release);
+  check(window[998] != before && released.contains(before), 'A card that says something else is made again');
   window.clear(release);
   check(window.values.isEmpty && released.contains(last), 'Leaving a page drops every remaining card');
   print('Passed remote and card lifetime checks');

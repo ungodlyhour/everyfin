@@ -1098,6 +1098,67 @@ def light(data):
             data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
     simple_home(data)
     care(data)
+    # What there is outside the library.
+    for name, file, pattern in (
+        ("emptyHeight", "components/link_section", r"required String text\}\) => Section\(\s+id: id,\s+height: (\d+) \*"),
+        ("emptyCollection", "screens/details/collection_screen", r"height: (\d+),\s+canFocus: false"),
+        ("emptySpace", "screens/shelves_view", r"EdgeInsetsDirectional.only\(bottom: (\d+)\)"),
+        ("stripHeight", "screens/shelves_view", r"height: (\d+) \* RoomText.growthOf"),
+        ("toastWidth", "components/toasts", r"_width = (\d+)"),
+        ("toastGap", "components/toasts", r"spacing: (\d+),\s+children: \[\s+for \(final toast"),
+        ("standingHeight", "screens/requests/outside_screen", r"static const height = (\d+)"),
+        ("standingLine", "screens/requests/outside_screen", r"_width = (\d+)"),
+        ("standingWidth", "screens/requests/outside_screen", r"_widthAbove = (\d+)"),
+        ("standingGap", "screens/requests/outside_screen", r"spacing: isTight \? (\d+)"),
+        ("storyWidth", "components/reading_page", r"_width = (\d+)"),
+        ("storyStep", "components/reading_page", r"_step = (\d+)"),
+        ("storyAround", "components/reading_page", r"_around = (\d+)"),
+        ("storyGap", "components/reading_page", r"this.spacing = (\d+)"),
+        ("storyLabel", "components/reading_page", r"this.labelWidth = (\d+)"),
+        ("storyLine", "components/reading_page", r"spacing: (\d+),\s+children: \[\s+if \(title"),
+        ("seasonsWidth", "screens/requests/season_choice", r"_width = (\d+)"),
+        ("seasonsMost", "screens/requests/season_choice", r"_most = (\d+)"),
+        ("seasonsLeast", "screens/requests/season_choice", r"_least = (\d+)"),
+        ("seasonsFrame", "screens/requests/season_choice", r"_frame = (\d+)"),
+        ("seasonsMargin", "screens/requests/season_choice", r"_margin => _isLow \? \d+ : (\d+)"),
+        ("seasonsSide", "screens/requests/season_choice", r"_sideWidth => _isLow \? \d+ : (\d+)"),
+        ("seasonsGap", "screens/requests/season_choice", r"spacing: (\d+),\s+children: \[\s+if \(!_isLow"),
+        ("seasonsInset", "screens/requests/season_choice", r"const _inset = (\d+)"),
+        ("seasonRow", "screens/requests/season_choice", r"_rowHeight = (\d+)"),
+        ("seasonAnswer", "screens/requests/season_choice", r"_answerHeight = (\d+)"),
+        ("seasonIcon", "screens/requests/season_choice", r"Icon\(icon, size: (\d+)"),
+        ("seasonWords", "screens/requests/season_choice", r"vertical: _isLow \? \d+ : (\d+)"),
+        ("seasonWordsGap", "screens/requests/season_choice", r"spacing: (\d+),\s+children: \[\s+if \(_ticks.isEmpty"),
+        ("arrivalDuration", "screens/requests/arrival_messages", r"duration: const Duration\(seconds: (\d+)"),
+        ("arrivalRadius", "screens/requests/arrival_messages", r"BorderRadius.circular\((\d+)"),
+        ("cornerTop", "screens/screen_corner", r"_topIn\(Room room\) => room.isAmple \? (\d+)"),
+        ("titleAbove", "screens/under_title", r"top: \(room.isAmple \? (\d+)"),
+        ("wishHeight", "screens/requests/request_screen", r"static const height = (\d+)"),
+        ("wishGap", "screens/requests/request_screen", r"spacing: (\d+),\s+children: \[\s+Text\(wish"),
+        ("requestRow", "screens/requests/request_list_screen", r"_rowHeight = (\d+)"),
+        ("requestApart", "components/row_list", r"bottom: isNarrow \? \d+ : (\d+)"),
+        ("requestGap", "components/row_list", r"spacing: isNarrow \? \d+ : (\d+)"),
+        ("requestInset", "screens/requests/request_list_screen", r"inset: (\d+)"),
+        ("requestSpace", "screens/requests/request_list_screen", r"spacing: isNarrow \? \d+ : (\d+)"),
+        ("requestSign", "screens/requests/request_list_screen", r"Icon\(icon, size: (\d+)"),
+        ("requestSignGap", "screens/requests/request_list_screen", r"spacing: (\d+),\s+children: \[\s+if \(sign"),
+        ("requestLineAir", "screens/requests/request_list_screen", r"EdgeInsets.symmetric\(vertical: (\d+)"),
+        ("textBar", "components/row_list", r"width: (\d+),\s+height: \d+,\s+margin: const EdgeInsets.symmetric"),
+        ("textBarHeight", "components/row_list", r"height: (\d+),\s+margin: const EdgeInsets.symmetric"),
+        ("textBarAir", "components/row_list", r"margin: const EdgeInsets.symmetric\(vertical: (\d+)"),
+    ):
+        sizes[name] = measurement(CLIENT, file, pattern, name)
+    sizes["arrivalDuration"] *= 1000
+    sizes["arrivalPicture"] = dict(
+        w=measurement(CLIENT, "screens/requests/arrival_messages", r"width: (\d+),\s+height", "arrivalPicture"),
+        h=measurement(CLIENT, "screens/requests/arrival_messages", r"width: \d+,\s+height: (\d+)", "arrivalPicture"),
+    )
+    sizes["requestPicture"] = dict(
+        w=measurement(CLIENT, "screens/requests/request_list_screen", r"const Size\(56, 84\) : const Size\((\d+)", "requestPicture"),
+        h=measurement(CLIENT, "screens/requests/request_list_screen", r"const Size\(56, 84\) : const Size\(\d+, (\d+)", "requestPicture"),
+    )
+    standing = (CLIENT / "screens/requests/outside_screen.dart").read_text()
+    data["styles"]["tight"] = dict(data["styles"]["body"], height=float(re.search(r"body.copyWith\(height: ([\d.]+)", standing)[1]))
     return data
 
 
@@ -1323,7 +1384,8 @@ def tmdb_logo():
 
 
 def fins_picture(data):
-    """The fins of the icon as its front wave leaves them, with the light going over them, as in spinner.dart."""
+    """The fins of the icon as its front wave leaves them, with the light going over them, as in spinner.dart. Their colours
+    change in steps, because an old TV has to draw each of them."""
     source = (CLIENT / "app_icon.dart").read_text().split("final appIconParts")[1]
     paths, lines = [], []
     for step, inside in re.findall(r"\.\.(moveTo|lineTo|cubicTo|close)\((.*)\)", source):
@@ -1342,7 +1404,7 @@ def fins_picture(data):
     side = max(max(across) - min(across), max(down) - min(down))
     left, top = ((min(ends) + max(ends) - side) / 2 for ends in (across, down))
     light = fins(data["palette"]["onFocus"])["colours"]
-    drawn = "".join(f"<path d='{path}'><animate attributeName='fill' dur='{data['durations']['finsRound']}ms' repeatCount='indefinite' "
+    drawn = "".join(f"<path d='{path}'><animate attributeName='fill' dur='{data['durations']['finsRound']}ms' calcMode='discrete' repeatCount='indefinite' "
                     f"values='{';'.join(f'%23{tone[2:8]}' for tone in tones)}'/></path>" for path, tones in zip(fronts, light))
     return (f"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='{left:.1f} {top:.1f} {side:.1f} {side:.1f}'>"
             f"<mask id='m'><path fill='%23fff' d='M0 0H512V512H0Z'/><path d='{wave}'/></mask><g mask='url(%23m)'>{drawn}</g></svg>")

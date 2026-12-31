@@ -48,8 +48,8 @@ class _Sections {
   }
 }
 
-Menu _choices(Page source, String title, {Action? dismiss}) {
-  final menu = Menu(_overlay(source, 'item-menu side'), title);
+Menu _choices(Page source, String title, {Action? dismiss, String style = ''}) {
+  final menu = Menu(_overlay(source, 'item-menu side $style'), title);
   if (dismiss != null) menu.page.press = (key) => key == Key.back ? dismiss() : menu._press(key);
   return menu;
 }
@@ -65,7 +65,7 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     app.current = source;
     source.highlight(focus);
     if (source.root.classList.contains('live-tv')) source.onShow?.call();
-    if (source.root.className == 'home') focus?.classList.add('enlarged');
+    if (source.root.classList.contains('home')) focus?.classList.add('enlarged');
     source.whenBrowsing?.call();
   });
   overlay.onHide = () => source.onHide?.call();

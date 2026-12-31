@@ -9,7 +9,7 @@ extension Caring on App {
     final page = current!;
     final care = session.care;
     final mine = title == null ? null : CarePerson(care.me, session.account.userName);
-    final people = await _hold(page, () => care.findPeople(mine: mine), _describeCareProblem);
+    final people = await _hold(page, () => care.findPeople(mine: mine), describe: _describeCareProblem);
     if (people == null) return;
     if (people.isEmpty) {
       unawaited(session.plugin.ask());
@@ -17,7 +17,7 @@ extension Caring on App {
     }
 
     Future<void> visit(CarePerson person) async {
-      final shown = await _hold(page, () => care.home.read(person.id), _describeCareProblem);
+      final shown = await _hold(page, () => care.home.read(person.id), describe: _describeCareProblem);
       if (shown == null) return;
       final visit = CareVisit(care, person, shown);
       title == null
@@ -36,7 +36,7 @@ extension Caring on App {
 
   Future<void> tellHelpers(Session session) async {
     final page = current!;
-    final helpers = await _hold(page, session.care.helpers, _explain);
+    final helpers = await _hold(page, session.care.helpers, describe: _explain);
     if (helpers == null) return;
     _ask(page, t('care_my_helpers'), detail: helpers.join('\n'), answers: [(t('ok'), () {})]);
   }

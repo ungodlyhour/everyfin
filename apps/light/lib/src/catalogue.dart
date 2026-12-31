@@ -16,9 +16,21 @@ class Titles {
     this.shared,
     this.shelf,
     this.showAll,
+    this.dress,
+    this.strip = false,
+    this.icons,
+    this.waiting = false,
+    this.note,
+    this.coming = false,
   });
 
-  factory Titles.fromShelf(Session session, Shelf shelf, List<BaseItemDto> items, {bool showAll = false}) {
+  factory Titles.fromShelf(
+    Session session,
+    Shelf shelf,
+    List<BaseItemDto> items, {
+    bool showAll = false,
+    Dresser? dress,
+  }) {
     final kind = switch (shelf.kind) {
       ShelfKind.itemKind => shelf.all!.kinds.first,
       ShelfKind.pinned => items.firstOrNull?.type,
@@ -68,11 +80,30 @@ class Titles {
       seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
       latest: shelf.kind == ShelfKind.latest,
       showAll: showAll ? at : null,
+      dress: dress,
     );
   }
 
   final String name;
   final Shelf? shelf;
+
+  /// Says what is on the cards of titles outside the library.
+  final Dresser? dress;
+
+  /// A row of buttons, and not of cards.
+  final bool strip;
+
+  /// On those buttons.
+  final List<String?>? icons;
+
+  /// Small beside the name.
+  final String? note;
+
+  /// Its cards hold the place of those that are on their way.
+  final bool waiting;
+
+  /// Its cards are episodes that are on their way.
+  final bool coming;
   String? get id => shelf?.id;
   final int? showAll;
   final bool square;
@@ -90,19 +121,34 @@ class Titles {
       : wide
       ? 'wide'
       : 'poster';
+
+  /// Whether [other] has the same to say, as far as nobody has to ask for what is on its cards.
+  bool isLike(Titles other) =>
+      name == other.name &&
+      note == other.note &&
+      items.length == other.items.length &&
+      items.indexed.every(
+        (at) => at.$2 == other.items[at.$1] || at.$2.id == null && at.$2.name == other.items[at.$1].name,
+      ) &&
+      (icons ?? const []).join() == (other.icons ?? const []).join();
   int get width => widthOf(shape);
   int get height => heightOf(shape);
   int get extent => switch (this) {
+    Titles(strip: true) => size('stripHeight'),
     Titles(seasons: true) => size('seasonsHeight'),
     Titles(songs: true) => size('shelfTitle') + items.length * size('songRow') + size('artistEnd'),
     _ => height + size('shelfTitle') + size('labelHeight') + size('belowShelf'),
   };
 }
 
+/// Something in a menu that only the page it is on knows of.
+typedef MenuChoice = ({String icon, String label, Action choose});
+
 typedef DetailPlace = ({int row, int column, String? id});
 
 extension Catalogue on App {
   void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
+    if (item.isOutside) return playOutside(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
     if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder) {
       return playList(session, item, back);
@@ -125,7 +171,8 @@ extension Catalogue on App {
   }
 
   /// Nothing leads to the page that is about [pageId], where that is the one below.
-  void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId}) {
+  void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId, List<MenuChoice> special = const []}) {
+    if (item.isOutside) return outsideMenu(session, item, back);
     final form = _choices(current!, item.name ?? '');
     void option(String icon, String text, Action action) {
       add(form.button(text, action), 'glyph $icon');
@@ -139,6 +186,12 @@ extension Catalogue on App {
         playCard(session, item, back);
       });
       if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
+    }
+    for (final (:icon, :label, :choose) in special) {
+      option(icon, label, () {
+        form.page.back();
+        choose();
+      });
     }
     if (item.isProgramme) option('info', t('open_details'), () => programme(session, item.id!, back));
     if (item.type == BaseItemKind.photo) {
@@ -192,27 +245,39 @@ extension Catalogue on App {
   }
 }
 
-web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) =>
-    _pictureAt(parent, art.uriWithin(session.client, width: width, height: height));
+web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) {
+  if (readOutsideId(art.itemId) == null) {
+    return _pictureAt(parent, art.uriWithin(session.client, width: width, height: height));
+  }
+  final image = _picture(parent);
+  unawaited(session.outside.show(image, art, width));
+  return image;
+}
 
-web.HTMLImageElement _pictureAt(web.Element parent, Uri uri) {
+web.HTMLImageElement _pictureAt(web.Element parent, Uri uri) => _picture(parent)..src = uri.toString();
+
+web.HTMLImageElement _picture(web.Element parent) {
   final image = add(parent, 'art', null, 'img') as web.HTMLImageElement;
   image.alt = '';
   image.onerror = ((web.Event _) => image.remove()).toJS;
-  image.src = uri.toString();
   return image;
 }
 
 class Cards {
-  Cards(this.page, this.session, this.remote, this.rows, this.actions, {this.head, int? width, bool bind = true})
-    : width = width ?? widthOf('canvas') - size('gutter') {
+  Cards(
+    this.page,
+    this.session,
+    this.remote,
+    this.rows,
+    this.actions, {
+    this.head,
+    this.above = 0,
+    int? width,
+    bool bind = true,
+  }) : width = width ?? widthOf('canvas') - size('gutter') {
     viewport = add(page.root, 'viewport');
     track = add(viewport, 'track');
-    var offset = 0;
-    for (final row in rows) {
-      tops.add(offset);
-      offset += row.extent;
-    }
+    _measure();
     if (bind) {
       page.press = press;
       page.hold = () => onHold?.call(selected);
@@ -224,6 +289,9 @@ class Cards {
 
   /// How much is above the rows on a page about one thing, unless that is a title.
   final int? head;
+
+  /// What is above the first row, and goes away with whatever is above the highlight.
+  final int above;
   late final web.HTMLElement viewport;
 
   void dispose() {
@@ -238,12 +306,18 @@ class Cards {
   final List<Titles> rows;
   final List<web.HTMLElement> actions;
   final tops = <int>[];
-  final _rows = Window<_Line>();
+  final _rows = Window<_Row>();
   late final web.HTMLElement track;
   late Action onAction;
   BaseItemDto get selected => rows[remote.row - 1].items[remote.column];
   void Function(BaseItemDto)? onHighlight, onHold;
+
+  /// Hears of each row that comes near the screen.
+  void Function(Titles)? onNear;
   late void Function(BaseItemDto) onTitle;
+
+  /// Whether the highlight is on them, and not on something beside them.
+  bool Function() isLit = () => true;
   Timer? _rest;
   bool get isDetail => page.root.classList.contains('detail');
   int? _top;
@@ -260,28 +334,91 @@ class Cards {
     if (remote.move(key)) draw(moving: true);
   }
 
+  void _measure() {
+    var offset = above;
+    for (final row in rows) {
+      tops.add(offset);
+      offset += row.extent;
+    }
+  }
+
   void append(Iterable<Titles> more) {
     final first = rows.length;
     for (final row in more) {
-      tops.add(tops.last + rows.last.extent);
+      tops.add(rows.isEmpty ? above : tops.last + rows.last.extent);
       rows.add(row);
       remote.append(row.items.length);
     }
-    if (first < rows.length && tops[first] < _bottom) {
+    if (first < rows.length && (first == 0 || tops[first] < _bottom)) {
       _top = null;
       draw(select: false);
     }
   }
 
-  void draw({bool moving = false, bool select = true}) {
+  _Row _newRow(int i) {
+    onNear?.call(rows[i]);
+    return switch (rows[i]) {
+      Titles(strip: true) => _ButtonLine(track, rows[i], tops[i], width),
+      Titles(songs: true) => _SongRows(session, track, rows[i], tops[i], width),
+      _ => _Line(session, track, rows[i], tops[i], width),
+    };
+  }
+
+  /// Puts [row] in the place of another one as high. The highlight stays on its title, or comes to what took its place.
+  void replace(int index, Titles row) {
+    final id = rows[index].items[remote.at(index + 1)].id;
+    final column = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    rows[index] = row;
+    remote.change(index + 1, row.items.length, column < 0 ? remote.at(index + 1) : column);
+    if (!_rows.has(index)) return;
+    if (!_rows[index].take(row)) _rows.renew(index, _newRow, (line) => line.remove());
+    _rows[index].scroll(remote.at(index + 1));
+    if (remote.row == index + 1) {
+      draw();
+    } else if (_rest?.isActive != true) {
+      _pictures();
+    }
+  }
+
+  /// Puts [row] before the one at [index]. The highlight stays on its title.
+  void insert(int index, Titles row) {
+    rows.insert(index, row);
+    remote.insert(index + 1, row.items.length);
+    _rearrange(index);
+  }
+
+  /// Takes away a row. A highlight that was on it is on the next one then.
+  void removeAt(int index) {
+    rows.removeAt(index);
+    remote.removeAt(index + 1);
+    _rearrange(index);
+  }
+
+  /// Makes everything from [index] on anew. What is above stays as it is.
+  void _rearrange(int index) {
+    _rows.dropFrom(index, (line) => line.remove());
+    tops.clear();
+    _measure();
+    _top = null;
+    draw();
+  }
+
+  /// What is said about the titles in sight may have changed.
+  void refresh() {
+    for (final row in _rows.values) {
+      row.refresh();
+    }
+  }
+
+  void draw({bool moving = false, bool? select}) {
     if (rows.isEmpty && actions.isEmpty) return;
     final index = remote.row == 0 ? 0 : remote.row - 1;
-    final home = page.root.className == 'home';
+    final home = page.root.classList.contains('home');
     var inset = home ? size('rowsTop') : size('topBar');
     if (isDetail) {
       final first = head ?? size('detailHeight') + size('buttonsHeight') + size('detailSpace');
       inset = remote.row == 0 ? first : size('peek');
-      final y = rows.isEmpty ? inset : inset - tops[index];
+      final y = remote.row == 0 ? inset : inset - tops[index];
       track.style.transform = 'translateY(${y}px)';
     }
     if (rows.isNotEmpty && (index != _top || isDetail && _bottom != tops[index] + heightOf('canvas') - inset)) {
@@ -303,7 +440,7 @@ class Cards {
             if (tops[i] < _bottom || i < end && _rows.has(i)) i,
         ],
         (i) {
-          final line = (rows[i].songs ? _SongRows.new : _Line.new)(session, track, rows[i], tops[i], width);
+          final line = _newRow(i);
           if (!moving && i == index && !isDetail) line.load(remote.at(i + 1));
           return line;
         },
@@ -315,9 +452,9 @@ class Cards {
     } else {
       final row = _rows[index];
       row.scroll(remote.column);
-      if (select) {
+      if (select ?? isLit()) {
         page.select(row.at(remote.column));
-        onHighlight?.call(selected);
+        if (selected.id != null && !rows[index].strip) onHighlight?.call(selected);
       }
     }
     _rest?.cancel();
@@ -336,28 +473,74 @@ class Cards {
   }
 }
 
-class _Line {
+abstract interface class _Row {
+  web.HTMLElement at(int column);
+  void scroll(int focus);
+  void load(int focus);
+  void refresh();
+
+  /// Shows what is new about the same titles. Returns false for other ones, which need another row.
+  bool take(Titles latest);
+  void remove();
+}
+
+class _Line implements _Row {
   _Line(this.session, web.Element parent, this.titles, this.top, this.extent) : root = add(parent, 'row') {
     root.style.top = '${top}px';
-    if (!titles.seasons) add(root, 'row-title type-heading', titles.name);
+    if (!titles.seasons) {
+      final title = add(root, 'row-title type-heading', titles.name);
+      if (titles.note case final note?) add(title, 'row-note type-small', '   $note', 'span');
+    }
     track = add(root, 'track');
   }
 
+  @override
+  web.HTMLElement at(int column) => cards[column].root;
+
+  @override
+  void refresh() {
+    for (final card in cards.values) {
+      card.refresh();
+    }
+  }
+
+  @override
+  bool take(Titles latest) {
+    final (before, now) = (titles.items, latest.items);
+    if (titles.waiting ||
+        latest.waiting ||
+        titles.name != latest.name ||
+        titles.note != latest.note ||
+        before.length != now.length)
+      return false;
+    if (now.indexed.any((at) => at.$2.id != before[at.$1].id)) return false;
+    titles = latest;
+    for (var i = 0; i < now.length; i++) {
+      if (!cards.has(i)) continue;
+      cards[i].titles = latest;
+      if (now[i] != before[i]) cards.renew(i, _newCard, (card) => card.remove());
+    }
+    return true;
+  }
+
+  _Card _newCard(int i) => _Card(session, track, titles, titles.items[i], i, _step);
+
+  int get _step => titles.seasons ? size('navWidth') + size('gap') : titles.width + size('cardGap');
+
   final web.HTMLElement root;
-  final Titles titles;
+  Titles titles;
   final int top;
   final Session session;
   final int extent;
   late final web.HTMLElement track;
   final cards = Window<_Card>();
   Strip? _strip;
-  web.HTMLElement at(int index) => cards[index].root;
 
+  @override
   void scroll(int focus) {
-    final step = titles.seasons ? size('navWidth') + size('gap') : titles.width + size('cardGap');
     final strip = Strip(
       count: titles.items.length,
-      step: step,
+      step: _step,
       extent: extent,
       focus: focus,
       alignStart: true,
@@ -366,9 +549,10 @@ class _Line {
     if (_strip?.offset == strip.offset) return;
     _strip = strip;
     track.style.transform = 'translateX(-${strip.offset}px)';
-    cards.show(strip.kept, (i) => _Card(session, track, titles, titles.items[i], i, step), (card) => card.remove());
+    cards.show(strip.kept, _newCard, (card) => card.remove());
   }
 
+  @override
   void load(int focus) {
     if (_strip == null) scroll(focus);
     final strip = _strip!;
@@ -377,6 +561,7 @@ class _Line {
     }
   }
 
+  @override
   void remove() {
     cards.clear((card) => card.remove());
     root.remove();
@@ -389,7 +574,8 @@ class _Card {
     root.style.left = '${step * (columns == null ? index : index % columns)}px';
     if (titles.seasons) {
       root.classList.add('season');
-      root.textContent = item.name ?? '';
+      if (titles.icons?[index] case final icon?) add(root, 'glyph $icon');
+      root.appendChild(web.Text(item.name ?? ''));
       return;
     }
     root.style.width = '${titles.width}px';
@@ -399,6 +585,11 @@ class _Card {
       frame.classList.add('all');
       add(frame, 'glyph look');
       add(frame, 'type-label', item.name);
+      return;
+    }
+    if (titles.waiting) return;
+    if (titles.dress?.call(item) case final dress?) {
+      _putOn(dress);
       return;
     }
     final now = item.isProgramme || item.isRecordingNow ? session.liveTv.now() : null;
@@ -428,7 +619,9 @@ class _Card {
         : (titles.caption ?? captionAnywhere)(item);
     final isRound = titles.square && item.type == BaseItemKind.musicArtist;
     if (isRound) root.classList.add('round');
-    final label = add(frame, 'placeholder type-small', isRound ? '' : caption.title);
+    final label = item.type == BaseItemKind.person
+        ? add(frame, 'placeholder glyph person')
+        : add(frame, 'placeholder type-small', isRound ? '' : caption.title);
     final icon = titles.shelf?.kind == ShelfKind.recordingFolders
         ? 'folder'
         : switch (item.type) {
@@ -461,15 +654,44 @@ class _Card {
     if (caption.detail != null) add(root, 'note type-detail', caption.detail);
   }
 
-  final Titles titles;
+  Titles titles;
   final BaseItemDto item;
   final int index;
   final web.HTMLElement root;
   late final web.HTMLElement frame;
   web.HTMLImageElement? _image;
+  Dress? _dress;
+  List<web.HTMLElement> _worn = const [];
+
+  void _putOn(Dress dress) {
+    _dress = dress;
+    for (final old in _worn) {
+      old.remove();
+    }
+    final (:caption, :sign, :progress, :number) = dress;
+    final line = progress == null ? null : add(frame, 'progress');
+    if (line != null) add(line, 'done').style.width = '${progress! * 100}%';
+    final name = number == null
+        ? add(frame, 'placeholder type-small', caption.title)
+        : add(frame, 'placeholder number type-heading', '$number');
+    frame.insertBefore(name, frame.firstChild);
+    _worn = [
+      name,
+      ?line,
+      if (sign != null) add(frame, 'sign glyph ${signIcon(sign)}'),
+      add(root, 'caption type-small', caption.title),
+      if (caption.detail case final detail?) add(root, 'note type-detail', detail),
+    ];
+  }
+
+  void refresh() {
+    if (_dress == null) return;
+    final dress = titles.dress!(item)!;
+    if (dress != _dress) _putOn(dress);
+  }
 
   void load(Session session) {
-    if (_image != null || titles.seasons) return;
+    if (_image != null || titles.seasons || titles.waiting) return;
     final art = titles.wide ? (titles.seriesArt ? item.seriesWide : item.wide) : item.poster ?? item.wide;
     if (art != null) _image = picture(frame, art, session, pixels(titles.width), pixels(titles.height));
   }

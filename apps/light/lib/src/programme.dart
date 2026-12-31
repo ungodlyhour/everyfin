@@ -8,19 +8,11 @@ void _planMark(web.Element element, RecordingPlan? plan) {
   }
 }
 
-void _notice(Page page, String text) {
-  page.root.querySelector('.recording-notice')?.remove();
-  final status = add(page.root, 'recording-notice type-label', text);
-  Timer(delay('noticeDuration'), () => status.remove());
-}
+void _notice(Page page, String text) => page.app.toasts.show(text);
 
 /// The server can take a while. Back still works, and a second OK cannot create a second timer.
 Future<void> _save(Page page, Future<void> Function() work, Action done) async {
-  final isDone = await _hold(page, () async {
-    await work();
-    return true;
-  }, problem);
-  if (isDone ?? false) done();
+  if (await _attempt(page, work)) done();
 }
 
 void _confirm(Page page, String title, String detail, String yes, Action accept) {

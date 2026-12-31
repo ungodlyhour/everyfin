@@ -1,10 +1,11 @@
 part of 'pages.dart';
 
-/// A question in the middle, over what somebody was doing there: askQuestion in the client. Back is no answer.
-void _ask(Page page, String title, {String? detail, required List<(String, Action)> answers}) {
-  final asking = _overlay(page, 'asking');
+/// A question in the middle, over what somebody was doing there: askQuestion in the client. The remote starts on the
+/// first answer. Back is none of them.
+void _ask(Page page, String title, {String? detail, required List<(String, Action)> answers, String style = ''}) {
+  final asking = _overlay(page, 'asking $style');
   final panel = add(asking.root, 'question');
-  add(panel, 'type-title', title);
+  add(panel, 'question-title type-title', title);
   if (detail != null) add(panel, 'question-detail type-body', detail);
   final line = add(panel, 'question-answers');
   final buttons = [for (final (name, _) in answers) add(line, 'button', name)];
@@ -22,6 +23,15 @@ void _ask(Page page, String title, {String? detail, required List<(String, Actio
   };
 }
 
+/// A question about requests, which goes away with them.
+void _askAbout<T>(Page page, Question<T> question, void Function(T) onAnswer) => _ask(
+  page,
+  question.title,
+  detail: question.detail,
+  answers: [for (final (label, value) in question.answers) (label, () => onAnswer(value))],
+  style: 'of-requests',
+);
+
 extension on Page {
   /// All keys go to what is in front of the page, also those that are held or turn a list. Returns what gives them back.
   Action lend(void Function(Key) taker) {
@@ -38,27 +48,48 @@ extension on Page {
   }
 }
 
-/// Has the page wait for an answer of the server. Back still works, and a second OK begins nothing twice. Null once somebody
-/// has left, and after a failure, which it tells about.
-Future<T?> _hold<T>(Page page, Future<T> Function() work, String Function(Exception) describe) async {
-  if (page.saving) return null;
-  page.saving = true;
-  final giveBack = page.lend((key) {
-    if (key == Key.back) page.back();
-  });
-  T? answer;
-  Exception? failure;
-  try {
-    answer = await work();
-  } on Exception catch (error) {
-    failure = error;
+/// Holds [page] until the server has answered, so that nothing is asked for twice. Back ends the wait and not the act,
+/// whose message still comes. Null if it did not work or nobody waited for it.
+Future<T?> _hold<T extends Object>(
+  Page page,
+  Future<T> Function() act, {
+  String? done,
+  String Function(Exception) describe = problem,
+}) {
+  final app = page.app;
+  final session = app.session;
+  final answer = Completer<T?>();
+  T? found;
+  final over = _overlay(page, 'held', onClose: () => answer.complete(found));
+  waiting(over.root);
+  void say(String text) {
+    // It is none of the business of whoever came next.
+    if (session == app.session) app.toasts.show(text);
   }
-  page.saving = false;
-  if (!page.active) return null;
-  giveBack();
-  if (failure != null) _notice(page, describe(failure));
-  return answer;
+
+  Future<void> attempt() async {
+    try {
+      found = await act();
+      if (done != null) say(done);
+    } on Exception catch (error) {
+      say(describe(error));
+    }
+    if (over.active) return over.back();
+    // Somebody did not wait, or another page has opened.
+    if (!answer.isCompleted) answer.complete(null);
+  }
+
+  unawaited(attempt());
+  return answer.future;
 }
+
+/// The same for what has no answer. Returns whether it worked and somebody waited for it.
+Future<bool> _attempt(Page page, Future<void> Function() act, {String? done}) async =>
+    await _hold(page, () async {
+      await act();
+      return true;
+    }, done: done) ??
+    false;
 
 /// Something to choose at the side of a page, which then has the keys back.
 class _Drawer extends _Options {

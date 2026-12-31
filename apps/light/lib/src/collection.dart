@@ -1,7 +1,7 @@
 part of 'pages.dart';
 
 extension CollectionPage on App {
-  void collection(Session session, BaseItemDto item, Action back, {int? index, int group = 0}) {
+  void collection(Session session, BaseItemDto item, Action back, {int? index, int group = 0, _DetailOutside? known}) {
     final collections = Collections(client: session.client, library: session.library);
     load(() => (session.library.getItem(item.id!), collections.getContents(item.id!)).wait, (answer) {
       final (collection, contents) = answer;
@@ -18,7 +18,8 @@ extension CollectionPage on App {
       final actions = add(hero, 'actions');
       final buttons = <web.HTMLElement>[];
       final commands = <Action>[];
-      void resume([int? at]) => this.collection(session, collection, back, index: at);
+      final around = known ?? _DetailOutside(this, session, collection);
+      void resume([int? at]) => this.collection(session, collection, back, index: at, known: around);
       void button(String icon, String label, Action action) {
         final button = add(actions, 'button $icon');
         add(button, 'glyph $icon');
@@ -54,7 +55,7 @@ extension CollectionPage on App {
       );
       button('more', t('more'), () => itemMenu(session, collection, resume));
       if (list != null && !contents.isEmpty) {
-        _collectionGrid(page, session, hero, face, list, buttons, commands, backdrop, resume, index);
+        _collectionGrid(page, session, hero, face, list, buttons, commands, backdrop, resume, index, around);
         return;
       }
       final rows = [
@@ -65,24 +66,41 @@ extension CollectionPage on App {
             square: group.kind == BaseItemKind.musicAlbum,
             wide: group.kind == BaseItemKind.episode || group.kind == BaseItemKind.video,
           ),
+        ?around.missingRow,
       ];
       final remote = Remote([
         buttons.length,
         for (final row in rows) row.items.length,
       ], row: group.clamp(0, rows.length));
       if (index != null) remote.remember(remote.row, index);
-      void again() => this.collection(session, collection, back, index: remote.column, group: remote.row);
-      final cards = Cards(page, session, remote, rows, buttons);
+      void again() =>
+          this.collection(session, collection, back, index: remote.column, group: remote.row, known: around);
+      final above = contents.isEmpty ? size('emptyCollection') : 0;
+      final cards = Cards(page, session, remote, rows, buttons, above: above);
       cards.track.appendChild(hero);
-      if (rows.isEmpty) add(cards.track, 'row-title type-heading', t('nothing_in_it'));
+      if (contents.isEmpty) add(cards.track, 'row-title type-heading', t('nothing_in_it'));
       cards.onAction = () => commands[remote.column]();
       cards.onTitle = (entry) => title(session, entry, again);
       cards.onHold = (entry) => itemMenu(session, entry, again);
+      void update() {
+        face.concealed = remote.row != 0;
+        around.look();
+      }
+
+      page.press = (key) {
+        cards.press(key);
+        if (page.active) update();
+      };
       page.leave = () {
+        around.close();
         cards.dispose();
         backdrop.dispose();
       };
       cards.draw();
+      around
+        ..open(page, () => cards)
+        ..ready();
+      update();
     }, back);
   }
 
@@ -97,6 +115,7 @@ extension CollectionPage on App {
     Backdrop backdrop,
     void Function([int?]) resume,
     int? index,
+    _DetailOutside around,
   ) {
     final track = add(add(page.root, 'viewport'), 'track collection');
     track.appendChild(hero);
@@ -114,6 +133,7 @@ extension CollectionPage on App {
       ..index = (index ?? 0).clamp(0, (list.total ?? 1) - 1);
     final cards = Window<_Card>();
     final note = add(track, 'type-label');
+    final below = _BelowGrid(page, session, track, around);
     void draw() {
       grid.total = list.total ?? 0;
       final top = grid.part == GridPart.tools;
@@ -136,15 +156,19 @@ extension CollectionPage on App {
             ? cards[grid.index].root
             : note,
       );
+      below.show(size('gridTop') + height * grid.rowCount, isNear: grid.first + grid.rows >= grid.rowCount);
     }
 
     final stop = list.revision.listen((_) => draw());
     void again() => resume(grid.index);
     page.hold = () {
+      if (below.selected case final missing?) return itemMenu(session, missing, again);
       if (list[grid.index] case final entry?) itemMenu(session, entry, again);
     };
     page.press = (key) {
       if (key == Key.back) return page.back();
+      if (below.selected case final missing? when key == Key.ok) return title(session, missing, again);
+      if (below.move(key, isLast: grid.part == GridPart.covers && grid.row + 1 == grid.rowCount)) return draw();
       if (key == Key.ok) {
         if (grid.part == GridPart.tools) return commands[grid.tool]();
         final entry = list[grid.index];
@@ -158,19 +182,23 @@ extension CollectionPage on App {
       if (grid.part == GridPart.letters) grid.part = GridPart.covers;
       unawaited(list.visit(grid.index));
       draw();
+      below.look();
     };
     page.control = (request) {
       if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+        if (below.selected case final missing?) return playCard(session, missing, again);
         if (grid.part == GridPart.tools && session.profile.canPlayMedia) return commands.first();
         if (list[grid.index] case final entry?) playCard(session, entry, again);
       }
     };
     page.leave = () {
       stop();
+      below.close();
       cards.clear((c) => c.remove());
       backdrop.dispose();
     };
     draw();
+    below.open(draw, isDown: () => grid.part == GridPart.covers);
     unawaited(list.visit(grid.index));
   }
 

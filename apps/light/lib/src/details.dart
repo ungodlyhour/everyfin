@@ -2,11 +2,13 @@ part of 'pages.dart';
 
 extension DetailsPage on App {
   void title(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
+    if (item.isOutside) return outside(session, item, back);
     if (session.usesSimpleHome && openSimply(session, item, back)) return;
     fullTitle(session, item, back, next: next, place: place);
   }
 
   void fullTitle(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
+    if (item.type == BaseItemKind.person) return personPage(session, item, back);
     if (item.type == BaseItemKind.playlist) return playlist(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
     if (item.type == BaseItemKind.boxSet) return collection(session, item, back);
@@ -59,8 +61,9 @@ extension DetailsPage on App {
     int seasonIndex = 0;
     List<BaseItemDto> seasons = [];
     bool loaded = season;
-    if (episodes != null && episodes.isNotEmpty) {
-      rows.add(Titles(t('episodes'), episodes, wide: true, episodes: true));
+    final around = _DetailOutside(this, session, item);
+    if (episodes != null) {
+      if (around.showEpisodes(episodes, item.indexNumber) case final row?) rows.add(row);
     }
     void restore() {
       final previous = remote;
@@ -77,7 +80,7 @@ extension DetailsPage on App {
           final column = rows[focus - 1].items.indexWhere((i) => i.id == place?.id);
           remote.remember(focus, column < 0 ? place?.column ?? 0 : column);
         }
-        if (seasons.isNotEmpty) remote.remember(1, seasonIndex);
+        if (seasons.isNotEmpty && remote.at(1) < seasons.length) remote.remember(1, seasonIndex);
         final at = rows.indexWhere((row) => row.episodes);
         if (at >= 0 && (season || previous.lengths.length == 1)) {
           final id = season ? place?.id ?? next?.id : target?.id;
@@ -175,7 +178,7 @@ extension DetailsPage on App {
           () => mark(() => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
         );
       if (canPlay || item.canMarkPlayed || item.canFavorite) {
-        button('more', t('more'), () => itemMenu(session, item, show));
+        button('more', t('more'), () => itemMenu(session, item, show, special: around.choices));
       }
       if (buttons.isEmpty) button('replay', t('back'), back);
       remote.lengths[0] = buttons.length;
@@ -197,9 +200,10 @@ extension DetailsPage on App {
         seasonIndex = index;
         rows.removeWhere((row) => row.episodes);
         final items = entries.where(platform.canOpen).toList();
-        if (items.isNotEmpty) rows.insert(1, Titles(t('episodes'), items, wide: true, episodes: true));
+        final row = around.showEpisodes(items, selected.indexNumber);
+        if (row != null) rows.insert(1, row);
         restore();
-        if (items.isNotEmpty) {
+        if (row != null) {
           remote.remember(2, items.indexWhere((entry) => entry.id == target?.id));
           if (enter) remote.row = 2;
         }
@@ -207,6 +211,7 @@ extension DetailsPage on App {
       }
 
       void update() {
+        around.look();
         face.concealed = remote.row != 0;
         if (remote.row == 0) {
           final button = buttons[remote.column];
@@ -222,27 +227,22 @@ extension DetailsPage on App {
         line.onAction = () => commands[remote.column]();
         line.onTitle = (entry) {
           final row = rows[remote.row - 1];
+          if (around.choose(row, entry)) return;
           if (row.shared case final shared?) {
             final group = shared[remote.column];
             return libraryPage(session, BaseItemDto.of(name: group.name), show, query: group.query);
-          }
-          if (entry.type == BaseItemKind.person) {
-            return libraryPage(
-              session,
-              entry,
-              show,
-              query: ItemQuery(personIds: [entry.id!], kinds: const [BaseItemKind.movie, BaseItemKind.series]),
-            );
           }
           title(session, entry, show, next: row.seasons ? target : null);
         };
         line.onHold = (entry) {
           final row = rows[remote.row - 1];
-          if (row.credits != null || row.shared != null) return line.onTitle(entry);
+          if (row.credits != null || row.shared != null || entry.id == null || entry.isComing)
+            return line.onTitle(entry);
           itemMenu(session, entry, show);
         };
         page.press = (key) {
-          if (remote.row == 1 && seasons.isNotEmpty && key == Key.down && remote.column != seasonIndex) {
+          final isOnSeason = remote.row == 1 && remote.column < seasons.length;
+          if (isOnSeason && key == Key.down && remote.column != seasonIndex) {
             unawaited(selectSeason(remote.column, enter: true));
             return;
           }
@@ -253,11 +253,13 @@ extension DetailsPage on App {
             change?.cancel();
             request++;
             final index = remote.column;
-            if (index != seasonIndex) change = Timer(delay('backdropDelay'), () => selectSeason(index));
+            if (index < seasons.length && index != seasonIndex)
+              change = Timer(delay('backdropDelay'), () => selectSeason(index));
           }
         };
         page.leave = () {
           change?.cancel();
+          around.close();
           line.dispose();
           backdrop.dispose();
         };
@@ -270,6 +272,7 @@ extension DetailsPage on App {
         line.draw();
         update();
       };
+      around.open(page, () => cards!);
       draw();
 
       Future<void> related() async {
@@ -280,6 +283,7 @@ extension DetailsPage on App {
         if (!page.active) return;
         seasons = series ? more.seasons.where(platform.canOpen).toList() : [];
         if (seasons.isNotEmpty) {
+          around.showSeasons(seasons);
           rows.add(Titles('', seasons, seasons: true));
           seasonIndex = (target == null ? 0 : findSeason(seasons, target)).clamp(0, seasons.length - 1);
         }
@@ -300,14 +304,15 @@ extension DetailsPage on App {
         if (!page.active) return;
         loaded = true;
         place = null;
+        around.ready();
         final shared = await session.library.getShared(item);
         if (!page.active || shared.isEmpty) return;
-        rows.add(Titles(t('explore'), [for (final group in shared) group.example!], wide: true, shared: shared));
-        restore();
-        draw();
+        cards!.append([
+          Titles(t('explore'), [for (final group in shared) group.example!], wide: true, shared: shared),
+        ]);
       }
 
-      if (!loaded) unawaited(related().onError<Exception>((_, _) {}));
+      loaded ? around.ready() : unawaited(related().onError<Exception>((_, _) {}));
     }
 
     show();

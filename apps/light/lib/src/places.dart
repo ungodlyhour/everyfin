@@ -20,11 +20,13 @@ class Places {
   final Session session;
   final Action showHome;
   static const home = 2;
+  static const discover = 'discover';
   final tabs = <Place>[];
   Place? _live;
   _Bar? _mounted;
 
   Iterable<Place> _libraries() => [
+    if (session.outside.hasPlace) (id: discover, name: t('discover'), open: (back) => app.discover(session, back)),
     for (final view in session.views.where(canBrowse))
       (id: view.id!, name: view.name ?? '', open: (back) => _visit(view, back)),
   ];
@@ -58,6 +60,15 @@ class Places {
     }
   }
 
+  /// Opens the place with this [id], as if somebody had gone there along the bar.
+  void go(String id) {
+    final place = tabs.indexWhere((place) => place.id == id);
+    if (place < 0) return;
+    preview = false;
+    current = at = place;
+    tabs[place].open(returnHome);
+  }
+
   void returnHome() {
     preview = false;
     current = at = home;
@@ -70,7 +81,8 @@ class Places {
 
   int get _liveIndex {
     final index = session.views.indexWhere((v) => v.collectionType == CollectionType.livetv);
-    return index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(canBrowse).length;
+    final between = session.views.take(max(index, 0)).where(canBrowse).length + (session.outside.hasPlace ? 1 : 0);
+    return index < 0 ? tabs.length - 2 : home + 1 + between;
   }
 
   void addLive(Place live) {
@@ -134,6 +146,9 @@ class _Bar {
           : 'favorite';
       add(button, 'glyph $icon');
       button.setAttribute('data-$icon', '');
+    } else if (place.id == Places.discover) {
+      final waiting = places.session.outside.waiting;
+      if (waiting > 0) add(button, 'tab-count', formatNumber(waiting));
     } else if (i > Places.home) {
       final view = places.session.views.where((v) => v.id == place.id).firstOrNull;
       button.setAttribute('data-library', view?.collectionType?.value ?? '');
@@ -190,7 +205,7 @@ class _Bar {
         focused = places.preview = false;
         page.select(under);
         if (!places.down) page.enterContent?.call();
-        if (places.current == Places.home) under?.classList.add('enlarged');
+        if (page.root.classList.contains('home')) under?.classList.add('enlarged');
         page.whenBrowsing?.call();
       }
       return;

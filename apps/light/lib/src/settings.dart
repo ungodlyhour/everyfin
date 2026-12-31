@@ -106,6 +106,7 @@ class _Settings {
   PersonPreferences get person => session.preferences;
   Profile get profile => session.profile;
   DevicePreferences get device => app.platform.device;
+  late final _requests = _RequestSettings(this);
   late final arrangement = LibraryArrangement(client: session.client, profile: profile);
 
   /// The page that is open, and the row there that the remote is on. None while it is on the names. Whoever comes back from
@@ -135,7 +136,7 @@ class _Settings {
         page(t('subtitles'), 'subtitles', _subtitles, still: _example),
         page(t('music'), 'music', (panel) => [_group(panel.musicRows)]),
       ],
-      [page(t('server'), 'server', _connection, head: _place)],
+      [if (_requests.isThere) _requests.subject, page(t('server'), 'server', _connection, head: _place)],
       [page("${t('about')} $appName", 'info', _help, head: _about)],
     ];
   }
@@ -422,27 +423,60 @@ class _Settings {
     final home = session.home;
     return [
       _group([
-        for (final (slot, _) in home.slots.indexed)
-          _option(
-            t('home_row', {'number': slot + 1}),
-            () => panel.choose(
+        for (final row in home.rows.all)
+          if (row case HomeSlot(index: final slot))
+            _option(
               t('home_row', {'number': slot + 1}),
-              HomeSection.values.where(
-                (s) =>
-                    s == home.sectionIn(slot) ||
-                    !s.isLibraries &&
-                        s != HomeSection.continueReading &&
-                        (!s.isLiveTv || s == HomeSection.onNow && profile.policy?.enableLiveTvAccess == true),
+              () => panel.choose(
+                t('home_row', {'number': slot + 1}),
+                HomeSection.values.where(
+                  (s) =>
+                      s == home.sectionIn(slot) ||
+                      !s.isLibraries &&
+                          s != HomeSection.continueReading &&
+                          (!s.isLiveTv || s == HomeSection.onNow && profile.policy?.enableLiveTvAccess == true),
+                ),
+                home.sectionIn(slot),
+                describeHomeSection,
+                (value) => home.place(slot, value),
               ),
-              home.sectionIn(slot),
-              describeHomeSection,
-              (value) => home.place(slot, value),
+              chosen: describeHomeSection(home.sectionIn(slot)),
+              leadsOn: true,
+            )
+          else if (row is RequestsRow)
+            _option(
+              t('your_requests'),
+              () => _moveRequests(panel, row),
+              chosen: person.hasHomeRequests.value ? t('on') : t('off'),
+              leadsOn: true,
             ),
-            chosen: describeHomeSection(home.sectionIn(slot)),
-            leadsOn: true,
-          ),
       ]),
     ];
+  }
+
+  /// Offers every place under a row with something in it.
+  void _moveRequests(_PlayingOptions panel, RequestsRow row) {
+    final Home(:rows, :sectionIn) = session.home;
+    final enabled = person.hasHomeRequests;
+    void move(HomeRow? under) {
+      rows.move(row, under: under);
+      enabled.value = true;
+    }
+
+    String? nameOf(HomeRow other) => switch (other) {
+      RequestsRow() => null,
+      PinnedRow(:final name) => name,
+      HomeSlot(:final index) => switch (sectionIn(index)) {
+        HomeSection.none => null,
+        final section => describeHomeSection(section),
+      },
+    };
+    panel.menu(t('your_requests'), [
+      _option(t('home_place_top'), () => move(null)),
+      for (final other in rows.all)
+        if (nameOf(other) case final name?) _option(t('home_place', {'row': name}), () => move(other)),
+      _option(enabled.value ? t('off') : t('on'), () => enabled.value = !enabled.value),
+    ]);
   }
 
   void _combine() => app.load(

@@ -8,7 +8,7 @@ extension CarePicking on App {
     final libraries = await _hold(
       page,
       () => session.care.findLibraries(canWatchChannels: canWatchChannels),
-      _describeCareProblem,
+      describe: _describeCareProblem,
     );
     if (libraries == null) return;
     void list(String title, PagedList<BaseItemDto> items) =>

@@ -9,6 +9,7 @@ import 'package:web/web.dart' as web;
 
 import 'library_session.dart';
 import 'look.dart' show delay;
+import 'outside.dart';
 import 'platform.dart';
 import 'words.dart';
 
@@ -77,6 +78,8 @@ class Session {
 
   late final library = Library(client: client, logger: _journal);
   late final photos = Photos(client: client, library: library, preferences: PhotoPreferences(settings, account.id));
+  late final people = People(client: client);
+  late final outside = Outside(this, isKnown: _known, logger: _journal);
   late final own = OwnAccount(client: client, userId: account.userId);
   late final languages = Languages(client);
   late final plugin = ServerPlugin(
@@ -290,6 +293,7 @@ class Session {
   );
   late final _queue = PlayQueue();
   QueuePlayer? _player;
+  bool get hasPlayer => _player != null;
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
   bool get isAnythingOn => _player?.isIdle == false;

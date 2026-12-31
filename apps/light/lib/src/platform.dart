@@ -44,12 +44,14 @@ class LightPlatform {
     BaseItemKind.photo,
     BaseItemKind.photoAlbum,
     BaseItemKind.musicVideo,
+    BaseItemKind.person,
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {
     ShelfKind.continueWatching ||
     ShelfKind.keepWatching ||
     ShelfKind.nextUp ||
+    ShelfKind.ownRequests ||
     ShelfKind.pinned ||
     ShelfKind.onNow ||
     ShelfKind.recordings ||

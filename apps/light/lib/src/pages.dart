@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:math' show max, min;
 
+import 'package:core/about_words.dart';
+import 'package:core/arrival_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:core/file_words.dart';
@@ -10,6 +12,9 @@ import 'package:core/live_words.dart';
 import 'package:core/photo_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:core/quality_words.dart' show describeQuality;
+import 'package:core/request_offers.dart';
+import 'package:core/request_words.dart';
+import 'package:core/season_ticks.dart';
 import 'package:core/simple_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
@@ -24,6 +29,7 @@ import 'live_rules.dart';
 import 'look.dart';
 import 'music_rest.dart';
 import 'network.dart' show WebLetterBoxes;
+import 'outside.dart';
 import 'platform.dart';
 import 'player/av_player.dart';
 import 'remote.dart';
@@ -31,17 +37,23 @@ import 'session.dart';
 import 'words.dart';
 
 part 'accounts.dart';
+part 'arrivals.dart';
 part 'artist.dart';
+part 'asking.dart';
+part 'below_grid.dart';
 part 'care.dart';
 part 'care_page.dart';
 part 'care_pick.dart';
 part 'catalogue.dart';
 part 'collection.dart';
 part 'details.dart';
+part 'details_outside.dart';
+part 'discover.dart';
 part 'entry.dart';
 part 'favorites.dart';
 part 'find_server.dart';
 part 'home.dart';
+part 'home_requests.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
 part 'library_tools.dart';
@@ -57,7 +69,13 @@ part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
 part 'now_playing.dart';
+part 'outside_list.dart';
+part 'outside_load.dart';
+part 'outside_menu.dart';
+part 'outside_rows.dart';
+part 'outside_title.dart';
 part 'people.dart';
+part 'person_page.dart';
 part 'place_library.dart';
 part 'photo_list.dart';
 part 'photo_pictures.dart';
@@ -68,8 +86,13 @@ part 'playlist.dart';
 part 'programme.dart';
 part 'question.dart';
 part 'recordings.dart';
+part 'request_list.dart';
+part 'request_page.dart';
+part 'search_outside.dart';
 part 'search_page.dart';
+part 'season_window.dart';
 part 'settings.dart';
+part 'settings_requests.dart';
 part 'screensaver.dart';
 part 'simple_buttons.dart';
 part 'simple_home.dart';
@@ -80,9 +103,14 @@ part 'simple_stage.dart';
 part 'simple_title.dart';
 part 'simple_watch.dart';
 part 'songs.dart';
+part 'spotlight.dart';
+part 'stand.dart';
+part 'story.dart';
+part 'toasts.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
+part 'while_seen.dart';
 
 typedef Action = void Function();
 
@@ -114,6 +142,8 @@ String problem(Object error) => switch (error) {
     ConnectFailure.unreachable => t('connect_error_unreachable'),
     ConnectFailure.clockUnset => t('error_clock_unset', {'device': t('device_on_tv')}),
   },
+  SeerrRefused(:final reason) => describeRefusal(reason),
+  SeerrUnreachable() => t('requests_away'),
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
   RequestRejected(statusCode: 403) => t('error_not_allowed'),
@@ -135,6 +165,8 @@ class App {
   late final saver = _Saver(this);
   Places? places;
   _SimpleStart? simpleStart;
+  final toasts = _Toasts();
+  _Arrivals? arrivals;
 
   bool away = false;
   int absences = 0;
@@ -249,6 +281,7 @@ class App {
       if (hidden) {
         absences++;
         accounts.leave(Absence.outOfSight);
+        arrivals?.hide();
         current?.cancelHold();
         current?.onHide?.call();
         music?.hide();
@@ -258,6 +291,7 @@ class App {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
         _showNews();
+        arrivals?.show();
         music?.resume();
       }
     }
@@ -292,8 +326,10 @@ class App {
     if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {
       page.bar = tabs.mount(page);
     }
+    toasts.over(screen);
     music?.attach(page);
     _showNews();
+    arrivals?.check();
     return page;
   }
 
@@ -334,7 +370,13 @@ class App {
     };
   }
 
-  Future<void> load<T>(Future<T> Function() ask, void Function(T) show, Action back) async {
+  /// [onFailure] hears of the page that says what went wrong.
+  Future<void> load<T>(
+    Future<T> Function() ask,
+    void Function(T) show,
+    Action back, {
+    void Function(Page page, Object error)? onFailure,
+  }) async {
     final page = open('loading', back);
     waiting(page.root);
     try {
@@ -342,9 +384,10 @@ class App {
       if (page.active) show(answer);
     } on Object catch (error) {
       if (!page.active) return;
-      final errorPage = menu('failure', problem(error), back);
-      errorPage.button(t('try_again'), () => load(ask, show, back));
-      errorPage.button(t('back'), back);
+      final failed = menu('failure', problem(error), back)
+        ..button(t('try_again'), () => load(ask, show, back, onFailure: onFailure));
+      failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
+      onFailure?.call(failed.page, error);
     }
   }
 }
@@ -361,6 +404,7 @@ class Page {
   final web.HTMLElement root;
   final Action back;
   bool get active => app.current == this;
+  bool get isSeen => active && !app.away && !app.saver.idle.isIdle.value;
   late void Function(Key) press;
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
