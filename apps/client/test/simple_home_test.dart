@@ -391,13 +391,13 @@ void main() {
     ctx.server.answers['GET $_api'] = fresh;
     await home.start();
     expect(find.text('Northlight'), findsOneWidget);
-    expect(ctx.session.simplePage!.rev, 20);
+    expect(ctx.session.board.page!.rev, 20);
     expect(ctx.platform.openings, 0);
     home.rev = 1;
     home.places[1] = _place('m2');
     fresh.complete(home.page);
     await ctx.settle();
-    expect(ctx.session.simplePage!.rev, 1);
+    expect(ctx.session.board.page!.rev, 1);
     expect(ctx.platform.openings, 1);
     expect(find.text('Coffee Run'), findsOneWidget);
     await ctx.press([right, select]);
@@ -463,7 +463,7 @@ void main() {
     held.complete(old);
     await ctx.settle();
     expect(find.text('Coffee Run'), findsOneWidget);
-    expect(ctx.session.simplePage!.rev, 2);
+    expect(ctx.session.board.page!.rev, 2);
     next.complete(home.page);
     await ctx.finish();
   });
@@ -479,7 +479,7 @@ void main() {
     home.places[3] = _place('m13', by: 'Anna', words: 'For Sunday');
     home.change();
     await ctx.settle(calmDelay * 2);
-    expect(ctx.session.simplePage!.rev, 1);
+    expect(ctx.session.board.page!.rev, 1);
     expect(find.text('New from Anna'), findsOneWidget);
     await ctx.press([LogicalKeyboardKey.digit4]);
     await ctx.back();
@@ -500,12 +500,12 @@ void main() {
     await ctx.press([LogicalKeyboardKey.digit4]);
     await ctx.back();
     await ctx.settle(calmDelay * 2);
-    expect(ctx.session.simplePage!.place(4).opened, isTrue);
+    expect(ctx.session.board.page!.place(4).opened, isTrue);
     final next = Completer<Object?>();
     ctx.server.answers['GET $_api'] = next;
     held.complete(old);
     await ctx.settle();
-    expect(ctx.session.simplePage!.place(4).opened, isTrue);
+    expect(ctx.session.board.page!.place(4).opened, isTrue);
     next.complete(home.page);
     await ctx.finish();
   });
@@ -814,7 +814,7 @@ void main() {
     await ctx.settle();
     expect(home.on, isTrue);
     expect(ctx.session.usesSimpleHome, isFalse);
-    expect(ctx.session.simplePage, isNull);
+    expect(ctx.session.board.page, isNull);
     await ctx.finish();
   });
 

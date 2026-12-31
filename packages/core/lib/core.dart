@@ -249,6 +249,8 @@ export 'src/retry.dart';
 export 'src/screensaver/idle_watch.dart';
 export 'src/screensaver/picture_show.dart';
 export 'src/simple_home/care.dart';
+export 'src/simple_home/simple_board.dart';
+export 'src/simple_home/simple_follower.dart';
 export 'src/simple_home/simple_home.dart';
 export 'src/simple_home/simple_page.dart';
 export 'src/start_page/start_page.dart';

@@ -603,19 +603,28 @@ class Session {
     now: _services.now,
   );
 
-  /// What is on screen. A change on the server waits until the person has finished watching.
-  late final simpleEnabled = Observable(plugin.offer(PluginFeature.simple).value?.values['enabled'] == true);
-  bool get usesSimpleHome => simpleEnabled.value;
+  late final follower = SimpleFollower(
+    home: simple,
+    plugin: plugin,
+    events: events,
+    findPlayer: () => player,
+    profile: profile,
+    pause: reactionTime,
+  );
+  bool get usesSimpleHome => follower.isSimple.value;
+  late final board = SimpleBoard(
+    home: simple,
+    plugin: plugin,
+    profile: profile,
+    isWanted: () => usesSimpleHome && !isOver,
+    isPressing: () => isPressing,
+    pause: reactionTime,
+  );
   late final simplePointers = <int>{};
   bool get isPressing =>
       simplePointers.isNotEmpty ||
       HardwareKeyboard.instance.logicalKeysPressed.isNotEmpty ||
       _services.sinceLastPress < reactionTime;
-  SimplePage? simplePage;
-
-  /// Stop can call off a helper's request before there is anything in the queue.
-  int? simpleRequest;
-  late final simpleRevision = Observable(0);
 
   int simpleTrack(MediaSourceInfo source, SimpleSubtitles choice) =>
       choice.track(source, profile.subtitleLanguage.value ?? reading.value.local.language);
@@ -1085,7 +1094,7 @@ class Session {
       now: _services.clock.steadyNow,
       playback: Playback(
         initialSubtitle: (source) =>
-            !usesSimpleHome || simplePage == null ? null : simpleTrack(source, simplePage!.subtitles),
+            !usesSimpleHome || board.page == null ? null : simpleTrack(source, board.page!.subtitles),
         client: client,
         player: _services.platform.player,
         planner: PlaybackPlanner(

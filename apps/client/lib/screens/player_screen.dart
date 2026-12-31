@@ -182,7 +182,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Someone chose subtitles, and the controls are to stay until it was to be seen that something happens.
   bool _isChoiceNew = false;
   late final bool _simple = _session.usesSimpleHome;
-  late SimpleSubtitles _subtitles = _session.simplePage?.subtitles ?? SimpleSubtitles.off;
+  late SimpleSubtitles _subtitles = _session.board.page?.subtitles ?? SimpleSubtitles.off;
   late bool _areControlsWanted = !_simple;
 
   /// Someone holds the picture for double speed, and no key has asked for the controls since.
@@ -403,7 +403,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _watchedId = id;
       // A place in the last one is none in this, nor are its pictures.
       if (_simple) {
-        _subtitles = _session.simplePage?.subtitles ?? SimpleSubtitles.off;
+        _subtitles = _session.board.page?.subtitles ?? SimpleSubtitles.off;
         _areControlsWanted = false;
       }
       _scrubber.cancel();

@@ -72,7 +72,7 @@ class HomeShell extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
     child: ObserveAll(
-      [SessionScope.of(context).isWithoutServer, SessionScope.of(context).simpleEnabled],
+      [SessionScope.of(context).isWithoutServer, SessionScope.of(context).follower.isSimple],
       builder: (context) {
         final session = SessionScope.of(context);
         final isAway = session.isWithoutServer.value;

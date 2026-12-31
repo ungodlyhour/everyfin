@@ -224,7 +224,7 @@ class _Keep extends StatefulWidget {
 
 class _KeepState extends State<_Keep> {
   late final Session _session = SessionScope.of(context);
-  late SimplePage? _page = _session.simplePage?.isConfirmed == true ? _session.simplePage : null;
+  late SimplePage? _page = _session.board.page?.isConfirmed == true ? _session.board.page : null;
   bool _saving = false;
 
   Future<void> _keep(int number) async {
@@ -252,7 +252,7 @@ class _KeepState extends State<_Keep> {
     await attempt(context, () async {
       final next = await _session.simple.put(page, number, widget.item.id!);
       if (!mounted || !_session.usesSimpleHome || !_session.simple.isCurrent(next)) return;
-      setState(() => _page = _session.simplePage = next);
+      setState(() => _page = _session.board.page = next);
       if (next.conflict) throw const ChangedMeanwhile();
       _session.goTo(Place.home, Navigator.of(context));
     });

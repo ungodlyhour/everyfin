@@ -54,7 +54,7 @@ class _SessionHostState extends State<SessionHost> {
   void initState() {
     super.initState();
     _stops = [
-      followSimple(_session, _services, () => widget.navigator.currentState, _uncoverVideo),
+      _session.follower.stop,
       _player.state.listen((_) => _follow()),
       _player.pictureHiding.listen((_) => _onPictureHiding()),
       _player.offer.listen(_onOffer),
@@ -69,6 +69,16 @@ class _SessionHostState extends State<SessionHost> {
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
     ];
+    _session.follower.start(
+      ({required onShow, required onHide}) => SimpleScreen(
+        _session,
+        _services,
+        navigator: () => widget.navigator.currentState,
+        uncoverVideo: _uncoverVideo,
+        onShow: onShow,
+        onHide: onHide,
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _showPlaying() : null);
   }
 
@@ -255,7 +265,7 @@ class _SessionHostState extends State<SessionHost> {
   bool _onPress(RemotePress press) {
     final canCallOff =
         press.key == RemoteKey.stop &&
-        (_music.isFetching.value || _session.simpleRequest != null || _session.syncPlay.isComingAlong);
+        (_music.isFetching.value || _session.follower.isAsked || _session.syncPlay.isComingAlong);
     final other = _player.isIdle ? _session.devices.playing : null;
     if (_player.isIdle && other == null && !canCallOff) {
       return false;
