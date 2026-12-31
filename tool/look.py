@@ -237,6 +237,7 @@ def read(client=CLIENT):
     if not ahead:
         raise ValueError("Cannot read the progress colour in item_card.dart.")
     palette["ahead"] = colour(ahead[1], palette)
+    palette["songMain"] = colour(re.search(r"button.isMain \? const (Color\(0x\w+\)) : Palette.clear", (client / "screens/music/transport.dart").read_text())[1], palette)
     palette["nothing"] = palette["text"] + f"{round(255 * float(re.search(r'button.isFaint => color.withValues\(alpha: ([\d.]+)\)', (client / 'screens/music/transport.dart').read_text())[1])):02X}"
     # SceneGraph line boxes and space for the native keyboard, in units of the TV canvas.
     page = "screens/details/details_page"
@@ -399,6 +400,20 @@ def read(client=CLIENT):
         songWidth=measure(music, r"_titleWidth = (\d+)\.0;", "song title"),
         songTimeline=measure(music, r"_timelineWidth = (\d+)\.0;", "song timeline"),
         songTop=measure(music, r"sidesOf\(context, top: (\d+),", "song top"),
+        songBottom=measure(music, r"sidesOf\(context, top: \d+, bottom: (\d+)\)", "space below the buttons of a song"),
+        songLineGap=measure(music, r"_buildTimeline\(\)\),\s+const SizedBox\(height: (\d+)\)", "space between the timeline and the buttons of a song"),
+        songUnderCover=measure(music, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),\s+children: \[\s+if \(cover > 0\)", "words below the small cover of a song"),
+        songWordsBig=measure(music, r"spacing: isBig \? (\d+) : \d+,", "space between the words of a song"),
+        songWordsSmall=measure(music, r"spacing: isBig \? \d+ : (\d+),", "space between the words below a small cover"),
+        songSoundBig=measure(music, r"only\(top: isBig \? (\d+) : \d+\)", "space above the sound of a song"),
+        songSoundSmall=measure(music, r"only\(top: isBig \? \d+ : (\d+)\)", "space above the sound below a small cover"),
+        songLabel=measure(transport, r"_labelHeight = (\d+)\.0;", "height of the name of a song button"),
+        songMainIcon=measure(transport, r"size: button.isMain \? _RoundButton.mainSize : size,\s+iconSize: button.isMain \? (\d+) : size / 2,", "sign of the pause button"),
+        songTimeGap=measure(transport, r"_buildRow\(style, gap: (\d+), before: \d+, after: \d+\)", "space beside the line of a song"),
+        songBefore=measure(transport, r"_buildRow\(style, gap: \d+, before: (\d+), after: \d+\)", "time of a song"),
+        songAfter=measure(transport, r"_buildRow\(style, gap: \d+, before: \d+, after: (\d+)\)", "rest of a song"),
+        songLine=measure(transport, r"thickness: isLit \? \d+ : (\d+)", "line of a song"),
+        songLineLit=measure(transport, r"thickness: isLit \? (\d+) : \d+", "line of a song with the remote on it"),
         songGap=measure(transport, r"_usualGap = (\d+)\.0;", "transport spacing"),
         songMain=measure(transport, r"mainSize = (\d+)\.0;", "pause button"),
         songButton=measure(transport, r"usualSize = (\d+)\.0;", "song buttons"),
@@ -674,6 +689,8 @@ def read(client=CLIENT):
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
     typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))
     typefaces["playerIcon"] = dict(typefaces["icon"], fontSize=sizes["playerIcon"])
+    typefaces["songIcon"] = dict(typefaces["icon"], fontSize=sizes["songButton"] / 2)
+    typefaces["songMainIcon"] = dict(typefaces["icon"], fontSize=sizes["songMainIcon"])
     typefaces["add"] = dict(typefaces["icon"], fontSize=sizes["addSize"])
     typefaces["watched"] = dict(typefaces["icon"], fontSize=sizes["tick"], color=palette["accent"])
     typefaces["count"] = dict(typefaces["small"], fontWeight=700, height=1, color=palette["onFocus"])
@@ -727,7 +744,7 @@ def brs(data):
     lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
     weights = {style["fontWeight"] for style in data["styles"].values()} - {0}
     data = dict(data, advances={name: {str(weight): advances(face, weight) for weight in sorted(weights)}
-                               for name, face in (("ordinary", "figtree"), ("readable", "atkinson"))}, fins=fins(), limits=limits())
+                               for name, face in (("ordinary", "figtree"), ("readable", "atkinson"))}, fins=fins(data["palette"]["onFocus"]), limits=limits())
     for name, values in data.items():
         lines.append(f"        {name}: {{")
         for key, value in values.items():
@@ -748,8 +765,9 @@ def ease(share):
     return 3 * low * low * (1 - low) + low ** 3
 
 
-def fins(client=CLIENT):
-    """How the light goes over the three fins while something loads, the largest first, as in spinner.dart."""
+def fins(ink, client=CLIENT):
+    """How the light goes over the three fins while something loads, the largest first, as in spinner.dart. On a ground
+    that does not go with their colours they have the one of the [ink], and more or less of it."""
     source = (client / "components/spinner.dart").read_text()
     def find(pattern):
         found = re.search(pattern, source)
@@ -759,21 +777,25 @@ def fins(client=CLIENT):
     colour_at = lambda text: [int(text[i:i + 2], 16) for i in (0, 2, 4)]
     unlit = colour_at(find(r"_unlit = Color\(0xFF([0-9A-F]{6})\)")[1])
     pairs = re.findall(r"_roundOf\(const Color\(0xFF([0-9A-F]{6})\), _unlit, const Color\(0xFF([0-9A-F]{6})\)\)", source)
+    own = [[(*colour_at(plain), 255), (*unlit, 255), (*colour_at(lit), 255)] for plain, lit in pairs]
+    strengths = re.findall(r"_roundOf\(const Color\(0x(..)000000\), const Color\(0x(..)000000\), const Color\(0x(..)000000\)\)", source)
+    inked = [[(*colour_at(ink[1:]), int(alpha, 16)) for alpha in fin] for fin in strengths]
     step = float(find(r"_step = ([\d.]+);")[1])
     weights = [float(w) for w in find(r"\(plain, unlit, ([\d.]+)\), \(unlit, lit, ([\d.]+)\), \(lit, plain, ([\d.]+)\)").groups()]
-    if len(pairs) != 3 or sum(weights) != 100:
+    if len(own) != 3 or len(inked) != 3 or sum(weights) != 100:
         raise ValueError("Check the fins in spinner.dart.")
     count = 36
-    def colour_of(index, light):
-        plain, lit = map(colour_at, pairs[index])
+    def colour_of(tones, index, light):
+        plain, dark, lit = tones[index]
         place = (light - (2 - index) * step) % 1 * 100
-        for start, end, weight in ((plain, unlit, weights[0]), (unlit, lit, weights[1]), (lit, plain, weights[2])):
+        for start, end, weight in ((plain, dark, weights[0]), (dark, lit, weights[1]), (lit, plain, weights[2])):
             if place <= weight:
                 share = ease(place / weight)
-                return "0x" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in zip(start, end)) + "FF"
+                return "0x" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in zip(start, end))
             place -= weight
-    return {"moments": [round(i / count, 4) for i in range(count + 1)],
-            "colours": [[colour_of(index, i / count) for i in range(count + 1)] for index in range(3)]}
+    def rounds(tones):
+        return [[colour_of(tones, index, i / count) for i in range(count + 1)] for index in range(3)]
+    return {"moments": [round(i / count, 4) for i in range(count + 1)], "colours": rounds(own), "inked": rounds(inked)}
 
 
 def languages(source):

@@ -246,7 +246,7 @@ def pictures():
                 art[f"images/flag-{state}{lit}-{suffix}.png"] = flag_switch(sizes, rgb, state == "on", bool(lit), scale)
         w = round(scale * sizes["guestFace"])
         art[f"images/mask-guestFace-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
-        for key in ("fins", "statusFins"):
+        for key in ("fins", "statusFins", "songMainIcon"):
             for index, fin in enumerate(fins(round(scale * sizes[key]))):
                 art[f"images/{key}{index}-{suffix}.png"] = fin
         art[f"images/tmdb-{suffix}.png"] = tmdb_logo(round(scale * sizes["logoWide"]))

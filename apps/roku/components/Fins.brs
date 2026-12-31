@@ -2,6 +2,11 @@
 ' a moment, as most things are there by then. The size is a name.
 sub drawFins(parent as object, x as float, y as float, size as string)
     endFins()
+    m.fins = newFins(parent,x,y,size,"colours")
+end sub
+
+' Those of the page of a song are its own, because another page is below it.
+function newFins(parent as object, x as float, y as float, size as string, tones as string) as object
     root = place(parent,"Group",x,y)
     root.visible = false
     animation = root.createChild("Animation")
@@ -13,27 +18,38 @@ sub drawFins(parent as object, x as float, y as float, size as string)
         fin.id = "fin" + i.toStr()
         light = animation.createChild("ColorFieldInterpolator")
         light.key = m.look.fins.moments
-        light.keyValue = m.look.fins.colours[i]
+        light.keyValue = m.look.fins[tones][i]
         light.fieldToInterp = fin.id + ".blendColor"
     end for
     delay = root.createChild("Timer")
     delay.duration = m.look.durations.finsDelay / 1000
     delay.observeField("fire","lightFins")
     delay.control = "start"
-    m.fins = {parent:parent, root:root, animation:animation}
-end sub
+    return {parent:parent, root:root, animation:animation, tones:tones}
+end function
 
 sub lightFins()
-    if m.fins = invalid then return
-    m.fins.root.visible = true
-    m.fins.animation.control = "start"
+    if m.fins <> invalid then turnFins(m.fins)
+    v = m.nowPlaying
+    if v = invalid or v.fins = invalid then return
+    turnFins(v.fins)
+    v.buttons[4].icon.visible = false
+end sub
+
+sub turnFins(those as object)
+    those.root.visible = true
+    those.animation.control = "start"
 end sub
 
 sub endFins()
     if m.fins = invalid then return
-    m.fins.animation.control = "stop"
-    m.fins.parent.removeChild(m.fins.root)
+    stopFins(m.fins)
     m.fins = invalid
+end sub
+
+sub stopFins(those as object)
+    those.animation.control = "stop"
+    those.parent.removeChild(those.root)
 end sub
 
 ' In the middle of the page, below this height.

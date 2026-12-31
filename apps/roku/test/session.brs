@@ -6914,6 +6914,21 @@ sub songQueueChecks()
     hideSong()
     check(m.lit.mark = "below","the page below has its highlight back")
 
+    ' While a song loads.
+    playsSongs(2)
+    v = m.nowPlaying
+    check(v.fins <> invalid and v.fins.tones = "inked" and v.buttons[4].icon.visible,"what loads has the fins after a moment")
+    lightFins()
+    check(v.fins.root.visible and not v.buttons[4].icon.visible,"in place of the sign")
+    onKeyEvent("right",true)
+    check(v.fins.tones = "colours" and v.fins.root.visible and v.buttons[4].ring.visible,"in their own colours on the dark button")
+    m.song.started = true
+    paintSong()
+    check(v.fins = invalid and v.buttons[4].icon.visible and v.before.color = m.c.textMuted,"until it plays")
+    onKeyEvent("up",true)
+    check(v.before.color = m.c.text and v.base.height = m.s.songLineLit*m.scale,"the line is thicker with the remote on it")
+    stopSong()
+
     ' Of a long queue, what is long gone makes room.
     playsSongs(300,{path:"/Songs?a=b",next:300,total:400})
     songButton(1)

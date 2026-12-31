@@ -24,6 +24,7 @@ function clientLook() as object
             "black": "#000000"
             "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
             "ahead": "#FFFFFF99"
+            "songMain": "#FFFFFF33"
             "nothing": "#F1F4F959"
             "coverShade": "#5A5A5A"
             "subtitle-shaded": "#00000099"
@@ -254,6 +255,20 @@ function clientLook() as object
             "songWidth": 560
             "songTimeline": 1040
             "songTop": 44
+            "songBottom": 22
+            "songLineGap": 14
+            "songUnderCover": 20
+            "songWordsBig": 10
+            "songWordsSmall": 4
+            "songSoundBig": 14
+            "songSoundSmall": 2
+            "songLabel": 20
+            "songMainIcon": 40
+            "songTimeGap": 18
+            "songBefore": 74
+            "songAfter": 82
+            "songLine": 5
+            "songLineLit": 9
             "songGap": 14
             "songMain": 72
             "songButton": 54
@@ -467,6 +482,8 @@ function clientLook() as object
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
             "numberIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "playerIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 26, "fontWeight": 0}
+            "songIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 27.0, "fontWeight": 0}
+            "songMainIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 40, "fontWeight": 0}
             "add": {"color": "#F1F4F9", "height": 1, "fontSize": 60, "fontWeight": 0}
             "watched": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
             "count": {"color": "#000000", "height": 1, "fontSize": 15.0, "fontWeight": 700}
@@ -679,6 +696,7 @@ function clientLook() as object
         fins: {
             "moments": [0.0, 0.0278, 0.0556, 0.0833, 0.1111, 0.1389, 0.1667, 0.1944, 0.2222, 0.25, 0.2778, 0.3056, 0.3333, 0.3611, 0.3889, 0.4167, 0.4444, 0.4722, 0.5, 0.5278, 0.5556, 0.5833, 0.6111, 0.6389, 0.6667, 0.6944, 0.7222, 0.75, 0.7778, 0.8056, 0.8333, 0.8611, 0.8889, 0.9167, 0.9444, 0.9722, 1.0]
             "colours": [["0xA254CDFF", "0x9E51C9FF", "0x9A4FC5FF", "0x974DC2FF", "0x934BBEFF", "0x9049BCFF", "0x8E48B9FF", "0x8C46B7FF", "0x8B46B6FF", "0x8A45B5FF", "0x8A45B5FF", "0x8744B1FF", "0x7E41A5FF", "0x6E3C8FFF", "0x593673FF", "0x442F56FF", "0x332A40FF", "0x292732FF", "0x26262EFF", "0x292732FF", "0x332B3FFF", "0x443254FF", "0x5B3B71FF", "0x754691FF", "0x8E50B0FF", "0xA158C9FF", "0xAE5DD8FF", "0xB45FDFFF", "0xB45FE0FF", "0xB35FDFFF", "0xB25EDEFF", "0xB15DDDFF", "0xAF5CDBFF", "0xAC5AD8FF", "0xA958D5FF", "0xA656D1FF", "0xA254CDFF"], ["0xDE5072FF", "0xDC4D6FFF", "0xDA4B6DFF", "0xD9496CFF", "0xD8486BFF", "0xD8486BFF", "0xD34769FF", "0xC14463FF", "0xA43E59FF", "0x7F374DFF", "0x5A3040FF", "0x3D2A36FF", "0x2B2730FF", "0x26262EFF", "0x2B2831FF", "0x3B2E38FF", "0x563845FF", "0x794657FF", "0xA1566AFF", "0xC6647CFF", "0xE36F8BFF", "0xF67794FF", "0xFF7A98FF", "0xFF7A98FF", "0xFE7997FF", "0xFD7896FF", "0xFC7694FF", "0xFA7492FF", "0xF8708FFF", "0xF56D8CFF", "0xF16988FF", "0xEE6484FF", "0xEA6080FF", "0xE75B7CFF", "0xE35778FF", "0xE05375FF", "0xDE5072FF"], ["0xFFE0A0FF", "0xF8DA9CFF", "0xE2C791FF", "0xBEA87EFF", "0x918166FF", "0x635B4EFF", "0x403D3CFF", "0x2C2B31FF", "0x26262EFF", "0x2C2B32FF", "0x3C3B3FFF", "0x575454FF", "0x7B7670FF", "0xA29C8EFF", "0xC7BEABFF", "0xE4DAC1FF", "0xF7EBD0FF", "0xFFF3D6FF", "0xFFF3D6FF", "0xFFF3D5FF", "0xFFF2D4FF", "0xFFF1D2FF", "0xFFF1CFFF", "0xFFEFCBFF", "0xFFEEC7FF", "0xFFECC3FF", "0xFFEBBEFF", "0xFFE9B9FF", "0xFFE7B4FF", "0xFFE6B0FF", "0xFFE4ACFF", "0xFFE3A8FF", "0xFFE2A5FF", "0xFFE1A3FF", "0xFFE0A1FF", "0xFFE0A0FF", "0xFFE0A0FF"]]
+            "inked": [["0x0000006A", "0x00000065", "0x00000061", "0x0000005C", "0x00000058", "0x00000055", "0x00000052", "0x00000050", "0x0000004E", "0x0000004D", "0x0000004D", "0x0000004C", "0x00000047", "0x0000003F", "0x00000034", "0x00000029", "0x00000021", "0x0000001C", "0x0000001A", "0x0000001C", "0x00000024", "0x00000030", "0x00000040", "0x00000053", "0x00000065", "0x00000073", "0x0000007C", "0x00000080", "0x00000080", "0x0000007F", "0x0000007E", "0x0000007C", "0x0000007A", "0x00000076", "0x00000073", "0x0000006E", "0x0000006A"], ["0x00000079", "0x00000077", "0x00000075", "0x00000074", "0x00000073", "0x00000073", "0x00000070", "0x00000068", "0x00000059", "0x00000047", "0x00000034", "0x00000025", "0x0000001D", "0x0000001A", "0x0000001D", "0x00000026", "0x00000036", "0x0000004B", "0x00000062", "0x00000078", "0x00000089", "0x00000094", "0x00000099", "0x00000099", "0x00000098", "0x00000097", "0x00000096", "0x00000094", "0x00000092", "0x0000008F", "0x0000008C", "0x00000088", "0x00000085", "0x00000081", "0x0000007E", "0x0000007B", "0x00000079"], ["0x000000FF", "0x000000F8", "0x000000E1", "0x000000BB", "0x0000008B", "0x0000005B", "0x00000036", "0x00000020", "0x0000001A", "0x00000020", "0x00000031", "0x0000004E", "0x00000073", "0x0000009D", "0x000000C4", "0x000000E3", "0x000000F6", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF", "0x000000FF"]]
         }
         limits: {
             "qualitySteps": [120000000, 80000000, 60000000, 40000000, 20000000, 15000000, 10000000, 8000000, 6000000, 4000000, 3000000, 1500000, 720000, 420000]

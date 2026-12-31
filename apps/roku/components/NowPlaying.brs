@@ -49,54 +49,45 @@ sub showSong()
     if m.smooth then frame = "MaskGroup"
     view.frame = root.createChild(frame)
     view.cover = picture(view.frame,0,0,s.songCover,s.songCover)
-    view.title = label(root,song.item.name,0,0,s.songWidth,m.t.display)
-    view.small = label(root,song.item.name,0,0,s.songBeside,m.t.songTitle)
-    view.artist = label(root,itemsOf(song.item.artists).join(", "),0,0,s.songWidth,m.t.title)
-    view.byline = label(root,view.artist.text,0,0,s.songBeside,m.t.heading)
-    album = song.item.album
-    if not usableText(album) then album = ""
-    if song.item.productionYear <> invalid then album += " · "+song.item.productionYear.toStr()
-    view.album = label(root,album,0,0,s.songWidth,m.t.heading)
-    view.album.color = m.c.textMuted
-    view.record = label(root,album,0,0,s.songBeside,m.t.label)
-    view.record.color = m.c.textMuted
-    sound = "MP3   "+m.words.roku_rate.replace("{rate}",int(val(song.rate)/1000).toStr())+"   "+m.words.music_converted
-    view.sound = label(root,sound,0,0,s.songWidth,m.t.small)
-    view.unnoted = unnotedSign(root,0,0)
     x = s.gutter+s.songBeside+s.lyricSpace+s.lyricInset
     for i = 0 to 9
         view.lines.push(label(root,"",x,0,s.canvas.w-s.gutter-x,m.t.verse,2))
     end for
-    y = s.canvas.h-s.playerBottom-s.songMain-s.songMain/2-s.smallGap
+    middle = s.canvas.h-s.songBottom-s.songLabel-s.songNameGap-s.songMain/2
+    height = m.t.label.fontSize*m.t.label.height
+    y = middle-s.songMain/2-s.songLineGap-height/2
     x = (s.canvas.w-s.songTimeline)/2
-    view.floor = y-m.t.label.fontSize*m.t.label.height/2-s.songStageGap
-    view.before = label(root,"",x,y-s.factHeight/2,s.navWidth,m.t.label)
-    view.after = label(root,"",s.canvas.w-x-s.navWidth,y-s.factHeight/2,s.navWidth,m.t.label)
+    view.floor = y-height/2-s.songStageGap
+    view.before = label(root,"",x,y-height/2,s.songBefore,m.t.label)
+    view.after = label(root,"",s.canvas.w-x-s.songAfter,y-height/2,s.songAfter,m.t.label)
     view.after.horizAlign = "right"
-    view.width = s.songTimeline-2*s.navWidth
-    view.base = panel(root,x+s.navWidth,y,view.width,s.smallGap)
+    x += s.songBefore+s.songTimeGap
+    view.track = {x:x,y:y,width:s.canvas.w-x-(s.canvas.w-s.songTimeline)/2-s.songAfter-s.songTimeGap}
+    view.base = panel(root,x,y,view.track.width,s.songLine)
     view.base.color = m.c.ahead
-    view.fill = panel(root,x+s.navWidth,y,view.width,s.smallGap)
+    view.fill = panel(root,x,y,0,s.songLine)
     view.fill.color = m.c.accent
     view.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
-    y = s.canvas.h-s.playerBottom-s.songMain/2-s.playerTitleGap-s.smallGap
+    y = middle
     view.note = label(root,"",0,y+s.songMain/2+s.songNameGap,s.songName,m.t.small)
     view.note.horizAlign = "center"
     view.note.color = m.c.text
     for i = 0 to 8
         width = s.songButton
         file = "songButton"
+        style = m.t.songIcon
         x = s.canvas.w/2+(i-4)*(s.songButton+s.songGap)
         if i = 4
             width = s.songMain
             file = "songMain"
+            style = m.t.songMainIcon
         else if i < 4
             x -= (s.songMain-s.songButton)/2
         else
             x += (s.songMain-s.songButton)/2
         end if
         ring = picture(root,x-width/2,y-width/2,width,width,file+"-"+m.density)
-        icon = label(root,"",x-width/2,y-s.playerIcon/2,width,m.t.playerIcon)
+        icon = label(root,"",x-width/2,y-style.fontSize/2,width,style)
         icon.horizAlign = "center"
         view.buttons.push({ring:ring,icon:icon,nameAt:x-s.songName/2})
     end for
@@ -133,12 +124,6 @@ sub songSide(side as string)
     v.browsing = false
     s = m.s
     wide = side = ""
-    v.title.visible = wide
-    v.artist.visible = wide
-    v.small.visible = not wide
-    v.byline.visible = not wide
-    v.album.visible = wide
-    v.record.visible = not wide
     for each line in v.lines
         line.visible = false
     end for
@@ -148,30 +133,15 @@ sub songSide(side as string)
     if wide
         w = s.songCover
         x = (s.canvas.w-s.songWidth-w-s.songSpace)/2
-        usual = m.look.sizes
-        y = s.songTop+s.songMain/2+(s.canvas.h-usual.canvas.h+usual.songCover-w)/2
-        leftEdge = x+w+s.songSpace
-        base = y+w/2-s.icon
-        v.title.translation = [leftEdge*m.scale,(base-s.menuRow-s.gap)*m.scale]
-        v.artist.translation = [leftEdge*m.scale,base*m.scale]
-        v.album.translation = [leftEdge*m.scale,(base+s.buttonHeight)*m.scale]
-        v.sound.translation = [leftEdge*m.scale,(base+s.navWidth+s.smallGap)*m.scale]
-        v.album.width = s.songWidth*m.scale
-        v.sound.width = v.album.width
+        y = (s.songTop+v.floor-w)/2
+        drawSongWords(x+w+s.songSpace,s.songWidth,invalid)
     else
         w = s.songSide
         x = s.gutter
         y = s.songTop
-        base = y+w+s.actionInset
-        v.small.translation = [x*m.scale,base*m.scale]
-        v.byline.translation = [x*m.scale,(base+s.titleTop)*m.scale]
-        v.record.translation = [x*m.scale,(base+s.songMain-s.smallGap)*m.scale]
-        v.sound.translation = [x*m.scale,(base+s.songMain+s.factHeight-s.smallGap)*m.scale]
-        v.sound.width = s.songBeside*m.scale
+        drawSongWords(x,s.songBeside,y+w+s.songUnderCover)
         v.line = sungLine(m.song.lines,m.song.position)
     end if
-    beside = textWidth(v.sound.text,m.t.small)+s.songNoteGap
-    v.unnoted.translation = [v.sound.translation[0]+beside*m.scale,v.sound.translation[1]+(m.t.small.fontSize*m.t.small.height-s.icon)/2*m.scale]
     v.frame.translation = [x*m.scale,y*m.scale]
     if m.smooth
         mask = "songCover"
@@ -182,6 +152,69 @@ sub songSide(side as string)
     v.cover.height = w*m.scale
     loadPicture(v.cover,pictureOf(m.song.item))
     paintSong()
+end sub
+
+' Below a small cover, or large beside a big one and in the middle of what is there.
+sub drawSongWords(x as float, width as float, top as dynamic)
+    v = m.nowPlaying
+    s = m.s
+    item = m.song.item
+    record = []
+    if usableText(item.album) then record.push(item.album)
+    if item.productionYear <> invalid then record.push(item.productionYear.toStr())
+    sound = "MP3   "+m.words.roku_rate.replace("{rate}",int(val(m.song.rate)/1000).toStr())+"   "+m.words.music_converted
+    gap = s.songWordsSmall
+    apart = s.songSoundSmall
+    parts = [{text:item.name,style:m.t.songTitle,lines:1},{text:artistLine(item),style:m.t.heading,lines:1},{text:record.join(" · "),style:m.t.label,lines:1,faint:true}]
+    if top = invalid
+        gap = s.songWordsBig
+        apart = s.songSoundBig
+        parts = [{text:item.name,style:m.t.display,lines:3},{text:artistLine(item),style:m.t.title,lines:1},{text:record.join(" · "),style:m.t.heading,lines:1,faint:true}]
+    end if
+    height = apart+m.t.small.fontSize*m.t.small.height
+    for each part in parts
+        part.shown = storyLines(part.text,width,part.lines,part.style)
+        if part.shown.count() > 0 then height += gap+part.shown.count()*part.style.fontSize*part.style.height
+    end for
+    y = top
+    if y = invalid then y = (s.songTop+v.floor-height)/2
+    if v.about <> invalid then v.root.removeChild(v.about)
+    v.about = place(v.root,"Group",0,0)
+    for each part in parts
+        for each line in part.shown
+            node = label(v.about,line,x,y,width,part.style)
+            if part.faint = true then node.color = m.c.textMuted
+            y += part.style.fontSize*part.style.height
+        end for
+        if part.shown.count() > 0 then y += gap
+    end for
+    y += apart
+    v.sound = label(v.about,sound,x,y,width,m.t.small)
+    y += (m.t.small.fontSize*m.t.small.height-s.icon)/2
+    v.unnoted = unnotedSign(v.about,x+textWidth(sound,m.t.small)+s.songNoteGap,y)
+end sub
+
+' While a song loads, the fins stand on the button in the middle.
+sub paintLoading(lit as boolean)
+    v = m.nowPlaying
+    s = m.s
+    song = m.song
+    waits = not song.paused and (song.started <> true or song.node.state = "buffering")
+    tones = "colours"
+    if lit then tones = "inked"
+    due = false
+    if v.fins <> invalid and (not waits or v.fins.tones <> tones)
+        due = v.fins.root.visible
+        stopFins(v.fins)
+        v.fins = invalid
+    end if
+    if waits and v.fins = invalid
+        x = (s.canvas.w-s.songMainIcon)/2
+        y = s.canvas.h-s.songBottom-s.songLabel-s.songNameGap-(s.songMain+s.songMainIcon)/2
+        v.fins = newFins(v.root,x,y,"songMainIcon",tones)
+        if due then turnFins(v.fins)
+    end if
+    v.buttons[4].icon.visible = not waits or not v.fins.root.visible
 end sub
 
 sub paintSong()
@@ -213,11 +246,17 @@ sub paintSong()
     for i = 0 to 8
         control = v.buttons[i]
         control.icon.text = chr(glyphs[i])
-        control.ring.visible = i = v.button and not v.browsing and not v.asks
+        lit = i = v.button and not v.browsing and not v.asks
+        control.ring.visible = lit or i = 4
         control.icon.color = m.c.text
         if (i = 0 and song.lines.count() = 0) or (i = 5 and nextSongIndex(mix,1) < 0) then control.icon.color = m.c.nothing
         if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and mix.original <> invalid) or (i = 6 and mix.loop <> 0) or (i = 7 and isLoved) then control.icon.color = m.c.accent
-        if control.ring.visible then control.icon.color = m.c.onFocus
+        if lit then control.icon.color = m.c.onFocus
+        if i = 4
+            control.ring.blendColor = m.c.songMain
+            if lit then control.ring.blendColor = m.c.focus
+            paintLoading(lit)
+        end if
     end for
     v.note.text = ""
     if v.button >= 0 and not v.browsing and not v.asks
@@ -229,9 +268,23 @@ sub paintSong()
     fraction = 0
     if song.length > 0 then fraction = song.position/song.length
     if fraction > 1 then fraction = 1
-    v.fill.width = fraction*v.width*m.scale
-    v.dot.visible = v.button = -1 and not v.browsing and not v.asks
-    v.dot.translation = [v.fill.translation[0]+v.fill.width-s.playerDot*m.scale,v.fill.translation[1]-s.playerDot*m.scale]
+    lit = v.button = -1 and not v.browsing and not v.asks
+    height = s.songLine
+    ink = m.c.textMuted
+    if lit
+        height = s.songLineLit
+        ink = m.c.text
+    end if
+    v.before.color = ink
+    v.after.color = ink
+    v.base.height = height*m.scale
+    v.fill.height = height*m.scale
+    v.base.translation = [v.base.translation[0],(v.track.y-height/2)*m.scale]
+    v.fill.translation = v.base.translation
+    v.fill.width = fraction*v.track.width*m.scale
+    v.dot.visible = lit
+    along = s.playerDot+(v.track.width-2*s.playerDot)*fraction
+    v.dot.translation = [(v.track.x+along-s.playerDot)*m.scale,(v.track.y-s.playerDot)*m.scale]
     if v.side = "queue"
         paintSongQueue()
     else if v.side = "lyrics"
