@@ -357,6 +357,11 @@ function clientLook() as object
             "sleepIcon": 44
             "chapterRow": 84
             "chapterPicture": {"w": 120, "h": 68}
+            "aboutGap": 14
+            "aboutFoot": 20
+            "aboutRow": 80
+            "aboutStep": 200
+            "aboutPicture": {"w": 48, "h": 64}
             "errorSign": 52
             "errorGap": 20
             "holdGap": 26
@@ -503,6 +508,8 @@ function clientLook() as object
             "badge": {"color": "#F1F4F9", "height": 1.25, "fontSize": 15.0, "fontWeight": 600}
             "songTitle": {"color": "#F1F4F9", "height": 1.25, "fontSize": 26, "fontWeight": 700}
             "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}
+            "queueStill": {"color": "#9BA6B8", "height": 1, "fontSize": 28, "fontWeight": 0}
+            "aboutPicture": {"color": "#9BA6B8", "height": 1, "fontSize": 26, "fontWeight": 0}
             "cover": {"color": "#9BA6B8", "height": 1, "fontSize": 96, "fontWeight": 0}
             "sleep": {"color": "#6FE0CF", "height": 1, "fontSize": 44, "fontWeight": 0}
             "error": {"color": "#9BA6B8", "height": 1, "fontSize": 52, "fontWeight": 0}

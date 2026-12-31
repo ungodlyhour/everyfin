@@ -149,22 +149,6 @@ function sharedCards(groups as object, id as string, words as object) as object
     return cards
 end function
 
-function castCards(people as dynamic, words as object) as object
-    result = []
-    for each person in itemsOf(people)
-        if not validCard(person) then continue for
-        caption = person.role
-        if caption = invalid or caption = ""
-            caption = ""
-            if person.type = "Director" then caption = words.job_director
-            if person.type = "Writer" then caption = words.job_writer
-            if person.type = "Producer" then caption = words.job_producer
-        end if
-        result.push({id:person.id, name:person.name, type:"Person", primary:person.primaryImageTag, caption:caption})
-    end for
-    return result
-end function
-
 ' The description is above the buttons. Each row remembers its own column.
 sub moveInTitle(page as object, key as string, count as integer, hasStory as boolean)
     if key = "up"

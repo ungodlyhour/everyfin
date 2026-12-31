@@ -8,6 +8,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     tv.row = stationIndex(tv.channels,station.id)
     if tv.player = invalid
         m.top.backgroundColor = m.c.clear
+        dropWaiting()
         forgetPast()
         tv.player = {button:-1,attempt:0,played:false,paused:false,position:0,behind:0,edge:0}
         buildStrip()

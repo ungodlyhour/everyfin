@@ -56,6 +56,7 @@ end sub
 sub startQueue(items as object, index as integer, open = true as boolean, source = invalid as dynamic)
     before = m.nowPlaying
     stopSong()
+    dropWaiting()
     forgetPast()
     m.mix = songQueue(items,index,source)
     playSong(index,open)

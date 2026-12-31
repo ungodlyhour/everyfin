@@ -34,7 +34,8 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
     end while
     visible = list.slots.count()
     if visible > rows.count() then visible = rows.count()
-    first = firstOption(index,rows.count(),visible)
+    first = list.first
+    if first = invalid then first = firstOption(index,rows.count(),visible)
     wide = s.optionIcon
     for each row in rows
         if row.face <> invalid then wide = s.listFace
@@ -55,7 +56,9 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
             if slot.picture <> invalid and slot.path <> row.picture then slot.root.removeChild(slot.picture)
             if slot.path <> row.picture or slot.picture = invalid
                 slot.path = row.picture
-                slot.picture = framedPicture(slot.root,s.optionInset,(list.extent-list.apart-size.h)/2,list.picture,row.picture)
+                sign = "movie"
+                if list.sign <> invalid then sign = list.sign
+                slot.picture = framedPicture(slot.root,s.optionInset,(list.extent-list.apart-size.h)/2,list.picture,row.picture,sign)
             end if
             slot.picture.visible = row.playing <> true
             if slot.sign = invalid

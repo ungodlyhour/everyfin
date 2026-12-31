@@ -235,9 +235,11 @@ sub syncCard(item as object, played = true as boolean)
     end if
     for each previous in m.trail
         if previous.item = invalid then continue for
+        if previous.item.id = item.id then previous.item.userData = item.userData
+        ' What was played at once has no rows.
+        if previous.details = invalid then continue for
         if collectionPage(previous.item) then previous.details.stale = true
         updateBook(previous.details.book, item)
-        if previous.item.id = item.id then previous.item.userData = item.userData
         updateCards(previous.details.rows, item)
         if seriesTitle(previous.item) and item.type = "Episode" and previous.details.seriesId = item.seriesId
             if played
@@ -350,6 +352,8 @@ function menuKey(key as string) as boolean
     if menu.card <> invalid and (key = "OK" or key = "play" or menu.answers <> invalid) then return cardMenuKey(key)
     if key = "back"
         closeMenu()
+    else if menu.about <> invalid
+        return storyKey(key)
     else if menu.lines <> invalid
         if key = "OK"
             closeMenu()

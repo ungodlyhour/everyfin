@@ -235,6 +235,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         return itemsOf(data.mediaSources).count() > 0 or usableText(data.errorCode)
     else if kind = "timeline" or kind = "version" or kind = "versionPlace"
         cleanMedia(data)
+        cleanChildren(data,"people","name")
         return usableText(data.id)
     else if kind = "cut"
         return usableText(data.start) and (data.version = invalid or (isMap(data.version) and usableText(data.version.id)))

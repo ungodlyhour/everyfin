@@ -493,6 +493,7 @@ sub playerReply(kind as string, reply as object, ok as boolean)
         end if
         refreshTracks()
     else if kind = "timeline"
+        if ok and sameSource(data.id, m.playItem.id) then learnStory(m.playItem, data)
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.plan.source)
             addChapters(bar.line, data.chapters)
             nameVideo(data.chapters, data.id)

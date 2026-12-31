@@ -2,6 +2,8 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     if m.song <> invalid then stopSong()
     first = m.stepping <> true
     m.stepping = false
+    dropWaiting()
+    m.storyAt = invalid
     m.opening = invalid
     m.queue = queue
     m.playItem = m.item
@@ -202,6 +204,12 @@ sub beginVideo(answer as object)
     openInsight()
     loadCaptions()
     startVideo()
+    if m.storyAt <> invalid
+        ' More, which it was opened from, is the last one.
+        focusLine(m.controls.buttons.count() - 1)
+        tellAbout(m.storyAt)
+        m.storyAt = invalid
+    end if
     ask("segments", "/MediaSegments/" + m.plan.source)
     path = followingPath(m.playItem, m.user)
     if path = invalid or m.film <> invalid then return
@@ -405,13 +413,21 @@ end function
 
 ' Goes on from the same place with what was chosen since.
 sub reopenVideo()
+    putVideoAway()
+    openAgain()
+end sub
+
+' What was put away stays away, and a video that was paused stays so.
+sub putVideoAway()
     noteProgress(false)
-    ' What was put away stays away, and a video that was paused stays so.
     offers = m.controls.offers
     m.resumePaused = m.controls.paused
     if m.controls.wanted <> invalid then m.resumePaused = m.controls.wanted
     endVideo()
     m.offers = offers
+end sub
+
+sub openAgain()
     waiting()
     m.turn++
     if waitsForLine() then m.awaiting = m.turn else askStream()

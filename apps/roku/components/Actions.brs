@@ -117,11 +117,7 @@ sub useCard(choice as object, card as object)
     else if act = "open" and choice.id <> invalid
         behind = invalid
         if m.nowPlaying <> invalid then behind = leaveSong()
-        if behind <> invalid and m.pageName <> "title" then m.trail.push({item:m.item,details:m.details})
-        leaveForTitle()
-        openTitle(choice.id,false)
-        ' The page of a song lies over another one, and Back leads to both.
-        if behind <> invalid then m.trail.peek().behind = behind
+        openOver(choice.id,behind)
     else if act = "open" and m.pageName = "title" and entryList(m.item)
         openTitle(card.id,false)
     else if act = "open"
@@ -155,6 +151,14 @@ sub useCard(choice as object, card as object)
     else if act = "files"
         offerFiles(card,fileOf(card))
     end if
+end sub
+
+' The page of a song lies over another one, and so does a video. Back leads to both.
+sub openOver(id as string, behind as dynamic)
+    if behind <> invalid and m.pageName <> "title" then m.trail.push({item:m.item,details:m.details})
+    leaveForTitle()
+    openTitle(id,false)
+    if behind <> invalid then m.trail.peek().behind = behind
 end sub
 
 sub playCard(card as object, act as string)
@@ -240,7 +244,7 @@ end sub
 sub listChanged(id as dynamic)
     if id = invalid then return
     for each previous in m.trail
-        if previous.item <> invalid and previous.item.id = id then previous.details.stale = true
+        if previous.item <> invalid and previous.details <> invalid and previous.item.id = id then previous.details.stale = true
     end for
     if m.pageName <> "title" or m.item.id <> id then return
     if entryList(m.item)

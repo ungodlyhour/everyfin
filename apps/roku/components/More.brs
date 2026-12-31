@@ -1,7 +1,7 @@
 ' What stands under More in the player, and what comes of it: player_menu.dart and playing_choices.dart in the client.
 function moreWays() as object
     file = fileOf(m.playItem)
-    ways = {about:aboutLines(m.playItem, m.words).count() > 0, number:m.earlier.count() + 1, count:1, loop:m.loop, person:m.current.name}
+    ways = {about:canTell(m.playItem), number:m.earlier.count() + 1, count:1, loop:m.loop, person:m.current.name}
     if m.film = invalid then ways.count = m.earlier.count() + 1 + itemsOf(m.queue).count()
     if itemsOf(m.playItem.mediaSources).count() > 1
         ways.version = file.name
@@ -78,7 +78,7 @@ end function
 
 sub openMore(key as string)
     if key = "about"
-        tellInPanel(m.words.about_title, aboutLines(shownItem(), m.words))
+        tellAbout()
     else if key = "queue"
         showQueue()
     else if key = "version"

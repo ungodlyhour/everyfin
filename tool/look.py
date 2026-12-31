@@ -512,6 +512,12 @@ def read(client=CLIENT):
         chapterRow=measure("screens/player/playing_choices", r"rowHeight: hasPictures \? (\d+) :", "row of a chapter"),
         chapterPicture=dict(w=measure("screens/player/playing_choices", r"picture = Size\((\d+), \d+\)", "picture of a chapter"),
                             h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
+        aboutGap=measure("screens/player/about_panel", r"spacing: (\d+),\s+children: \[\s+if \(item.seriesName", "lines about what plays"),
+        aboutFoot=measure("screens/player/about_panel", r"fromLTRB\(16, 0, 16, (\d+)\)", "space below what a title is about"),
+        aboutRow=measure("screens/player/about_panel", r"_rowHeight = (\d+)\.0;", "row of somebody in a title"),
+        aboutStep=measure("screens/player/about_panel", r"_step = (\d+)\.0;", "a press in what a title is about"),
+        aboutPicture=dict(w=measure("screens/player/about_panel", r"_picture = Size\((\d+), \d+\)", "picture of somebody in a title"),
+                          h=measure("screens/player/about_panel", r"_picture = Size\(\d+, (\d+)\)", "height of the picture of somebody in a title")),
         errorSign=measure("components/load_view", r"Icon\(AppIcons.error, size: (\d+)", "sign of a failure"),
         errorGap=measure("components/load_view", r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+if \(!Room", "lines about a failure"),
         holdGap=measure("components/dialog", r"spacing: (\d+),\s+children: \[\s+const Spinner\(\)", "words below the fins that hold a page"),
@@ -718,6 +724,10 @@ def read(client=CLIENT):
     typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
     typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))
+    # The sign in a small picture goes by its width.
+    share = measure("components/artwork_image", r"min\(width \* 0\.(\d+), \d+\)", "sign in a small picture") / 100
+    for shape in ("queueStill", "aboutPicture"):
+        typefaces[shape] = dict(typefaces["missing"], fontSize=min(round(sizes[shape]["w"] * share), typefaces["missingSmall"]["fontSize"]))
     typefaces["cover"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"_ => (\d+),\s+\};", "icon of a large picture"), color=palette["textMuted"])
     typefaces["sleep"] = dict(typefaces["icon"], fontSize=sizes["sleepIcon"], color=palette["accent"])
     typefaces["error"] = dict(typefaces["icon"], fontSize=sizes["errorSign"], color=palette["textMuted"])

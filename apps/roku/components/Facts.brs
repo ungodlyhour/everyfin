@@ -1,10 +1,11 @@
 ' The font of the texts has no star, so that stands between two labels.
-function factsLine(parent as object, x as float, y as float, width as float) as object
+function factsLine(parent as object, x as float, y as float, width as float, style = invalid as dynamic) as object
+    if style = invalid then style = m.t.fact
     root = place(parent, "Group", x, y)
-    line = {root:root, width:width}
-    line.before = label(root, "", 0, 0, width, m.t.fact)
-    line.star = label(root, chr(m.icons.star), 0, (m.t.fact.fontSize * m.t.fact.height - m.t.star.fontSize) / 2, m.t.star.fontSize, m.t.star)
-    line.after = label(root, "", 0, 0, width, m.t.fact)
+    line = {root:root, width:width, style:style}
+    line.before = label(root, "", 0, 0, width, style)
+    line.star = label(root, chr(m.icons.star), 0, (style.fontSize * style.height - m.t.star.fontSize) / 2, m.t.star.fontSize, m.t.star)
+    line.after = label(root, "", 0, 0, width, style)
     return line
 end function
 
@@ -70,7 +71,7 @@ sub tellFacts(line as object, facts as object)
             before += space + fact.text
         end if
     end for
-    x = textWidth(before, m.t.fact)
+    x = textWidth(before, line.style)
     line.before.text = before
     line.star.visible = hasStar
     line.star.translation = [x * m.scale, line.star.translation[1]]

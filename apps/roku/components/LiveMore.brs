@@ -26,7 +26,7 @@ function barOver() as dynamic
 end function
 
 function liveWays() as object
-    ways = {live:true, count:1, person:m.current.name, about:aboutLines(shownItem(), m.words).count() > 0, converts:m.converts <> false, insight:insightWanted(), unnoted:unnotedChoices(), sleep:sleepText()}
+    ways = {live:true, count:1, person:m.current.name, about:canTell(shownItem()), converts:m.converts <> false, insight:insightWanted(), unnoted:unnotedChoices(), sleep:sleepText()}
     if ways.converts then ways.quality = qualityName(hereSetting(m.here, qualityKey(m.away)), m.words)
     ways.delivery = m.tv.player.way
     if ways.delivery = invalid then ways.delivery = ""

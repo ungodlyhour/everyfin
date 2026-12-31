@@ -61,15 +61,16 @@ sub drawOffer()
 end sub
 
 ' The picture of a title with its corners cut, or a sign where it has none.
-function framedPicture(parent as object, x as float, y as float, shape as string, path as string) as object
+function framedPicture(parent as object, x as float, y as float, shape as string, path as string, sign = "movie" as string) as object
     size = m.s[shape]
     frame = cutOut(parent, x, y, size.w, size.h, shape)
     fill = panel(frame, 0, 0, size.w, size.h)
     fill.color = m.c.surfaceRaised
     style = m.t.missing
     if size.w >= 300 then style = m.t.cover
-    sign = label(frame, chr(m.icons.movie), 0, (size.h - style.fontSize) / 2, size.w, style)
-    sign.horizAlign = "center"
+    if m.t[shape] <> invalid then style = m.t[shape]
+    glyph = label(frame, chr(m.icons[sign]), 0, (size.h - style.fontSize) / 2, size.w, style)
+    glyph.horizAlign = "center"
     if path <> "" then loadPicture(picture(frame, 0, 0, size.w, size.h), path)
     return frame
 end function

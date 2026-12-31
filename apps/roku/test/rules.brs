@@ -302,6 +302,33 @@ sub detailsChecks()
     groups = sharedQueries(item)
     check(groups.peek().tag = "Art & craft", "the complete tag reaches the URL encoder")
     check(castCards([{id:"a", name:"A", type:"Director"}, {id:"b", name:"B", role:"Bear"}], words)[1].caption = "Bear", "an actor has the name of the part")
+    cast = castCards([{id:"g",name:"G",type:"GuestStar",role:"Thief"},{id:"a",name:"A",type:"Actor",role:"Bear"},{id:"m",name:"M",type:"Artist"},{id:"a",name:"A",type:"Director"},{id:"a",name:"A",type:"Actor",role:"Owl"},{id:"c",name:"C",type:"Composer"},{id:"x",name:"X",type:"Actor"}],english)
+    check(cast.count() = 4 and cast[0].caption = "Bear / Owl / Director" and cast[1].caption = "Composer" and cast[2].caption = "" and cast[3].id = "g","everybody is there once, with all they did, and the guests come last")
+    rows = creditRows([{id:"a",name:"A",type:"Actor",role:"Bear",primaryImageTag:"t"},{id:"b",name:"B",type:"Actor"}],english)
+    check(rows[0].detail = "Bear" and instr(1,rows[0].picture,"/Items/a/Images/Primary?tag=t") = 1 and rows[1].detail = invalid and rows[1].picture = "","in the panel each has a picture and a line about it, where there are any")
+    check(canTell({overview:"A bear."}) and canTell({people:[{id:"a",name:"A"}]}) and not canTell({overview:"",people:[]}) and not canTell({name:"Film"}),"there is something to tell with a story or with people")
+    paces = {aboutStep:200,aboutRow:80}
+    view = {index:-1,offset:0,room:600,ends:900,rows:[{},{},{}]}
+    moveInStory(view,"down",paces)
+    check(view.index = -1 and view.offset = 200,"a long text is read first")
+    moveInStory(view,"down",paces)
+    check(view.index = -1 and view.offset = 400,"to its end")
+    moveInStory(view,"down",paces)
+    check(view.index = 0 and view.offset = 540,"then come the people, no further than there are any")
+    moveInStory(view,"down",paces)
+    moveInStory(view,"down",paces)
+    moveInStory(view,"down",paces)
+    check(view.index = 2 and view.offset = 540,"down to the last")
+    for i = 1 to 3
+        moveInStory(view,"up",paces)
+    end for
+    check(view.index = -1 and view.offset = 300,"and back to the end of the text")
+    moveInStory(view,"up",paces)
+    moveInStory(view,"up",paces)
+    check(view.offset = 0,"and its beginning")
+    view = {index:-1,offset:0,room:600,ends:200,rows:[{},{}]}
+    moveInStory(view,"down",paces)
+    check(view.index = 0 and view.offset = 0,"a short one leads to the people at once")
     icons = clientLook().icons
     for each action in titleActions(item, words)
         check(icons[action.icon] <> invalid, "a picture for the " + action.key + " action")

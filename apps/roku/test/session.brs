@@ -108,6 +108,7 @@ sub main()
     introChecks()
     playerMendChecks()
     moreMenuChecks()
+    storyPanelChecks()
     wordTimeChecks()
     insightPanelChecks()
     liveMoreChecks()
@@ -6346,6 +6347,113 @@ sub moreMenuChecks()
     check(m.pageName = "people" and m.video = invalid,"somebody else can take over")
 end sub
 
+' About what plays, and the page of somebody in it.
+sub storyPanelChecks()
+    blankSession()
+    m.people = []
+    m.memory = {kept:{}}
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.loop = "off"
+    m.earlier = []
+    m.earliest = invalid
+    playsEpisode("e1",["e2"])
+    check(detailOf(m.words.about_title) = "missing","nothing is told where there is nothing")
+    people = [{id:"p1",name:"Ann",type:"Actor",role:"Bear"},{id:"p2",name:"Bo",type:"GuestStar"}]
+    onReplyOf("timeline",{id:"e1",overview:"A bear goes out."+chr(10)+"And comes back.",people:people,mediaSources:[{id:"e1"}]})
+    m.playItem.seriesName = "The Bears"
+    playerAction("more")
+    takes(m.words.about_title)
+    view = m.menu.about
+    check(m.menu.title = "e1" and view.rows.count() = 2 and view.index = -1 and m.pageName = "video","an episode from a list learns what it is about, and tells it under its name")
+    check(view.list.slots[0].name.text = "Ann" and view.list.slots[0].detail.text = "Bear" and view.list.slots[0].picture <> invalid,"with everybody in it")
+    playKeys("OK")
+    check(m.menu <> invalid and m.pageName = "video","OK has nothing to open in the text")
+    playKeys("down down")
+    check(view.index = 1 and view.list.edges.visible and m.controls.root.visible,"the keys go on to the people")
+
+    ' The video waits for whoever looks at somebody.
+    m.position = 100
+    m.video.position = 100
+    m.controls.paused = false
+    planSleep("after")
+    playKeys("OK")
+    check(m.video = invalid and m.pageName = "loading" and instr(1,asked(),"/Items/p2?") > 0,"OK opens the page of one")
+    onReplyOf("title",{id:"p2",type:"Person",name:"Bo",userData:{}})
+    check(m.pageName = "title" and m.item.id = "p2" and m.trail.count() = 1,"which takes the place of the video")
+    presses("back")
+    check(m.pageName = "loading" and m.playItem.id = "e1" and m.top.request.kind = "stream" and m.top.request.body.startTimeTicks = 1000000000 and m.trail.count() = 0,"Back leads to the video, where it was")
+    streamsNow("e1")
+    check(m.menu <> invalid and m.menu.about.index = 1 and m.item.id = "page" and not m.resumePaused and m.queue[0].id = "e2" and sleepsAfterThis(),"with the panel as it was, and what comes after it")
+    planSleep("off")
+    playKeys("back")
+    check(m.menu = invalid and m.pageName = "video" and m.controls.buttons[m.controls.index].key = "more","and Back leads to the video, with the remote where it was")
+
+    ' Paused, it stays so. Before the page is there Back leads to the video as well.
+    m.controls.paused = true
+    playerAction("more")
+    takes(m.words.about_title)
+    playKeys("down OK back")
+    check(m.pageName = "loading" and m.playItem.id = "e1" and m.resumePaused,"a video that was paused stays so")
+    streamsNow("e1")
+    closeMenu()
+
+    ' Something else that plays takes its place.
+    playerAction("more")
+    takes(m.words.about_title)
+    playKeys("down OK")
+    onReplyOf("title",{id:"p1",type:"Person",name:"Ann",userData:{}})
+    startFilm(true,{id:"other",name:"Other",type:"Movie",runTimeTicks:27000000000&})
+    streamsNow("other")
+    stopFilm(false)
+    check(m.pageName = "title" and m.item.id = "p1","from there another one can be played")
+    m.top.request = {}
+    presses("back")
+    check(m.pageName = "title" and m.item.id = "page" and m.video = invalid and m.playItem = invalid,"and then nothing waits any more")
+    startFilm(true,{id:"next",name:"Next",type:"Movie",runTimeTicks:27000000000&})
+    streamsNow("next")
+    check(m.menu = invalid,"the panel does not come back over something else")
+    stopFilm(false)
+
+    ' What played before has nothing to do with what begins there.
+    playsEpisode("e2",["e3"])
+    onReplyOf("earlier",{items:[{id:"e1",name:"e1",type:"Episode",seriesId:"s"},{id:"e2",name:"e2",type:"Episode",seriesId:"s"}]})
+    leavesForAnn("e2",people)
+    startFilm(true,{id:"other",name:"Other",type:"Movie",runTimeTicks:27000000000&})
+    streamsNow("other")
+    check(m.earlier.count() = 0 and m.earliest = "other" and moreWays().count = 1,"a film from there has a queue of its own")
+    stopFilm(false)
+
+    ' The same during what comes before a film.
+    playsEpisode("trailer",[])
+    m.film = {item:{id:"big",name:"Big",type:"Movie",userData:{}},ofPage:false}
+    leavesForAnn("trailer",people)
+    startFilm(true,{id:"other",name:"Other",type:"Movie",runTimeTicks:27000000000&})
+    streamsNow("other")
+    check(m.film = invalid,"nor is it one before the film from then")
+    endReached()
+    check(m.pageName = "title" and m.item.id = "p1","so that its end leads to the page it was opened from")
+    playsEpisode("trailer",[])
+    m.film = {item:{id:"big",name:"Big",type:"Movie",userData:{}},ofPage:false}
+    leavesForAnn("trailer",people)
+    presses("back")
+    check(m.playItem.id = "trailer" and m.film <> invalid and m.film.item.id = "big","Back leads to the one before the film")
+    streamsNow("trailer")
+    m.film = invalid
+    stopFilm(false)
+end sub
+
+' From what plays to the page of the first of its people.
+sub leavesForAnn(id as string, people as object)
+    onReplyOf("timeline",{id:id,overview:"A bear goes out.",people:people,mediaSources:[{id:id}]})
+    playerAction("more")
+    takes(m.words.about_title)
+    playKeys("down OK")
+    onReplyOf("title",{id:"p1",type:"Person",name:"Ann",userData:{}})
+end sub
+
 sub wordTimeChecks()
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.sync = {serial:7}
@@ -6666,6 +6774,20 @@ sub liveMoreChecks()
     p.ticket = waiting
     playWay("converted")
     check(p.resumeAt = 20 and p.resumePaused = true,"and goes on where it was")
+
+    ' There is one page at a time. Back leads to the list that the recording is in.
+    file.people = [{id:"p1",name:"Ann",type:"Actor",role:"Bear"}]
+    m.trail = []
+    m.item = invalid
+    showStrip()
+    stationAction("more")
+    takes(m.words.about_title)
+    check(m.menu.title = "Film" and m.menu.about.rows.count() = 1,"it tells who is in it")
+    playKeys("down OK")
+    check(m.tv = invalid and instr(1,asked(),"/Items/p1?") > 0,"and leads to the page of somebody")
+    onReplyOf("title",{id:"p1",type:"Person",name:"Ann",userData:{}})
+    presses("back")
+    check(m.tv <> invalid and m.tv.place = 1 and m.tv.tab = "guide" and m.trail.count() = 0,"from which Back leads to live TV")
     disposeLive()
 end sub
 
