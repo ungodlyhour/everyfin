@@ -66,12 +66,11 @@ sub nextExample()
 end sub
 
 sub titleReply(reply as object, ok as boolean)
+    request = m.marking
+    if reply.kind = "mark" then m.marking = invalid
     if m.pageName <> "title" and not (m.pageName = "library" and reply.kind = "mark") then return
     page = m.details
     if reply.kind = "mark"
-        view = markingView()
-        request = view.mark
-        view.mark = invalid
         if not ok
             sayRefused(reply.status)
             return

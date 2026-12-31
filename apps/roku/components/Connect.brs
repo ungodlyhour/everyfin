@@ -165,6 +165,7 @@ function serversKey(key as string) as boolean
             m.turn++
             askFor({key:"address", title:m.words.server_address, text:c.typed, shortcuts:["https://","192.168.",".com",".net",".org",":8096"]})
         else
+            c.byPage = false
             connectTo(row.address)
             if row.moved <> invalid then m.moved = row
         end if

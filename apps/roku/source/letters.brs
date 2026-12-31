@@ -5,18 +5,20 @@ sub waitForLetters(delivery as object, request as object, port as object)
     endLetters(delivery)
     key = newKey()
     friend = invalid
+    pairedAt = 0
     if request.again <> true then delivery.page = invalid
     if delivery.page <> invalid
         ' No server was at the address that somebody has typed there. The page can send another one to where this TV is now. It
         ' does not get the key: only whoever sees the screen may begin with one.
         delivery.page.next = pageWord("place", letterName(key))
-        ' Somebody has compared the numbers there before.
-        friend = delivery.page.friend
+        ' Somebody has compared the numbers there before. They can go on until theirs is ten minutes old.
+        pairedAt = delivery.page.pairedAt - delivery.page.clock.totalMilliseconds()
+        if pairedAt > -600000 then friend = delivery.page.friend
     end if
     delivery.post = {
         index:request.index, device:request.device, key:key, name:letterName(key), port:port, clock:CreateObject("roTimespan")
         lines:{}, addresses:[], openAt:0, meetAt:0, canMeet:true, isMet:false
-        friend:friend, greetings:0, pairedAt:0, number:"", isSure:false
+        friend:friend, greetings:0, pairedAt:pairedAt, number:"", isSure:false
     }
 end sub
 
@@ -36,7 +38,10 @@ sub bringLetter(scene as dynamic, delivery as object, reply as dynamic)
     if reply = invalid then return
     if reply.kind = "entry"
         delivery.page = invalid
-        if reply.data.address <> invalid then delivery.page = {friend:delivery.post.friend, key:backKey(delivery.post.friend), port:delivery.post.port, clock:CreateObject("roTimespan"), tries:0, send:postLetter}
+        if reply.data.address <> invalid
+            post = delivery.post
+            delivery.page = {friend:post.friend, pairedAt:post.pairedAt - post.clock.totalMilliseconds(), key:backKey(post.friend), port:post.port, clock:CreateObject("roTimespan"), tries:0, send:postLetter}
+        end if
         partFromMeeting(delivery)
         endLetters(delivery)
     else if reply.kind = "entryAnew"

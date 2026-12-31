@@ -2780,7 +2780,7 @@ sub pageLetterChecks(key as object)
     tendPage(delivery,0)
     check(delivery.page = invalid,"without a page nobody is told")
     friend = newKey()
-    delivery.post = {key:key,friend:friend,lines:{}}
+    delivery.post = {key:key,friend:friend,lines:{},clock:CreateObject("roTimespan"),pairedAt:-240000}
     bringLetter(invalid,delivery,{kind:"entry",data:{address:"typed"}})
     page = delivery.page
     check(keyText(page.key) = keyText(backKey(friend)),"it waits where only the two know")
@@ -2821,7 +2821,15 @@ sub pageLetterChecks(key as object)
     bringLetter(invalid,delivery,{kind:"entryOutdated"})
     waitForLetters(delivery,{index:2,device:"d",again:true},invalid)
     check(keyText(delivery.post.friend) = keyText(friend) and delivery.page.next = pageWord("place",letterName(delivery.post.key)),"and needs no other number")
-    check(tendLetters(delivery.post,600001).kind = "entryAnew","for ten minutes")
+    check(tendLetters(delivery.post,360001).kind = "entryAnew","until its number is ten minutes old")
+    delivery.post.pairedAt = -500000
+    bringLetter(invalid,delivery,{kind:"entry",data:{address:"typed"}})
+    waitForLetters(delivery,{index:2,device:"d",again:true},invalid)
+    check(delivery.post.friend <> invalid and tendLetters(delivery.post,100001).kind = "entryAnew","however often it has tried again")
+    delivery.post.pairedAt = -600000
+    bringLetter(invalid,delivery,{kind:"entry",data:{address:"typed"}})
+    waitForLetters(delivery,{index:2,device:"d",again:true},invalid)
+    check(delivery.post.friend = invalid and delivery.page.next <> invalid,"after that it still hears that the address was wrong")
     waitForLetters(delivery,{index:3,device:"d",again:false},invalid)
     check(delivery.post.friend = invalid and delivery.page = invalid,"but whoever comes after an address that was typed here does")
     delivery.post = {key:key,lines:{}}

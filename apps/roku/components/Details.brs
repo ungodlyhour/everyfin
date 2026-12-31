@@ -370,18 +370,13 @@ sub runAction(key as string)
     end if
 end sub
 
-' Songs in a list are marked there. One mark is on its way at a time.
-function markingView() as object
-    if m.pageName = "library" then return m.catalog
-    return m.detailsView
-end function
-
+' One mark is on its way at a time. The page may be drawn again before the answer. After the next page nothing answers it.
 sub markTitle(item as object, key as string)
-    view = markingView()
-    if view.mark <> invalid then return
+    if m.marking <> invalid and m.marking.turn = m.turn then return
     change = markRequest(item, key)
     change.item = item
-    view.mark = change
+    change.turn = m.turn
+    m.marking = change
     body = invalid
     if change.method = "POST" then body = {}
     ask("mark", change.path + "?userId=" + m.user, body, 0, change)
