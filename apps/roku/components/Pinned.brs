@@ -52,7 +52,7 @@ end sub
 ' The rows of the server with those that somebody has put there, and the suggestions below all others.
 function withOwnRows(rows as object) as object
     result = withPinned(rows, pinnedRows(m.current), m.pins.answers, m.pins.sections)
-    if m.suggested <> invalid and m.suggested.user = m.user then result.append(m.suggested.rows)
+    if setting(m.current,"home_suggestions") = "on" and m.suggested <> invalid and m.suggested.user = m.user then result.append(m.suggested.rows)
     return result
 end function
 

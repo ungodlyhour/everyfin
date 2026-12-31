@@ -2029,6 +2029,58 @@ sub suggestedChecks()
     onReplyOf("home",{libraries:[],allLibraries:true,rows:[next_]})
     check(homeTitles() = "Next up" and m.suggested = invalid,"and they can be turned off")
     m.pins = invalid
+    suggestedForTwo(next_)
+end sub
+
+' Two people at one TV have them both.
+sub suggestedForTwo(next_ as object)
+    lists = {libraries:[],allLibraries:true,rows:[next_]}
+    films = {items:[{id:"f",collectionType:"movies"}]}
+    first = {server:"server",userId:"two",token:"test",serverId:"s",settings:{home_suggestions:["on",5&]}}
+    second = {server:"server",userId:"three",token:"other",serverId:"s",settings:{home_suggestions:["on",5&]}}
+    m.boot.suggested = invalid
+    signedIn(first)
+    onReplyOf("home",lists)
+    onReplyOf("wishes",configurationFixture(),m.sync.serial)
+    adviceAnswer("advice",0,films)
+    adviceAnswer("advice",1,[{baselineItemName:"Alpha",recommendationType:"SimilarToRecentlyPlayed",items:threeOf("a")}])
+    adviceAnswer("suggested",0,{items:threeOf("a")})
+    check(homeTitles() = "Next up Because you watched Alpha","the first person has theirs")
+    saveChoice("home_suggestions","off")
+    refreshAfterStop()
+    onReplyOf("home",lists)
+    check(homeTitles() = "Next up","turned off, they are gone the next time Home is there")
+    signedIn(second)
+    onReplyOf("home",lists)
+    m.top.request = {}
+    onReplyOf("wishes",configurationFixture(),m.sync.serial)
+    check(m.top.request.kind = "advice" and m.suggested.user = "three","somebody who is chosen next gets their own")
+
+    adviceAnswer("advice",0,films)
+    late = m.suggested.serial*100+1
+    forgetAccount()
+    m.boot.suggested = invalid
+    first.settings = {home_suggestions:["on",5&]}
+    signedIn(first)
+    onReplyOf("home",lists)
+    onReplyOf("wishes",configurationFixture(),m.sync.serial)
+    adviceAnswer("advice",0,films)
+    m.top.request = {}
+    onReplyOf("advice",[{baselineItemName:"Theirs",recommendationType:"SimilarToRecentlyPlayed",items:threeOf("b")}],late)
+    check(m.top.request.kind = invalid and m.boot.suggested = invalid,"what comes late for the one before is nobody else's")
+    adviceAnswer("advice",1,[{baselineItemName:"Own",recommendationType:"SimilarToRecentlyPlayed",items:threeOf("c")}])
+    check(m.boot.suggested.user = "two" and m.boot.suggested.chosen[0].title = "Because you watched Own","and does not get in the way")
+    onReplyOf("advice",[],m.suggested.serial*100+1)
+    check(m.boot.suggested.chosen.count() = 1,"the same answer once more is left alone")
+
+    ' Another size, chosen at another TV.
+    m.menu = invalid
+    m.pageName = "home"
+    m.homes = 0
+    choicesReply({data:{customPrefs:{settings:formatJson({display_size:["largest",9999999999999&]})}}},true)
+    check(setting(m.current,"display_size") = "largest" and m.homes = 1,"Home is there anew in the size chosen at another TV")
+    m.pins = invalid
+    m.suggested = invalid
 end sub
 
 sub pinnedChecks()

@@ -10,10 +10,13 @@ sub fetchSuggested()
     leftOut = leftOutOfHome(m.configuration)
     basis = suggestionBasis(CreateObject("roDateTime").asSeconds(), m.libraries, leftOut)
     advice = m.suggested
-    if advice = invalid or advice.user <> m.user then advice = {user:m.user, serial:0, rows:[]}
+    if advice = invalid or advice.user <> m.user then advice = {user:m.user, rows:[], parts:[], waiting:0}
     m.suggested = advice
     if advice.basis = basis and advice.waiting > 0 then return
-    advice.serial++
+    ' Goes on from one person to the next, whose answers must not be taken for each other's.
+    if m.adviceSerial = invalid then m.adviceSerial = 0
+    m.adviceSerial++
+    advice.serial = m.adviceSerial
     if advice.basis <> basis
         advice.basis = basis
         advice.leftOut = leftOut
@@ -65,6 +68,7 @@ sub adviceReply(reply as object, ok as boolean)
         return
     end if
     part = advice.parts[reply.index mod 100]
+    if part = invalid then return
     part.rows = []
     part.last = []
     if not ok

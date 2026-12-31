@@ -10,7 +10,7 @@ end sub
 sub wishesReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
     knowPerson(reply.data)
-    if m.suggested = invalid and m.rows.count() > 0 then fetchSuggested()
+    if (m.suggested = invalid or m.suggested.user <> m.user) and m.rows.count() > 0 then fetchSuggested()
 end sub
 
 ' Where this TV is, seen from the server.
