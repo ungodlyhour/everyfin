@@ -79,6 +79,7 @@ sub disposeLive()
     leaveWatch()
     m.turn++
     m.tv = invalid
+    m.corner = invalid
 end sub
 
 sub exitLive(destination = -1 as integer)

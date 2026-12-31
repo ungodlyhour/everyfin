@@ -231,7 +231,7 @@ sub drawRule(page as object)
         page.rows = []
         page.side = false
         page.said = sayFailure(page.note,{x:s.gutter,y:0,w:s.canvas.w-2*s.gutter,h:s.canvas.h},page.status)
-        paintButtons(page.said.buttons,0)
+        paintSide(page)
         return
     end if
     label(page.note,page.name,s.gutter,s.titleTop,s.titleWidth,m.t.title)
@@ -320,7 +320,6 @@ sub drawChannel(page as object)
             drawFins(page.note,room.x+(room.w-s.fins)/2,room.y+(room.h-s.fins)/2,"fins")
         else if page.failed = true
             page.said = sayFailure(page.note,room,page.status)
-            paintButtons(page.said.buttons,-1)
         else
             drawMessage(page.note,room,m.words.channel_no_guide,"",[])
         end if
@@ -330,12 +329,19 @@ end sub
 
 ' A menu at the left and a list at the right, on the page of a series and of a channel.
 sub paintSide(page as object)
+    side = page.side and not inCorner()
+    other = not page.side and not inCorner()
     if page.options <> invalid
         index = -1
-        if page.side then index = page.index
+        if side then index = page.index
         paintOptions(page.options,page.rows,index)
     end if
-    paintAgenda(page.list,not page.side)
+    if page.said <> invalid
+        index = -1
+        if other then index = page.said.index
+        paintButtons(page.said.buttons,index)
+    end if
+    paintAgenda(page.list,other)
 end sub
 
 sub sideKey(page as object, key as string)
@@ -344,13 +350,12 @@ sub sideKey(page as object, key as string)
         return
     end if
     if page.side
-        if key = "right" and page.said <> invalid
-            page.side = false
-            paintButtons(page.said.buttons,0)
-        else if key = "right" and page.list.entries.count() > 0
+        if key = "right" and (page.said <> invalid or page.list.entries.count() > 0)
             page.side = false
         else if key = "up" and page.index > 0
             page.index--
+        else if key = "up"
+            enterCorner()
         else if key = "down" and page.index+1 < page.rows.count()
             page.index++
         else if key = "OK" and page.rows.count() > 0
@@ -364,20 +369,21 @@ sub sideKey(page as object, key as string)
         if cell = invalid then return
         if page.kind = "channel" then openShowing(cell) else openPlanned(cell)
         return
+    else if not moveAgenda(page.list,key) and key = "up"
+        enterCorner()
     else
-        moveAgenda(page.list,key)
         if page.next <> invalid and page.asked = invalid and page.list.index > page.list.entries.count()-20 then askComing(page,page.next)
     end if
     paintSide(page)
 end sub
 
 sub saidOnPage(page as object, key as string)
+    if key = "up" then enterCorner()
     if key = "left" and page.said.index = 0 and page.rows.count() > 0
         page.side = true
-        paintButtons(page.said.buttons,-1)
         paintSide(page)
-        return
     end if
+    if inCorner() or page.side then return
     chosen = saidKey(page.said,key)
     if chosen = "report"
         askForReport()

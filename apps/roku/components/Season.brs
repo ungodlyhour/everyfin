@@ -45,10 +45,10 @@ end sub
 sub paintSeason()
     page = m.details
     index = page.action
-    if page.inList then index = -1
+    if page.inList or inCorner() then index = -1
     paintOptions(page.options,page.choices,index)
     page.agenda.entries = page.episodes.items
-    paintAgenda(page.agenda,page.inList)
+    paintAgenda(page.agenda,page.inList and not inCorner())
 end sub
 
 function seasonKey(key as string) as boolean
@@ -68,13 +68,17 @@ function seasonKey(key as string) as boolean
         end if
         return true
     else if page.inList
-        if not moveAgenda(page.agenda,key) then return key = "up" or key = "down"
+        if not moveAgenda(page.agenda,key)
+            if key = "up" then enterCorner()
+            return key = "up" or key = "down"
+        end if
         row.column = page.agenda.index
     else if key = "up" and page.action > 0
         page.action--
     else if key = "down" and page.action+1 < page.choices.count()
         page.action++
     else
+        if key = "up" then enterCorner()
         return key = "up" or key = "down"
     end if
     paintSeason()

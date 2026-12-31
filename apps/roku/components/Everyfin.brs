@@ -216,6 +216,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if m.menu.card <> invalid then return cardMenuKey(key)
         if m.pageName = "home" or m.menu.isPerson = true then return menuKey(key)
     end if
+    if cornerKey(key) then return true
     ' On Home the star opens the menu of the person, and over a channel that of the Roku.
     if key = "OK" or (key = "options" and m.pageName <> "home" and not stationOn())
         card = litCard()

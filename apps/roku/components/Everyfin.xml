@@ -128,6 +128,7 @@
   <script type="text/brightscript" uri="pkg:/components/Agenda.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/records.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Records.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Corner.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Songs.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveRows.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Programme.brs"/>

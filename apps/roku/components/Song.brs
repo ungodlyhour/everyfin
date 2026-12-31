@@ -213,6 +213,7 @@ sub stopSong()
     ' Of the page behind it nothing was pressed.
     if m.nowPlaying <> invalid then dropHold()
     detachSong()
+    if inCorner() and m.corner.spot = "song" then goToCorner("")
     paintSongs()
 end sub
 

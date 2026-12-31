@@ -29,6 +29,7 @@ sub popPage()
     tv = m.tv
     stopLines()
     m.page.removeChild(tv.pages.pop().root)
+    turnCorner()
     page = topPage()
     if page <> invalid
         page.root.visible = true
@@ -46,6 +47,7 @@ sub closePages()
         m.page.removeChild(page.root)
     end for
     m.tv.pages = []
+    turnCorner()
 end sub
 
 ' Something was planned or called off, here or on a page above.
@@ -257,9 +259,9 @@ end sub
 
 sub lightProgramme(page as object)
     for i = 0 to page.buttons.count()-1
-        focusAction(page.buttons[i],page.section = 0 and i = page.action)
+        focusAction(page.buttons[i],page.section = 0 and i = page.action and not inCorner())
     end for
-    page.mark.visible = page.section < 0
+    page.mark.visible = page.section < 0 and not inCorner()
 end sub
 
 function overKey(key as string) as boolean
@@ -295,6 +297,8 @@ sub programmeKey(page as object, key as string)
     moveInTitle(page,key,page.buttons.count(),page.story <> "")
     if page.section <> before
         layoutProgramme(page)
+    else if key = "up"
+        enterCorner()
     else if before > 0
         along(page.rows[before-1],column,page.view.shelves[before-1])
     else

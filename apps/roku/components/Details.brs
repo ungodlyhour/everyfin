@@ -1,5 +1,4 @@
 sub showTitle()
-    if m.details <> invalid then m.details.changed = false
     newPage("title")
     s = m.s
     if m.details = invalid
@@ -47,11 +46,6 @@ sub showTitle()
     requestRelated()
 end sub
 
-' What came while somebody reads a menu changes the page once that is closed.
-sub renewTitle()
-    if m.menu = invalid then showTitle() else m.details.changed = true
-end sub
-
 sub titleWall()
     s = m.s
     wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
@@ -62,12 +56,30 @@ sub titleWall()
     backdropFades()
 end sub
 
+' Something has come for the page. The remote stays where it is, and so does what is open over it.
+sub redrawTitle()
+    menu = m.menu
+    spot = m.corner.spot
+    key = m.detailsView.buttons[m.details.action].key
+    showTitle()
+    drawActions(key)
+    if spot <> "" then goToCorner(spot)
+    if menu = invalid or menu.ofSong = true then return
+    m.page.appendChild(menu.root)
+    m.menu = menu
+    placeSign()
+    paintLit()
+    if menu.overCards then layoutCards()
+end sub
+
 sub titleFace(content as object)
     s = m.s
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
-    ownFace(cutOut(content, x, y, s.avatar, s.avatar, "avatar"), 0, 0)
-    unnotedSign(content, x + (s.avatar - s.cornerWidth + s.gap) / 2 - s.gap - s.icon, y + (s.avatar - s.icon) / 2)
+    face = place(content, "Group", 0, 0)
+    if m.pageName = "title" or topPage() <> invalid then newCorner(face)
+    ownFace(cutOut(face, x, y, s.avatar, s.avatar, "avatar"), 0, 0)
+    unnotedSign(face, x + (s.avatar - s.cornerWidth + s.gap) / 2 - s.gap - s.icon, y + (s.avatar - s.icon) / 2)
 end sub
 
 sub drawHeading(content as object)
@@ -232,11 +244,11 @@ end sub
 sub highlightTitle()
     view = m.detailsView
     for i = 0 to view.buttons.count() - 1
-        focusAction(view.buttons[i], m.details.section = 0 and m.details.inSongs <> true and m.details.inChoices <> true and i = m.details.action)
+        focusAction(view.buttons[i], not inCorner() and m.details.section = 0 and m.details.inSongs <> true and m.details.inChoices <> true and i = m.details.action)
     end for
     if view.actions <> invalid then bringAlong(view.actions, view.buttons[m.details.action])
     lightChoices()
-    if view.highlight <> invalid then view.highlight.visible = m.details.section < 0
+    if view.highlight <> invalid then view.highlight.visible = m.details.section < 0 and not inCorner()
     paintSongs()
 end sub
 
@@ -264,6 +276,7 @@ sub layoutSections(view as object, page as object, first = 0 as integer)
     view.content.translation = [0, -offset * m.scale]
     if view.offset <> invalid and offset <> view.offset then glide(view.stack, view.scroll, 0, offset - view.offset)
     view.offset = offset
+    placeSign()
     y = view.head
     below = false
     for i = 0 to heights.count() - 1
@@ -332,7 +345,11 @@ function titleKey(key as string) as boolean
         end if
         moveInTitle(page, key, view.buttons.count(), view.hasStory)
         page.inChoices = hasChoices and before = 1 and page.section = 0
-        if page.section <> before then layoutTitle()
+        if page.section <> before
+            layoutTitle()
+        else if key = "up"
+            enterCorner()
+        end if
     else if key = "left" or key = "right"
         if page.section > 0
             row = page.rows[page.section - 1]

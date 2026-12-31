@@ -48,6 +48,8 @@ sub askListName(kind as string, ids as object, queue = invalid as dynamic)
     title = m.words.playlist_name
     if kind = "BoxSet" then title = m.words.collection_name
     naming = {kind:kind,ids:ids,queue:queue,behind:{page:m.pageName},ofSong:m.nowPlaying <> invalid}
+    ' As with every page that somebody leaves, what is on its way for a title is asked for anew once they are back.
+    if m.pageName = "title" then m.turn++
     if naming.ofSong then naming.behind = leaveSong()
     if m.tv <> invalid then naming.behind = leaveLive()
     m.naming = naming
@@ -85,6 +87,7 @@ sub showAgain(behind as object)
         backToVideo(behind)
     else if name = "title"
         showTitle()
+        renewContents()
     else if name = "search"
         showSearch()
     else if name = "library" or name = "favorites"

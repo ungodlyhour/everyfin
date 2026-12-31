@@ -278,6 +278,9 @@ end sub
 
 sub usePerson(option as object)
     if stationOn() or m.video <> invalid then leaveVideo()
+    ' Signing in and out forgets the page that Back leads to.
+    if m.pageName = "title" then m.peopleBehind = {below:{item:m.item, details:m.details, trail:m.trail, grid:m.grid}}
+    if m.tv <> invalid then m.peopleBehind = leaveLive()
     if option.value = "add"
         addPerson()
     else if option.value = "manage"
@@ -313,7 +316,11 @@ sub leavePeople()
     m.guard = invalid
     behind = m.peopleBehind
     m.peopleBehind = invalid
-    if behind <> invalid
+    if behind <> invalid and behind.below <> invalid
+        m.append(behind.below)
+        showTitle()
+        goToCorner("person")
+    else if behind <> invalid
         showAgain(behind)
     else if m.find <> invalid
         showSearch()
@@ -356,7 +363,7 @@ sub stayHere()
     m.append(was.known)
     setUnnoted(was.unnoted)
     m.sleep = was.sleep
-    if was.page <> "people" and was.find = invalid then return
+    if was.page <> "people" and was.find = invalid and was.behind = invalid then return
     ' Home is behind the page they came from, and is asked for again from there.
     m.turn++
     m.libraries = was.libraries
@@ -368,6 +375,9 @@ sub stayHere()
         m.management = -1
         backToPeople()
         m.peopleBehind = was.behind
+    else if was.behind <> invalid
+        m.peopleBehind = was.behind
+        leavePeople()
     else
         showSearch()
     end if

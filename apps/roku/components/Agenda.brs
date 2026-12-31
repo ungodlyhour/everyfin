@@ -94,6 +94,7 @@ sub paintAgenda(list as object, active as boolean)
     list.content.translation = [0,-offset*m.scale]
     if list.offset <> invalid then glide(list.strip,list.slide,0,offset-list.offset)
     list.offset = offset
+    placeSign()
 end sub
 
 function agendaPlace(list as object, index as integer) as float

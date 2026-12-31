@@ -91,6 +91,9 @@ sub drawEntries()
     book = page.book
     dropPending(book)
     page.lining = false
+    ' The new order did not get here before somebody left.
+    isOld = page.renewing = true or page.placing = true
+    page.placing = false
     m.detailsView = {}
     titleFace(m.page)
     head = splitHead(m.words.playlist,s.square,"square",m.icons.playlist)
@@ -104,6 +107,7 @@ sub drawEntries()
     page.empty = label(m.page,"",page.agenda.area.x,s.canvas.h/2-m.t.heading.fontSize,page.agenda.area.w,m.t.heading,2)
     page.empty.horizAlign = "center"
     askEntries(page)
+    if isOld then renewEntries(page)
     paintEntries()
 end sub
 
@@ -151,12 +155,12 @@ sub paintEntries()
         if page.canEdit then page.empty.text = m.words.playlist_empty_on_tv
     end if
     index = -1
-    if page.side then index = page.action
+    if page.side and not inCorner() then index = page.action
     paintOptions(page.options,page.choices,index)
     carried = page.agenda.carried
     page.agenda.edges.uri = "pkg:/images/"+page.agenda.shape+"-"+m.density+".png"
     if carried <> invalid and page.placing <> true then page.agenda.edges.uri = "pkg:/images/"+page.agenda.shape+"-lifted-"+m.density+".png"
-    paintAgenda(page.agenda,not page.side)
+    paintAgenda(page.agenda,not page.side and not inCorner())
 end sub
 
 function entriesKey(key as string) as boolean
@@ -183,6 +187,9 @@ function entriesKey(key as string) as boolean
             page.side = false
         else if key = "up" and page.action > 0
             page.action--
+        else if key = "up"
+            enterCorner()
+            return true
         else if key = "down" and page.action+1 < page.choices.count()
             page.action++
         else if key = "OK"
@@ -204,7 +211,8 @@ function entriesKey(key as string) as boolean
         playEntries(list.index)
         return true
     else if not moveAgenda(list,key)
-        return false
+        if key = "up" then enterCorner()
+        return key = "up"
     end if
     askEntries(page)
     paintEntries()

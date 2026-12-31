@@ -285,10 +285,10 @@ sub closeMenu()
     stopLines()
     if menu.ofSong = true then m.top.removeChild(menu.root) else m.page.removeChild(menu.root)
     m.menu = invalid
+    placeSign()
     paintLit()
     if menu.overCards then layoutCards()
     moveCaptions()
-    if m.pageName = "title" and m.details <> invalid and m.details.changed = true then showTitle()
 end sub
 
 ' A panel at the side with one choice under the other. The one in force has a tick.
@@ -318,6 +318,7 @@ sub openMenu(title as string, choices as object, selected = -1 as integer)
     end if
     menu.list.above = true
     m.menu = menu
+    placeSign()
     paintLit()
     if overCards then layoutCards()
     paintMenu()

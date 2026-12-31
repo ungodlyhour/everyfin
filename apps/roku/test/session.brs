@@ -132,6 +132,8 @@ sub main()
     colourChecks()
     passingChecks()
     guideSettingChecks()
+    cornerPageChecks()
+    cornerInLiveChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -932,6 +934,9 @@ sub newPage(name as string)
     m.pageName = name
     if m.drawnPages = invalid then m.drawnPages = 0
     m.drawnPages++
+    m.corner = invalid
+    m.detailsView = invalid
+    if m.menu <> invalid and m.menu.ofSong <> true then m.menu = invalid
 end sub
 
 function centred(words as string,y as integer,style as object) as object
@@ -1048,6 +1053,7 @@ end sub
 sub layoutShelf(shelf as object,row as object,index as integer,y as integer,active as boolean)
     shelf.row = index
     shelf.active = active
+    shelf.isBehind = m.menu <> invalid
 end sub
 
 sub drawSubtitles(parent as object, said as object, look as object, room as object)
@@ -1677,6 +1683,17 @@ sub entryPageChecks()
     giveEntries(["B","A","C"])
     check(placesOf(list) = "B A C","and the order is as it was")
     closeMenu()
+    list.index = 0
+    entriesKey("up")
+    check(inCorner() and not list.lit,"above the first entry is the way to other people")
+    cornerKey("down")
+    check(not inCorner() and list.lit and not page.side,"from which Down leads back")
+    entriesKey("left")
+    entriesKey("up")
+    check(inCorner() and page.side,"and so it is above Play")
+    cornerKey("left")
+    check(not inCorner() and page.side,"with Left back to that")
+    entriesKey("right")
     playEntries(1)
     check(m.top.request.kind = "lineup" and instr(1,m.top.request.url,"startIndex=1&limit=100") > 0,"films play from the chosen one on")
     entriesKey("left")
@@ -1737,6 +1754,278 @@ function queued() as string
     return names.join(" ")+" @"+m.mix.index.toStr()
 end function
 
+' Up from the buttons of an album, first in silence and then with a song.
+sub cornerChecks()
+    page = m.details
+    view = m.detailsView
+    page.inSongs = false
+    m.current.name = "One"
+    m.people = [m.current]
+    m.nowPlaying = invalid
+    highlightTitle()
+    onKeyEvent("up",true)
+    check(m.corner.spot = "person" and view.buttons[page.action].tone <> "focus","Up from the buttons leads to the way to other people")
+    for each key in ["up","right","options"]
+        onKeyEvent(key,true)
+    end for
+    check(m.corner.spot = "person" and m.menu = invalid,"which is all there is while nothing plays")
+    onKeyEvent("OK",true)
+    check(m.menu.title = m.current.name,"OK opens the menu of the person")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and inCorner(),"Back leads to the face again")
+    onKeyEvent("back",true)
+    check(m.pageName = "title" and not inCorner(),"and from there to the page")
+
+    info = m.info
+    m.info = deviceFixture()
+    m.here = {}
+    m.naming = invalid
+    m.sleep = invalid
+    startQueue(musicCards(songsFixture(1),true),0,true)
+    onKeyEvent("back",true)
+    sign = m.song.sign
+    check(sign.visible and sign.translation[1] < 100 and sign.blendColor = m.c.surface,"the song that plays stands beside the face")
+    onKeyEvent("up",true)
+    check(m.corner.spot = "song" and sign.blendColor = m.c.focus and m.song.words[0].color = m.c.onFocus and not m.corner.ground.visible,"and is the first that Up leads to")
+    onKeyEvent("right",true)
+    check(m.corner.spot = "person" and sign.blendColor = m.c.surface,"Right leads on to the face")
+    onKeyEvent("OK",true)
+    check(not sign.visible,"no sign lies over a panel")
+    onKeyEvent("back",true)
+    onKeyEvent("left",true)
+    check(sign.visible and m.corner.spot = "song","Left leads back to the song")
+    onKeyEvent("left",true)
+    check(not inCorner(),"and from there to the page")
+    page.section = 1
+    layoutTitle()
+    check(sign.visible = (view.offset <= 0),"it goes with the top of the page")
+    view.offset = 200
+    placeSign()
+    check(not sign.visible,"so that nothing below is behind it")
+    page.section = 0
+    layoutTitle()
+    check(sign.visible,"and comes back with it")
+    onKeyEvent("up",true)
+    onKeyEvent("OK",true)
+    check(m.nowPlaying <> invalid and not sign.visible,"OK opens the page of the song")
+    onKeyEvent("back",true)
+    check(m.nowPlaying = invalid and m.corner.spot = "song" and sign.visible,"Back leads to its sign")
+    stopSong()
+    check(not inCorner() and m.song = invalid,"when the music is over, the remote is on the page again")
+    m.corner = invalid
+    startQueue(musicCards(songsFixture(1),true),0,true)
+    onKeyEvent("back",true)
+    check(m.song.sign.translation[1] > 400 and m.song.sign.visible,"on other pages it stands below")
+    stopSong()
+    m.info = info
+    titleFace(view.content)
+    page.inSongs = true
+    highlightTitle()
+end sub
+
+' What the corner has to do with the page below it.
+sub cornerPageChecks()
+    ' A list of its own, which moves while the page stays.
+    openAlbum("MusicAlbum")
+    onReplyOf("songs",songsFixture(24))
+    for i = 1 to 3
+        onReplyOf("recordPart",invalid,i)
+    end for
+    m.info = deviceFixture()
+    m.here = {}
+    m.naming = invalid
+    m.sleep = invalid
+    m.people = [m.current]
+    m.details.inSongs = true
+    startQueue(musicCards(songsFixture(1),true),0,true)
+    onKeyEvent("back",true)
+    sign = m.song.sign
+    onKeyEvent("down",true)
+    check(sign.visible and m.corner.face.visible,"the song and the face stand over the first songs of an album")
+    songKeys("down down down down down down down down down down")
+    check(m.detailsView.list.offset > 0 and m.detailsView.offset <= 0,"later the songs move, and the page does not")
+    check(not sign.visible and not m.corner.face.visible,"so that nothing lies on them")
+    m.details.inSongs = false
+    highlightTitle()
+    onKeyEvent("up",true)
+    check(inCorner() and sign.visible and m.corner.face.visible,"whoever goes there from the buttons sees where they are")
+    onKeyEvent("down",true)
+    check(not sign.visible,"until they are back")
+    m.details.inSongs = true
+    songKeys("up up up up up up up up up up up up")
+    check(inCorner() and sign.visible and m.corner.face.visible,"and at the first song both are there again")
+    onKeyEvent("down",true)
+    m.detailsView = {}
+    m.details.agenda = {offset:200}
+    placeSign()
+    check(not sign.visible and not m.corner.face.visible,"with the episodes of a season and with a playlist it is the same")
+    stopSong()
+
+    ' Everybody, and the way back.
+    household()
+    m.memory = {kept:{}}
+    filmPage("one")
+    filmPage("two")
+    personFromCorner("Manage people")
+    check(watching() = "people, Ann","from the face of a page there is the way to everybody")
+    onKeyEvent("back",true)
+    check(m.pageName = "title" and m.item.id = "two" and m.trail.count() = 1 and m.corner.spot = "person","from which Back leads to that page, with the remote where it was")
+    personFromCorner("Cleo")
+    check(m.pageName = "pin","somebody with a PIN has to enter it")
+    onKeyEvent("back",true)
+    check(m.pageName = "title" and m.item.id = "two","and Back leads there as well")
+    personFromCorner("Add someone")
+    check(m.pageName = "servers" and m.item = invalid,"somebody new has to sign in")
+    onKeyEvent("back",true)
+    check(watching() = "title, Ann" and m.item.id = "two" and m.details <> invalid,"and when nobody comes, the page is there again")
+    personFromCorner("Manage people")
+    songKeys("right right OK back back")
+    check(watching() = "title, Ann" and m.item.id = "two","also after everybody was looked at first")
+    presses("down")
+    presses("back")
+    check(m.pageName = "title" and m.item.id = "one" and m.trail.count() = 0,"behind it is what was behind it")
+    presses("back")
+    check(watching() = "home, Ann" and m.rows.count() = 1,"and then Home")
+    filmPage("one")
+    personFromCorner("Bo")
+    check(m.current.name = "Bo" and m.trail.count() = 0 and m.item = invalid and m.peopleBehind = invalid,"somebody else finds nothing of it")
+
+    ' What somebody is in comes while the remote is there.
+    household()
+    m.memory = {kept:{}}
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Alex",userData:{}})
+    songKeys("up")
+    check(inCorner() and m.details.parts <> invalid,"the corner is there before the films are")
+    worksCome()
+    check(m.details.parts = invalid and m.details.rows.count() > 0 and m.corner.spot = "person" and m.corner.ground.visible,"and keeps the remote when they come")
+    onKeyEvent("down",true)
+    leaveTitle()
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Alex",userData:{}})
+    songKeys("right OK")
+    menu = m.menu
+    menu.index = 1
+    worksCome()
+    check(m.menu <> invalid and m.menu.serial = menu.serial and m.menu.index = 1,"a menu stays open")
+    check(m.detailsView.buttons.count() = 3 and m.detailsView.buttons[m.details.action].key = "more","over the button that it was opened from")
+    onKeyEvent("back",true)
+    leaveTitle()
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Alex",userData:{}})
+    personFromCorner("Manage people")
+    onKeyEvent("back",true)
+    check(m.pageName = "title" and m.top.request.kind = "work" and m.top.request.turn = m.turn,"what did not come before somebody left is asked for again")
+    leaveTitle()
+
+    ' Something else is in a collection by now.
+    openCollection(heldFixture("Movie Movie"))
+    m.people = [m.current]
+    songKeys("up")
+    goToCorner("person")
+    m.details.stale = true
+    renewContents()
+    giveContents(heldFixture("Movie Series"))
+    check(m.details.rows.count() = 2 and m.corner.spot = "person","a collection that is drawn anew leaves the remote there, too")
+    leaveTitle()
+
+    ' The sign that nothing is noted.
+    household()
+    filmPage("one")
+    startQueue(musicCards(songsFixture(3),true),0,true)
+    onKeyEvent("back",true)
+    x = m.song.sign.translation[0]
+    setUnnoted(true)
+    check(m.song.sign.translation[0] < x,"the song makes room for the sign that nothing is noted")
+    setUnnoted(false)
+    check(m.song.sign.translation[0] = x,"and takes it back")
+    stopSong()
+    m.people = []
+end sub
+
+' The pages over live TV have it as well.
+sub cornerInLiveChecks()
+    household()
+    m.memory = {kept:{}}
+    openLiveFixture(true)
+    m.current = m.people[1]
+    m.info = deviceFixture()
+    m.here = {}
+    m.naming = invalid
+    m.sleep = invalid
+    m.pageName = "live"
+    tv = m.tv
+    tv.limit = tv.now+90000
+    liveNow(tv)
+    showListing()
+    startQueue(musicCards(songsFixture(1),true),0,true)
+    onKeyEvent("back",true)
+    sign = m.song.sign
+    check(sign.visible and sign.translation[1] > 400,"over the guide the song that plays stands below")
+    aboveFilm(tv.now+7200)
+    page = topPage()
+    page.section = 0
+    layoutProgramme(page)
+    check(sign.visible and sign.translation[1] < 100,"on the page of a programme it stands beside the face")
+    onKeyEvent("up",true)
+    check(m.corner.spot = "song" and not page.buttons[page.action].lit,"where Up leads")
+    onKeyEvent("OK",true)
+    check(m.nowPlaying <> invalid,"to its page")
+    onKeyEvent("back",true)
+    onKeyEvent("right",true)
+    check(m.corner.spot = "person","and on to the face")
+    onKeyEvent("back",true)
+    check(topPage() <> invalid and not inCorner() and page.buttons[page.action].lit,"Back leads to the page again")
+    onKeyEvent("down",true)
+    check(page.section = 1 and not sign.visible,"nothing lies on the rows")
+    onKeyEvent("up",true)
+    channelPage(tv.all[1])
+    over = m.corner
+    songKeys("up")
+    check(m.corner.spot = "song" and m.tv.pages.count() = 2,"the page of a channel has a corner of its own")
+    songKeys("down back")
+    check(m.corner <> invalid and m.corner.x = over.x and topPage().kind = "programme" and sign.translation[1] < 100,"and the one below it has its own again")
+    songKeys("up right OK")
+    picks("Manage people")
+    check(watching() = "people, Ann" and m.tv = invalid,"from there is the way to everybody")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    check(topPage() <> invalid and topPage().kind = "programme","from which Back leads to that page")
+    onKeyEvent("back",true)
+    startQueue(musicCards(songsFixture(1),true),0,true)
+    onKeyEvent("back",true)
+    check(m.corner = invalid and m.song.sign.translation[1] > 400,"the guide has none")
+    rulePage("r","Boats")
+    onReplyOf("rule",{id:"r",name:"Boats",recordAnyTime:true,recordAnyChannel:false,recordNewOnly:false},topPage().serial)
+    onReplyOf("rulePlans",{items:[]},topPage().serial)
+    songKeys("up")
+    check(m.corner.spot = "song","a series that is recorded has one too")
+    exitLive()
+    check(m.corner = invalid,"it goes with live TV")
+    stopSong()
+    m.people = []
+    m.tv = invalid
+end sub
+
+sub filmPage(id as string)
+    openTitle(id,false)
+    onReplyOf("title",{id:id,type:"Movie",name:id,userData:{},runTimeTicks:27000000000&,mediaSources:[{id:id,mediaStreams:[]}]})
+end sub
+
+' Up from the buttons, and something from the menu of the person.
+sub personFromCorner(name as string)
+    songKeys("up up")
+    if m.corner.spot = "song" then onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    picks(name)
+end sub
+
+sub worksCome()
+    for i = 0 to m.details.parts.count()-1
+        onReplyOf("work",{items:[{id:"w"+i.toStr(),type:"Movie",name:"W"}],totalRecordCount:1},i)
+    end for
+end sub
+
 sub recordPageChecks()
     openAlbum("MusicAlbum")
     check(m.top.request.kind = "recordPart" and m.pageName = "loading","an album asks for its songs and for what stands below them")
@@ -1755,8 +2044,10 @@ sub recordPageChecks()
         titleKey("right")
     end for
     check(page.inSongs and view.list.lit and view.list.index = 0,"right of the last button are the songs")
-    titleKey("up")
-    check(page.section = 0 and page.inSongs,"nothing is above the first one")
+    onKeyEvent("up",true)
+    check(page.section = 0 and page.inSongs and m.corner.spot = "person" and m.corner.ground.visible and not view.list.lit,"above the first one is the way to other people")
+    onKeyEvent("down",true)
+    check(not inCorner() and page.at = 0 and view.list.lit,"from which Down leads back to the song")
     titleKey("down")
     titleKey("down")
     check(page.at = 2,"down goes through them")
@@ -1764,6 +2055,7 @@ sub recordPageChecks()
     check(page.section = 1 and not view.list.lit,"and on to what stands below")
     titleKey("up")
     check(page.inSongs and page.at = 2 and view.list.lit,"up leads back to the same song")
+    cornerChecks()
     titleKey("options")
     check(menuNames() = "Play, Instant mix, Add to favourites, Add to a playlist, Go to Ann" and m.menu.card.id = "s3","a song has a menu")
     m.top.request = {}
@@ -3131,7 +3423,8 @@ sub programmeRowChecks()
     programmePage(programmeCell(showingFixture(later,{})))
     page = topPage()
     overKey("up")
-    check(page.section = 0,"without a story nothing is above the buttons")
+    check(page.section = 0 and m.corner.spot = "person","without a story the corner is above the buttons")
+    goToCorner("")
     overKey("down")
     check(page.section = 0,"and nothing below them")
     data = showingFixture(later,{overview:"On the sea",genres:["Drama","Crime","More"],officialRating:"12",productionYear:2024,people:[{id:"a",name:"Ann",type:"Actor",role:"Skipper"}]})
@@ -3167,14 +3460,14 @@ sub programmeRowChecks()
     reopenLive(m.tv.left)
     page = topPage()
     check(page.section = 2 and page.rows[1].items[0].userData.played and m.top.request.kind = "showing","to the same card, with the mark it has now")
-    dropCards(rowsInLive()[0],"f")
-    layoutLive()
     check(page.story = "On the sea" and page.genres = "12   Drama, Crime" and page.about.count() = 7,"and with its story before there is an answer")
     for each status in [503,404]
         m.top.reply = {kind:"showing",turn:m.turn,status:status,index:page.serial}
         onReply()
         check(page.gone <> true and page.isAway <> true and page.buttons[0].key <> "again" and page.section = 2,"a page that was there stays as it is, whatever comes later: "+status.toStr())
     end for
+    dropCards(rowsInLive()[0],"f")
+    layoutLive()
     check(page.rows[1].items.count() = 2,"what is deleted goes from there")
     page.rows[1].column = 1
     overKey("OK")
@@ -8353,8 +8646,7 @@ sub songMenuChecks()
     v = m.nowPlaying
     check(v.card <> invalid and v.asks and v.card.time.text = "Stops in 0:45" and v.note.text = "","on the page of the song it is a question")
     onKeyEvent("down",true)
-    check(not v.asks and v.note.text = "Pause","Down leads to the buttons")
-    v.button = -1
+    check(not v.asks and v.button = -1 and v.last = 4,"Down leads to the line")
     onKeyEvent("up",true)
     check(v.asks,"and Up back")
     songSide("queue")
@@ -8370,7 +8662,7 @@ sub songMenuChecks()
     check(v.card.index = 1,"it has two answers")
     onKeyEvent("left",true)
     onKeyEvent("OK",true)
-    check(v.card = invalid and not v.asks and sleepLeft() > 600000,"ten minutes more")
+    check(v.card = invalid and not v.asks and v.button = 4 and sleepLeft() > 600000,"ten minutes more, with the remote on the buttons")
     m.sleep.watch = {ms:m.sleep.length-50000,totalMilliseconds:sinceMark}
     sleepTick()
     onKeyEvent("right",true)
@@ -8426,6 +8718,30 @@ sub songMenuChecks()
     onKeyEvent("right",true)
     skipSong(1)
     v = m.nowPlaying
+    v.side = "lyrics"
+    m.song.lines = [{at:1,text:"One"},{at:2,text:"Two"},{at:90,text:"Three"}]
+    v.line = 0
+    v.watch = {ms:0,totalMilliseconds:sinceMark,mark:seenNow}
+    songKeys("up up down")
+    check(v.browsing and v.line = 1,"the words are above the line")
+    v.watch.ms = 9000
+    paintSong()
+    check(v.browsing and v.line = 0,"they follow the song again after a while, with the remote still on them")
+    songKeys("down")
+    m.song.length = 200
+    m.song.paused = true
+    songKeys("OK")
+    check(m.song.position = 2 and v.browsing and v.line = 1 and m.song.hold = false,"OK plays from a line, and the remote stays there")
+    m.song.position = 100
+    paintSong()
+    check(v.line = 2,"from which they follow the song at once")
+    songKeys("up up")
+    songKeys("down down down")
+    check(not v.browsing and v.button = 5,"below the last one are the buttons")
+    songKeys("up up left")
+    check(not v.browsing and v.button = 5,"and so they are with Left")
+    m.song.lines = []
+    v.side = "queue"
     check(m.mix.index = 1 and v.button = 5 and v.side = "queue" and not v.browsing,"the next song leaves the remote and the queue where they were")
     onKeyEvent("up",true)
     onKeyEvent("down",true)
@@ -9234,6 +9550,8 @@ sub songOverScreenChecks()
     m.menu = invalid
     m.song = ariaOn("s")
     m.song.sign = anyNode()
+    m.song.words = [anyNode(),anyNode()]
+    m.song.indicator = anyNode()
     m.nowPlaying = {asks:false,side:"lyrics",browsing:false,root:anyNode()}
     check(songKey("back") and m.nowPlaying = invalid and m.song <> invalid,"Back leaves the page of a song at once, also from its words")
     m.song = invalid
@@ -9374,6 +9692,11 @@ sub seasonPageChecks()
     check(page.inList and page.agenda.index = 2 and page.target.id = "e3","the remote is on the first one to watch that is there")
     check(m.pageName = "title" and page.choices[0].name = m.words.play and buttonKeys() = "play shuffle watched more","what can be done stands beside the list")
     check(page.choices[2].name = m.words.mark_watched,"in whole words")
+    page.agenda.index = 0
+    seasonKey("up")
+    check(inCorner() and not page.agenda.lit,"above the first episode is the way to other people")
+    cornerKey("down")
+    page.agenda.index = 2
     seasonKey("up")
     check(page.agenda.index = 1 and page.episodes.column = 1 and cardHere().id = "e2","up goes to the one that is missing")
     seasonKey("play")
@@ -9663,10 +9986,72 @@ sub againOnTitleChecks()
         onReplyOf("work",{items:[],totalRecordCount:0},i)
     end for
     check(m.details.rows.count() = 1 and m.details.section = 1 and m.details.said = invalid,"and the light goes from the button to the first card")
+
+    ' One row is on its way again while somebody goes on to a film.
+    preparePerson()
+    onReplyOf("work",{items:[{id:"w0",type:"Movie",name:"W0",userData:{}},{id:"w1",type:"Movie",name:"W1",userData:{}}],totalRecordCount:2},0)
+    for i = 1 to 5
+        lose("work",i)
+    end for
+    m.details.section = 1
+    m.details.rows[0].column = 1
+    askedAgain()
+    openRelated(m.details.rows[0].items[1],false)
+    onReplyOf("title",{id:"w1",type:"Movie",name:"W1",userData:{}})
+    m.top.request = {}
+    onKeyEvent("back",true)
+    check(m.item.id = "p" and m.details.rows.count() = 1 and m.details.section = 1 and m.details.rows[0].column = 1 and m.top.request.kind = invalid,"what somebody is in stays as it was, whatever was on its way")
+    check(askedAgain() = "work" and m.details.remaining = 5,"and the row that is missing is asked for again")
+    leaveTitle()
+
+    ' Somebody types the name of a new playlist while the page lacks something.
+    openTitle("artist",false)
+    onReplyOf("title",{id:"artist",name:"Ann",type:"MusicArtist"})
+    lose("songs")
+    for i = 1 to 4
+        onReplyOf("recordPart",{items:[]},i)
+    end for
+    askedAgain()
+    typesOver("songs",0,songsFixture(3))
+    check(askedAgain() = "songs","the songs of an artist come after somebody has typed")
+    leaveTitle()
+
+    openTitle("set",false)
+    onReplyOf("title",{id:"set",name:"Set",type:"BoxSet",userData:{}})
+    giveContents(heldFixture("Movie Movie"))
+    m.lastStop = invalid
+    m.details.stale = true
+    renewContents()
+    m.top.request = {}
+    typesOver("contents",-1,{items:heldFixture("Movie Series"),totalRecordCount:2})
+    check(m.top.request.kind = "contents" and m.top.request.index = -1,"what is in a collection is asked for anew after that")
+    leaveTitle()
+
+    openTitle("list",false)
+    onReplyOf("title",{id:"list",name:"List",type:"Playlist",userData:{}})
+    onReplyOf("entries",{items:[{id:"a",name:"A",type:"Movie",playlistItemId:"1"}],totalRecordCount:1},0)
+    renewEntries(m.details)
+    m.top.request = {}
+    typesOver("entries",0,invalid)
+    check(m.details.book.pages["0"].items.count() = 1 and m.top.request.kind = "entries","and so is what is in a playlist")
     m.item = invalid
     m.details = invalid
     m.trail = []
     m.grid = invalid
+end sub
+
+' An answer comes while somebody types over the page, and then they are back.
+sub typesOver(kind as string, index as integer, data as dynamic)
+    was = m.turn
+    askListName("Playlist",["x"])
+    typing = m.typing
+    status = 200
+    if data = invalid then status = 503
+    m.top.reply = {kind:kind,turn:was,status:status,index:index,data:data}
+    onReply()
+    check(m.pageName = "typing" and typing.key = "list" and m.naming <> invalid,"what comes for the page behind it leaves alone what somebody types: "+kind)
+    listNamed("")
+    check(m.pageName = "title","and the page is there after it")
 end sub
 
 ' The first answer did not come, and the others take longer than the pause.
@@ -9978,13 +10363,14 @@ sub menuOverChangeChecks()
     m.details.section = 1
     askedAgain()
     onKeyEvent("options",true)
-    before = m.drawnPages
+    menu = m.menu.card.id
     for i = 1 to 5
         onReplyOf("work",{items:[],totalRecordCount:0},i)
     end for
-    check(m.menu <> invalid and m.drawnPages = before,"so does the menu of a card on the page of a person")
+    check(m.menu <> invalid and m.menu.card.id = menu and m.details.missing = invalid,"so does the menu of a card on the page of a person")
+    check(m.detailsView.shelves[0].isBehind,"and the card behind it stays without its light")
     onKeyEvent("back",true)
-    check(m.menu = invalid and m.drawnPages = before+1 and m.details.section = 1,"with the page after it")
+    check(m.menu = invalid and m.details.section = 1,"with the page after it")
 
     openTitle("artist",false)
     onReplyOf("title",{id:"artist",name:"Ann",type:"MusicArtist"})
@@ -9996,11 +10382,10 @@ sub menuOverChangeChecks()
     m.details.section = 1
     askedAgain()
     onKeyEvent("options",true)
-    before = m.drawnPages
     onReplyOf("songs",{items:[{id:"s1",name:"One",type:"Audio"}]})
-    check(m.menu <> invalid and m.drawnPages = before,"and that of an artist")
+    check(m.menu <> invalid and m.menu.card.id = "r","and that of an artist")
     onKeyEvent("back",true)
-    check(m.drawnPages = before+1 and m.details.rows[0].kind = "songs" and m.details.section = 2,"whose songs are there then")
+    check(m.menu = invalid and m.details.rows[0].kind = "songs" and m.details.section = 2,"whose songs are there then")
     openLiveFixture(true)
     m.token = "test"
     programmePage(programmeCell(showingFixture(m.tv.now,{})))

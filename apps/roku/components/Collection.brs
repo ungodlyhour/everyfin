@@ -27,6 +27,7 @@ end sub
 sub takeContents(page as object, data as object)
     first = page.order = invalid
     before = page.rows
+    page.stale = false
     page.order = data.items
     page.target = data.items[0]
     readyCards(page.order)
@@ -53,14 +54,13 @@ sub takeContents(page as object, data as object)
         layoutTitle()
         updateEnding()
     else
-        showTitle()
+        redrawTitle()
     end if
 end sub
 
 ' After something in it was watched or marked. The server has to know about that first.
 sub renewContents()
     if m.pageName <> "title" or not collectionPage(m.item) or m.details.stale <> true or m.lastStop <> invalid then return
-    m.details.stale = false
     askContents()
 end sub
 

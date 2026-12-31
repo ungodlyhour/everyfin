@@ -1,7 +1,7 @@
 ' Somebody from the cast or crew, and everything they are in. As PersonScreen in the client.
 sub preparePerson()
     parts = workParts(m.item,m.user,m.words)
-    m.details = {section:0,action:0,rows:[],parts:parts,remaining:parts.count()}
+    m.details = {section:0,action:0,rows:[],parts:parts,remaining:parts.count(),turn:m.turn}
     for i = 0 to parts.count() - 1
         ask("work",parts[i].path,invalid,i)
     end for
@@ -55,12 +55,18 @@ sub workReply(reply as object, ok as boolean)
     page.said = invalid
     if page.rows.count() = 0 and page.status = invalid then page.section = lesser(page.section,0)
     if page.section > 0 then page.section = keepSelection(before,page.section - 1,page.rows) + 1
-    if m.pageName = "title" then renewTitle()
+    if m.pageName = "title" then redrawTitle()
 end sub
 
 sub drawPerson()
     s = m.s
     page = m.details
+    ' Somebody was elsewhere meanwhile, where the answers did not count.
+    if page.parts <> invalid and page.missing = invalid and page.turn <> m.turn
+        preparePerson()
+        return
+    end if
+    if page.asked <> m.turn and page.missing <> invalid then page.parts = invalid
     if page.wall <> invalid then titleWall()
     stack = place(m.page,"Group",0,0)
     stack.id = "details"

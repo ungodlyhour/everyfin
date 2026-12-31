@@ -1,15 +1,16 @@
 sub songSign()
     s = m.s
-    sign = picture(m.top,s.canvas.w-s.songSign-s.gutter,s.canvas.h-s.corner-s.gap,s.songSign,s.corner,"music-sign-"+m.density)
+    sign = picture(m.top,0,0,s.songSign,s.corner,"music-sign-"+m.density)
     m.song.sign = sign
     inset = (s.corner-s.songThumb)/2
     cover = picture(sign,inset,inset,s.songThumb,s.songThumb)
     loadPicture(cover,pictureOf(m.song.item))
     leftEdge = s.corner+s.smallGap
     title = label(sign,m.song.item.name,leftEdge,inset,s.songSign-leftEdge-s.titleTop,m.t.small)
-    title.color = m.c.text
-    label(sign,itemsOf(m.song.item.artists).join(", "),leftEdge,s.corner/2,s.songSign-leftEdge-s.titleTop,m.t.detail)
+    artists = label(sign,itemsOf(m.song.item.artists).join(", "),leftEdge,s.corner/2,s.songSign-leftEdge-s.titleTop,m.t.detail)
+    m.song.words = [title,artists]
     m.song.indicator = label(sign,chr(m.icons.playing),s.songSign-s.titleTop,(s.corner-s.icon)/2,s.icon,m.t.icon)
+    placeSign()
 end sub
 
 sub hideSong()
@@ -17,7 +18,7 @@ sub hideSong()
     m.top.removeChild(m.nowPlaying.root)
     if m.lit <> invalid and m.lit.ofSong = true then m.lit = m.nowPlaying.behind
     m.nowPlaying = invalid
-    m.song.sign.visible = true
+    placeSign()
     ' More has other choices while something plays.
     if m.pageName = "title" and recordPage(m.item) then drawActions()
 end sub
@@ -43,7 +44,7 @@ sub showSong()
     root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
     root.color = m.c.background
     coverGlow(root,song.item)
-    view = {root:root,asks:false,button:4,last:4,behind:m.lit,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
+    view = {root:root,asks:false,button:4,last:4,behind:m.lit,buttons:[],side:"",lines:[],follows:true,watch:CreateObject("roTimespan")}
     m.nowPlaying = view
     frame = "Group"
     if m.smooth then frame = "MaskGroup"
@@ -323,11 +324,8 @@ sub paintLyrics()
     v = m.nowPlaying
     song = m.song
     s = m.s
-    if not v.browsing or v.watch.totalMilliseconds() >= 8000
-        v.line = sungLine(song.lines,song.position)
-        v.browsing = false
-    end if
     timed = song.lines.count() > 0 and song.lines[0].at <> invalid
+    if not v.browsing or v.follows or (timed and v.watch.totalMilliseconds() >= 8000) then v.line = sungLine(song.lines,song.position)
     height = m.t.verse.fontSize*m.t.verse.height
     advance = height+2*s.lyricGap
     start = intAtLeast(v.line-3,0)
@@ -500,6 +498,7 @@ sub warnOverMusic()
     else if not warns and v.card <> invalid
         v.root.removeChild(v.card.root)
         v.card = invalid
+        if v.asks and v.button < 0 then v.button = v.last
         v.asks = false
         paintSong()
     end if
@@ -524,11 +523,13 @@ function sleepKey(key as string) as boolean
         if key = "right" then v.card.index = 1
     else if key = "down"
         v.asks = false
+        if v.button >= 0 then v.last = v.button
+        v.button = -1
         paintSong()
     else if key = "up" and v.side <> ""
         v.asks = false
         v.browsing = true
-        v.watch.mark()
+        v.follows = true
         paintSong()
     else if key <> "up"
         return false
@@ -567,10 +568,13 @@ function songKey(key as string) as boolean
     else if v.browsing and v.side = "queue"
         return queueKey(key)
     else if v.browsing
-        v.watch.mark()
+        if key = "up" or key = "down"
+            v.follows = false
+            v.watch.mark()
+        end if
         if key = "up" and v.line > 0 then v.line--
         if key = "down"
-            if v.line+1 < m.song.lines.count() then v.line++ else v.browsing = false
+            if v.line+1 < m.song.lines.count() then v.line++ else key = "left"
         end if
         if key = "left"
             v.browsing = false
@@ -578,14 +582,16 @@ function songKey(key as string) as boolean
         end if
         if key = "OK" and m.song.lines[v.line].at <> invalid
             songSeek(m.song.lines[v.line].at)
-            v.browsing = false
+            ' It plays from there, also after a pause, and the words go along: _sing in lyrics_panel.dart.
+            m.song.hold = false
+            v.follows = true
         end if
     else if key = "up"
         if v.button >= 0
             v.last = v.button
         else if v.side <> ""
             v.browsing = true
-            v.watch.mark()
+            v.follows = true
         end if
         v.button = -1
     else if key = "down" and v.button < 0

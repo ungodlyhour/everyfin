@@ -30,6 +30,7 @@ sub setUnnoted(wanted as boolean)
     for each sign in m.signs
         sign.visible = wanted
     end for
+    placeSign()
     if m.debug <> invalid and m.debug.share <> invalid then m.debug.share.before = invalid
     if stationOn()
         noteStation()

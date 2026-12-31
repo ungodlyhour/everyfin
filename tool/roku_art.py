@@ -257,7 +257,7 @@ def pictures():
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[key]["w"]), round(scale * sizes[key]["h"]), scale * sizes["radius"], 0, white, None)
         art[f"images/music-sign-{suffix}.png"] = rounded(
-            round(scale * sizes["songSign"]), round(scale * sizes["corner"]), scale * sizes["radius"], 0, rgb("surface"), None)
+            round(scale * sizes["songSign"]), round(scale * sizes["corner"]), scale * sizes["radius"], 0, white, None)
         for key in ("songLine", "songLineLit", "plainLine"):
             high = round(scale * sizes[key])
             for side in ("left", "right"):

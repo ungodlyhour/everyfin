@@ -160,6 +160,7 @@ sub newPage(name as string)
     m.shelves = invalid
     m.stack = invalid
     m.scroll = invalid
+    m.corner = invalid
     m.nextWall = invalid
     m.overlay = invalid
     m.fade = invalid
@@ -189,6 +190,8 @@ sub newPage(name as string)
     m.pageName = name
     m.detailsView = invalid
     m.buttons = []
+    ' Between two pages it stays where it was.
+    if name <> "loading" then placeSign()
 end sub
 
 sub selectButton(index as integer)

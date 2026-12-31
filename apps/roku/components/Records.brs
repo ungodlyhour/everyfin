@@ -59,7 +59,7 @@ sub recordReply(reply as object, ok as boolean)
             if page.section > 0 then page.section++
         end if
     end if
-    if again then renewTitle() else showTitle()
+    if again then redrawTitle() else showTitle()
     if m.autoPlay
         m.autoPlay = false
         recordAction("play")
@@ -221,7 +221,7 @@ sub paintSongs()
     end if
     if m.pageName <> "title" or m.detailsView = invalid or m.detailsView.list = invalid then return
     view = m.detailsView
-    active = inSongs(m.details)
+    active = inSongs(m.details) and not inCorner()
     if view.songsTitle <> invalid
         view.songsTitle.color = m.c.textMuted
         if active then view.songsTitle.color = m.c.text
@@ -247,8 +247,10 @@ function recordKey(key as string) as boolean
             entryHeld()
         else if key = "play"
             songChosen()
+        else if key = "up" and album
+            enterCorner()
         else
-            return key = "right" or (album and key = "up")
+            return key = "right"
         end if
         return true
     end if
