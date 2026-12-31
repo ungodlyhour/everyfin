@@ -129,9 +129,12 @@ end sub
 sub useRows(lists as object, complete = true as boolean)
     rows = homeRows(lists, m.headings)
     if setting(m.current,"merged_next_up") = "on" then rows = watchingRows(rows,m.words.keep_watching)
-    if complete and m.pins <> invalid and m.pins.user = m.user then rows = withPinned(rows,pinnedRows(m.current),m.pins.answers,m.pins.sections)
+    if complete and m.pins <> invalid and m.pins.user = m.user then rows = withOwnRows(rows)
     if complete then askWishes()
-    if complete then fetchPinned()
+    if complete
+        fetchPinned()
+        fetchSuggested()
+    end if
     m.refresh = not complete
     if complete then m.parts = invalid
     ' Somebody types the name of a list over Home.
@@ -346,6 +349,10 @@ sub onReply()
     end if
     if kind = "pin" or kind = "pinned" or kind = "pinSections"
         pinReply(reply,ok)
+        return
+    end if
+    if kind = "advice" or kind = "suggested"
+        adviceReply(reply,ok)
         return
     end if
     if reply.turn <> m.turn then return

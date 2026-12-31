@@ -98,6 +98,7 @@ sub forgetAccount()
     m.sync = invalid
     m.options = invalid
     m.memory = {}
+    m.suggested = invalid
     m.gathering = invalid
     m.features = invalid
     m.away = invalid

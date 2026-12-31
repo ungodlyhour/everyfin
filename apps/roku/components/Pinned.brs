@@ -49,9 +49,16 @@ sub pinReply(reply as object, ok as boolean)
     placePinned()
 end sub
 
+' The rows of the server with those that somebody has put there, and the suggestions below all others.
+function withOwnRows(rows as object) as object
+    result = withPinned(rows, pinnedRows(m.current), m.pins.answers, m.pins.sections)
+    if m.suggested <> invalid and m.suggested.user = m.user then result.append(m.suggested.rows)
+    return result
+end function
+
 sub placePinned()
     if m.pins = invalid or m.rows = invalid or m.rows.count() = 0 then return
-    rows = withPinned(m.rows, pinnedRows(m.current), m.pins.answers, m.pins.sections)
+    rows = withOwnRows(m.rows)
     m.row = keepSelection(m.rows, m.row, rows)
     m.rows = rows
     if m.pageName <> "home" then return

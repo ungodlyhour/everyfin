@@ -26,6 +26,7 @@ sub main()
     memoryRuleChecks()
     typingRuleChecks()
     letterChecks()
+    suggestionChecks()
     neighbourChecks()
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     keptChecks(m.words)
@@ -1569,12 +1570,12 @@ sub settingsChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     o = {page:"home",failed:false,plugin:false}
     rows = settingsRows(o,who,words)
-    check(keysOf(rows) = "merged_next_up next_up_days rewatching libraries" and rows[1].chosen = "Watched in the last 365 days","without the plugin the rows of Home are fixed")
+    check(keysOf(rows) = "home_suggestions merged_next_up next_up_days rewatching libraries" and rows[2].chosen = "Watched in the last 365 days","without the plugin the rows of Home are fixed")
     o.plugin = true
     o.configuration = {hidePlayedInLatest:true}
     o.mayChange = true
     rows = settingsRows(o,who,words)
-    check(keysOf(rows) = "rows field merged_next_up next_up_days rewatching libraries combine" and rows[1].isOn,"Home has the choices of the client in its order")
+    check(keysOf(rows) = "rows home_suggestions field merged_next_up next_up_days rewatching libraries combine" and rows[2].isOn and not rows[1].isOn,"Home has the choices of the client in its order")
     check(headingsOf(rows) = [words.home_screen,words.home_going_on,words.libraries].join("|"),"they stand in groups that say what they are about")
     o.failed = true
     for each row in settingsRows(o,who,words)
@@ -2294,6 +2295,18 @@ sub pageLetterChecks(key as object)
     delivery.post = {key:key,lines:{}}
     bringLetter(invalid,delivery,{kind:"entry",data:{serverId:"k",addresses:[],secrets:[]}})
     check(delivery.page = invalid,"the app on a phone says all at once, and needs no answer")
+end sub
+
+sub suggestionChecks()
+    night = CreateObject("roDateTime")
+    night.fromISO8601String("2026-12-31T03:30:00Z")
+    basis = suggestionBasis(night.asSeconds(),[{id:"a"},{live:true},{id:"b"}],["c"])
+    check(right(basis,8) = " a b - c","suggestions are for the libraries and what is left out")
+    check(basis <> suggestionBasis(night.asSeconds() + 7200,[{id:"a"},{live:true},{id:"b"}],["c"]) or left(basis,10) <> "2026-12-30","and for a day that begins at four")
+    check(takingTurns([["a","b","c"],[],["d"]]).join("") = "adbc","lists take turns")
+    parts = suggestionParts({items:[{id:"mixed"},{id:"hidden"},{id:"tv",type:"Channel"},{id:"b",collectionType:"books"}]},["hidden"],"u")
+    check(parts.count() = 3 and parts[0].kind = "advice" and parts[1].kind = "watched" and parts[2].kind = "others","a library without a kind can have both")
+    check(leftOutOfHome({myMediaExcludes:["a-b"],latestItemsExcludes:["c"]}).join(" ") = "ab c" and leftOutOfHome({}).count() = 0,"hidden libraries have no part in them either")
 end sub
 
 sub letterChecks()

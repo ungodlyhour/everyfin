@@ -79,6 +79,7 @@ sub main()
     songListChecks()
     titleChoiceChecks()
     pinnedChecks()
+    suggestedChecks()
     doorChecks()
     debugChecks()
     connectChecks()
@@ -477,13 +478,15 @@ sub check(value as boolean, description as string)
 end sub
 
 sub registryChecks()
-    registry = {saved:"", legacy:true, writable:false, commits:false}
+    registry = {saved:"", legacy:true, writable:false, commits:false, suggested:""}
     registry.read = function(key)
         if key = "people" then return m.saved
+        if key = "suggested" then return m.suggested
         if m.legacy then return "old"
         return ""
     end function
     registry.write = function(key, value)
+        if m.suggested <> "" and m.isFull = true then return false
         if key = "people" and m.writable then m.saved = value
         if key = "account" and m.writable then m.legacy = true
         return m.writable
@@ -494,6 +497,7 @@ sub registryChecks()
     registry.delete = function(key)
         if key = "account" then m.legacy = false
         if key = "people" then m.saved = ""
+        if key = "suggested" then m.suggested = ""
         return true
     end function
     check(not storePeople(registry, []) and registry.legacy, "a full registry keeps the original account")
@@ -503,6 +507,13 @@ sub registryChecks()
     check(not storePeople(registry, []) and registry.saved = "previous", "a failed flush restores the last list")
     registry.commits = true
     check(storePeople(registry, []) and not registry.legacy and registry.saved = "[]", "the new list takes over only once stored")
+    registry.suggested = formatJson({user:"a"})
+    check(storePeople(registry, [{userId:"a"}]) and registry.suggested <> "", "suggestions stay with the one they are for")
+    registry.isFull = true
+    check(storePeople(registry, [{userId:"a"},{userId:"b"}]) and registry.suggested = "", "and make room for people")
+    registry.isFull = false
+    registry.suggested = formatJson({user:"a"})
+    check(storePeople(registry, [{userId:"b"}]) and registry.suggested = "", "nothing of somebody stays who is gone")
 end sub
 
 function keyTime() as integer
@@ -1932,6 +1943,83 @@ end function
 sub pinAnswer(kind as string, place as integer, data as dynamic, status = 200 as integer)
     m.top.reply = {kind:kind,turn:-1,status:status,index:m.pins.serial*100+place,data:data}
     onReply()
+end sub
+
+sub adviceAnswer(kind as string, place as integer, data as dynamic)
+    onReplyOf(kind,data,m.suggested.serial*100+place)
+end sub
+
+function threeOf(name as string, kind = "Movie" as string) as object
+    items = []
+    for i = 1 to 3
+        items.push({id:name+i.toStr(),type:kind,name:name,userData:{}})
+    end for
+    return items
+end function
+
+sub suggestedChecks()
+    blankSession()
+    m.pins = invalid
+    m.suggested = invalid
+    m.boot = {device:"test",version:"1"}
+    m.plugin = true
+    m.debug.askedAt = 0
+    m.headings = {next_up:"Next"}
+    next_ = {kind:"next_up",items:[{id:"n",type:"Episode",name:"N"}]}
+    signedIn({server:"server",userId:"two",token:"test",serverId:"s",settings:{home_suggestions:["on",5&]}})
+    m.configuration = invalid
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[next_]})
+    check(homeTitles() = "Next up" and m.suggested = invalid,"suggestions wait until it is known what is left out")
+    data = configurationFixture()
+    data.configuration.append({latestItemsExcludes:["o-ld"]})
+    onReplyOf("wishes",data,m.sync.serial)
+    check(m.top.request.kind = "advice" and asked().instr("includeHidden=true") > 0,"then the libraries come first")
+    adviceAnswer("advice",0,{items:[{id:"f",collectionType:"movies"},{id:"s",collectionType:"tvshows"},{id:"old",collectionType:"tvshows"},{id:"m",collectionType:"music"}]})
+    check(m.suggested.waiting = 3 and asked().instr("parentId=old") > 0 and asked().instr("includeItemTypes=Series") > 0,"of one that is left out only the names are asked for")
+    adviceAnswer("advice",1,[{baselineItemName:"Alpha",recommendationType:"SimilarToRecentlyPlayed",items:threeOf("a")},{baselineItemName:"Beta",recommendationType:"SimilarToLikedItem",items:threeOf("b")}])
+    adviceAnswer("advice",3,{items:[{id:"c9"}]})
+    adviceAnswer("advice",2,{items:[{seriesId:"x",seriesName:"Xeno"},{seriesId:"x",seriesName:"Xeno"},{seriesId:"y",seriesName:"Yarn"}]})
+    check(m.suggested.waiting = 2 and asked().instr("/Items/y/Similar") > 0,"what is like the series watched last")
+    similar = threeOf("c","Series")
+    similar.push({id:"c9",type:"Series",name:"Out",userData:{}})
+    adviceAnswer("advice",4,{items:similar})
+    check(homeTitles() = "Next up","nothing shows before all is there")
+    adviceAnswer("advice",5,{items:threeOf("d","Series")})
+    check(m.top.request.kind = "suggested" and asked().instr("ids=a1,a2,a3,c1,c2,c3,b1,b2,b3,d1,d2,d3&") > 0,"films and series take turns, without what is left out")
+    items = threeOf("d","Series")
+    items.append(threeOf("a"))
+    items.append(threeOf("c","Series"))
+    items.append(threeOf("b"))
+    adviceAnswer("suggested",0,{items:items})
+    check(homeTitles() = "Next up Because you watched Alpha Because you watched Xeno Because you like Beta Because you watched Yarn","they are below everything else")
+    check(m.rows[1].items[0].id = "a1" and m.rows[1].shape = "poster" and m.boot.suggested.chosen.count() = 4,"in their order, and kept for the day")
+
+    m.refresh = true
+    refreshAfterStop()
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[next_]})
+    check(m.rows.count() = 5 and m.top.request.kind = "suggested","the same ones stay, and only their marks are asked for")
+    adviceAnswer("suggested",0,{items:threeOf("a")})
+    check(homeTitles() = "Next up Because you watched Alpha","one that is gone takes its row along")
+
+    ' The app starts again.
+    kept = m.boot.suggested
+    m.suggested = invalid
+    fetchSuggested()
+    check(m.top.request.kind = "suggested","after a start they are those from before")
+    m.boot.suggested = invalid
+    m.suggested = invalid
+    fetchSuggested()
+    onReplyOf("advice",invalid,m.suggested.serial*100)
+    check(m.suggested.basis = invalid,"a server that does not answer is asked again the next time")
+    fetchSuggested()
+    adviceAnswer("advice",0,{items:[]})
+    check(m.suggested.chosen.count() = 0 and m.boot.suggested = invalid,"somebody new has none, and that is not kept")
+    saveChoice("home_suggestions","off")
+    m.boot.suggested = kept
+    refreshAfterStop()
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[next_]})
+    check(homeTitles() = "Next up" and m.suggested = invalid,"and they can be turned off")
+    m.pins = invalid
 end sub
 
 sub pinnedChecks()

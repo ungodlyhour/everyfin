@@ -71,6 +71,16 @@ def digest(*parts):
     return hashlib.md5(":".join(parts).encode()).hexdigest()
 
 
+class Requests(unittest.TestCase):
+    def test_what_the_network_thread_does_itself_is_never_asked_of_a_server(self):
+        app = roku.ROOT / "apps/roku"
+        own = set(re.findall(r'request\.kind = "(\w+)"', (app / "source/main.brs").read_text()))
+        asked = {kind for file in (app / "components").glob("*.brs") for kind in re.findall(r'\bask\("(\w+)"', file.read_text())}
+        self.assertIn("preferences", own)
+        self.assertIn("title", asked)
+        self.assertEqual(own & asked, set())
+
+
 class Installer(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass

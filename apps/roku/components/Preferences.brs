@@ -28,6 +28,7 @@ sub choicesReply(reply as object, ok as boolean)
     before = formatJson(m.current.settings)
     merged = setting(m.current,"merged_next_up")
     pins = setting(m.current,"pinned_rows")
+    suggests = setting(m.current,"home_suggestions")
     exchangeChoices(m.current,reply.data)
     renewWishes()
     readable = m.readable
@@ -49,6 +50,10 @@ sub choicesReply(reply as object, ok as boolean)
             fetchPinned()
             placePinned()
         end if
+        if suggests <> setting(m.current,"home_suggestions") and m.rows.count() > 0
+            fetchSuggested()
+            placePinned()
+        end if
         if merged <> setting(m.current,"merged_next_up") and m.rows.count() > 0
             m.refresh = true
             refreshAfterStop()
@@ -59,7 +64,7 @@ end sub
 sub saveChoice(key as string,value as string)
     stamp = CreateObject("roDateTime")
     setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
-    if key = "merged_next_up" or key = "next_up_days" or key = "rewatching" then m.refresh = true
+    if key = "merged_next_up" or key = "next_up_days" or key = "rewatching" or key = "home_suggestions" then m.refresh = true
     renewWishes()
     readAs()
     readChoices()

@@ -452,6 +452,7 @@ function homeSettings(o as object, who as object, words as object, flags as obje
     screen = []
     ' Without our plugin the rows are fixed.
     if o.plugin = true then screen.push({key:"rows",leadsOn:true,name:words.home_rows,detail:words.home_rows_about,text:words.home_rows_text})
+    screen.push(choiceRow("home_suggestions",words.home_suggestions,setting(who,"home_suggestions"),flags,words.home_suggestions_about))
     mayChange = o.mayChange = true and o.configuration <> invalid
     if mayChange then screen.push(fieldRow("HidePlayedInLatest",words.latest_hides_watched,o.configuration,flags))
     addGroup(rows,words.home_screen,screen)

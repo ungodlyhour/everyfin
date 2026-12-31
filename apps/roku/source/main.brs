@@ -16,6 +16,7 @@ sub main()
         boot.people = [parseJson(registry.read("account"))]
     end if
     if registry.exists("declined") then boot.declined = parseJson(registry.read("declined"))
+    if registry.exists("suggested") then boot.suggested = parseJson(registry.read("suggested"))
     if registry.exists("here") then boot.here = parseJson(registry.read("here"))
     '@trial boot.elapsed = clock.totalMilliseconds()
     scene.boot = boot
@@ -56,6 +57,8 @@ sub main()
                 tellPage(delivery, pageWord("link", request.link))
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
+            else if request.kind = "keepSuggested"
+                if registry.write("suggested", formatJson(request.suggested)) then registry.flush()
             else if request.kind = "here"
                 if registry.write("here", formatJson(request.settings)) then registry.flush()
             else if request.kind = "preferences"

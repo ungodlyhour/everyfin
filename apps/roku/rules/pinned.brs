@@ -114,7 +114,7 @@ function withPinned(rows as object, pins as object, answers as object, sections 
     order = wholeOrder(pins)
     at = 0
     for each row in rows
-        if row.pin <> invalid then continue for
+        if row.pin <> invalid or row.kind = "suggested" then continue for
         slot = slotOfRow(row.kind, sections)
         while at < order.count() and (order[at].slot = invalid or order[at].slot < slot)
             addPinned(result, order[at].pin, answers)
