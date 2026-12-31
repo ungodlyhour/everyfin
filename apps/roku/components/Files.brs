@@ -149,7 +149,7 @@ sub takeFiles(shown as object, item as object, before as object, isOn as boolean
     if itemsOf(before.mediaStreams).count() = 0 then return
     picked = {}
     for each key in pickedOf(shown)
-        if not isOn and isMap(shown.recalled) and shown.recalled[key] = true then continue for
+        if not isOn and isRecalled(shown, key) then continue for
         index = renumbered(shown.picked[key], before, fileOf(shown))
         ' That one is gone is no wish for none.
         if index < 0 and (key = "audio" or (not isOn and shown.picked[key] >= 0)) then continue for

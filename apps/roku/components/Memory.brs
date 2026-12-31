@@ -50,10 +50,14 @@ function chosenFor(item as object) as object
     return mergedTracks(ofSeries,m.chosen.tracks)
 end function
 
-' "own" has the numbers of those that somebody chose by hand.
-sub recallTracks(item as object, own = {} as object)
+' What was chosen for its series, or "chosen" where it follows something else. "own" has the numbers of those that are settled, as
+' when somebody chose them by hand.
+sub recallTracks(item as object, own = {} as object, chosen = invalid as dynamic)
     if item.picked <> invalid or not playable(item) then return
-    picked = recalledTracks(chosenFor(item),fileOf(item),m.wishes)
+    if chosen = invalid then chosen = seriesTracks(m.current,item.seriesId)
+    picked = recalledTracks(chosen,fileOf(item),m.wishes)
+    ' The second one belongs to the first.
+    if own.subtitle <> invalid then picked.delete("second")
     picked.append(own)
     wishTracks(picked,item,fileOf(item),m.wishes)
     item.recalled = {}
@@ -71,4 +75,13 @@ sub rememberTrack(item as object, option as object)
     if m.unnoted or not usableText(item.seriesId) then return
     keepSeriesTracks(m.current,item.seriesId,mergedTracks(traits,seriesTracks(m.current,item.seriesId)))
     cacheChoices()
+end sub
+
+' Somebody has asked for something else to play. What was picked on its page counts from now on, for what follows as well.
+sub rememberPicks(item as object)
+    m.chosen = invalid
+    for each key in pickedOf(item)
+        if isRecalled(item,key) then continue for
+        rememberTrack(item,{pick:{audio:"audio",subtitle:"subtitles",second:"second"}[key],value:item.picked[key]})
+    end for
 end sub

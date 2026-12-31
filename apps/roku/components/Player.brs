@@ -21,6 +21,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
         end for
     end if
     if first and m.film = invalid
+        rememberPicks(m.playItem)
         m.loop = "off"
         forgetPast()
     end if
@@ -223,7 +224,7 @@ function recallsOther(answer as object) as boolean
     item = m.playItem
     if item.picked <> invalid or item.mediaSources <> invalid or type(answer.mediaSources) <> "roArray" or answer.mediaSources.count() = 0 then return false
     item.mediaSources = answer.mediaSources
-    recallTracks(item)
+    recallTracks(item, {}, chosenFor(item))
     if item.picked = invalid then return false
     source = fileOf(item)
     return heardTrack(item, source) <> source.defaultAudioStreamIndex or shownTrack(item, source) <> shownTrack({}, source)

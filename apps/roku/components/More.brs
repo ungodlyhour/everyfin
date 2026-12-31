@@ -125,8 +125,16 @@ end sub
 
 sub playVersion(id as string)
     if sameSource(id, fileOf(m.playItem).id) then return
+    byHand = {}
+    for each key in pickedOf(m.playItem)
+        if not isRecalled(m.playItem, key) then byHand[key] = true
+    end for
     pickOption(m.playItem, {pick:"version", value:id})
-    recallTracks(m.playItem)
+    recallTracks(m.playItem, carriedTracks(m.plan, fileOf(m.playItem)))
+    ' What merely was on is nobody's wish.
+    for each key in pickedOf(m.playItem)
+        if byHand[key] <> true then m.playItem.recalled[key] = true
+    end for
     m.way = invalid
     m.delivery = "original"
     m.found = invalid

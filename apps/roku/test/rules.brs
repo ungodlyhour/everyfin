@@ -2856,6 +2856,13 @@ sub memoryRuleChecks()
     check(alikeTrack({l:"fre",t:titleMark("x"),p:0,c:"aac"},source,"Audio") = invalid,"another language is no counterpart, whatever else is the same")
     check(alikeTrack({l:"en",t:0,p:1},source,"Audio") = 2,"where the titles say nothing the place does")
     check(traitsOf(source,"Audio",9) = invalid and alikeTrack(invalid,source,"Audio") = invalid,"what is not there is not kept")
+    other = {mediaStreams:[{type:"Audio",index:7,language:"ger",codec:"ac3"},{type:"Subtitle",index:8,language:"fre"},{type:"Subtitle",index:9,language:"eng"}]}
+    before = {mediaStreams:[{type:"Audio",index:1,language:"eng"},{type:"Audio",index:2,language:"ger"},{type:"Subtitle",index:3,language:"eng"},{type:"Subtitle",index:4,language:"dut"}]}
+    carried = carriedTracks({file:before,heard:2,shown:3,second:4},other)
+    check(carried.audio = 7 and carried.subtitle = 9 and carried.second = invalid,"another version goes on with what was on, as far as it has that")
+    carried = carriedTracks({file:before,heard:1,shown:-1},other)
+    check(carried.audio = invalid and carried.subtitle = -1,"no subtitles stay none")
+    check(carriedTracks({file:{mediaStreams:[]},heard:invalid,shown:-1},other).count() = 0,"unless there were none to choose from")
     person = {}
     for i = 1 to 20
         keepSeriesTracks(person,"s"+i.toStr(),{audio:{p:i}})

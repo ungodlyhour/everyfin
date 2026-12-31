@@ -74,7 +74,6 @@ sub useChoice(option as object)
     end if
     if stationOn() and chosenInMore(option) then return
     pickOption(m.item, option)
-    rememberTrack(m.item, option)
     recallTracks(m.item)
     ' Each version has a place of its own to go on from.
     if option.pick = "version" then ask("versionPlace", "/Items/" + option.value + "?userId=" + m.user)

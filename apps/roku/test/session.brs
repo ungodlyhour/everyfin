@@ -2348,10 +2348,12 @@ sub titleChoiceChecks()
     stopFilm(false)
     check(m.pageName = "title" and choiceLabels() = "Version: film | Audio: English, stereo | Subtitles: Off","the page has what was chosen in the player")
     page = m.details
+    useChoice({pick:"audio",value:2,name:"German"})
     page.inChoices = true
     page.choice = 0
     titleKeys("OK down OK")
     check(m.item.sourceId = "cut" and asked().instr("/Items/cut?userId=") > 0,"another version is asked where somebody left it")
+    check(m.item.picked = invalid and choiceLabels() = "Version: cut | Audio: English, stereo | Subtitles: Off","it forgets the tracks that were chosen for the other one")
     onReplyOf("versionPlace",{id:"cut",runTimeTicks:9000000000&,userData:{playbackPositionTicks:3000000000&}})
     check(m.item.runTimeTicks = 9000000000& and resumeAt(m.item) = 3000000000& and buttonKeys().startsWith("play restart"),"it goes on from its own place")
     titleKeys("up")
@@ -5018,7 +5020,7 @@ sub playingChecks()
     endVideo()
     m.pageName = "home"
 
-    m.chosen = {seriesId:"s",tracks:{subtitle:false}}
+    keepSeriesTracks(m.current,"s",{subtitle:false})
     m.current.settings.cinema_mode = ["off",1&]
     startFilm(true,{id:"e5",name:"e5",type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
     answer = {playSessionId:"one",mediaSources:[{id:"e5",container:"mp4",supportsDirectPlay:true,defaultSubtitleStreamIndex:3,mediaStreams:[{type:"Subtitle",index:3,language:"eng"}]}]}
@@ -5067,8 +5069,11 @@ sub memoryChecks()
     recallTracks(following)
     check(following.picked.audio = 6 and following.picked.subtitle = 8,"the next episode has the same sound and subtitles, whatever their numbers")
     film = dubbed("f",invalid,1)
-    recallTracks(film)
+    recallTracks(film,{},chosenFor(film))
     check(film.picked.audio = 2,"so does what is watched after that")
+    film = dubbed("f",invalid,1)
+    recallTracks(film)
+    check(film.picked = invalid,"and not something else that somebody asks for")
     chooses(dubbed("e1","other",1),"subtitles",-1)
     again = dubbed("e3","s",1)
     recallTracks(again)
@@ -5080,6 +5085,13 @@ sub memoryChecks()
     film = dubbed("f",invalid,1)
     recallTracks(film)
     check(film.picked = invalid,"but not for other titles")
+    pickOption(film,{pick:"audio",value:2})
+    pickOption(film,{pick:"subtitles",value:-1})
+    m.chosen = {seriesId:"other",tracks:{subtitle:{}}}
+    rememberPicks(film)
+    check(m.chosen.seriesId = invalid and m.chosen.tracks.audio.l = "jpn" and m.chosen.tracks.subtitle = false,"what was picked on the page of one counts from when it plays")
+    rememberPicks(again)
+    check(m.chosen = invalid,"what came from the series is nobody's new wish")
     m.sync = {serial:7}
     m.top.reply = {kind:"wishes",turn:0,status:200,index:7,data:{configuration:{rememberAudioSelections:false,audioLanguagePreference:"jpn"}}}
     onReply()
@@ -6246,8 +6258,11 @@ sub moreMenuChecks()
     check(m.loop = "off","something else starts without it")
 
     ' The version.
-    source = {id:"big",name:"Large",container:"mp4",supportsDirectPlay:true,mediaStreams:[]}
-    m.playItem.mediaSources = [{id:"e1",name:"Small",mediaStreams:[]},source]
+    source = {id:"big",name:"Large",container:"mp4",supportsDirectPlay:true,mediaStreams:dubbed("big","s",5).mediaSources[0].mediaStreams}
+    m.playItem.mediaSources = [{id:"e1",name:"Small",mediaStreams:dubbed("e1","s",1).mediaSources[0].mediaStreams},source]
+    m.plan.file = m.playItem.mediaSources[0]
+    m.plan.append({heard:2,shown:3,second:4})
+    m.chosen = invalid
     check(detailOf("Version") = "Small","the version has its name")
     m.position = 100
     m.video.position = 100
@@ -6256,6 +6271,19 @@ sub moreMenuChecks()
     check(m.menu.selected = 0,"with a tick in the list")
     takes("Large")
     check(m.pageName = "loading" and m.top.request.body.mediaSourceId = "big" and m.top.request.body.startTimeTicks = 1000000000 and m.offers = invalid,"another one goes on at the same place, with an intro of its own")
+    check(m.top.request.body.audioStreamIndex = 6 and m.top.request.body.subtitleStreamIndex = 7 and m.playItem.picked.second = 8 and m.chosen = invalid,"and with the sound and the subtitles that were on, though nobody chose them")
+    rememberPicks(m.playItem)
+    check(m.chosen = invalid and seriesTracks(m.current,"s").count() = 0,"which is no wish either when it plays once more from its page")
+    streams("one more",source)
+    pickOption(m.playItem,{pick:"audio",value:6})
+    playVersion("e1")
+    rememberPicks(m.playItem)
+    check(m.playItem.picked.audio = 2 and m.playItem.picked.subtitle = 3 and m.chosen.tracks.audio.l = "jpn" and m.chosen.tracks.subtitle = invalid,"while what somebody did choose still is one")
+    m.current.tracks = invalid
+    m.chosen = invalid
+    m.playItem.sourceId = "big"
+    source.mediaStreams = []
+    m.playItem.picked = invalid
     streams("two",source)
     check(m.plan.source = "big","and plays")
 

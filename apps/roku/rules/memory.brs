@@ -48,6 +48,25 @@ function alikeTrack(wanted as dynamic, source as object, kind as string) as dyna
     return best
 end function
 
+' What is on goes on in another version of the same video, whoever chose it: carryTracks in track_memory.dart. Whatever has no
+' counterpart there is left out.
+function carriedTracks(plan as object, source as object) as object
+    carried = {}
+    for each part in [{key:"audio", kind:"Audio", index:plan.heard}, {key:"subtitle", kind:"Subtitle", index:plan.shown}, {key:"second", kind:"Subtitle", index:plan.second}]
+        if part.index = invalid then continue for
+        same = alikeTrack(traitsOf(plan.file, part.kind, part.index), source, part.kind)
+        if same <> invalid then carried[part.key] = same
+    end for
+    ' Nothing says that somebody wants none when there were none to choose from.
+    if plan.shown < 0 and streamsOf(plan.file, "Subtitle").count() > 0 then carried.subtitle = -1
+    return carried
+end function
+
+' Whether nobody picked it for this file: it comes from the series, the settings or another version.
+function isRecalled(item as object, key as string) as boolean
+    return isMap(item.recalled) and item.recalled[key] = true
+end function
+
 ' With what the others have where nothing was chosen here. False stands for no subtitles.
 function mergedTracks(first as object, others as object) as object
     merged = {}
