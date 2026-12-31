@@ -5443,6 +5443,14 @@ sub liveMoreChecks()
     stationAction("more")
     check(menuNames().instr("About") = 0,"a recording says what it is about")
     closeMenu()
+    waiting = p.ticket
+    p.ticket = invalid
+    stationAction("favorite")
+    check(m.top.request.kind = "recordMark" and m.top.request.method = "POST","a recording that does not open can be a favourite as well")
+    p.ticket = waiting+1
+    onReplyOf("recordMark",{},m.top.request.index)
+    check(file.userData.isFavorite = true and m.tv.marking = false,"and is one, whatever was tried in the meantime")
+    p.ticket = waiting
     playWay("converted")
     check(p.resumeAt = 20 and p.resumePaused = true,"and goes on where it was")
     disposeLive()

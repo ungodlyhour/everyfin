@@ -178,8 +178,8 @@ sub liveReply(reply as object, ok as boolean)
         if tv.list <> invalid then drawBand()
     else if reply.kind = "recordMark"
         tv.marking = false
-        if ok and tv.player <> invalid and tv.player.ticket = reply.index and tv.player.recording <> invalid
-            item = tv.player.recording
+        if ok and tv.marked <> invalid
+            item = tv.marked
             if not isMap(item.userData) then item.userData = {}
             item.userData.isFavorite = item.userData.isFavorite <> true
             updateStrip()

@@ -223,7 +223,8 @@ sub stationAction(key as string)
         if p.recording <> invalid
             change = markRequest(p.recording,"favorite")
             tv.marking = true
-            ask("recordMark",change.path+"?userId="+m.user,{},p.ticket,change)
+            tv.marked = p.recording
+            ask("recordMark",change.path+"?userId="+m.user,{},0,change)
             return
         end if
         change = markRequest({id:p.station.id,userData:{isFavorite:p.station.favorite}},"favorite")
