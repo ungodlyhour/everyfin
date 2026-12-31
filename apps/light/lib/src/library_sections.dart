@@ -1,33 +1,28 @@
 part of 'pages.dart';
 
-class _LibrarySections {
-  _LibrarySections(this.app, this.session, this.view, this.back);
+/// A library with a tab for each way to look at it. The tabs outlive the pages below them.
+abstract class _TabbedPlace {
+  _TabbedPlace(this.app, this.session, this.view, this.back);
 
   final App app;
   final Session session;
   final BaseItemDto view;
   final Action back;
-  late final sections = LibrarySection.of(view);
-  late int index = sections
-      .indexWhere((section) => section.stored == session.profile.custom(LibrarySection.startSettingFor(view)).value)
-      .clamp(0, sections.length - 1);
-  LibrarySection get section => sections[index];
+
+  /// What a setting remembers each by, and its name.
+  List<({String id, String label})> get tabs;
+  late int index = tabs
+      .indexWhere((tab) => tab.id == session.profile.custom(LibrarySection.startSettingFor(view)).value)
+      .clamp(0, tabs.length - 1);
   late _Sections bar;
   bool get above => bar.focused;
   void focus() => bar.focus();
   late bool _preview = back == app.places?.returnHome && (app.places!.preview || app.places!.down);
 
-  void open() {
-    final query = section.queryFor(view);
-    if (query != null) {
-      _LibraryList(app, session, view, back, query, sections: this).open();
-    } else {
-      _LibraryShelves(this).show();
-    }
-  }
+  void open();
 
   void attach(Page page, Action content) {
-    bar = _Sections(page, [for (final tab in sections) describeSection(tab, view)], index, (next, preview) {
+    bar = _Sections(page, [for (final tab in tabs) tab.label], index, (next, preview) {
       index = next;
       _preview = preview;
       open();
@@ -40,6 +35,26 @@ class _LibrarySections {
       bar.dispose();
       leave();
     };
+  }
+}
+
+class _LibrarySections extends _TabbedPlace {
+  _LibrarySections(super.app, super.session, super.view, super.back);
+
+  late final sections = LibrarySection.of(view);
+  LibrarySection get section => sections[index];
+
+  @override
+  late final tabs = [for (final section in sections) (id: section.stored, label: describeSection(section, view))];
+
+  @override
+  void open() {
+    final query = section.queryFor(view);
+    if (query != null) {
+      _LibraryList(app, session, view, back, query, sections: this).open();
+    } else {
+      _LibraryShelves(this).show();
+    }
   }
 }
 
