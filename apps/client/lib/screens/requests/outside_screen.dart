@@ -42,22 +42,10 @@ class OutsideScreen extends StatefulWidget {
   State<OutsideScreen> createState() => _OutsideScreenState();
 }
 
-enum _Refresh { title, allowance }
-
 class _OutsideScreenState extends State<OutsideScreen> {
   late final Session _session = SessionScope.of(context);
-  final _reload = Observable(0);
-  late final List<void Function()> _stops;
-
-  /// What is on the page.
-  OutsideFacts? _facts;
-
-  /// What has changed since then.
-  _Refresh? _needed;
-
-  /// The request the service accepted but has not yet shown on the page.
-  TitleRequest? _pending;
-  Future<OutsideFacts>? _asking;
+  late final OutsideVisit _visit;
+  void Function()? _stopCar;
   bool _isMakingWay = false;
 
   /// A new answer must not put another button under a finger.
@@ -75,121 +63,27 @@ class _OutsideScreenState extends State<OutsideScreen> {
   @override
   void initState() {
     super.initState();
-    _stops = [
-      _session.requests.revision.listen((_) => _compare()),
-      _session.seerr.state.listen((state) => state == SeerrState.on ? _askAgain() : null),
-      // It can end long after someone stopped waiting for it. After a no the page may have been behind.
-      if (widget.item.type != BaseItemKind.person) ...[
-        _session.requests.watchTitle(widget.item.outside!, (changed, sent) {
-          if (changed == widget.item.outside) {
-            _pending = sent;
-            _askAgain();
-          } else if (_facts?.allowance.limit != null) {
-            _needed ??= _Refresh.allowance;
-            _reload.value++;
-          }
-        }),
-        _session.seerr.moves.listen((_) {
-          _pending = null;
-          _askAgain();
-        }),
-      ],
-      ?ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {})),
-    ];
+    _visit = OutsideVisit(
+      widget.item,
+      requests: _session.requests,
+      connection: _session.seerr,
+      onArrival: _makeWay,
+      untilFree: () => _pointers.isEmpty ? null : (_released ??= Completer<void>()).future,
+    );
+    _stopCar = ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {}));
   }
 
   @override
   void dispose() {
+    _visit.close();
     _released?.complete();
-    for (final stop in _stops) {
-      stop();
-    }
+    _stopCar?.call();
     super.dispose();
-  }
-
-  void _askAgain() {
-    _needed = _Refresh.title;
-    _reload.value++;
-  }
-
-  Duration? _every(OutsideTitle title) =>
-      title.refreshAfter(_now(), pending: _pending) ?? (_needed == _Refresh.title ? requestRefresh : null);
-
-  void _keepUp() {
-    if (_asking == null && _every(_facts!.title) != null) {
-      _askAgain();
-    }
-  }
-
-  /// Something else may know better by now, such as the menu of a card, or a request that was still on its way when
-  /// the page asked.
-  void _compare() {
-    final shown = _facts?.title;
-    if (shown != null &&
-        _asking == null &&
-        summarize(shown.normal, shown.in4k).standing != _session.requests.reportOf(widget.item).standing) {
-      _askAgain();
-    }
   }
 
   DateTime Function() get _now => ServicesScope.of(context).now;
 
   bool get _isInFront => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
-
-  Future<OutsideFacts> _loadTitle() => _asking ??= _readTitle().whenComplete(() => _asking = null);
-
-  Future<OutsideFacts> _readTitle() async {
-    final shown = _facts;
-    // Only a change while waiting needs a second look. Each network call has its own deadline.
-    while (true) {
-      final turn = _reload.value;
-      final OutsideFacts facts;
-      try {
-        if (shown != null && _needed == _Refresh.allowance) {
-          final allowance = await _session.requests.getAllowance(widget.item.outside!.kind);
-          facts = (title: shown.title, me: shown.me, allowance: allowance);
-        } else {
-          facts = await _session.requests.getFacts(widget.item, shown: shown?.title);
-        }
-      } on Exception {
-        if (mounted && turn != _reload.value) {
-          continue;
-        }
-        rethrow;
-      }
-      if (mounted && _pointers.isNotEmpty) {
-        await (_released ??= Completer<void>()).future;
-      }
-      if (!mounted) {
-        return facts;
-      }
-      if (turn != _reload.value) {
-        continue;
-      }
-
-      final title = facts.title;
-      if (shown == null) {
-        _makeWay(title.inLibrary);
-      }
-      if (_pending case final sent? when !title.stillWaitingFor(sent)) {
-        _pending = null;
-      }
-      // Check an unexplained gap once even when the request was made elsewhere.
-      final gap =
-          (shown?.title.isUnderWay ?? false) &&
-          title.inLibrary == null &&
-          title.normal.standing == Standing.free &&
-          title.in4k.standing == Standing.free;
-      _needed = gap ? _Refresh.title : null;
-      return _facts = facts;
-    }
-  }
-
-  Future<BaseItemDto> _loadPerson() async {
-    final person = await _session.requests.getPerson(widget.item);
-    _makeWay(person.isOutside ? null : person);
-    return person;
-  }
 
   /// For something of ours, unless someone has gone on already.
   void _makeWay(BaseItemDto? ours) {
@@ -205,20 +99,20 @@ class _OutsideScreenState extends State<OutsideScreen> {
     child: OutsideGate(
       child: widget.item.type == BaseItemKind.person
           ? LoadView(
-              load: _loadPerson,
-              reloadOn: _reload,
+              load: _visit.loadPerson,
+              reloadOn: _visit.reload,
               onFailure: explainOutside,
               builder: (_, person) => _isMakingWay ? const LoadingPanel() : _buildPerson(person),
             )
           : LoadView(
-              load: _loadTitle,
-              reloadOn: _reload,
+              load: _visit.load,
+              reloadOn: _visit.reload,
               onFailure: explainOutside,
               builder: (_, facts) => _isMakingWay
                   ? const LoadingPanel()
                   : WhileSeen(
-                      every: _every(facts.title) ?? requestRefresh,
-                      onTurn: _keepUp,
+                      every: _visit.pace,
+                      onTurn: _visit.keepUp,
                       child: Listener(
                         onPointerDown: (event) => _pointers.add(event.pointer),
                         onPointerUp: (event) => _lift(event.pointer),
