@@ -148,14 +148,27 @@ test('keeps nothing for a device that comes later, nor for one that has left', a
   assert.equal(heard.length, 0);
 });
 
-test('hands it to the one that came last', async () => {
+test('has nobody take the place of a device that is still there', async () => {
   const name = newName();
-  const before = await wait(name);
-  const now = await wait(name);
+  const { line, heard } = await wait(name, { answer: (count) => count > 1 });
+
+  await assert.rejects(wait(name));
 
   assert.equal((await post(name, letter)).status, 204);
-  assert.deepEqual([before.heard.length, now.heard.length], [0, 1]);
-  now.line.close();
+  assert.deepEqual([...heard.at(-1)], [...letter]);
+  line.close();
+});
+
+test('gives its place to the first that comes when it does not answer any more', async () => {
+  const name = newName();
+  const before = await wait(name, { answer: null });
+
+  const [now, other] = await Promise.allSettled([wait(name), wait(name)]);
+
+  assert.deepEqual([now.status, other.status].sort(), ['fulfilled', 'rejected']);
+  assert.equal((await post(name, letter)).status, 204);
+  assert.equal(before.heard.length, 2);
+  (now.value ?? other.value).line.close();
 });
 
 test('takes nothing else', async () => {
