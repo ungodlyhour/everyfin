@@ -206,7 +206,8 @@ sub detailsChecks()
     check(titleActions(item, words)[0].label = "Play" and titleActions(item, words)[1].key = "watched", "a watched film has only one play button")
     item.mediaSources = [{id:"short",container:"mkv"},{id:"long",container:"mp4",bitrate:485033,mediaStreams:[{type:"Video", codec:"h264",width:1280,height:536},{type:"Audio",codec:"aac",channels:2}]}]
     item.sourceId = "long"
-    check(fileBadges(item, words).join("|") = "720p|H.264|AAC Stereo|MP4 · 485 kbps", "badges describe the cut that will play")
+    check(textsOf(fileBadges(item, words)).join("|") = "720p|H.264|AAC Stereo|MP4 · 485 kbps", "badges describe the cut that will play")
+    badgeRules(words)
     item.genreItems = [{name:"A",id:"a"},{name:"B",id:"b"}]
     item.studios = [{name:"C",id:"c"}]
     groups = sharedQueries(item)
@@ -302,6 +303,39 @@ sub factRules(words as object)
     card = {id:"a",name:"A",type:"Episode",parentIndexNumber:1,indexNumber:2,productionYear:2019,runTimeTicks:24000000000&,communityRating:8.1,criticRating:80,mediaStreams:[video]}
     check(textsOf(cardFacts(card,words)).join(" | ") = "S1 E2 | 2019 | 40m | 8.1 | 4K | Dolby Vision","a card has the year and no critics")
     check(textsOf(cardFacts({id:"s",name:"S",type:"Series",productionYear:2013,runTimeTicks:24000000000&},words)).join(" | ") = "2013","how long an episode takes says nothing of a series")
+end sub
+
+sub badgeRules(words as object)
+    video = {type:"Video",codec:"hevc",width:3840,height:1600,videoRangeType:"DOVIWithHDR10"}
+    sound = {type:"Audio",index:2,codec:"truehd",channels:8,channelLayout:"7.1",audioSpatialFormat:"DolbyAtmos"}
+    other = {type:"Audio",index:1,codec:"ac3",channels:6}
+    item = {type:"Movie",video3DFormat:"FullSideBySide",mediaSources:[{container:"mkv",bitrate:58200000,defaultAudioStreamIndex:2,mediaStreams:[video,other,sound,{type:"Subtitle"},{type:"Subtitle"}]}]}
+    badges = fileBadges(item,words)
+    check(textsOf(badges).join("|") = "4K|HEVC|Dolby Vision|Dolby Atmos 7.1|2 subtitles|MKV · 58.2 Mbps|3D","a file says what it is in the order of the other apps")
+    tones = []
+    for each badge in badges
+        tones.push(badge.tone)
+    end for
+    check(tones.join("|") = "surface|surface|behindHdr|behindCinemaSound|surface|surface|surface","colours and the sound of cinemas stand out")
+    widths = [40,50,100,130,90,140,30]
+    stays = []
+    for each room in [640,616,615,380,40,39]
+        texts = []
+        for each index in fittingBadges(badges,widths,room,6)
+            texts.push(badges[index].text)
+        end for
+        stays.push(texts.join("|"))
+    end for
+    check(stays[0] = stays[1] and stays[2] = "4K|HEVC|Dolby Vision|Dolby Atmos 7.1|2 subtitles|3D","where the file and its speed leave no room they go first")
+    check(stays[3] = "4K|HEVC|Dolby Vision|Dolby Atmos 7.1|3D" and stays[4] = "4K" and stays[5] = "","the size of the picture goes last")
+    source = item.mediaSources[0]
+    source.defaultAudioStreamIndex = invalid
+    source.mediaStreams = [other,sound,{type:"Subtitle",localizedLanguage:"English"}]
+    check(textsOf(fileBadges(item,words)).join("|") = "English subtitles|MKV · 58.2 Mbps|3D","of several sounds nobody knows which one plays")
+    source.mediaStreams = [other,{type:"Subtitle"}]
+    check(textsOf(fileBadges(item,words))[0] = "Dolby Digital 6 channels" and textsOf(fileBadges(item,words))[1] = "1 subtitle","six channels can be arranged in two ways")
+    check(soundLayout({channels:1},words) = "Mono" and soundLayout({channelLayout:"stereo"},words) = "Stereo" and soundLayout({},words) = "","the layout begins with a large letter")
+    check(codecName("mpeg2video") = "MPEG-2" and codecName("av1") = "AV1","a codec is called what people call it")
 end sub
 
 sub collectionRules(words as object)
@@ -1509,7 +1543,7 @@ function albumSong(name as string, disc as integer, artist = "a" as string) as o
 end function
 
 sub recordRules()
-    words = {more_like_this:"like",albums:"albums",appears_on:"on",more_from:"from {artist}",music_videos:"clips",song_count_one:"{count} song",song_count_other:"{count} songs",
+    words = {info_channel_count:"{count} channels",track_mono:"mono",track_stereo:"stereo",more_like_this:"like",albums:"albums",appears_on:"on",more_from:"from {artist}",music_videos:"clips",song_count_one:"{count} song",song_count_other:"{count} songs",
         runtime_minutes:"{minutes}m",runtime_hours:"{hours}h {minutes}m",runtime_whole_hours:"{hours}h",disc:"Disc {number}",play:"Play",shuffle:"Shuffle",instant_mix:"Mix",
         play_after_this:"next",queue_add:"queue",favorite_add:"like",favorite_remove:"unlike",go_to_album:"album",go_to_artist:"to {name}"}
     album = {id:"x",name:"X",type:"MusicAlbum",productionYear:1999,albumArtists:[{id:"a",name:"Ann"}],genres:["Folk","Pop"]}
@@ -1544,16 +1578,16 @@ sub recordRules()
     list.songs.headings = discs
     list.index = 3
     check(songsOffset(list,4,s) = 0 and firstSong(300,4,list,s) = 2,"headings count in where the first row stands")
-    badges = songBadges(songs)
+    badges = songBadges(songs,words)
     check(badges.count() = 3 and badges[0].text = "FLAC" and badges[1].text = "24-bit / 44.1 kHz" and badges[2].text = "900 kbps","an album says how all of it sounds")
     songs[1].mediaStreams[0].sampleRate = 48000
     songs[2].mediaStreams[0].bitRate = 1200000
-    check(songBadges(songs).count() = 2 and songBadges(songs)[1].text = "24-bit","what differs is left out")
+    check(songBadges(songs,words).count() = 2 and songBadges(songs,words)[1].text = "24-bit","what differs is left out")
     songs[3].mediaStreams = invalid
-    check(songBadges(songs).count() = 0 and songBadges([]).count() = 0,"a song without facts shares none")
+    check(songBadges(songs,words).count() = 0 and songBadges([],words).count() = 0,"a song without facts shares none")
     atmos = {type:"Audio",codec:"eac3",audioSpatialFormat:"DolbyAtmos",channels:6,bitRate:1540000}
-    check(songBadges([{mediaStreams:[atmos]}])[0].special and songBadges([{mediaStreams:[atmos]}])[1].text = "1.5 Mbps","sound of cinemas has a colour")
-    check(soundName({codec:"pcm_s16le"}) = "PCM" and soundName({codec:"dts",profile:"DTS-HD MA",channels:8}) = "DTS-HD MA 7.1" and soundName({}) = "","kinds of sound are called what people call them")
+    check(songBadges([{mediaStreams:[atmos]}],words)[0].tone = "behindCinemaSound" and songBadges([{mediaStreams:[atmos]}],words)[1].text = "1.5 Mbps","sound of cinemas has a colour")
+    check(songSound({codec:"pcm_s16le",channels:2},words) = "PCM" and songSound({codec:"dts",profile:"DTS-HD MA",channels:8,channelLayout:"7.1"},words) = "DTS-HD MA 7.1" and songSound({},words) = "","kinds of sound are called what people call them")
     check(recordActions(album,true,words).count() = 4 and recordActions(album,true,words)[1].label = "" and recordActions(artist,true,words)[1].label = "Shuffle" and recordActions(artist,true,words)[3].key = "songs" and recordActions(artist,false,words).count() = 1,"without songs only the heart is left")
     song = songs[0]
     song.albumId = "x"

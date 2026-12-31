@@ -36,47 +36,6 @@ function fileOf(item as object) as object
     return item
 end function
 
-function codecName(codec as string) as string
-    if lcase(codec) = "h264" then return "H.264"
-    if lcase(codec) = "hevc" then return "HEVC"
-    if lcase(codec) = "ac3" then return "Dolby Digital"
-    if lcase(codec) = "eac3" then return "Dolby Digital Plus"
-    return ucase(codec)
-end function
-
-function fileBadges(item as object, words as object) as object
-    file = fileOf(item)
-    badges = []
-    video = invalid
-    audio = invalid
-    for each track in itemsOf(file.mediaStreams)
-        if not isMap(track) then continue for
-        if track.type = "Video" and video = invalid then video = track
-        if track.type = "Audio" and (audio = invalid or track.index = file.defaultAudioStreamIndex) then audio = track
-    end for
-    if video <> invalid
-        size = quality(video, words.filter_is_sd)
-        if size <> "" then badges.push(size)
-        if video.videoRangeType <> invalid and video.videoRangeType <> "SDR" and video.videoRangeType <> "Unknown" then badges.push(video.videoRangeType)
-        if video.codec <> invalid then badges.push(codecName(video.codec))
-    end if
-    if audio <> invalid and audio.codec <> invalid
-        sound = codecName(audio.codec)
-        if audio.channels = 1 then sound += " " + words.mono
-        if audio.channels = 2 then sound += " " + words.stereo
-        if audio.channels = 6 then sound += " 5.1"
-        if audio.channels = 8 then sound += " 7.1"
-        badges.push(sound)
-    end if
-    parts = []
-    if file.container <> invalid then parts.push(ucase(file.container.split(",")[0]))
-    if file.bitrate <> invalid and file.bitrate > 0
-        parts.push(rateText(file.bitrate))
-    end if
-    if parts.count() > 0 then badges.push(parts.join(" · "))
-    return badges
-end function
-
 function titleActions(item as object, words as object, target = invalid as dynamic) as object
     actions = []
     empty = collectionPage(item) and target = invalid

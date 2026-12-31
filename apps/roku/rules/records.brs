@@ -216,7 +216,7 @@ function firstSong(offset as float, count as integer, list as object, s as objec
 end function
 
 ' What all songs of an album have in common. One of which nothing is known has nothing in common with the others.
-function songBadges(songs as object) as object
+function songBadges(songs as object, words as object) as object
     shared = {}
     for i = 0 to songs.count()-1
         sound = invalid
@@ -228,14 +228,14 @@ function songBadges(songs as object) as object
         end for
         facts = {name:"",bits:0,rate:0,kilobits:0}
         if sound <> invalid
-            facts.name = soundName(sound)
+            facts.name = songSound(sound, words)
             if sound.bitDepth <> invalid then facts.bits = sound.bitDepth
             if sound.sampleRate <> invalid then facts.rate = sound.sampleRate
             if sound.bitRate <> invalid
                 facts.kilobits = int(sound.bitRate/1000)
                 if i = 0 then shared.speed = rateText(sound.bitRate)
             end if
-            if i = 0 then shared.special = cinemaSound(sound)
+            if i = 0 then shared.tone = soundTone(sound)
         end if
         for each key in facts
             if i = 0
@@ -246,36 +246,13 @@ function songBadges(songs as object) as object
         end for
     end for
     badges = []
-    if usableText(shared.name) then badges.push({text:shared.name,special:shared.special = true})
+    if usableText(shared.name) then badges.push(newBadge(shared.name, 2, shared.tone))
     finesse = []
     if shared.bits <> invalid and shared.bits > 0 then finesse.push(shared.bits.toStr()+"-bit")
     if shared.rate <> invalid and shared.rate > 0 then finesse.push(shortNumber(shared.rate/1000)+" kHz")
-    if finesse.count() > 0 then badges.push({text:finesse.join(" / "),special:false})
-    if shared.kilobits <> invalid and shared.kilobits > 0 then badges.push({text:shared.speed,special:false})
+    if finesse.count() > 0 then badges.push(newBadge(finesse.join(" / "), 3))
+    if shared.kilobits <> invalid and shared.kilobits > 0 then badges.push(newBadge(shared.speed, 6))
     return badges
-end function
-
-' Nearly every song is in stereo, so only more channels than that are worth a word.
-function soundName(sound as object) as string
-    codec = ""
-    if usableText(sound.codec) then codec = lcase(sound.codec)
-    name = codecName(codec)
-    if left(codec,4) = "pcm_" then name = "PCM"
-    if codec = "eac3" then name = "Dolby Digital+"
-    if codec = "dts" and usableText(sound.profile) and left(sound.profile,6) = "DTS-HD" then name = sound.profile
-    if sound.audioSpatialFormat = "DolbyAtmos" then name = "Dolby Atmos"
-    if sound.audioSpatialFormat = "DTSX" then name = "DTS:X"
-    if name = "" or sound.channels = invalid then return name
-    if sound.channels = 6 then name += " 5.1"
-    if sound.channels = 8 then name += " 7.1"
-    return name
-end function
-
-function cinemaSound(sound as object) as boolean
-    if sound.audioSpatialFormat = "DolbyAtmos" or sound.audioSpatialFormat = "DTSX" then return true
-    if not usableText(sound.codec) then return false
-    codec = lcase(sound.codec)
-    return codec = "ac3" or codec = "eac3" or codec = "truehd" or codec = "dts"
 end function
 
 function shortNumber(value as float) as string

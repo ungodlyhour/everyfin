@@ -128,15 +128,9 @@ sub drawAlbum(content as object)
     y += m.t.heading.height*m.t.heading.fontSize+s.albumFacts
     label(content,recordFacts(m.item,page.songs,m.words),s.gutter,y,s.albumSide,m.t.small)
     y += m.t.small.height*m.t.small.fontSize
-    badges = songBadges(page.songs)
+    badges = songBadges(page.songs,m.words)
     if badges.count() > 0 and setting(m.current,"file_badges") = "on"
-        tones = []
-        for each badge in badges
-            tone = "surface"
-            if badge.special then tone = "behindCinemaSound"
-            tones.push({text:badge.text,tone:tone})
-        end for
-        drawBadges(content,tones,s.gutter,y+s.albumBadges,s.gutter+s.albumSide)
+        drawBadges(content,badges,s.gutter,y+s.albumBadges,s.gutter+s.albumSide)
         y += s.albumBadges+s.badgeHeight
     end if
     m.detailsView.actionsTop = y+s.albumActions

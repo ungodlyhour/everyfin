@@ -224,7 +224,7 @@ sub showAbout(file as boolean)
     paragraphs = aboutLines(item, m.words)
     if file
         title = m.words.media_info
-        paragraphs = [fileBadges(item, m.words).join("   ·   ")]
+        paragraphs = [textsOf(fileBadges(item, m.words)).join("   ·   ")]
         for each track in itemsOf(fileOf(item).mediaStreams)
             if track.displayTitle <> invalid then paragraphs.push(track.displayTitle)
         end for

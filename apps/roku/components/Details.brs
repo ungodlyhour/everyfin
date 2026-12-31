@@ -95,14 +95,7 @@ sub drawHeading(parent as object)
     if setting(m.current,"file_badges") = "on" then badges = fileBadges(item, m.words)
     if badges.count() > 0
         y -= s.badgeHeight - s.factHeight
-        tones = []
-        for each text in badges
-            tone = "surface"
-            if instr(1, text, "HDR") > 0 or text = "DolbyVision" then tone = "behindHdr"
-            if instr(1, text, "Atmos") > 0 then tone = "behindCinemaSound"
-            tones.push({text:text, tone:tone})
-        end for
-        drawBadges(parent, tones, s.gutter, y, s.canvas.w - s.gutter)
+        drawBadges(parent, badges, s.gutter, y, s.canvas.w - s.gutter)
         y -= s.factHeight + s.lineInset
     end if
     view.facts = factsLine(parent, s.gutter, y, width)
@@ -154,9 +147,13 @@ end sub
 
 sub drawBadges(parent as object, badges as object, x as float, y as float, right as float)
     s = m.s
+    widths = []
     for each badge in badges
-        w = textWidth(badge.text, m.t.badge) + 2 * s.lineInset
-        if x + w > right then return
+        widths.push(textWidth(badge.text, m.t.badge) + 2 * s.lineInset)
+    end for
+    for each index in fittingBadges(badges, widths, right - x, s.badgeGap)
+        badge = badges[index]
+        w = widths[index]
         cap = capsule(parent, x, y, w, s.badgeHeight, s.badgeRadius, badge.tone)
         caption = label(cap.group, badge.text, s.lineInset, s.smallGap, w - s.lineInset, m.t.badge)
         if badge.tone = "behindHdr" then caption.color = m.c.hdr
