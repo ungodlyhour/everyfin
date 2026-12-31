@@ -4,6 +4,8 @@
 .photo-tile.selected { z-index: 1; }
 .photo-tile .frame { border-radius: var(--photoRadius); }
 .photo-tile .placeholder .glyph { font-size: var(--missing-fontSize); }
+.photo-tile.waiting .frame { background: var(--surface); }
+.photo-tile .progress { left: 0; right: 0; bottom: 0; height: var(--photoProgress); }
 .photo-tile .heart { position: absolute; z-index: 1; top: var(--photoHeart); right: var(--photoHeart); font-size: var(--photoIcon); color: var(--accent); }
 .photo-strip {
   position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center;

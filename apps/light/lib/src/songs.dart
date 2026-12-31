@@ -264,7 +264,7 @@ class _SongList with _Narrowing {
       margin: size('songsEnd'),
     );
     _track.style.transform = 'translateY(-${strip.offset}px)';
-    if (_lines.values.any((line) => !identical(line.song, _songs[line.index]))) _lines.clear((line) => line.remove());
+    _lines.drop((line) => !identical(line.song, _songs[line.index]), (line) => line.remove());
     _lines.show(strip.kept, (i) => _SongLine(_track, _songs[i], i, hasArtist: true), (line) => line.remove());
     for (final line in _lines.values) {
       line.showPlaying(session);

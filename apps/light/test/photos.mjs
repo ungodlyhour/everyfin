@@ -1,12 +1,35 @@
 // Run like pages.mjs.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { albumPhotoId, answerPhotos, clipId, folders, photoId, photoLibrary } from './photo_server.mjs';
+import { albumPhotoId, answerPhotos, clipId, folders, libraries, photoId, photoLibrary } from './photo_server.mjs';
 import { serve } from './server.mjs';
 import { television } from './watch_tv.mjs';
 
 let account, library, person;
 const broken = new Set();
+/** Which requests wait for somebody to let them go, and those that do. */
+let isHeld = () => false;
+let held = [];
+function holdBack(which) {
+  held = [];
+  isHeld = which;
+}
+async function letGo() {
+  isHeld = () => false;
+  for (const { path, search, json, send, server } of held) {
+    if (path.includes('/Images/')) {
+      send(200, readFileSync(process.env.LIGHT_BUILD + '/icon.png'), 'image/png');
+      continue;
+    }
+    const headers = new Headers({ Authorization: `MediaBrowser Token="${server.people[0].token}"` });
+    json((await server.answer({ method: 'GET', path, search, headers })).json);
+  }
+}
+/** What the server does not want to say for now. */
+let refused = null;
+/** Set to refuse the next heart, at a moment of the test's choice. */
+let onHeart = null;
 const server = await serve(process.env.LIGHT_BUILD, 0, {
   sample: true,
   prepare(recorded) {
@@ -17,8 +40,18 @@ const server = await serve(process.env.LIGHT_BUILD, 0, {
   },
   reply(data) {
     const { path, send } = data;
+    if (path === refused) {
+      send(503);
+      return true;
+    }
+    if (isHeld(data)) return held.push(data);
     if (answerPhotos(data)) return true;
     ({ library, people: [person] } = data.server);
+    if (onHeart && path.startsWith('/UserFavoriteItems/')) {
+      onHeart(send);
+      onHeart = null;
+      return true;
+    }
     if (![...broken].some(id => path.startsWith('/Items/' + id + '/Images/'))) return false;
     send(404);
     return true;
@@ -68,8 +101,8 @@ async function advance(ms) {
 const see = selector => wait(`!!document.querySelector('${selector}')`);
 const concealed = selector => run(`document.querySelector('${selector}').hidden`);
 const count = selector => run(`document.querySelectorAll('${selector}').length`);
-const text = selector => run(`document.querySelector('${selector}').innerText`);
-const says = (selector, words) => wait(`(document.querySelector('${selector}') || {}).innerText === ${JSON.stringify(words)}`);
+const text = selector => run(`document.querySelector('${selector}').innerText.trim()`);
+const says = (selector, words) => wait(`(document.querySelector('${selector}') || {innerText: ''}).innerText.trim() === ${JSON.stringify(words)}`);
 /** Every address asked for since the last call. */
 let read = 0;
 function asked() {
@@ -98,7 +131,7 @@ async function checkHome() {
   await shows(photoId(199));
   await says('.photo-line .type-label', '199 of 200');
   await press('Escape');
-  await wait("(document.querySelector('.home .card.selected .caption') || {}).innerText === 'Photo 199'");
+  await says('.home .card.selected .caption', 'Photo 199');
   await hold('Enter');
   await wait("(document.querySelector('.item-menu') || document.body).innerText.includes('Details')");
   await press('Enter');
@@ -160,6 +193,24 @@ async function checkList() {
   await press('Down');
   await see('.photo-tile.selected');
   await advance(200);
+
+  // Where the list has not come yet, there are empty places to go on over.
+  holdBack(({ path, search }) => path === '/Items' && Number(new URLSearchParams(search).get('startIndex')) > 0);
+  await press('Up', 'Right', 'Right', 'Enter', 'Down', 'Down', 'Enter', 'Down');
+  await see('.photo-tile.selected:not(.waiting)');
+  for (let i = 0; i < 19; i++) await press('Down');
+  await see('.photo-tile.selected.waiting');
+  await advance(200);
+  assert.ok(held.length > 0 && held.length < 3, 'Asked once for each page');
+  assert.equal(await text('.empty'), '');
+  await letGo();
+  await wait("!document.querySelector('.photo-tile.waiting') && !!document.querySelector('.photo-tile.selected img')");
+  await toTools();
+  await press('Enter', 'Up', 'Up', 'Enter');
+  await says('.tools .button.selected', 'Sort: Name');
+  await press('Left', 'Left', 'Down');
+  await see('.photo-tile.selected:not(.waiting)');
+  await advance(200);
   console.log('Passed the tabs of a photo library, and a list that only asks for what is in sight');
 }
 
@@ -171,11 +222,20 @@ async function checkFolder() {
   await press('Escape');
   await see('.photos:not(.alone) .photo-tile.selected');
   assert.equal(await text('.photo-tile.selected'), 'By the Lake');
+  await press('Enter');
+  await see('.alone .photo-tile.selected');
   await press('Up', 'Right', 'Right', 'Enter');
   await says('.drawer .selected .option-label', 'Name');
   await press('Down', 'Down', 'Enter');
   await says('.tools .button.selected', 'Sort: Newest first');
   await wait(() => String(server.queries.slice(-1)).includes('Descending'));
+
+  // The order goes for every list, so the one below has it too.
+  await press('Escape');
+  await see('.photos:not(.alone) .photo-tile.selected');
+  await wait(() => ['Descending', libraries.photos].every(part => String(server.queries.slice(-1)).includes(part)));
+  await press('Up', 'Right', 'Right');
+  await says('.tools .button.selected', 'Sort: Newest first');
   await press('Enter', 'Up', 'Up', 'Enter');
   await says('.tools .button.selected', 'Sort: Name');
   await press('Right', 'Enter');
@@ -370,9 +430,38 @@ async function checkTrouble() {
   broken.clear();
   await advance(5000);
   await shows(photoId(2));
+
+  // What the camera wrote down is asked for again as well, by hand or by itself.
+  await press('Down');
+  await button('Details');
+  const details = "(document.querySelector('.photo-info') || document.body).innerText.includes('Northlight N5')";
+  refused = '/Items/' + photoId(2);
+  await press('Enter');
+  await says('.photo-info .type-heading', "Can't reach your server");
+  await says('.photo-info .selected', 'Try again');
+  refused = null;
+  await press('Enter');
+  await wait(details);
+  refused = '/Items/' + photoId(2);
+  await press('Escape', 'Enter');
+  await says('.photo-info .selected', 'Try again');
+  refused = null;
+  await advance(5000);
+  await wait(details);
+  await press('Escape', 'Escape');
+
+  // A picture that takes too long is not a broken one.
+  holdBack(({ path, search }) => path.includes(photoId(5) + '/Images/') && search.includes('maxWidth=1920'));
+  await press('Right', 'Right', 'Right');
+  await wait(() => held.length === 1);
+  await advance(31000);
+  await says('.photo-middle .type-body', "Can't reach your server");
+  await letGo();
+  await advance(5000);
+  await shows(photoId(5));
   await press('Escape');
   await see('.photo-tile.selected');
-  console.log('Passed a broken picture and a server that was away');
+  console.log('Passed a broken picture, one that was late, and a server that was away');
 }
 
 const names = () => run("[...document.querySelectorAll('.grid .card .caption')].map(name => name.innerText)");
@@ -407,11 +496,11 @@ async function checkClips() {
   // A folder plays what is in it, and has a page of its own.
   await press('Up', 'Right', 'Right');
   await advance(500);
-  await wait("(document.querySelector('.grid .caption') || {}).innerText === 'Live at Home'");
+  await says('.grid .caption', 'Live at Home');
   await press('Down');
   await see('.grid .card.selected');
   await hold('Enter');
-  await wait("(document.querySelector('.item-menu .selected') || {}).innerText === 'Play'");
+  await says('.item-menu .selected', 'Play');
   await press('Enter');
   await wait(`tv.opens.length === ${before + 3}`);
   assert.equal((await opened()).pop(), clipId(9));
@@ -439,7 +528,7 @@ async function under(title) {
 
 const rowNames = () => run("[...document.querySelectorAll('.row .row-title')].map(title => title.innerText)");
 const songs = () => run("[...document.querySelectorAll('.song-line .type-label')].map(name => name.innerText)");
-const song = "(document.querySelector('.song-line.selected .type-label') || {}).innerText";
+const song = '.song-line.selected .type-label';
 
 async function checkArtist() {
   await press('Up', 'Right', 'Right', 'Enter');
@@ -459,9 +548,15 @@ async function checkArtist() {
   await keyEvent('Down', 'keyDown');
   for (let i = 0; i < 12; i++) await keyEvent('Down', 'keyDown', true);
   await keyEvent('Down', 'keyUp');
-  await wait(song + " === 'In the Hall of the Mountain King'");
+  await says(song, 'In the Hall of the Mountain King');
   await press('Down');
   await says('.card.selected .note', '1888');
+  await hold('Enter');
+  await says('.item-menu .selected', 'Play');
+  await press('Enter');
+  await says('.listening .record .heading', 'Morning Mood');
+  await press('Escape');
+  await says('.artist .card.selected .note', '1888');
   await press('Down');
   await says('.card.selected .caption', 'Anitra on the Roof');
   await advance(200);
@@ -471,16 +566,16 @@ async function checkArtist() {
   await press('Escape');
   await says('.artist .card.selected .caption', 'Anitra on the Roof');
   await press('Up', 'Up', 'Up', 'Up');
-  assert.equal(await run(song), 'The Death of Åse');
+  assert.equal(await text(song), 'The Death of Åse');
   await press('Enter');
   await says('.listening .record .heading', 'The Death of Åse');
   await press('Escape');
   await see('.song-line.selected.playing .glyph.playing');
   await wait(playing);
   await run('tv.move(3000); tv.end()');
-  await wait("(document.querySelector('.song-line.playing .type-label') || {}).innerText === \"Anitra's Dance\"");
+  await says('.song-line.playing .type-label', "Anitra's Dance");
   assert.equal(await count('.song-line.playing'), 1);
-  assert.equal(await run(song), 'The Death of Åse');
+  assert.equal(await text(song), 'The Death of Åse');
 
   // The heart answers at once, and goes back when the server does not take it.
   await press('Up', 'Up', 'Right', 'Right', 'Right', 'Right');
@@ -488,11 +583,11 @@ async function checkArtist() {
   await press('Enter');
   await see('.actions .selected.on .favorite');
   await wait(() => server.requests.some(path => path.startsWith('/UserFavoriteItems/') && library.items.get(path.split('/')[2])?.Name === 'Edvard Grieg'));
-  await connect(false);
+  const asked = new Promise(resolve => onHeart = resolve);
   await press('Enter');
-  await see('.actions .selected:not(.on)');
-  await see('.actions .selected.on');
-  await connect(true);
+  await see('.actions .selected:not(.on) .favoriteBorder');
+  (await asked)(500);
+  await see('.actions .selected.on .favorite');
   console.log('Passed an artist with songs, albums, videos and the heart');
 }
 
@@ -519,8 +614,22 @@ async function checkSongs() {
   await see('.songs .song-line.selected');
   await press('Enter');
   await says('.listening .record .heading', 'In the Hall of the Mountain King');
-  await press('Escape', 'Escape');
+  await press('Escape');
+
+  // What was marked meanwhile is asked for once more, and waits for whoever has opened the page of a song.
+  holdBack(({ path }) => path === '/Items');
+  await press('Escape');
   await see('.artist .actions .selected');
+  await wait(() => held.length > 0);
+  await press('Down', 'Enter');
+  await says('.listening .record .heading', 'Morning Mood');
+  library.change([...library.items.values()].find(item => item.Name === 'The Death of Åse'), person, { IsFavorite: true });
+  await letGo();
+  for (let i = 0; i < 20; i++) await run('new Promise(requestAnimationFrame)');
+  assert.equal(await count('.listening'), 1);
+  await press('Escape');
+  await see('.artist .song-heart .favorite');
+  await says(song, 'Morning Mood');
   await press('Escape');
   await see('.library .grid .card.selected');
   await press('Escape');
@@ -528,17 +637,79 @@ async function checkSongs() {
   console.log('Passed all songs of an artist, in another order and narrowed down');
 }
 
+/** How many whole songs are in sight above and below the highlight. */
+const around = () => run(`(() => {
+  const area = document.querySelector('.song-lines').getBoundingClientRect(), at = document.querySelector('.song-line.selected').getBoundingClientRect();
+  const all = [...document.querySelectorAll('.song-line')].map(line => line.getBoundingClientRect()).filter(line => line.top >= area.top && line.bottom <= area.bottom);
+  return [all.filter(line => line.top < at.top).length, all.filter(line => line.top > at.top).length];
+})()`);
+
+async function checkLongList() {
+  await press('Up', 'Right', 'Right', 'Enter');
+  await see('.grid .card.selected');
+  await hold('Enter');
+  await see('.item-menu .selected');
+  await press('Down', 'Down', 'Down', 'Down');
+  await says('.item-menu .selected', 'Go to Johann Sebastian Bach');
+  await press('Enter');
+  await see('.artist .actions .selected');
+  await press('Right', 'Right', 'Right', 'Enter');
+  // They come in the order that somebody chose for the songs of another one.
+  await says(song, 'Piece 1500');
+  await press('ChannelDown');
+  await wait(`!!document.querySelector('${song}') && document.querySelector('${song}').innerText !== 'Piece 1500'`);
+  await press('ChannelUp');
+  await says(song, 'Piece 1500');
+  await press(...Array(20).fill('Down'));
+  const [above, below] = await around();
+  assert.ok(above > 3 && Math.abs(above - below) < 2, `The highlight stays in the middle, with ${above} above it and ${below} below`);
+
+  // By the end of it the first songs are gone, and Play gets them back.
+  await keyEvent('Down', 'keyDown');
+  for (let i = 0; i < 90; i++) await keyEvent('Down', 'keyDown', true);
+  await keyEvent('Down', 'keyUp');
+  await says(song, 'Aria');
+  await advance(200);
+  await press('Left');
+  await says('.songs .tools .selected', 'Play');
+  await press('Enter');
+  await says('.listening .record .heading', 'Piece 1500');
+  await press('Escape', 'Escape', 'Escape', 'Escape');
+  await see('.home .card.selected');
+  console.log('Passed a long list of songs, by the page and to its end');
+}
+
+/** Goes to the end of the row, and says how much wider than high the cards of the page with all of it are. */
+async function showAll() {
+  await press(...Array(20).fill('Right'));
+  await says('.card.selected', 'Show all');
+  await press('Enter');
+  await see('.library.alone .grid .card.selected');
+  const shape = await run("(({ clientWidth, clientHeight }) => clientWidth / clientHeight)(document.querySelector('.selected .frame'))");
+  await press('Escape');
+  await says('.favorites .card.selected', 'Show all');
+  return shape;
+}
+
 async function checkFinding() {
-  for (const id of [photoId(2), folders.lake, clipId(3)]) library.change(library.items.get(id), person, { IsFavorite: true });
+  const encores = Array.from({ length: 20 }, (_, i) => {
+    const encore = { ...library.items.get(clipId(3)), Id: clipId(100 + i), Name: 'Encore ' + i, SortName: 'encore ' + i };
+    library.items.set(encore.Id, encore);
+    return encore.Id;
+  });
+  const photos = Array.from({ length: 30 }, (_, i) => photoId(5 + i));
+  for (const id of [photoId(2), ...photos, folders.lake, clipId(3), ...encores]) library.change(library.items.get(id), person, { IsFavorite: true });
   await press('Up', 'Right', 'Right', 'Right', 'Right', 'Enter');
   await see('.favorites .card.selected');
   assert.equal(await under('Music videos'), 'Aria on the Quay');
+  assert.ok(await showAll() > 1.5);
   assert.equal(await under('Photo albums'), 'By the Lake');
   assert.equal(await under('Photos'), 'Photo 002');
   await press('Enter');
   await shows(photoId(2));
   await press('Escape');
   await see('.favorites .card.selected');
+  assert.equal(await showAll(), 1);
   await press('Escape');
   await see('.home .card.selected');
 
@@ -576,6 +747,7 @@ try {
   await checkClips();
   await checkArtist();
   await checkSongs();
+  await checkLongList();
   await checkFinding();
   assert.deepEqual(page.problems, []);
 } catch (error) {

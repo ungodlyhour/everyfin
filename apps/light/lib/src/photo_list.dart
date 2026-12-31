@@ -42,6 +42,7 @@ class _PhotoList {
   int _index = 0;
   final _walk = PhotoWalk();
   late var _items = session.library.list(_query);
+  late var _order = photos.preferences.order.value;
   late var _shown = session.library.revision.value;
 
   ItemQuery get _query =>
@@ -52,6 +53,7 @@ class _PhotoList {
   /// Nothing of the old list is of use in another order.
   void _startOver() {
     _items = session.library.list(_query);
+    _order = photos.preferences.order.value;
     _index = 0;
     show();
   }
@@ -68,6 +70,9 @@ class _PhotoList {
   static final _line = size('photoHeight') + size('photoGap');
 
   void show() {
+    // Somebody may have chosen another one in a folder.
+    if (_order != photos.preferences.order.value) return _startOver();
+
     final page = _page = app.open(tabs == null ? 'library photos alone' : 'library photos', back);
     _menu = _Options(page, 'library-options');
     if (tabs == null) avatar(add(page.root, 'corner'), session, session.account);
@@ -84,7 +89,7 @@ class _PhotoList {
     _area.style.setProperty('--tiles', '$_columns');
 
     final stop = _items.revision.listen((_) {
-      if (_tiles.values.any((tile) => !identical(_items[tile.index], tile.item))) _tiles.clear((tile) => tile.remove());
+      _tiles.drop((tile) => !identical(_items[tile.index], tile.item), (tile) => tile.remove());
       _draw();
     });
     page
@@ -144,7 +149,7 @@ class _PhotoList {
     if (!_page.active) return;
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_items.total == 0) _isAbove = true;
-    _note.textContent = _item != null
+    _note.textContent = _total > 0
         ? ''
         : _items.failure != null
         ? '${problem(_items.failure!)}   ·   ${t('try_again')}'
@@ -166,15 +171,15 @@ class _PhotoList {
     }
 
     _tiles.show(
-      lines(first - 1, last + 1).where((i) => _items[i] != null),
-      (i) => _PhotoTile(_track, _items[i]!, i, left: _step * (i % _columns), top: _line * (i ~/ _columns)),
+      lines(first - 1, last + 1),
+      (i) => _PhotoTile(_track, _items[i], i, left: _step * (i % _columns), top: _line * (i ~/ _columns)),
       (tile) => tile.remove(),
     );
     if (!_menu.open && tabs?.above != true) {
       if (_isAbove) {
         _page.select(_tools[_tool].button);
       } else {
-        _page.select(_item == null ? _note : _tiles[_index].root);
+        _page.select(_total == 0 ? _note : _tiles[_index].root);
       }
     }
     if (_rest?.isActive == true) return;
@@ -319,6 +324,12 @@ class _PhotoTile {
       ..left = '${left}px'
       ..top = '${top}px';
     _frame = add(root, 'frame');
+    final item = this.item;
+    if (item == null) {
+      root.classList.add('waiting');
+      return;
+    }
+
     final isFolder = item.isPhotoFolder;
     final isVideo = item.type == BaseItemKind.video;
     if (item.wide == null) {
@@ -338,7 +349,8 @@ class _PhotoTile {
     }
   }
 
-  final BaseItemDto item;
+  /// Null while it is still loading.
+  final BaseItemDto? item;
   final int index;
   final web.HTMLElement root;
   late final web.HTMLElement _frame;
@@ -346,7 +358,7 @@ class _PhotoTile {
 
   void load(Session session) {
     if (_image != null) return;
-    if (item.wide case final art?) {
+    if (item?.wide case final art?) {
       // By the width alone, because an upright photo fills the tile too.
       _image = _pictureAt(_frame, art.uri(session.client, width: pixels(size('photoWidth'))));
     }

@@ -113,6 +113,13 @@ class Window<T extends Object> {
     }
   }
 
+  /// Lets go of those that are of no use any more, wherever they are.
+  void drop(bool Function(T) test, void Function(T) release) => _kept.removeWhere((_, thing) {
+    final isDropped = test(thing);
+    if (isDropped) release(thing);
+    return isDropped;
+  });
+
   void clear(void Function(T) release) {
     _kept.values.forEach(release);
     _kept.clear();

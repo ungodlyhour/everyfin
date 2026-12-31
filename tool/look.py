@@ -854,6 +854,7 @@ PHOTOS = [(name, "../screens/photos/" + file, pattern) for file, found in {
         ("photoShade", r"fromLTRB\(\d+, (\d+), \d+, \d+\)"),
         ("photoFoot", r"fromLTRB\(\d+, \d+, \d+, (\d+)\)"),
         ("photoSpace", r"spacing: (\d+),\s*children: \[\s*Icon\(icon"),
+        ("photoProgress", r"ProgressLine\(progress: progress, height: (\d+)"),
     ),
     "photo_list": (
         ("photoTitleGap", r"spacing: (\d+),\s*overflowSpacing"),
