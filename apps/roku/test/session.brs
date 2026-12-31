@@ -71,6 +71,7 @@ sub main()
     planEditChecks()
     livePageChecks()
     liveRowChecks()
+    broadcastChecks()
     entryPageChecks()
     longQueueChecks()
     recordPageChecks()
@@ -1351,6 +1352,8 @@ sub openLiveFixture(allowed as boolean)
     m.smooth = false
     m.tileSerial = 0
     m.menuSerial = 0
+    m.changeSerial = 0
+    m.planning = invalid
     m.song = invalid
     m.rows = [{}]
     m.menu = invalid
@@ -1385,23 +1388,24 @@ sub livePageChecks()
     liveReply({kind:"showing",index:page.serial,data:showingFixture(later,{overview:"On the sea",genres:["Drama","Crime","More"],officialRating:"12"})},true)
     check(page.story = "On the sea" and page.genres = "12   Drama, Crime","the page tells the story, the rating and two genres")
     overKey("OK")
-    check(m.top.request.kind = "timerDefaults" and tv.changing <> invalid,"Record asks for the defaults")
+    check(m.top.request.kind = "timerDefaults" and m.planning <> invalid,"Record asks for the defaults")
     m.top.request = {}
     overKey("OK")
     check(m.top.request.kind = invalid,"a second press while it is being planned does nothing")
-    liveReply({kind:"timerChange",index:0},true)
-    check(m.notice <> invalid and tv.changing = invalid and tv.changes = 1 and m.top.request.kind = "showing","the page says that it worked and looks again")
+    onReplyOf("timerChange",{})
+    check(m.notice <> invalid and m.planning = invalid and tv.changes = 1 and m.top.request.kind = "showing","the page says that it worked and looks again")
     liveReply({kind:"showing",index:page.serial,data:showingFixture(later,{timerId:"t",seriesTimerId:"r"})},true)
     check(page.buttons[0].key = "cancel" and page.buttons[1].key = "options" and page.buttons[2].key = "rule","what is planned can be called off or changed")
     overKey("OK")
     check(m.top.request.kind = "timerState","whether it runs already is asked before calling it off")
-    liveReply({kind:"timerState",index:page.serial,data:{id:"t",status:"InProgress"}},true)
+    onReplyOf("timerState",{id:"t",status:"InProgress"},m.changeSerial)
     check(m.menu <> invalid and m.menu.action = "endRecording","a recording that runs is only stopped after a question")
     listingMenuKey("back")
-    liveReply({kind:"timerState",index:page.serial,data:{id:"t",status:"New"}},true)
+    overKey("OK")
+    onReplyOf("timerState",{id:"t",status:"New"},m.changeSerial)
     check(m.menu = invalid and m.top.request.method = "DELETE","a planned one is called off at once")
-    liveReply({kind:"timerChange",index:0,status:500},false)
-    check(tv.changing = invalid and tv.changes = 2 and m.top.request.kind = "showing","after a failure the page looks how things are")
+    timerReply({kind:"timerChange",index:0,status:500},false)
+    check(m.planning = invalid and tv.changes = 2 and m.top.request.kind = "showing","after a failure the page looks how things are")
     page.index = page.buttons.count()-1
     overKey("OK")
     channel = topPage()
@@ -1548,7 +1552,7 @@ sub rulePageChecks()
     check(m.top.request.method = "DELETE" and instr(1,m.top.request.url,"/LiveTv/SeriesTimers/r") > 0,"the rule is called off and not a single timer")
     tv.tab = "channels"
     tv.player = {station:tv.all[0],pending:true,bar:{root:{visible:false}}}
-    liveReply({kind:"timerChange",index:0},true)
+    onReplyOf("timerChange",{})
     check(tv.pages.count() = 0 and m.notice <> invalid,"the page of a rule closes with it")
     timerPanel(planFixture("t"))
     check(m.menu.choices.count() = 3 and m.menu.choices[0].detail = m.words.minutes_one.replace("{count}","1"),"a single recording shows how early it starts")
@@ -2881,6 +2885,200 @@ sub liveRowChecks()
     liveReply({kind:"filled",index:2,data:{items:[{}]}},true)
     check(m.tv.list.tabs.count() = 4 and m.tv.list.tabs[3].key = "schedule","a place with something in it joins for whoever may not record")
     m.tv = invalid
+end sub
+
+' The cards of what is on TV have menus of their own, in live TV and elsewhere.
+sub broadcastChecks()
+    m.top = anyNode()
+    openLiveFixture(true)
+    m.pageName = "live"
+    m.notice = invalid
+    m.heldCard = invalid
+    m.hold = invalid
+    tv = m.tv
+    on = programmeCell(showingFixture(tv.now-60,{id:"on",name:"News",channelId:"one"}))
+    later = programmeCell(showingFixture(tv.now+3540,{id:"later",channelId:"one"}))
+    tv.append({cursor:tv.now,start:tv.now,limit:tv.now+90000,lastTick:0})
+    tv.blocks[scheduleKey(0,tv.now)] = {rows:{one:[on,later]},loaded:0}
+    tv.list = {root:anyNode(),y:100,tabs:[],tools:[],rows:[],message:{},changes:0,stack:anyNode(),index:0,remaining:0}
+    tv.tab = "channels"
+    onKeyEvent("OK",true)
+    check(m.hold <> invalid and tv.player = invalid,"OK on a channel waits for what comes")
+    heldOK()
+    onKeyEvent("OK",false)
+    check(m.menu.title = "One" and menuNames() = "Watch, Add to favourites, What's coming up","held it opens what can be done with the channel")
+    check(m.top.request.kind = "cardFacts" and instr(1,m.top.request.url,"/Items/one?userId=") > 0,"and looks how things are")
+    check(not tv.list.rows[0].outer.visible,"behind the menu the row is not lit")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and tv.list.rows[0].outer.visible,"Back leads to the same row")
+    onKeyEvent("options",true)
+    picks("Add to favourites")
+    check(m.top.request.kind = "stationMark" and m.top.request.method = "POST" and tv.marking,"the star opens it too, and the server hears of a favourite")
+    onReplyOf("stationMark",{},0)
+    check(tv.all[0].favorite and m.menu = invalid,"which stays where it is")
+    onKeyEvent("options",true)
+    onReplyOf("cardFacts",{id:"one",name:"One",type:"TvChannel",userData:{isFavorite:false}},m.menu.serial)
+    picks("Add to favourites")
+    check(m.top.request.method = "POST","a heart that was taken back on another device is given again, as the menu says")
+    onReplyOf("stationMark",{},0)
+    check(tv.all[0].favorite,"and the list knows it too")
+    onKeyEvent("options",true)
+    picks("What's coming up")
+    page = topPage()
+    check(page.kind = "channel" and page.station.id = "one","the page of the channel opens")
+    page.asked = 0
+    comingReply(page,{data:{items:[showingFixture(tv.now-60,{id:"on",name:"News",channelId:"one"})]}},true)
+    onKeyEvent("right",true)
+    onKeyEvent("options",true)
+    check(m.menu.title = "News" and menuNames() = "Watch, Record, Record the series, Details, More on this channel","what is in its list has a menu as well")
+    check(m.top.request.kind = "cardFacts" and instr(1,m.top.request.url,"/LiveTv/Programs/on?userId=") > 0,"the plan is asked for where the server has it")
+    m.menu.index = 3
+    onReplyOf("cardFacts",showingFixture(tv.now-60,{id:"on",name:"News",channelId:"one",timerId:"t",isSeries:false}),m.menu.serial)
+    check(menuNames() = "Live, From the start, Stop recording, Details, More on this channel" and m.menu.index = 3,"the highlight stays on what it is on")
+    picks("Stop recording")
+    check(m.menu.action = "endRecording" and m.menu.index = 0,"it asks before it stops one")
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    check(m.top.request.kind = "timerChange" and m.top.request.method = "DELETE" and instr(1,m.top.request.url,"/LiveTv/Timers/t") > 0 and m.menu = invalid,"and then does")
+    onReplyOf("timerChange",{})
+    check(m.planning = invalid and m.notice <> invalid,"it says so")
+    closePages()
+
+    tv.tab = "guide"
+    tv.cursor = tv.now+3600
+    check(liveCard().id = "later" and liveCard().type = "Program","in the guide it is about what the highlight is on")
+    tv.cursor = tv.now+8000
+    check(liveCard().id = "one" and liveCard().type = "TvChannel","or about the channel where nothing is known")
+    tv.focus = "tools"
+    check(liveCard() = invalid,"the tools above have none")
+    tv.focus = "cells"
+    tv.list.shelves = []
+    tv.list.rows = [{title:"Films",shape:"wide",kind:"programmes",first:0,items:[{id:"film",type:"Program",name:"Film",channelId:"one",startDate:guideIso(tv.now+60),endDate:guideIso(tv.now+3600)}],column:0}]
+    openCardMenu(liveCard())
+    check(menuNames() = "Record, Details, More on this channel","the rows have it")
+    m.menu = invalid
+    tv.list.rows[0].items = [{id:"r",type:"Recording",name:"r1",growing:true,timerId:"t9"}]
+    openCardMenu(liveCard())
+    check(m.menu = invalid and instr(1,m.top.request.url,"/LiveTv/Timers/t9") > 0,"a recording in the making is asked for its programme")
+    timer = planFixture("t9")
+    timer.append({programId:"p",status:"InProgress",startDate:guideIso(tv.now-60),endDate:guideIso(tv.now+3600)})
+    onReplyOf("timerState",timer,m.changeSerial)
+    check(m.menu.title = "Boats" and m.menu.choices[1].key = "fromStart","and has its menu")
+    m.menu = invalid
+    openCardMenu(liveCard())
+    list = tv.list
+    tv.list = invalid
+    tv.player = {station:tv.all[0]}
+    onReplyOf("timerState",timer,m.changeSerial)
+    check(m.menu = invalid,"but not over a channel that was chosen meanwhile")
+    tv.player = invalid
+    tv.list = list
+    openCardMenu(liveCard())
+    tv.tab = "schedule"
+    onReplyOf("timerState",timer,m.changeSerial)
+    check(m.menu = invalid,"nor over another tab")
+    tv.tab = "guide"
+    m.menu = invalid
+    tv.list.rows[0].items = [{id:"r",type:"Recording",name:"Done",growing:false}]
+    check(liveCard() = invalid,"what is finished opens at once")
+    tv.list.shelves = invalid
+    tv.tab = "schedule"
+    byHand = plannedCell({id:"t2",name:"By hand",channelId:"one",startDate:guideIso(tv.now+60),endDate:guideIso(tv.now+3600)})
+    tv.list.agenda = newAgenda(tv.list.root,"scheduleList",100,0,[])
+    fillAgenda(tv.list.agenda,[later,byHand])
+    check(liveCard().id = "later","so does what is planned")
+    tv.list.agenda.index = 1
+    openCardMenu(liveCard())
+    onReplyOf("timerState",planFixture("t2"),m.changeSerial)
+    check(m.menu.action = "timerPanel","what was set by hand has nothing but options")
+    m.menu = invalid
+    tv.tab = "series"
+    tv.list.agenda = newAgenda(tv.list.root,"seriesList",100,0,[])
+    fillAgenda(tv.list.agenda,[{id:"r",name:"Boats"}])
+    openCardMenu(liveCard())
+    check(m.menu.title = "Boats" and menuNames() = "Series recording options, Don't record the series","a rule has its options and its end")
+    m.menu = invalid
+    tv.canRecord = false
+    check(liveCard() = invalid,"only for whoever may record")
+    tv.canRecord = true
+    tv.list = invalid
+    tv.side = {root:anyNode()}
+    tv.player = {station:tv.all[0]}
+    check(liveCard().id = "one","the channels beside the picture have a menu")
+    m.top.request = {}
+    check(not onKeyEvent("options",true) and m.menu = invalid,"but over a channel the star belongs to the Roku")
+    m.tv = invalid
+
+    blankSession()
+    m.policy = {isAdministrator:true}
+    m.changeSerial = 0
+    now = CreateObject("roDateTime").asSeconds()
+    card = {id:"p",type:"Program",name:"Boats",channelId:"two",brief:true,startDate:guideIso(now-60),endDate:guideIso(now+3600)}
+    oneOnHome("on_now",card)
+    holds()
+    check(m.pageName = "home" and menuNames() = "Watch, Details, More on this channel","on Home the menu is there at once with what the card knows")
+    onReplyOf("cardFacts",{id:"p",type:"Program",name:"Boats",channelId:"two",isSeries:true,startDate:card.startDate,endDate:card.endDate},m.menu.serial)
+    check(menuNames() = "Watch, Record, Record the series, Details, More on this channel" and m.menu.index = 0,"and the rest comes in")
+    picks("Record")
+    check(m.top.request.kind = "timerDefaults" and m.pageName = "home" and m.menu = invalid,"it is recorded from there")
+    m.top.request = {}
+    useShowing("recordSeries",programmeCell(card))
+    check(m.top.request.kind = invalid,"one thing at a time")
+    m.turn++
+    m.top.reply = {kind:"timerChange",turn:m.turn-1,status:204,index:0}
+    onReply()
+    check(m.planning = invalid and m.notice <> invalid and m.pageName = "home","and that is told, wherever somebody has gone meanwhile")
+    endNotice()
+    useShowing("options",{id:"p",timer:"t"})
+    onReplyOf("timerState",planFixture("t"),m.changeSerial)
+    check(m.menu.action = "timerPanel","its options open over Home")
+    onKeyEvent("OK",true)
+    onKeyEvent("down",true)
+    onKeyEvent("OK",true)
+    check(m.top.request.document = "plan" and m.menu.action = "timerPanel","a choice is saved, and leads back to them")
+    m.top.reply = {kind:"plan",turn:m.turn,status:500,index:0}
+    onReply()
+    check(m.notice <> invalid and m.pageName = "home","what was not saved is told")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.pageName = "home","Back closes them")
+    askTimer("options",{timer:"t"})
+    openMenu("Other",[])
+    onReplyOf("timerState",planFixture("t"),m.changeSerial)
+    check(m.menu.title = "Other","an answer that comes too late opens nothing over something else")
+    m.menu = invalid
+    oneOnHome("films",{id:"r",type:"Recording",name:"r1",status:"InProgress",timerId:"t9",userData:{}})
+    holds()
+    check(m.menu = invalid and instr(1,asked(),"/LiveTv/Timers/t9") > 0,"what is being recorded is known on every page")
+    timer.append({startDate:guideIso(now-60),endDate:guideIso(now+3600)})
+    onReplyOf("timerState",timer,m.changeSerial)
+    check(m.menu.title = "Boats" and menuNames() = "Live, From the start, Stop recording, Details, More on this channel","with the menu it has in live TV")
+    m.menu = invalid
+    oneOnHome("films",{id:"r",type:"Recording",name:"r1",status:"Completed",timerId:"t9",userData:{}})
+    holds()
+    check(menuNames() = "Play, Details, Mark as watched, Add to favourites, Add to a playlist","once it is finished it is a film")
+    m.menu = invalid
+    oneOnHome("on_now",card)
+    m.menu = invalid
+    holds()
+    picks("Details")
+    check(m.pageName = "live" and m.tv.way = "details" and m.tv.origin = "home","its page is in live TV")
+    m.tv.all = [{id:"two",name:"Two",number:"2",favorite:false,dial:"2"}]
+    launchStation(card,false)
+    check(topPage().kind = "programme" and topPage().cell.id = "p" and m.tv.way = invalid,"which opens once the channels are here")
+    overKey("back")
+    check(m.tv = invalid,"and Back leads to Home")
+
+    blankSession()
+    m.pageName = "search"
+    channel = {id:"two",type:"TvChannel",name:"Two",userData:{}}
+    m.find = {focus:"results",selected:0,term:"two",history:[],loaded:true,rows:[{kind:"channels",title:"Channels",shape:"wide",column:0,first:0,items:[channel]}]}
+    m.keyboardView = {shelves:[],stack:anyNode(),note:{}}
+    presses("options")
+    check(menuNames() = "Watch, Add to favourites, What's coming up","in the search the star opens the menu of a channel")
+    picks("Add to favourites")
+    check(m.top.request.kind = "cardMark" and instr(1,m.top.request.url,"/UserFavoriteItems/two") > 0 and m.pageName = "search","a favourite needs no other page")
+    m.find = invalid
+    endNotice()
 end sub
 
 sub doorChecks()

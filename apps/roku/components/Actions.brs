@@ -1,6 +1,7 @@
 ' What OK opens on the page there is, or invalid where it does something else.
 function cardHere() as dynamic
-    if m.menu <> invalid or m.tv <> invalid then return invalid
+    if m.menu <> invalid then return invalid
+    if m.tv <> invalid then return liveCard()
     row = invalid
     g = m.grid
     if m.pageName = "home"
@@ -47,26 +48,31 @@ function specialHere() as dynamic
 end function
 
 sub openCardMenu(card as object, page = "" as string, special = invalid as dynamic)
+    if byTimer(card) then return
     facts = menuFacts(card,page,special)
     openMenu(card.name,cardChoices(card,facts,m.words))
     m.menu.card = card
     m.menu.facts = facts
     ' Some of it, such as whether there is a file, takes a request. Of what the page is about it is known already.
     if card.id = page then return
-    if card.type <> "Audio" then ask("cardFacts","/Items/" + card.id + "?userId=" + m.user,invalid,m.menu.serial)
+    if card.type = "Audio" or card.type = "SeriesTimer" then return
+    path = "/Items/"
+    if card.type = "Program" then path = "/LiveTv/Programs/"
+    ask("cardFacts",path + card.id + "?userId=" + m.user,invalid,m.menu.serial)
 end sub
 
 function menuFacts(card as object, page as string, special as dynamic) as object
     facts = {page:page, special:special, collects:m.collects = true, administers:m.administers = true, subtitles:m.subtitles = true, playing:m.song <> invalid, pinned:pinAt(pinnedRows(m.current),card.id) >= 0}
     facts.keepsPlaces = isMap(m.features) and m.features.watching <> invalid
     facts.isWatching = inWatching(m.rows,card.id)
+    facts.append(onAir())
     return facts
 end function
 
 ' The highlight stays on what it is on, also when something comes in above it.
 sub cardFactsReply(reply as object, ok as boolean)
     menu = m.menu
-    if not ok or menu = invalid or menu.card = invalid or menu.serial <> reply.index then return
+    if not ok or menu = invalid or menu.card = invalid or menu.serial <> reply.index or not hasCardMenu(reply.data) then return
     lit = menu.choices[menu.index]
     menu.card = reply.data
     ' The server lists the one watched last first, but the card is about the version with its own ID.
@@ -75,7 +81,7 @@ sub cardFactsReply(reply as object, ok as boolean)
     menu.index = lesser(menu.index,menu.choices.count() - 1)
     for i = 0 to menu.choices.count() - 1
         choice = menu.choices[i]
-        if choice.act = lit.act and choice.entry = lit.entry and choice.id = lit.id and choice.kind = lit.kind then menu.index = i
+        if choice.act = lit.act and choice.key = lit.key and choice.entry = lit.entry and choice.id = lit.id and choice.kind = lit.kind then menu.index = i
     end for
     paintMenu()
 end sub
@@ -96,7 +102,9 @@ end function
 
 sub useCard(choice as object, card as object)
     act = choice.act
-    if act = invalid
+    if choice.key <> invalid
+        useBroadcast(choice.key,card)
+    else if act = invalid
         useSong(choice,card)
     else if act = "entry"
         useEntry(m.details,choice.entry)
@@ -280,7 +288,9 @@ sub repaintCards()
 end sub
 
 sub layoutCards()
-    if m.pageName = "home"
+    if m.tv <> invalid
+        if topPage() = invalid then drawListing()
+    else if m.pageName = "home"
         refreshHome()
     else if m.pageName = "search"
         layoutResults()

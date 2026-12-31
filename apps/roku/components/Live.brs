@@ -123,21 +123,15 @@ sub liveReply(reply as object, ok as boolean)
             tv.filled[["recordings","schedule","schedule","series"][reply.index]] = true
             renewTabs()
         end if
-    else if reply.kind = "plan"
-        planSaved(reply,ok)
-    else if reply.kind = "timerOptions" and reply.index = 0
-        if ok and m.menu = invalid and topPage() = invalid and tv.list <> invalid then timerPanel(data)
-    else if reply.kind = "showing" or reply.kind = "rule" or reply.kind = "rulePlans" or reply.kind = "coming" or reply.kind = "timerState" or reply.kind = "timerOptions"
+    else if reply.kind = "showing" or reply.kind = "rule" or reply.kind = "rulePlans" or reply.kind = "coming"
         pageReply(reply,ok)
     else if reply.kind = "tvAccess"
-        tv.canRecord = ok and isMap(data) and isMap(data.policy) and (data.policy.enableLiveTvManagement = true or data.policy.isAdministrator = true)
+        tv.canRecord = ok and mayRecord(data.policy)
         if ok and not tv.canRecord then findFilledTabs()
         page = topPage()
         if page <> invalid and page.kind = "programme" then drawProgramme(page)
         renewTabs()
         updateStrip()
-    else if reply.kind = "timerDefaults" or reply.kind = "timerChange" or reply.kind = "timerRefresh"
-        timerReply(reply,ok)
     else if reply.kind = "tvClock"
         if not ok or not isMap(data) then return
         stamp = guideTime(data.responseTransmissionTime)
@@ -228,6 +222,7 @@ sub liveReply(reply as object, ok as boolean)
             updateStrip()
         end if
     else if reply.kind = "stationMark"
+        if not ok then sayRefused(reply.status)
         if ok and tv.all[reply.index] <> invalid then tv.all[reply.index].favorite = not tv.all[reply.index].favorite
         tv.marking = false
         page = topPage()
@@ -254,16 +249,8 @@ sub pageReply(reply as object, ok as boolean)
         programmeReply(page,reply,ok)
     else if reply.kind = "rule" or reply.kind = "rulePlans"
         ruleReply(page,reply,ok)
-    else if reply.kind = "coming"
+    else
         comingReply(page,reply,ok)
-    else if topPage().serial = page.serial and m.menu = invalid
-        if reply.kind = "timerState"
-            timerStateReply(page,reply,ok)
-        else if ok
-            timerPanel(reply.data)
-        else
-            failedChange(reply.status)
-        end if
     end if
 end sub
 
@@ -297,6 +284,12 @@ sub launchStation(card as object, play as boolean)
         tv.hold.visible = true
         tv.hold.text = m.words.programme_gone
         tv.error = true
+        return
+    end if
+    if tv.way <> invalid
+        way = tv.way
+        tv.way = invalid
+        useBroadcast(way,card)
         return
     end if
     cell = programmeCell(card)
@@ -400,6 +393,7 @@ function liveKey(key as string) as boolean
             enterLive(tv.place,tv.card,tv.play,tv.tab)
             m.tv.origin = origin
             m.tv.outage = tv.outage
+            m.tv.way = tv.way
         else if key = "back"
             exitLive()
         else if tv.sorry <> invalid and tv.place > 0 and (key = "up" or key = "down")

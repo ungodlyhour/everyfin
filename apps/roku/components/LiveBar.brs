@@ -227,9 +227,7 @@ sub stationAction(key as string)
             ask("recordMark",change.path+"?userId="+m.user,{},0,change)
             return
         end if
-        change = markRequest({id:p.station.id,userData:{isFavorite:p.station.favorite}},"favorite")
-        tv.marking = true
-        ask("stationMark",change.path+"?userId="+m.user,{},stationIndex(tv.all,p.station.id),change)
+        likeStation(p.station)
     else if key = "live"
         goLive()
         p.button = -1

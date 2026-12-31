@@ -52,7 +52,7 @@ sub drawChannels(view as object, side as boolean)
         if row.id <> station.id then bindStation(row,station)
         row.number.color = m.c.text
         if tv.player <> invalid and tv.player.station.id = station.id then row.number.color = m.c.accent
-        row.outer.visible = index = tv.row and (side or tv.focus = "cells")
+        row.outer.visible = index = tv.row and (side or tv.focus = "cells") and m.menu = invalid
         write(row.name, station.name)
         shows = showsBetween(tv,index,tv.now,guideSpan())
         current = atTime(shows,tv.now)
@@ -229,6 +229,11 @@ end sub
 sub listingMenuKey(key as string)
     tv = m.tv
     menu = m.menu
+    if menu.card <> invalid
+        cardMenuKey(key)
+        return
+    end if
+    if recordingMenuKey(key) then return
     ' What stands under More over a channel.
     if menu.action = invalid and menu.answers = invalid and stationAlone()
         menuKey(key)
@@ -239,9 +244,6 @@ sub listingMenuKey(key as string)
         closeMenu()
         if tv.list = invalid and tv.player = invalid and tv.pages.count() = 0 then exitLive()
         return
-    else if menu.action = "timerPanel" or menu.action = "planChoice"
-        planMenuKey(menu,key)
-        return
     end if
     if questionKey(key) then return
     if key <> "OK" or menu.lines <> invalid
@@ -251,11 +253,6 @@ sub listingMenuKey(key as string)
     closeMenu()
     if menu.action = "watchRecording"
         if menu.index = 1 then fromBeginning(menu.cell) else watchShowing(menu.cell)
-        return
-    end if
-    if menu.action = "endRecording" or menu.action = "cancelRule"
-        if menu.index = 0 then return
-        if menu.action = "endRecording" then cancelTimer(menu.cell,m.words.recording_stopped) else cancelRule(menu.cell.rule)
         return
     end if
     if menu.action = "date"

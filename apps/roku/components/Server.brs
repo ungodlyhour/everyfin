@@ -65,6 +65,7 @@ sub signedIn(account as object)
     m.testing = invalid
     m.configuration = invalid
     m.joining = invalid
+    m.planning = invalid
     m.changing = {}
     m.face = account.face
     m.current = account
@@ -274,6 +275,14 @@ sub onReply()
         cardChanged(reply,ok)
         return
     end if
+    if kind = "timerDefaults" or kind = "timerChange" or kind = "timerRefresh"
+        timerReply(reply,ok)
+        return
+    end if
+    if kind = "plan"
+        planSaved(reply,ok)
+        return
+    end if
     if kind = "kept"
         keptReply(reply,ok)
         return
@@ -401,6 +410,10 @@ sub onReply()
     if reply.turn <> m.turn then return
     if kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "recordedVersion"
         recordingAnswer(reply)
+        return
+    end if
+    if kind = "timerState"
+        timerStateReply(reply,ok)
         return
     end if
     if kind = "liked"

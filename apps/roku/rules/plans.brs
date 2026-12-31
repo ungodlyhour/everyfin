@@ -54,6 +54,53 @@ function showingActions(cell as object, now as integer, canRecord as boolean, wo
     return actions
 end function
 
+' The same in a menu, where the page of the showing is one of them.
+function showingChoices(cell as object, now as integer, canRecord as boolean, words as object) as object
+    choices = []
+    details = {key:"details",name:words.open_details,icon:"info"}
+    for each action in showingActions(cell,now,canRecord,words)
+        if action.key = "channel" then choices.push(details)
+        choices.push({key:action.key,name:action.label,icon:action.icon})
+    end for
+    if not usableText(cell.channel) then choices.push(details)
+    return choices
+end function
+
+' What can be done with a channel in a list.
+function stationChoices(station as object, words as object) as object
+    heart = likedChoice(station,words)
+    return [
+        {key:"watch",name:words.watch,icon:"play"}
+        {key:"favorite",name:heart.name,icon:heart.icon}
+        {key:"programmes",name:words.channel_programmes,icon:"guide"}
+    ]
+end function
+
+function ruleChoices(words as object) as object
+    return [{key:"rule",name:words.series_recording_options,icon:"recordSeries"},{key:"cancelRule",name:words.series_recording_cancel,icon:"close"}]
+end function
+
+function mayRecord(policy as dynamic) as boolean
+    return isMap(policy) and (policy.enableLiveTvManagement = true or policy.isAdministrator = true)
+end function
+
+' Which of these is done in live TV. The others leave somebody where they are.
+function leadsToLive(key as string) as boolean
+    return key = "watch" or key = "fromStart" or key = "details" or key = "channel" or key = "programmes" or key = "rule"
+end function
+
+' What the guide keeps of a showing, as the card it would be elsewhere. programmeCell takes it back.
+function showingCard(cell as object) as object
+    status = invalid
+    if cell.recording = true then status = "InProgress"
+    return {status:status,type:"Program",id:cell.id,name:cell.name,channelId:cell.channel,channelName:cell.channelName,channelPrimaryImageTag:cell.logo,
+        startDate:guideIso(cell.first),endDate:guideIso(cell.last),isSeries:cell.series,timerId:cell.timer,seriesTimerId:cell.rule}
+end function
+
+function stationCard(station as object) as object
+    return {type:"TvChannel",id:station.id,name:station.name,userData:{isFavorite:station.favorite}}
+end function
+
 ' How many of the first names have room. The buttons after them have just their icons.
 function namesThatFit(named as object, iconOnly as integer, gap as integer, room as integer) as integer
     used = (named.count()-1)*gap

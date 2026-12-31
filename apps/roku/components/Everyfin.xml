@@ -127,6 +127,7 @@
   <script type="text/brightscript" uri="pkg:/components/Songs.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveRows.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Programme.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Broadcasts.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Plans.brs"/>
   <!-- trial -->
   <script type="text/brightscript" uri="pkg:/rules/look.brs"/>

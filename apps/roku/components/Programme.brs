@@ -12,8 +12,17 @@ sub pushPage(page as object)
 end sub
 
 function topPage() as dynamic
-    if m.tv = invalid or m.tv.pages.count() = 0 then return invalid
+    if m.tv = invalid or itemsOf(m.tv.pages).count() = 0 then return invalid
     return m.tv.pages.peek()
+end function
+
+' What is open in live TV, for an answer that belongs to it.
+function openInLive() as string
+    if m.tv = invalid then return ""
+    page = topPage()
+    if page <> invalid then return page.serial.toStr()
+    if m.tv.list = invalid then return "picture"
+    return m.tv.tab
 end function
 
 sub popPage()
@@ -40,6 +49,7 @@ end sub
 ' Something was planned or called off, here or on a page above.
 sub plansChanged()
     tv = m.tv
+    if tv = invalid then return
     tv.changes++
     tv.version++
     for each key in tv.blocks
@@ -234,23 +244,26 @@ sub programmeKey(page as object, key as string)
     else if key = "right" and page.index+1 < page.buttons.count()
         page.index++
     else if key = "OK" and page.buttons.count() > 0
-        useProgramme(page,page.buttons[page.index].key)
+        key = page.buttons[page.index].key
+        if key = "again" then askProgrammeAgain(page) else useShowing(key,page.cell)
         return
     else if key = "play" and page.buttons.count() > 0 and page.buttons[0].key = "watch"
-        useProgramme(page,"watch")
+        useShowing("watch",page.cell)
         return
     end if
     lightProgramme(page)
 end sub
 
-sub useProgramme(page as object, key as string)
-    cell = page.cell
-    if key = "again"
-        page.gone = false
-        page.isAway = false
-        drawProgramme(page)
-        askProgramme(page)
-    else if key = "watch"
+sub askProgrammeAgain(page as object)
+    page.gone = false
+    page.isAway = false
+    drawProgramme(page)
+    askProgramme(page)
+end sub
+
+' From its page or from the menu of its card.
+sub useShowing(key as string, cell as object)
+    if key = "watch"
         watchShowing(cell)
     else if key = "fromStart"
         fromBeginning(cell)
@@ -258,10 +271,10 @@ sub useProgramme(page as object, key as string)
         requestTimer(cell)
     else if key = "recordSeries"
         planSeries(cell)
-    else if key = "cancel"
-        ask("timerState","/LiveTv/Timers/"+cell.timer,invalid,page.serial)
-    else if key = "options"
-        ask("timerOptions","/LiveTv/Timers/"+cell.timer,invalid,page.serial)
+    else if key = "cancel" or key = "options"
+        askTimer(key,cell)
+    else if key = "details"
+        programmePage(cell)
     else if key = "rule"
         rulePage(cell.rule,cell.name)
     else if key = "cancelRule"
@@ -290,12 +303,12 @@ sub openShowing(cell as object)
 end sub
 
 sub requestTimer(cell as object)
-    tv = m.tv
-    if tv.changing <> invalid or recordChoice(tv,cell) = invalid then return
+    tv = onAir()
+    if m.planning <> invalid or recordChoice({canRecord:tv.records,now:tv.now,words:m.words},cell) = invalid then return
     if not usableText(cell.timer)
         done = m.words.recording_planned
         if cell.first <= tv.now then done = m.words.recording_started
-        tv.changing = {cell:cell,done:done}
+        m.planning = {cell:cell,done:done}
         ask("timerDefaults","/LiveTv/Timers/Defaults?programId="+cell.id,invalid,0,{timer:{id:cell.id,url:m.server+"/LiveTv/Timers"}})
     else if cell.first > tv.now
         cancelTimer(cell,m.words.recording_cancelled)
@@ -305,8 +318,8 @@ sub requestTimer(cell as object)
 end sub
 
 sub planSeries(cell as object)
-    if m.tv.changing <> invalid then return
-    m.tv.changing = {cell:cell,done:m.words.series_recording_planned}
+    if m.planning <> invalid then return
+    m.planning = {cell:cell,done:m.words.series_recording_planned}
     ask("timerDefaults","/LiveTv/Timers/Defaults?programId="+cell.id,invalid,0,{timer:{id:cell.id,url:m.server+"/LiveTv/SeriesTimers"}})
 end sub
 
@@ -321,31 +334,45 @@ sub askToCancelRule(id as string, name as string)
 end sub
 
 sub cancelTimer(cell as object, done as string)
-    if m.tv.changing <> invalid then return
-    m.tv.changing = {cell:cell,done:done}
+    if m.planning <> invalid then return
+    m.planning = {cell:cell,done:done}
     ask("timerChange","/LiveTv/Timers/"+cell.timer,{},0,{method:"DELETE"})
 end sub
 
 sub cancelRule(id as string)
-    if m.tv.changing <> invalid then return
-    m.tv.changing = {rule:id,done:m.words.series_recording_cancelled}
+    if m.planning <> invalid then return
+    m.planning = {rule:id,done:m.words.series_recording_cancelled}
     ask("timerChange","/LiveTv/SeriesTimers/"+id,{},0,{method:"DELETE"})
 end sub
 
 ' A recording can begin long before its programme, and nobody says when it does.
-sub timerStateReply(page as object, reply as object, ok as boolean)
+sub askTimer(key as string, cell as object)
+    m.changeSerial++
+    m.timerAsked = {serial:m.changeSerial,key:key,cell:cell,place:openInLive()}
+    ask("timerState","/LiveTv/Timers/"+cell.timer,invalid,m.changeSerial)
+end sub
+
+sub timerStateReply(reply as object, ok as boolean)
+    asked = m.timerAsked
+    if asked = invalid or asked.serial <> reply.index or asked.place <> openInLive() or m.menu <> invalid then return
+    m.timerAsked = invalid
     if not ok
         failedChange(reply.status)
+    else if asked.key = "options"
+        timerPanel(reply.data)
+    else if asked.key = "menu"
+        cell = plannedCell(reply.data)
+        if cell <> invalid then openCardMenu(showingCard(cell))
     else if reply.data.status = "InProgress"
-        askToStop(page.cell)
+        askToStop(asked.cell)
     else
-        cancelTimer(page.cell,m.words.recording_cancelled)
+        cancelTimer(asked.cell,m.words.recording_cancelled)
     end if
 end sub
 
+' It counts wherever somebody has gone meanwhile.
 sub timerReply(reply as object, ok as boolean)
-    tv = m.tv
-    change = tv.changing
+    change = m.planning
     if change = invalid then return
     cell = change.cell
     page = topPage()
@@ -355,20 +382,20 @@ sub timerReply(reply as object, ok as boolean)
             cell.rule = reply.data.seriesTimerId
         end if
     else if not ok
-        tv.changing = invalid
+        m.planning = invalid
         failedChange(reply.status)
         return
     else
         notify(change.done)
         ' A page asks for itself. In the guide and over the picture this is the same showing.
-        if page = invalid and cell <> invalid and cell.id <> cell.timer
+        if m.tv <> invalid and page = invalid and cell <> invalid and cell.id <> cell.timer
             ask("timerRefresh","/LiveTv/Programs/"+cell.id+"?userId="+m.user)
             return
         end if
     end if
-    tv.changing = invalid
+    m.planning = invalid
     if change.rule <> invalid and page <> invalid and page.kind = "rule" and page.id = change.rule
-        tv.changes++
+        m.tv.changes++
         popPage()
     else
         plansChanged()

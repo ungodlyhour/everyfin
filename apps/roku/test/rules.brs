@@ -22,6 +22,7 @@ sub main()
     quietChannelChecks()
     growingChecks()
     planChecks()
+    broadcastMenuChecks()
     agendaChecks()
     dateChecks()
     playlistChecks()
@@ -1312,6 +1313,54 @@ sub tunerChecks()
     check(liveTabs(watcher).peek().key = "channels","recordings never cover a picture that plays")
 end sub
 
+' What a menu says, in one line.
+function choicesNamed(choices as object) as string
+    names = []
+    for each choice in choices
+        names.push(choice.name)
+    end for
+    return names.join(", ")
+end function
+
+sub broadcastMenuChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    first = guideTime("2026-12-30T20:00:00Z")
+    item = {id:"p",type:"Program",name:"Boats",channelId:"c",startDate:guideIso(first),endDate:guideIso(first+3600),isSeries:true}
+    facts = {page:"",now:first+60,records:true}
+    for each example in [
+        {now:first+60,said:"Watch, Record, Record the series, Details, More on this channel"}
+        {now:first-60,said:"Record, Record the series, Details, More on this channel"}
+        {now:first+3600,said:"Details, More on this channel"}
+        {now:first+60,records:false,said:"Watch, Details, More on this channel"}
+        {now:first+60,timer:"t",rule:"r",said:"Live, From the start, Stop recording, Series recording options, Don't record the series, Details, More on this channel"}
+        {now:first-60,timer:"t",said:"Don't record, Recording options, Record the series, Details, More on this channel"}
+    ]
+        facts.now = example.now
+        facts.records = example.records <> false
+        item.timerId = example.timer
+        item.seriesTimerId = example.rule
+        said = choicesNamed(cardChoices(item,facts,words))
+        check(said = example.said,"the menu of a programme: " + example.said + " but it says " + said)
+    end for
+    facts.now = first+60
+    item.timerId = invalid
+    item.brief = true
+    check(choicesNamed(cardChoices(item,facts,words)) = "Watch, Details, More on this channel","a card that does not say what is planned offers nothing about it yet")
+    item.brief = invalid
+    item.channelId = invalid
+    check(cardChoices(item,facts,words).peek().key = "details","without a channel its page comes last")
+    item.channelId = "c"
+    check(hasCardMenu(item) and not hasCardMenu({id:"p",type:"Program",name:"News"}),"a programme without times has no menu")
+    back = programmeCell(showingCard(programmeCell(item)))
+    check(back.id = "p" and back.first = first and back.last = first+3600 and back.channel = "c" and back.series and not back.recording,"what the guide keeps can be a card again")
+    running = plannedCell({id:"t",programId:"p",name:"Boats",channelId:"c",startDate:item.startDate,endDate:item.endDate,status:"InProgress"})
+    check(programmeCell(showingCard(running)).recording,"also when it is being recorded before it begins")
+    channel = {id:"c",type:"TvChannel",name:"One",userData:{isFavorite:true}}
+    check(hasCardMenu(channel) and choicesNamed(cardChoices(channel,facts,words)) = "Watch, Remove from favourites, What's coming up","a channel has a menu")
+    check(choicesNamed(cardChoices({id:"r",type:"SeriesTimer",name:"Boats"},facts,words)) = "Series recording options, Don't record the series","so has what is recorded of a series")
+    check(mayRecord({enableLiveTvManagement:true}) and mayRecord({isAdministrator:true}) and not mayRecord({}) and not mayRecord(invalid),"who may record")
+end sub
+
 sub planChecks()
     words = {watch:"Watch",watch_live:"Live",watch_from_start:"Start",record:"Record",recording_stop:"Stop",recording_cancel:"Cancel",recording_options:"Options",
         record_series:"Series",series_recording_options:"Rule",series_recording_cancel:"No rule",channel_open:"More",recording_now:"Now",recording_will:"Will",recording_skipped:"Not",
@@ -2068,6 +2117,7 @@ sub growingChecks()
     check(options.join("/") = "file","only another version without a length needs checking")
     file = recordingItem({id:"file",name:"duplicate",timerId:"new"},{name:"Film",channelId:"one",startDate:guideIso(12100),endDate:guideIso(14500)})
     check(activeRecording([file],"new").name = "Film" and activeRecording([file],"old") = invalid,"the timer identifies and names the new recording")
+    check(isGrowing({type:"Recording",status:"InProgress"}) and isGrowing({type:"Recording",growing:true}) and not isGrowing({type:"Recording",status:"Completed"}) and not isGrowing({type:"Movie"}),"what is being recorded is told from what is finished")
     span = recordingSpan(file,12700,30,false)
     check(span.total = 2400 and abs(span.available-.0125)<.0001,"the whole programme is visible even before all the segments arrive")
     check(recordingSpan(file,12700,600,true).total = 600,"an interrupted recording keeps its actual length")

@@ -9,6 +9,8 @@ function homeRows(lists as object, headings as object) as object
         cards = []
         for each item in itemsOf(list)
             if playable(item) or (validCard(item) and item.type = "Program") then cards.push(item)
+            ' The plugin does not say what is planned.
+            if isMap(item) and item.type = "Program" then item.brief = true
             if cards.count() = 20 then exit for
         end for
         title = headings[list.kind]

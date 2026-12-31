@@ -184,6 +184,7 @@ Live TV follows Jellyfin’s order in the bar. Use a plugin that includes Live T
 list of places or plain Jellyfin. In Guide, Down from the tab goes to the programmes.
 Left from now reaches the day, favourite channels, number pad and badge settings.
 OK watches a channel or opens a future programme. Use Play to tune from any time.
+Hold OK for the menu of a programme or a channel. `components/Broadcasts.brs` has it for every page, also outside Live TV.
 Record and cancel are available with permission. Stopping a recording asks first.
 
 Up and Down change channels after 400 ms of rest. OK shows what is on and what comes
@@ -300,7 +301,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Broadcasts,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

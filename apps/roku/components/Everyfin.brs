@@ -115,6 +115,7 @@ sub forgetAccount()
     m.changing = {}
     m.awaited = []
     m.joining = invalid
+    m.planning = invalid
     m.naming = invalid
     m.cameFrom = invalid
     m.peopleBehind = invalid
@@ -197,7 +198,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     forMusic = key = "play" or key = "rewind" or key = "fastforward"
     if m.menu <> invalid and m.menu.ofSong = true and not forMusic then return menuKey(key)
     if m.song <> invalid and songKey(key) then return true
-    if m.tv <> invalid then return liveKey(key)
+    if m.tv <> invalid and m.menu <> invalid then return liveKey(key)
     if m.change <> invalid
         if m.change.checking <> invalid and key = "back"
             leaveChange()
@@ -211,11 +212,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
     if m.menu <> invalid
+        if recordingMenuKey(key) then return true
         if m.menu.card <> invalid then return cardMenuKey(key)
         if m.pageName = "home" or m.menu.isPerson = true then return menuKey(key)
     end if
-    ' On Home the star opens the menu of the person.
-    if key = "OK" or (key = "options" and m.pageName <> "home")
+    ' On Home the star opens the menu of the person, and over a channel that of the Roku.
+    if key = "OK" or (key = "options" and m.pageName <> "home" and not stationOn())
         card = litCard()
         if card <> invalid
             if key = "OK" then holdOK(card) else openCardMenu(card,aboutHere(),specialHere())
@@ -227,6 +229,7 @@ end function
 
 function pressKey(key as string) as boolean
     if m.menu <> invalid and m.menu.seeks = true then return seekKey(key)
+    if m.tv <> invalid then return liveKey(key)
     if m.pageName = "error" and troubleKey(key) then return true
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)

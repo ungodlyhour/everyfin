@@ -196,7 +196,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
-    if kind = "timerState" or kind = "timerOptions" or kind = "rule" then return usableText(data.id)
+    if kind = "timerState" or kind = "rule" then return usableText(data.id)
     if kind = "plan" then return completePlan(data)
     if kind = "signIn" or kind = "guest" or kind = "lateIn" or kind = "entryIn"
         if not validCard(data.user) then return false

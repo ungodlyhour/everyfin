@@ -188,7 +188,7 @@ sub drawListing()
         if not row.root.visible then continue for
         station = tv.channels[index]
         if row.id <> station.id then bindStation(row,station)
-        selected = tv.focus = "cells" and tv.row = index
+        selected = tv.focus = "cells" and tv.row = index and m.menu = invalid
         if row.start = tv.start and row.selected = selected and row.cursor = tv.cursor and row.version = tv.version then continue for
         row.start = tv.start
         row.selected = selected

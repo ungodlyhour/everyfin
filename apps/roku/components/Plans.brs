@@ -101,7 +101,7 @@ sub openPlanned(cell as object)
     if cell.id <> cell.timer
         programmePage(cell)
     else if m.tv.canRecord = true
-        ask("timerOptions","/LiveTv/Timers/"+cell.timer)
+        askTimer("options",cell)
     end if
 end sub
 
@@ -399,9 +399,7 @@ sub useSide(page as object, row as object)
         askToCancelRule(page.id,page.name)
     else if row.key = "watch"
         chooseStation(page.station,false)
-    else if m.tv.marking <> true
-        change = markRequest({id:page.station.id,userData:{isFavorite:page.station.favorite}},"favorite")
-        m.tv.marking = true
-        ask("stationMark",change.path+"?userId="+m.user,{},stationIndex(m.tv.all,page.station.id),change)
+    else
+        likeStation(page.station)
     end if
 end sub

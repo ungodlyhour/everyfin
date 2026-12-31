@@ -1,6 +1,8 @@
 ' What has a menu of its own when OK is held on its card.
 function hasCardMenu(card as dynamic) as boolean
     if not validCard(card) or card.folder = true then return false
+    if card.type = "Program" then return programmeCell(card) <> invalid
+    if card.type = "TvChannel" or card.type = "SeriesTimer" then return true
     if playable(card) or not onServer(card) or holdsTitles(card) then return true
     return card.type = "Audio" or card.type = "Genre" or card.type = "Studio" or card.type = "Person"
 end function
@@ -14,8 +16,12 @@ function isMusical(card as object) as boolean
 end function
 
 ' What can be done with a title wherever it is shown, as itemActions in the client. The facts say what the page around it is
-' about, what only the list it is in can do, whether a song plays, whether it is on Home, and what the plugin can do.
+' about, what only the list it is in can do, whether a song plays, whether it is on Home, what the plugin can do, and for what is
+' on TV the time and whether this person may record.
 function cardChoices(item as object, facts as object, words as object) as object
+    if item.type = "Program" then return showingChoices(programmeCell(item),facts.now,facts.records and item.brief <> true,words)
+    if item.type = "TvChannel" then return stationChoices(item,words)
+    if item.type = "SeriesTimer" then return ruleChoices(words)
     isElsewhere = item.id <> facts.page
     choices = []
     if isElsewhere then choices.append(startChoices(item,facts,words))
