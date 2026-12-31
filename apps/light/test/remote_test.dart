@@ -33,6 +33,26 @@ void main() {
   }
   check(remote.row == 4 && remote.column == 0 && remote.move(Key.right), 'The new row can be reached');
 
+  final among = Remote([2, 3, 4], lists: {1});
+  among.move(Key.right);
+  for (var i = 0; i < 3; i++) {
+    check(among.move(Key.down) && among.row == 1 && among.column == i, 'Down goes through what lies below each other');
+  }
+  check(!among.move(Key.right), 'Nothing is beside it');
+  among
+    ..move(Key.down)
+    ..move(Key.up);
+  check(among.row == 1 && among.column == 2 && among.move(Key.up), 'Up comes back to the last of them');
+  among
+    ..move(Key.up)
+    ..move(Key.up);
+  check(among.row == 0 && among.column == 1, 'And leaves them at the first');
+
+  Strip lines(int focus) => Strip.centred(count: 50, step: 58, extent: 580, focus: focus, margin: 40);
+  check(lines(3).offset == 0, 'The top of a list stays where it is');
+  check(lines(20).offset == 58 * 16, 'In a long list the highlight is in the middle, with whole lines above it');
+  check(lines(49).offset == 58 * 50 + 40 - 580, 'There is some room below the last line');
+
   final window = Window<Object>();
   final released = <Object>{};
   void release(Object card) => check(released.add(card), 'A card and its picture are released only once');

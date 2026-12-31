@@ -43,7 +43,7 @@ extension Listening on App {
   }
 
   void musicPage(Session session, BaseItemDto item, Action back) {
-    if (item.type == BaseItemKind.musicArtist) return libraryPage(session, item, back, artist: item);
+    if (item.type == BaseItemKind.musicArtist) return artist(session, item, back);
     if (item.isSong) {
       if (!session.profile.canPlayMedia) return;
       final strip = music ??= MusicStrip(this, session);

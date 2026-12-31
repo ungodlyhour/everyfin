@@ -31,6 +31,7 @@ import 'session.dart';
 import 'words.dart';
 
 part 'accounts.dart';
+part 'artist.dart';
 part 'care.dart';
 part 'care_page.dart';
 part 'care_pick.dart';
@@ -78,6 +79,7 @@ part 'simple_settings.dart';
 part 'simple_stage.dart';
 part 'simple_title.dart';
 part 'simple_watch.dart';
+part 'songs.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';

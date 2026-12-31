@@ -437,6 +437,97 @@ async function under(title) {
   assert.fail('No row ' + title);
 }
 
+const rowNames = () => run("[...document.querySelectorAll('.row .row-title')].map(title => title.innerText)");
+const songs = () => run("[...document.querySelectorAll('.song-line .type-label')].map(name => name.innerText)");
+const song = "(document.querySelector('.song-line.selected .type-label') || {}).innerText";
+
+async function checkArtist() {
+  await press('Up', 'Right', 'Right', 'Enter');
+  await see('.grid .card.selected');
+  await press('Right');
+  await hold('Enter');
+  await see('.item-menu .selected');
+  await press('Down', 'Down', 'Down', 'Down');
+  await says('.item-menu .selected', 'Go to Edvard Grieg');
+  await press('Enter');
+  await see('.artist .actions .selected');
+  assert.deepEqual(await run("[...document.querySelectorAll('.artist .actions .button')].map(button => button.innerText)"), ['Play', 'Shuffle', 'Instant mix', 'All songs', 'Favourite']);
+  assert.match(await text('.artist-words'), /^Edvard Grieg\s+Classical, Romantic\s+Wrote music/);
+  assert.deepEqual((await rowNames()).slice(0, 2), ['Songs', 'Albums']);
+
+  // The key held down stops at the last song, and the next press goes on.
+  await keyEvent('Down', 'keyDown');
+  for (let i = 0; i < 12; i++) await keyEvent('Down', 'keyDown', true);
+  await keyEvent('Down', 'keyUp');
+  await wait(song + " === 'In the Hall of the Mountain King'");
+  await press('Down');
+  await says('.card.selected .note', '1888');
+  await press('Down');
+  await says('.card.selected .caption', 'Anitra on the Roof');
+  await advance(200);
+  assert.ok(await run("document.querySelector('.card.selected .frame').clientWidth > document.querySelector('.card.selected .frame').clientHeight"));
+  await press('Enter');
+  await see('.detail .play.selected');
+  await press('Escape');
+  await says('.artist .card.selected .caption', 'Anitra on the Roof');
+  await press('Up', 'Up', 'Up', 'Up');
+  assert.equal(await run(song), 'The Death of Åse');
+  await press('Enter');
+  await says('.listening .record .heading', 'The Death of Åse');
+  await press('Escape');
+  await see('.song-line.selected.playing .glyph.playing');
+  await wait(playing);
+  await run('tv.move(3000); tv.end()');
+  await wait("(document.querySelector('.song-line.playing .type-label') || {}).innerText === \"Anitra's Dance\"");
+  assert.equal(await count('.song-line.playing'), 1);
+  assert.equal(await run(song), 'The Death of Åse');
+
+  // The heart answers at once, and goes back when the server does not take it.
+  await press('Up', 'Up', 'Right', 'Right', 'Right', 'Right');
+  await see('.actions .selected .favoriteBorder');
+  await press('Enter');
+  await see('.actions .selected.on .favorite');
+  await wait(() => server.requests.some(path => path.startsWith('/UserFavoriteItems/') && library.items.get(path.split('/')[2])?.Name === 'Edvard Grieg'));
+  await connect(false);
+  await press('Enter');
+  await see('.actions .selected:not(.on)');
+  await see('.actions .selected.on');
+  await connect(true);
+  console.log('Passed an artist with songs, albums, videos and the heart');
+}
+
+async function checkSongs() {
+  await press('Left', 'Enter');
+  await see('.songs .song-line.selected');
+  assert.equal(await text('.songs-name'), 'Edvard Grieg');
+  assert.equal(await text('.songs .count'), '4 songs');
+  assert.deepEqual(await run("[...document.querySelectorAll('.songs .tools .button')].map(button => button.innerText)"), ['Play', 'Shuffle', 'Instant mix', 'Sort: Album', 'Filter']);
+  await press('Down', 'Left', 'Right', 'Right', 'Right', 'Enter');
+  await says('.drawer .selected .option-label', 'Album');
+  await press('Down', 'Enter');
+  await says('.songs .tools .selected', 'Sort: Title');
+  await wait(() => String(server.queries.slice(-1)).includes('sortBy=Name'));
+  await press('Enter', 'Up', 'Enter');
+  await says('.songs .tools .selected', 'Sort: Album');
+  await press('Enter', 'Enter');
+  await wait(async () => (await songs())[0] === 'In the Hall of the Mountain King');
+  await press('Right', 'Enter');
+  await says('.drawer .selected .option-label', 'Favourites');
+  await press('Enter', 'Enter', 'Escape', 'Escape');
+  await says('.songs .empty', 'Nothing matches · Clear filters');
+  await press('Down', 'Enter');
+  await see('.songs .song-line.selected');
+  await press('Enter');
+  await says('.listening .record .heading', 'In the Hall of the Mountain King');
+  await press('Escape', 'Escape');
+  await see('.artist .actions .selected');
+  await press('Escape');
+  await see('.library .grid .card.selected');
+  await press('Escape');
+  await see('.home .card.selected');
+  console.log('Passed all songs of an artist, in another order and narrowed down');
+}
+
 async function checkFinding() {
   for (const id of [photoId(2), folders.lake, clipId(3)]) library.change(library.items.get(id), person, { IsFavorite: true });
   await press('Up', 'Right', 'Right', 'Right', 'Right', 'Enter');
@@ -483,6 +574,8 @@ try {
   await checkShow();
   await checkTrouble();
   await checkClips();
+  await checkArtist();
+  await checkSongs();
   await checkFinding();
   assert.deepEqual(page.problems, []);
 } catch (error) {

@@ -5,19 +5,15 @@ typedef _AddTool = void Function(String label, Action run, {bool on, String? ico
 extension _LibraryTools on _LibraryList {
   void addTools(_AddTool button, {required bool playable, required bool surprise}) {
     if (music) {
-      if (artist == null) {
-        void tab(MusicKind tab, String label) => button(label, () {
-          kind = tab;
-          grid.jump(0);
-          grid.part = GridPart.covers;
-          open();
-        }, on: kind == tab);
-        tab(MusicKind.albums, t('albums'));
-        tab(MusicKind.artists, t('artists'));
-        tab(MusicKind.playlists, t('playlists'));
-      } else {
-        button(t('back'), back);
-      }
+      void tab(MusicKind tab, String label) => button(label, () {
+        kind = tab;
+        grid.jump(0);
+        grid.part = GridPart.covers;
+        open();
+      }, on: kind == tab);
+      tab(MusicKind.albums, t('albums'));
+      tab(MusicKind.artists, t('artists'));
+      tab(MusicKind.playlists, t('playlists'));
     } else {
       if (query.sorts.length > 1) {
         final icon = query.sort == ItemSort.random
@@ -37,8 +33,7 @@ extension _LibraryTools on _LibraryList {
       }
       if (surprise) button(t('surprise_me'), pick, icon: 'surprise', symbol: true);
     }
-    if (artist == null && !nested)
-      button(t('search'), () => app.searchPage(session, show, view: view), icon: 'search', symbol: true);
+    if (!nested) button(t('search'), () => app.searchPage(session, show, view: view), icon: 'search', symbol: true);
   }
 
   void sort() {

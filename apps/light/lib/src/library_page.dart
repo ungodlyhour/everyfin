@@ -20,11 +20,10 @@ extension Libraries on App {
     Session session,
     BaseItemDto view,
     Action back, {
-    BaseItemDto? artist,
     ItemQuery? query,
     MusicKind initial = MusicKind.albums,
   }) {
-    final music = view.collectionType == CollectionType.music || artist != null;
+    final music = view.collectionType == CollectionType.music;
     if (query == null && !music && LibrarySection.of(view).length > 1) {
       return _LibrarySections(this, session, view, back).open();
     }
@@ -34,16 +33,7 @@ extension Libraries on App {
         (inside.kinds.isEmpty
             ? ItemQuery(parentId: view.id, kinds: const [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.video])
             : inside);
-    _LibraryList(
-      this,
-      session,
-      view,
-      back,
-      base,
-      artist: artist,
-      kind: music ? initial : null,
-      nested: query != null,
-    ).open();
+    _LibraryList(this, session, view, back, base, kind: music ? initial : null, nested: query != null).open();
   }
 
   /// Everything of a row that holds only the first of it, in the same shape.
@@ -61,7 +51,6 @@ class _LibraryList with _Narrowing {
     this.back,
     this.base, {
     this.sections,
-    this.artist,
     this.kind,
     this.nested = false,
     this.shape = 'poster',
@@ -72,7 +61,6 @@ class _LibraryList with _Narrowing {
   final BaseItemDto view;
   final Action back;
   final _LibrarySections? sections;
-  final BaseItemDto? artist;
   MusicKind? kind;
   bool get music => kind != null;
   final bool nested;
@@ -109,11 +97,7 @@ class _LibraryList with _Narrowing {
 
   void open() {
     if (music) {
-      final request = MusicQuery(
-        kind!,
-        parentId: kind == MusicKind.playlists || artist != null ? null : view.id,
-        artistId: artist?.id,
-      );
+      final request = MusicQuery(kind!, parentId: kind == MusicKind.playlists ? null : view.id);
       list = session.music.list(request);
       findLetter = (letter) => session.music.findLetter(request, letter);
     } else {
@@ -162,7 +146,7 @@ class _LibraryList with _Narrowing {
     if (!titles) here.root.classList.add('pictures-only');
     if (nested) avatar(add(here.root, 'corner'), session, session.account);
     final bar = add(here.root, 'tools');
-    if (sections == null) add(bar, nested ? 'type-title' : 'name type-label', artist?.name ?? view.name);
+    if (sections == null) add(bar, nested ? 'type-title' : 'name type-label', view.name);
     final buttons = add(bar, 'tool-buttons');
     final highlighted = add(bar, 'highlighted type-label');
     count = add(bar, 'count type-small');
@@ -310,7 +294,6 @@ class _LibraryList with _Narrowing {
               if (list.total == 0) reset();
               return;
             }
-            if (item.type == BaseItemKind.musicArtist) return app.libraryPage(session, view, show, artist: item);
             return app.title(session, item, show);
           case GridPart.letters:
             final letter = LibraryGrid.alphabet[grid.letter];

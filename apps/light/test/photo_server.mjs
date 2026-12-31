@@ -45,6 +45,10 @@ export function photoLibrary(recorded, { count = 200 } = {}) {
   for (let number = 1; number <= 9; number++)
     recorded.items.push(photo(albumPhotoId(number), number, folders.lake, 'By the Lake', 'Lake ' + number));
   const artists = recorded.items.filter(item => item.Type === 'MusicArtist');
+  Object.assign(artists[0], {
+    Overview: 'Wrote music for plays, for the piano and for whole orchestras, much of it from songs he heard on long walks between the fjords. People still whistle the best known pieces without knowing whose they are.',
+    Genres: ['Classical', 'Romantic'], ImageTags: { Primary: 'face' }, Pictures: { Primary: ['charge-poster', 160, 320, 640] },
+  });
   const songs = ['Morning Mood', 'Prelude in E Minor', 'Aria on the Quay', 'Anitra on the Roof', 'Nocturne by Night', 'Toccata at Home', 'The Hall of the King', 'Raindrops', 'Air for Six'];
   songs.forEach((Name, i) => {
     const artist = artists[i % artists.length];

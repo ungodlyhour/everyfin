@@ -10,6 +10,8 @@ class Titles {
     this.latest = false,
     this.episodes = false,
     this.seasons = false,
+    this.songs = false,
+    this.caption,
     this.credits,
     this.shared,
     this.shelf,
@@ -77,7 +79,8 @@ class Titles {
   final List<BaseItemDto> items;
   final bool wide;
   final bool seriesArt;
-  final bool latest, episodes, seasons;
+  final bool latest, episodes, seasons, songs;
+  final Captioner? caption;
   final List<Credit>? credits;
   final List<Shared>? shared;
   String get shape => credits != null
@@ -89,8 +92,11 @@ class Titles {
       : 'poster';
   int get width => widthOf(shape);
   int get height => heightOf(shape);
-  int get extent =>
-      seasons ? size('seasonsHeight') : height + size('shelfTitle') + size('labelHeight') + size('belowShelf');
+  int get extent => switch (this) {
+    Titles(seasons: true) => size('seasonsHeight'),
+    Titles(songs: true) => size('shelfTitle') + items.length * size('songRow') + size('artistEnd'),
+    _ => height + size('shelfTitle') + size('labelHeight') + size('belowShelf'),
+  };
 }
 
 typedef DetailPlace = ({int row, int column, String? id});
@@ -102,9 +108,12 @@ extension Catalogue on App {
       return playList(session, item, back);
     }
     if (item.isProgramme) return onAir(session, item, back);
-    if (canListen(item)) return musicPage(session, item, back);
     if (!item.canPlay) return;
     if (!session.profile.canPlayMedia) return title(session, item, back);
+    if (canListen(item)) {
+      final strip = music ??= MusicStrip(this, session);
+      return unawaited(strip.playWhole(item));
+    }
     load(() => session.details.load(item), (details) {
       final target = item.isHolder ? details.nextUp : details.version;
       if (target == null) return title(session, item, back);
@@ -115,7 +124,8 @@ extension Catalogue on App {
     }, back);
   }
 
-  void itemMenu(Session session, BaseItemDto item, Action back) {
+  /// Nothing leads to the page that is about [pageId], where that is the one below.
+  void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId}) {
     final form = _choices(current!, item.name ?? '');
     void option(String icon, String text, Action action) {
       add(form.button(text, action), 'glyph $icon');
@@ -123,7 +133,11 @@ extension Catalogue on App {
 
     if ((item.canPlay || item.isProgramme) && session.profile.canPlayMedia) {
       final resume = item.resumePosition > Duration.zero;
-      option('play', resume ? t('resume_now') : t('play'), () => playCard(session, item, back));
+      option('play', resume ? t('resume_now') : t('play'), () {
+        // The page of the song comes up over the one that has the menu.
+        if (canListen(item)) form.page.back();
+        playCard(session, item, back);
+      });
       if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
     }
     if (item.isProgramme) option('info', t('open_details'), () => programme(session, item.id!, back));
@@ -166,6 +180,15 @@ extension Catalogue on App {
         unawaited(openCare(session, back, title: item));
       });
     }
+    void link(String icon, String label, BaseItemDto to) {
+      if (to.id == null || to.id == pageId || to.type == item.type) return;
+      option(icon, label, () => title(session, to, back));
+    }
+
+    link('album', t('go_to_album'), item.albumCard);
+    for (final artist in item.artistCards) {
+      link('person', t('go_to_artist', {'name': artist.name ?? ''}), artist);
+    }
   }
 }
 
@@ -181,7 +204,7 @@ web.HTMLImageElement _pictureAt(web.Element parent, Uri uri) {
 }
 
 class Cards {
-  Cards(this.page, this.session, this.remote, this.rows, this.actions, {int? width, bool bind = true})
+  Cards(this.page, this.session, this.remote, this.rows, this.actions, {this.head, int? width, bool bind = true})
     : width = width ?? widthOf('canvas') - size('gutter') {
     viewport = add(page.root, 'viewport');
     track = add(viewport, 'track');
@@ -198,6 +221,9 @@ class Cards {
   }
 
   final int width;
+
+  /// How much is above the rows on a page about one thing, unless that is a title.
+  final int? head;
   late final web.HTMLElement viewport;
 
   void dispose() {
@@ -219,7 +245,7 @@ class Cards {
   void Function(BaseItemDto)? onHighlight, onHold;
   late void Function(BaseItemDto) onTitle;
   Timer? _rest;
-  bool get isDetail => page.root.className == 'detail';
+  bool get isDetail => page.root.classList.contains('detail');
   int? _top;
   int _first = 0;
   late int _bottom;
@@ -253,7 +279,7 @@ class Cards {
     final home = page.root.className == 'home';
     var inset = home ? size('rowsTop') : size('topBar');
     if (isDetail) {
-      final first = size('detailHeight') + size('buttonsHeight') + size('detailSpace');
+      final first = head ?? size('detailHeight') + size('buttonsHeight') + size('detailSpace');
       inset = remote.row == 0 ? first : size('peek');
       final y = rows.isEmpty ? inset : inset - tops[index];
       track.style.transform = 'translateY(${y}px)';
@@ -277,7 +303,7 @@ class Cards {
             if (tops[i] < _bottom || i < end && _rows.has(i)) i,
         ],
         (i) {
-          final line = _Line(session, track, rows[i], tops[i], width);
+          final line = (rows[i].songs ? _SongRows.new : _Line.new)(session, track, rows[i], tops[i], width);
           if (!moving && i == index && !isDetail) line.load(remote.at(i + 1));
           return line;
         },
@@ -290,7 +316,7 @@ class Cards {
       final row = _rows[index];
       row.scroll(remote.column);
       if (select) {
-        page.select(row.cards[remote.column].root);
+        page.select(row.at(remote.column));
         onHighlight?.call(selected);
       }
     }
@@ -325,6 +351,7 @@ class _Line {
   late final web.HTMLElement track;
   final cards = Window<_Card>();
   Strip? _strip;
+  web.HTMLElement at(int index) => cards[index].root;
 
   void scroll(int focus) {
     final step = titles.seasons ? size('navWidth') + size('gap') : titles.width + size('cardGap');
@@ -398,8 +425,10 @@ class _Card {
         ? captionOnAir(item, now)
         : titles.episodes
         ? captionInSeries(item)
-        : captionAnywhere(item);
-    final label = add(frame, 'placeholder type-small', caption.title);
+        : (titles.caption ?? captionAnywhere)(item);
+    final isRound = titles.square && item.type == BaseItemKind.musicArtist;
+    if (isRound) root.classList.add('round');
+    final label = add(frame, 'placeholder type-small', isRound ? '' : caption.title);
     final icon = titles.shelf?.kind == ShelfKind.recordingFolders
         ? 'folder'
         : switch (item.type) {
@@ -408,6 +437,7 @@ class _Card {
             BaseItemKind.folder => 'folder',
             BaseItemKind.studio => 'movie',
             BaseItemKind.photo || BaseItemKind.photoAlbum => 'photo',
+            BaseItemKind.musicArtist => 'person',
             _ => null,
           };
     if (icon != null && item.poster == null) {

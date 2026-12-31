@@ -409,7 +409,8 @@ async function play() {
   await see('.grid .card.selected');
   assert.match(await text(), /Grieg/);
   await press('ok');
-  await includes('.grid .card.selected', 'Peer Gynt');
+  await see('.artist .actions .selected');
+  await includes('.artist .viewport', 'Peer Gynt');
   await press('back', 'up', 'right', 'ok');
   await includes('.grid .card.selected', 'Quiet Evening');
   await press('ok');

@@ -53,8 +53,7 @@ extension PlaylistPage on App {
           final entry = entries[from];
           if (musicList) {
             final strip = music ??= MusicStrip(this, session);
-            unawaited(session.listening.playFrom(entries, from));
-            strip.open();
+            unawaited(strip.playFrom(entries, from));
           } else if (entry != null || from == 0) {
             playList(session, item, resume, index: from, entry: entry);
           } else {

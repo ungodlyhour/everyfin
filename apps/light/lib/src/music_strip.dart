@@ -25,6 +25,9 @@ class MusicStrip {
   int? _asked;
   bool _selected = false;
   bool get selected => _selected;
+
+  /// Somebody is on the strip or the page of a song, or will be as soon as that has come.
+  bool get isBusy => _selected || _opening != null;
   Duration get now => app.platform.clock.steady;
   late final rest = MusicRest(now);
   BaseItemDto? get song => session.listening.song.value;
@@ -126,11 +129,6 @@ class MusicStrip {
     page.highlight(_bar);
   }
 
-  Future<void> playMix(BaseItemDto item) =>
-      _openAfter(session.listening.playMix(item).then((_) => song?.id == item.id));
-
-  Future<void> shuffle(BaseItemDto item) => _openAfter(session.listening.play(item, isShuffled: true));
-
   /// Returns whether it plays.
   Future<bool> playWhole(BaseItemDto item) async {
     final start = session.listening.play(item);
@@ -138,9 +136,34 @@ class MusicStrip {
     return start;
   }
 
+  Future<void> playMix(BaseItemDto item) => _openAfter(session.listening.playMix(item));
+
+  Future<void> shuffle(BaseItemDto item) => _openAfter(session.listening.play(item, isShuffled: true));
+
+  Future<void> playMixed(MusicQuery query) => _openAfter(session.listening.playShuffled(query));
+
+  /// One of a long list, which lets go of songs far from the highlight. The rest of the list follows.
+  Future<void> playFrom(PagedList<BaseItemDto> songs, int index) async {
+    if (songs[index] == null) {
+      session.player.ask();
+      if (!await _waitFor(songs.retry(index))) return;
+    }
+    final start = session.listening.playFrom(songs, index);
+    if (songs[index] != null) open();
+    await start;
+  }
+
   Future<void> _openAfter(Future<bool> start) async {
+    if (await _waitFor(start) && await start) open();
+  }
+
+  /// Returns whether somebody still waits for it as well.
+  Future<bool> _waitFor(Future<void> work) async {
     final request = _opening = session.player.asked.value;
-    if (await start && _opening == request && session.player.asked.value == request && page.active) open();
+    await work;
+    if (_opening != request) return false;
+    _opening = null;
+    return session.player.asked.value == request && page.active;
   }
 
   void open() {

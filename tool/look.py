@@ -1020,9 +1020,13 @@ def light(data):
         ("labelHeight", "picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*"),
         ("belowShelf", "shelf_row", r"_bottomSpace = (\d+)"),
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
+        ("songsName", "../screens/music/music_list_view", r"copyWith\(bottom: (\d+)\),\s*child: Text\(title"),
+        ("waitWidth", "../screens/music/song_list", r"width: (\d+),\s*height: \d+,\s*decoration"),
+        ("waitHeight", "../screens/music/song_list", r"width: \d+,\s*height: (\d+),\s*decoration"),
         *PHOTOS,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    sizes["songSignless"] = round(min(0.55 * sizes["songPicture"], data["styles"]["missingSmall"]["fontSize"]))
     levels = [level for _, level in display_levels()]
     sizes.update(growth=1, requestWidth=round((sizes["canvas"]["w"] - sizes["signInLeft"]) / 2),
                  splitCover=round(sizes["square"]["h"]), songShare=10 * sizes["songShare"], splitLeast=10 * sizes["splitLeast"],

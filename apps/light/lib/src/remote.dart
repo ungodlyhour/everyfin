@@ -21,12 +21,16 @@ enum Key {
 
 /// Each row remembers its column even after all its cards have left the screen.
 class Remote {
-  Remote(this.lengths, {this.row = 0, int column = 0}) : _columns = List.filled(lengths.length, 0, growable: true) {
+  Remote(this.lengths, {this.row = 0, int column = 0, this.lists = const {}})
+    : _columns = List.filled(lengths.length, 0, growable: true) {
     _columns[row] = column;
   }
 
   final List<int> lengths;
   final List<int> _columns;
+
+  /// The rows with everything below each other rather than side by side.
+  final Set<int> lists;
   int row;
   int get column => _columns[row];
   int at(int row) => _columns[row];
@@ -38,10 +42,11 @@ class Remote {
   }
 
   bool move(Key key) {
+    final (back, on) = lists.contains(row) ? (Key.up, Key.down) : (Key.left, Key.right);
     switch (key) {
-      case Key.left when column > 0:
+      case _ when key == back && column > 0:
         _columns[row]--;
-      case Key.right when column + 1 < lengths[row]:
+      case _ when key == on && column + 1 < lengths[row]:
         _columns[row]++;
       case Key.up when row > 0:
         row--;
@@ -66,6 +71,16 @@ class Strip {
   }) : offset = alignStart
            ? min(focus * step, max(0, count * step + margin - extent))
            : min(max(0, focus - extent ~/ step + 2), max(0, count - extent ~/ step)) * step;
+
+  /// The highlight stays in the middle for as long as there is something on both sides of it. Below the last there is a
+  /// [margin].
+  Strip.centred({
+    required this.count,
+    required this.step,
+    required this.extent,
+    required int focus,
+    required int margin,
+  }) : offset = ((focus + 0.5 - extent / step / 2).round() * step).clamp(0, max(0, count * step + margin - extent));
 
   final int count;
   final int step;
