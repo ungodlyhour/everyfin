@@ -270,7 +270,12 @@ sub onReply()
                 m.refresh = true
                 refreshAfterStop()
             end if
-            if reply.turn = m.turn and m.pageName = "settings" then settingsReply(reply,ok)
+            if reply.turn = m.turn and m.pageName = "settings"
+                settingsReply(reply,ok)
+            else if kind = "configuration" and reply.edited = true
+                ' The page is gone, but what was chosen there counts.
+                if ok then knowPerson(data) else m.configuration = invalid
+            end if
         end if
         return
     end if
@@ -512,14 +517,19 @@ sub finishTitle()
     end if
 end sub
 
-sub returnToTitle()
-    m.retry = invalid
+' What was to come after a video, and what came before it.
+sub forgetQueue()
     m.queue = invalid
     m.film = invalid
     m.opening = invalid
     m.earlier = []
     m.alone = false
     m.playItem = invalid
+end sub
+
+sub returnToTitle()
+    m.retry = invalid
+    forgetQueue()
     m.autoPlay = false
     ' What was played from a list has no page to go back to.
     if m.item = invalid

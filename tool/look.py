@@ -550,7 +550,7 @@ def read(client=CLIENT):
         (subtitles if kind == "Color" else palette)[name if kind == "Color" else "subtitle-" + name] = colour(value, palette)
     if len(subtitles) != 4 or "subtitle-solid" not in palette:
         raise ValueError("Cannot read the colours in subtitle_view.dart.")
-    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes")):
+    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds")):
         found = int(re.search(r"const " + name + r" = Duration\(" + unit + r": (\d+)\);", CONSTANTS.read_text())[1])
         durations[name] = found * (1000 if unit == "seconds" else 60000)
     durations["speedTestLifetime"] = int(re.search(r"const speedTestLifetime = Duration\(hours: (\d+)\);", CONSTANTS.read_text())[1]) * 3600000

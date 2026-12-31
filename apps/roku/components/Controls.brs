@@ -9,6 +9,7 @@ sub drawControls()
     line.back = skipLength(m.memory.kept, "skipBackLength", 10)
     line.ahead = skipLength(m.memory.kept, "skipForwardLength", 30)
     bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers(), watchedFrom:m.position}
+    if m.offers <> invalid then bar.offers = m.offers
     m.controls = bar
     bar.following = playNext(m.queue)
     if m.film <> invalid and bar.following = invalid then bar.following = m.film.item
@@ -192,7 +193,8 @@ sub videoAdvanced()
     bar = m.controls
     if m.video.duration > 0 then bar.line.length = m.video.duration
     if bar.wanted <> invalid and m.video.state = "playing" and bar.wanted then m.video.control = "pause"
-    if bar.jump <> invalid and (abs(m.position - bar.jump) < 2 or bar.watch.totalMilliseconds() - bar.seekTime > 10000) then bar.jump = invalid
+    if bar.jump <> invalid and (hasLanded(m.position, bar.jump, bar.jumpFrom) or bar.watch.totalMilliseconds() - bar.seekTime > 10000) then bar.jump = invalid
+    if bar.jump = invalid and bar.went <> invalid and m.position >= bar.went then bar.went = invalid
     paintLine()
     followVideo()
     if m.controls <> invalid and m.controls.jump = invalid then followCaptions(m.position)
@@ -249,10 +251,18 @@ sub seekVideo(target as double)
     jumpInOffers(bar.offers, m.position, target, m.current)
     bar.watchedFrom = target
     bar.jump = target
+    bar.jumpFrom = m.position
+    bar.went = target
     bar.seekTime = bar.watch.totalMilliseconds()
     m.video.seek = target
     if m.captions <> invalid then showCaptions(target)
 end sub
+
+' Where somebody is who has passed over an intro. The picture may begin a little before the place they went to, and they have been
+' there all the same.
+function placeNow() as double
+    return placeAhead(m.position, m.controls.went, m.look.durations.picturesApart / 1000)
+end function
 
 sub togglePause()
     bar = m.controls
@@ -299,6 +309,8 @@ function videoKey(key as string, press as boolean) as boolean
         togglePause()
     else if m.menu <> invalid
         if not menuKey(key) then return false
+        ' Some choices open the video again.
+        if m.controls = invalid then return true
     else if key = "back"
         if bar.line.place <> invalid
             settleMark(false)
@@ -316,6 +328,7 @@ function videoKey(key as string, press as boolean) as boolean
     else if way <> 0 and (bar.index < 0 or not bar.root.visible or (key <> "left" and key <> "right"))
         if bar.index >= 0 then focusLine(-1)
         from = m.position
+        if way > 0 then from = placeNow()
         if bar.jump <> invalid then from = bar.jump
         moveMark(bar.line, from, way, now)
         if bar.line.place <> invalid and bar.tick.control <> "start" then bar.tick.control = "start"
@@ -386,7 +399,7 @@ sub playerAction(key as string)
         stopFilm(false, m.earlier.pop(), queue)
     else if key = "chapters"
         choices = chapterChoices(bar.chapters, bar.chaptersOf)
-        openMenu(m.words.chapters, choices, chapterAt(choices, m.position))
+        openMenu(m.words.chapters, choices, chapterAt(choices, placeNow()))
     end if
 end sub
 

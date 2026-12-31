@@ -323,6 +323,10 @@ function silentMinutes() as object
     return {short:60,medium:90,long:150,veryLong:240}
 end function
 
+function retryRow(words as object) as object
+    return {key:"retry",icon:"refresh",name:words.try_again,detail:words.error_server_unreachable}
+end function
+
 function settingsRows(o as object, who as object, libraries as object, words as object) as object
     flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
     if o.page = "main" then return o.subjects
@@ -352,7 +356,11 @@ function settingsRows(o as object, who as object, libraries as object, words as 
             choiceRow("backdrops","photo",words.backdrops,setting(who,"backdrops"),flags)
         ]
     end if
-    if o.page = "playback" then return playbackRows(o,who,words,flags)
+    if o.page = "playback"
+        rows = playbackRows(o,who,words,flags)
+        if o.failed = true then rows.push(retryRow(words))
+        return rows
+    end if
     if o.page = "converting" then return convertingRows(o.facts,o.here,words,flags)
     if o.page = "formats" then return []
     if o.page = "skipping" then return skippingRows(who,words)
@@ -376,7 +384,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         rows.push(merged)
     end if
     if o.failed
-        rows.push({key:"retry",icon:"refresh",name:words.try_again,detail:words.error_server_unreachable})
+        rows.push(retryRow(words))
     else if o.page = "rows" and o.sections <> invalid
         options = [
             {value:"none",name:words.home_row_none}

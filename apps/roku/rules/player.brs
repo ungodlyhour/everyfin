@@ -240,6 +240,16 @@ sub addEdges(line as object, parts as object)
     end for
 end sub
 
+' Whether a jump is over: the picture is nearer to where it was to go than to where it was.
+function hasLanded(position as double, target as double, from as double) as boolean
+    return abs(position - target) < 2 or abs(position - target) < abs(position - from)
+end function
+
+function placeAhead(position as double, went as dynamic, apart as double) as double
+    if went <> invalid and position < went and went - position <= apart then return went
+    return position
+end function
+
 ' Where to go on after a pause of so many seconds, to pick up the thread: pauseStepBacks in constants.dart. Never to before
 ' what was just seen.
 function placeAfterPause(rested as integer, position as double, watchedFrom as double) as double

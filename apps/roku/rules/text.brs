@@ -78,6 +78,13 @@ function beginning(word as string, width as integer, style as object) as string
     return part
 end function
 
+' The file with the letters for this, for a label that takes no other.
+function letterFile(text as string, file as string, weight as integer) as string
+    if not isForeign(text) then return file
+    if weight > 500 then return "font:BoldSystemFontFile"
+    return "font:SystemFontFile"
+end function
+
 ' Whether some of the letters are not in our font, which has those of most languages in Latin letters: tool/fonts. Written as an
 ' address, a letter begins with one byte of its own.
 function isForeign(text as string) as boolean

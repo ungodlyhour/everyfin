@@ -136,6 +136,7 @@ sub main()
     deliveryChecks()
     qualityChecks()
     speedChecks()
+    offerMendChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -2430,6 +2431,27 @@ function newSpeedTest() as object
     nextSpeedPart(test)
     return test
 end function
+
+sub offerMendChecks()
+    offers = newOffers()
+    who = {settings:{segment_intro:["skip",1&]}}
+    video = {length:2700#,episode:true,following:false}
+    followOffers(offers,1,video,who)
+    useParts(offers,{items:[{type:"Intro",startTicks:0&,endTicks:300000000}]})
+    nameParts(offers,[],2700#,true)
+    check(followOffers(offers,1.25,video,who).skipped <> invalid,"an intro at the very beginning is passed over when its times come late")
+    useParts(offers,{items:[{type:"Intro",startTicks:0&,endTicks:300000000}]})
+    check(offers.last <> invalid,"the same news again changes nothing")
+    check(hasLanded(51,60,10) and hasLanded(61.5,60,10) and not hasLanded(10.25,60,10) and not hasLanded(100.25,90,100) and hasLanded(86,90,100),"a jump is over once the picture is nearer to its end")
+    check(placeAhead(52,60,12) = 60 and placeAhead(40,60,12) = 40 and placeAhead(61,60,12) = 61 and placeAhead(5,invalid,12) = 5,"whoever went somewhere is there")
+    check(letterFile("Да","own",600) = "font:BoldSystemFontFile" and letterFile("Да","own",400) = "font:SystemFontFile" and letterFile("Yes","own",600) = "own","letters that our font lacks come from the TV")
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    facts = {video:{h264:true,hevc:false},audio:{aac:2},main10:false,uhd:false}
+    o = {page:"playback",failed:true,bounds:clientLook().limits,facts:facts,mayChange:false}
+    check(settingsRows(o,{},[],words).peek().key = "retry","when the profile could not be read, Playback offers another try")
+    o.failed = false
+    check(settingsRows(o,{},[],words).peek().key = "formats","otherwise not")
+end sub
 
 sub speedChecks()
     test = newSpeedTest()

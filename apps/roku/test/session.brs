@@ -94,6 +94,7 @@ sub main()
     cardMendChecks()
     playingChecks()
     introChecks()
+    playerMendChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -1117,6 +1118,7 @@ sub configurationChecks()
         deliver(m.top,d,get,200,data)
         check(m.top.reply.status >= 400 and nextDocument(d) = invalid,"no configuration write after "+bad)
     end for
+    m.configuration = invalid
     fetchOptions()
     check(m.options.configuration = invalid and m.top.request.edit = invalid,"retry discards the old exclusions and asks for a new copy")
     d.documents.push(m.top.request)
@@ -4411,4 +4413,154 @@ sub qualityLineChecks()
     check(m.away = invalid and m.testing = invalid,"another server is somewhere else")
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.user = "one"
+end sub
+
+' What a second look at the player found.
+sub playerMendChecks()
+    m.earlier = []
+    m.alone = false
+    m.memory = {kept:{}}
+    m.here = {}
+    playsEpisode("e1",["e2"])
+    m.current.settings = {segment_outro:["skip",1&]}
+    reaches(2581)
+    check(m.pageName = "next" and m.announced.item.id = "e2","credits that are passed over lead to the next episode")
+    playsEpisode("e1",[])
+    m.current.settings = {segment_outro:["skip",1&]}
+    reaches(2581)
+    check(m.video = invalid and m.playItem = invalid,"or out of the last one")
+
+    source = {id:"film",container:"mkv",supportsDirectPlay:true,mediaStreams:[
+        {type:"Audio",index:1,codec:"aac",displayTitle:"English"}
+        {type:"Subtitle",index:2,codec:"pgssub",isTextSubtitleStream:false,displayTitle:"Pictures"}
+    ]}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    m.current.settings = invalid
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    m.playing = true
+    m.controls.root.visible = true
+    playerAction("subtitles")
+    playKeys("down OK")
+    check(m.pageName = "loading" and m.top.request.kind = "stream","subtitles that the server draws can be chosen with the remote")
+
+    ' Back while the first of a list loads.
+    m.item = invalid
+    m.trail = []
+    m.grid = invalid
+    m.film = {item:film}
+    m.earlier = [film]
+    m.alone = true
+    m.opening = {}
+    m.pageName = "loading"
+    m.rows = []
+    m.token = ""
+    onKeyEvent("back",true)
+    check(m.film = invalid and m.earlier.count() = 0 and not m.alone and m.opening = invalid,"Back while something loads leaves nothing for the next film")
+
+    ' The title page after a film with a trailer.
+    film.userData = {}
+    plays(film)
+    onReplyOf("intros",{items:[{id:"t1",name:"T1",type:"Video"}]})
+    streamsNow("t1")
+    m.video.state = "finished"
+    onVideoState()
+    streamsNow("film")
+    m.video.position = 3000
+    m.position = 3000
+    stopFilm(false)
+    check(m.item.userData.playbackPositionTicks = 30000000000&,"the page of a film knows where it was left after a trailer as well")
+
+    ' A picture that begins a while before the place somebody went to.
+    playsEpisode("e1",["e2"])
+    m.captions.cues = timedTexts({TrackEvents:[{Text:"Fifty",StartPositionTicks:500000000,EndPositionTicks:540000000},{Text:"Sixty",StartPositionTicks:600000000,EndPositionTicks:640000000}]})
+    m.current.settings = {segment_intro:["none",1&]}
+    reaches(10)
+    seekVideo(60)
+    check(captionText() = "Sixty","a jump shows what is said where it goes")
+    m.video.position = 10.25
+    onPosition()
+    check(captionText() = "Sixty","while the picture is still at the old place")
+    m.video.position = 51
+    onPosition()
+    check(captionText() = "Fifty" and m.controls.jump = invalid,"and then what is said where the picture is")
+
+    playsEpisode("e1",["e2"])
+    reaches(35)
+    check(offerNames() = "Skip intro","an intro can be passed over")
+    playKeys("OK")
+    m.video.position = 52
+    onPosition()
+    check(offerNames() = "" and placeNow() = 60,"and is not offered again when the picture begins before its end")
+    m.video.position = 61
+    onPosition()
+    check(placeNow() = 61,"until it is past that")
+    seekVideo(30)
+    m.video.position = 28
+    onPosition()
+    check(offerNames() = "Skip intro","whoever goes back to an intro may change their mind")
+
+    ' A pause is no time that passes.
+    playsEpisode("e1",["e2"])
+    m.captions.cues = timedTexts({TrackEvents:[{Text:"Twelve",StartPositionTicks:120000000,EndPositionTicks:130000000},{Text:"Fifty",StartPositionTicks:500000000,EndPositionTicks:540000000}]})
+    reaches(12)
+    m.video.state = "paused"
+    onVideoState()
+    m.captions.clock = {ms:40000,totalMilliseconds:sinceMark,mark:startAnew}
+    m.video.state = "playing"
+    onVideoState()
+    check(captionText() = "Twelve","after a pause the line is the same")
+
+    ' What somebody changed just before Back.
+    m.sync = {serial:7}
+    m.wishes.goesOn = true
+    data = configurationFixture()
+    data.policy = {enableUserPreferenceAccess:true}
+    replaceField(data.configuration,"EnableNextEpisodeAutoPlay",false)
+    m.top.reply = {kind:"configuration",turn:m.turn-1,status:200,index:7,edited:true,data:data}
+    onReply()
+    check(not m.wishes.goesOn,"a setting counts even if its page is gone before the server has answered")
+    m.sync = invalid
+
+    ' Trying again while the question about trailers is still open.
+    film.userData = {}
+    plays(film)
+    onReplyOf("stream",invalid)
+    m.token = "t"
+    m.top.request = {}
+    onKeyEvent("OK",true)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    check(m.pageName = "video","trying again leads to the film")
+
+    ' Another sound starts the stream again, but not the video.
+    playsEpisode("e1",["e2"])
+    reaches(35)
+    playKeys("back")
+    m.current.settings = {segment_intro:["skip",1&]}
+    m.controls.offers.nextHidden = true
+    reopenVideo()
+    streamsNow("e1")
+    check(m.controls.offers.nextHidden and m.controls.offers.parts.count() = 2,"a new stream of the same video remembers what was put away")
+    startFilm(true,m.queue[0],[])
+    streamsNow("e2")
+    check(not m.controls.offers.nextHidden and m.controls.offers.parts.count() = 0,"another video does not")
+
+    m.decoders = {drawn:"pictures"}
+    m.plan.file = source
+    m.captions.long = true
+    paintWait()
+    m.plan.shown = -1
+    loadCaptions()
+    check(not m.captions.note.visible,"Off takes the note away as well")
+    stopFilm(false)
+end sub
+
+function sinceMark() as integer
+    return m.ms
+end function
+
+sub startAnew()
+    m.ms = 0
 end sub

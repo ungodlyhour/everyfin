@@ -3,7 +3,7 @@
 sub followVideo()
     bar = m.controls
     video = {length:bar.line.length, episode:m.playItem.type = "Episode", following:m.film = invalid and bar.following <> invalid and setting(m.current,"offer_next") = "on"}
-    found = followOffers(bar.offers, m.position, video, m.current)
+    found = followOffers(bar.offers, placeNow(), video, m.current)
     if found.skipped <> invalid
         passPart(found.skipped)
         return

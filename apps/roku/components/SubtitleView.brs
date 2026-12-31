@@ -122,7 +122,7 @@ function lettersOf(parent as object, pieces as object, look as object, tone = ""
             shape = letterStyle(piece, look, tone)
             font = lettering(shape, piece.italic)
             name = "look" + i.toStr()
-            looks[name] = {fontUri:font.uri, fontSize:font.size, color:shape.color}
+            looks[name] = {fontUri:letterFile(piece.text, font.uri, shape.fontWeight), fontSize:font.size, color:shape.color}
             marked += "<" + name + ">" + piece.text.replace("<", "‹") + "</" + name + ">"
         end for
         node.drawingStyles = looks

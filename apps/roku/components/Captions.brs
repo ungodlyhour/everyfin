@@ -1,7 +1,7 @@
 ' The subtitles that are on, drawn by the app as everywhere: video_subtitles.dart and subtitle_view.dart in the client, and what
 ' playback.dart does to have each line there on time. What cannot be written the server draws into the picture.
 sub openCaptions()
-    m.captions = {group:m.page.createChild("Group"), timer:m.page.createChild("Timer"), clock:CreateObject("roTimespan"), at:m.position, key:"", moved:0}
+    m.captions = {group:m.page.createChild("Group"), timer:m.page.createChild("Timer"), clock:CreateObject("roTimespan"), at:m.position, runs:false, key:"", moved:0}
     m.captions.timer.observeField("fire", "turnCaption")
 end sub
 
@@ -17,6 +17,7 @@ sub loadCaptions()
     c.cues = invalid
     c.wanted = invalid
     c.long = false
+    paintWait()
     if m.plan.shown >= 0 and not isDrawn(m.plan.file, m.plan.shown, m.decoders.drawn)
         c.wanted = m.plan.shown
         c.since = CreateObject("roTimespan")
@@ -115,9 +116,22 @@ end sub
 sub moveCaptions()
     c = m.captions
     if c = invalid then return
-    at = c.at
-    if m.video <> invalid and m.video.state = "playing" then at += c.clock.totalMilliseconds() / 1000
-    showCaptions(at)
+    showCaptions(captionTime())
+end sub
+
+' How far the words are. While the picture stands still, no time passes for them.
+function captionTime() as double
+    c = m.captions
+    if not c.runs then return c.at
+    return c.at + c.clock.totalMilliseconds() / 1000
+end function
+
+sub runCaptions(runs as boolean)
+    c = m.captions
+    if c = invalid or c.runs = runs then return
+    c.at = captionTime()
+    c.clock.mark()
+    c.runs = runs
 end sub
 
 ' That they are on their way stands above the controls and comes and goes with them.

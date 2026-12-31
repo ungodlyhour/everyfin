@@ -50,6 +50,9 @@ sub useParts(offers as object, answer as dynamic)
         if last > first then found.push({kind:part.type, first:first, last:last, guessed:false})
     end for
     offers.found = joinedParts(found)
+    ' Whoever is in one of them already has not come from before it.
+    if offers.known <> true then offers.last = invalid
+    offers.known = true
 end sub
 
 ' The names of the chapters fill in only the kinds that the server did not find.

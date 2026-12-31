@@ -426,6 +426,7 @@ function clientLook() as object
             "stallLimit": 15000
             "droughtLimit": 3000
             "droughtMemory": 300000
+            "picturesApart": 12000
             "speedTestLifetime": 3600000
             "tooMuchRest": 300000
             "provenAfter": 20000

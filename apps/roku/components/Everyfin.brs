@@ -231,7 +231,9 @@ function pressKey(key as string) as boolean
             return true
         end if
         m.turn++
-        if m.pageName = "loading" and m.playItem = invalid and m.rows.count() > 0
+        inVideo = m.playItem <> invalid
+        forgetQueue()
+        if m.pageName = "loading" and not inVideo and m.rows.count() > 0
             leaveTitle()
         else if m.item = invalid and m.trail.count() > 0
             leaveTitle()
@@ -273,6 +275,7 @@ function pressKey(key as string) as boolean
         if m.retry <> invalid
             m.turn++
             waiting()
+            if m.opening <> invalid then askIntros()
             ask(m.retry.kind, m.retry.path, m.retry.body)
         else if m.token = ""
             signIn()

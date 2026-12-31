@@ -6,7 +6,9 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.queue = queue
     if queue = invalid then m.alone = true
     m.playItem = m.item
+    m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
+    m.offers = invalid
     if m.touched = invalid then touch()
     waiting()
     m.turn++
@@ -23,8 +25,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     jot("Open " + m.playItem.type + " " + m.playItem.id + " at " + int(m.position).toStr() + " s")
     if first and m.film = invalid and hasIntros(m.playItem, ticks, m.current)
         ' Both at once, so that a film without any does not wait longer.
-        m.opening = {}
-        ask("intros", "/Items/" + m.playItem.id + "/Intros?userId=" + m.user)
+        askIntros()
     end if
     if waitsForLine() then m.awaiting = m.turn else askStream()
 end sub
@@ -49,6 +50,11 @@ sub speedReply(reply as object, ok as boolean)
     m.awaiting = invalid
 end sub
 
+sub askIntros()
+    m.opening = {}
+    ask("intros", "/Items/" + m.playItem.id + "/Intros?userId=" + m.user)
+end sub
+
 ' What the server plays before a film. Those that cannot be played are passed over.
 sub introsReply(ok as boolean, data as dynamic)
     if m.opening = invalid then return
@@ -64,7 +70,7 @@ sub introsReply(ok as boolean, data as dynamic)
         if answer <> invalid then beginVideo(answer)
         return
     end if
-    m.film = {item:m.playItem, queue:m.queue}
+    m.film = {item:m.playItem, queue:m.queue, ofPage:m.ofPage}
     m.queue = intros
     nextIntro()
 end sub
@@ -77,7 +83,10 @@ sub nextIntro()
     film = m.film
     m.film = invalid
     m.stepping = true
-    startFilm(true, film.item, film.queue)
+    ' The page of the film has to learn where it was left.
+    item = film.item
+    if film.ofPage = true then item = invalid
+    startFilm(true, item, film.queue)
 end sub
 
 ' "made" is for a picture that the server cannot take over as it is.
@@ -183,6 +192,7 @@ sub onVideoState()
     if m.video = invalid then return
     state = m.video.state
     jotVideo(m.video, m.position)
+    runCaptions(state = "playing")
     stateChanged(state)
     watchLine(state)
     m.pulse.control = "stop"
@@ -259,7 +269,10 @@ end sub
 sub onPosition()
     if m.video = invalid or not m.playing then return
     m.position = m.video.position
+    turn = m.turn
     videoAdvanced()
+    ' That can have been the end of it.
+    if m.video = invalid or m.turn <> turn then return
     if abs(m.lastSent - m.position) >= 5
         reportProgress("/Progress")
     else
@@ -304,7 +317,10 @@ end function
 sub reopenVideo()
     if m.video.position > 0 then m.position = m.video.position
     if m.playing then reportProgress("/Stopped")
+    ' What was put away stays away.
+    offers = m.controls.offers
     endVideo()
+    m.offers = offers
     waiting()
     m.turn++
     askStream()
