@@ -351,7 +351,11 @@ sub runAction(key as string)
     else if key = "shuffle"
         shuffleEpisodes()
     else if key = "more"
-        openCardMenu(m.item,m.item.id)
+        special = invalid
+        if m.item.type = "Season" then special = [likedChoice(m.item,m.words)]
+        openCardMenu(m.item,m.item.id,special)
+    else if key = "about"
+        tellStory()
     else
         markTitle(m.item, key)
     end if

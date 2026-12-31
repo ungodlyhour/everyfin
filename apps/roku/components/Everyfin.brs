@@ -92,6 +92,8 @@ sub forgetAccount()
     m.gathering = invalid
     m.features = invalid
     m.changing = {}
+    m.joining = invalid
+    m.naming = invalid
     m.token = ""
     m.user = invalid
     m.trail = []

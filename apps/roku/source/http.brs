@@ -10,6 +10,13 @@ function transferExpired(call as object,elapsed as integer) as boolean
     return (call.kind <> "liveOpen" or call.recording <> invalid) and elapsed >= call.timeout
 end function
 
+' One that changes something is not always sent with a body.
+function sendingMethod(request as object) as string
+    if request.method <> invalid then return request.method
+    if request.body <> invalid then return "POST"
+    return "GET"
+end function
+
 ' Every transfer stays on the main thread until its own event or deadline.
 sub sendRequest(request as object, port as object, pending as object, scene as dynamic, delivery as object)
     if searchRequest(request.kind)
@@ -28,15 +35,18 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     if request.secret <> invalid then url += transfer.escape(request.secret)
     if request.tag <> invalid then url += transfer.escape(request.tag)
     transfer.setUrl(url)
-    if request.method = "DELETE" then transfer.setRequest("DELETE")
+    method = sendingMethod(request)
+    if method <> "GET" then transfer.setRequest(method)
     if request.auth <> invalid then transfer.addHeader("Authorization", request.auth)
     if request.kind = "liveList"
         transfer.addHeader("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, */*")
     else
         transfer.addHeader("Accept", "application/json")
     end if
-    if request.body = invalid
+    if method = "GET" or method = "DELETE"
         started = transfer.asyncGetToString()
+    else if request.body = invalid
+        started = transfer.asyncPostFromString("")
     else if isMap(request.body) or type(request.body) = "roArray"
         transfer.addHeader("Content-Type", "application/json")
         started = transfer.asyncPostFromString(formatJson(request.body))
@@ -69,7 +79,7 @@ function waitingForChanges(pending as object) as boolean
         kind = pending[key].kind
         if kind = "timerDefaults" or kind = "timerChange" then return true
         if kind = "recordMark" or kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
-        if kind = "document" or kind = "farewell" then return true
+        if kind = "document" or kind = "farewell" or (left(kind,4) = "card" and kind <> "cardFacts") then return true
     end for
     return false
 end function

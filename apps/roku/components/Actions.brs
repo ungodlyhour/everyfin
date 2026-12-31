@@ -67,7 +67,7 @@ sub cardFactsReply(reply as object, ok as boolean)
     menu.index = lesser(menu.index,menu.choices.count() - 1)
     for i = 0 to menu.choices.count() - 1
         choice = menu.choices[i]
-        if choice.act = lit.act and choice.entry = lit.entry and choice.id = lit.id then menu.index = i
+        if choice.act = lit.act and choice.entry = lit.entry and choice.id = lit.id and choice.kind = lit.kind then menu.index = i
     end for
     paintMenu()
 end sub
@@ -181,6 +181,7 @@ sub cardChanged(reply as object, ok as boolean)
         end if
         syncCard(card,false)
         if m.details <> invalid and m.pageName = "title" then updateCards(m.details.rows,card)
+        if reply.kind = "cardForget" then placeForgotten(card)
         if reply.kind = "cardForget" or (about.key = "watched" and about.value) then useWatching(afterPlayback(m.rows,card))
     end if
     repaintCards()
@@ -206,8 +207,21 @@ sub listGrew(id as dynamic)
     end if
 end sub
 
+' On the page of the title itself there is nothing to resume any more.
+sub placeForgotten(card as object)
+    if m.pageName <> "title" or m.item.id <> card.id then return
+    m.item.userData.playbackPositionTicks = 0
+    drawActions("play")
+end sub
+
 sub useWatching(rows as object)
-    if m.rows.count() = 0 or rows.count() = 0 then return
+    if m.rows.count() = 0 then return
+    if rows.count() = 0
+        ' It was all there was, so what Home has instead is up to the server.
+        m.rows = rows
+        if m.pageName = "home" then loadHome()
+        return
+    end if
     m.row = keepSelection(m.rows,m.row,rows)
     m.rows = rows
 end sub

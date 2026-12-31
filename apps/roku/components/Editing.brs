@@ -16,26 +16,23 @@ end function
 
 sub titleGone(card as object, page as string)
     notify(m.words.deleted.replace("{name}",wholeName(card)))
-    dropped = [m.rows]
-    if m.find <> invalid then dropped.push(m.find.rows)
+    dropCards(m.rows,card.id)
+    m.row = lesser(m.row,intAtLeast(m.rows.count() - 1,0))
+    foundWithout(m.find,card)
+    m.trail = trailWithout(m.trail,card)
     grid = m.grid
     while grid <> invalid
-        if grid.rows <> invalid then dropped.push(grid.rows)
+        if grid.rows <> invalid
+            dropCards(grid.rows,card.id)
+            if grid.row <> invalid then grid.row = lesser(grid.row,intAtLeast(grid.rows.count() - 1,0))
+        end if
+        foundWithout(grid.find,card)
+        if grid.over <> invalid then grid.over = trailWithout(grid.over,card)
         grid = grid.parent
     end while
-    for each previous in m.trail
-        dropped.push(previous.details.rows)
-        previous.details.stale = true
-    end for
-    for each rows in dropped
-        dropCards(rows,card.id)
-    end for
-    m.row = lesser(m.row,intAtLeast(m.rows.count() - 1,0))
     if m.pageName = "home"
         drawHome()
     else if m.pageName = "search"
-        m.find.selected = 0
-        if m.find.rows.count() = 0 then m.find.focus = "keys"
         showSearch()
     else if m.pageName = "favorites"
         m.grid.row = 0
@@ -45,9 +42,36 @@ sub titleGone(card as object, page as string)
     end if
 end sub
 
+sub foundWithout(find as dynamic, card as object)
+    if find = invalid then return
+    dropCards(find.rows,card.id)
+    find.selected = lesser(find.selected,intAtLeast(find.rows.count() - 1,0))
+    if find.rows.count() = 0 and find.focus = "results" then find.focus = "keys"
+end sub
+
+' Whether the page of this title went with the card.
+function isGoneWith(item as object, card as object) as boolean
+    return item.id = card.id or item.seriesId = card.id or item.seasonId = card.id
+end function
+
+' The pages that Back leads to. What each of them shows is asked for again where the server knows better.
+function trailWithout(trail as object, card as object) as object
+    kept = []
+    for each previous in trail
+        if isGoneWith(previous.item,card) then continue for
+        page = previous.details
+        dropCards(page.rows,card.id)
+        page.section = lesser(page.section,page.rows.count())
+        page.stale = true
+        page.lost = page.seriesId <> invalid and page.seriesId = card.seriesId
+        kept.push(previous)
+    end for
+    return kept
+end function
+
 ' The page it was deleted from.
 sub titleLost(card as object)
-    if card.id = m.item.id
+    if isGoneWith(m.item,card)
         leaveTitle()
     else if collectionPage(m.item)
         m.details.stale = true

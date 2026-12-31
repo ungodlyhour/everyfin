@@ -88,6 +88,8 @@ sub main()
     keptListChecks()
     leavingChecks()
     memoryChecks()
+    afterDeletionChecks()
+    cardMendChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -894,7 +896,7 @@ sub loadPicture(poster as object,path as string,transparent = false as boolean)
 end sub
 
 function actionButton(parent as object,action as object,x as integer,y as integer,quiet = false as boolean) as object
-    return {key:action.key,label:action.label,width:50,caption:{}}
+    return {key:action.key,label:action.label,width:50,caption:{},glyph:{},first:{},middle:{},last:{},background:{}}
 end function
 
 sub paintCapsule(action as object,tone as string)
@@ -2850,6 +2852,192 @@ function dubbed(id as string, seriesId as dynamic, first as integer) as object
     if seriesId = invalid then item.type = "Movie" else item.seriesId = seriesId
     return item
 end function
+
+' A page of its own for each part, with nothing left of the one before.
+sub blankSession()
+    m.top = anyNode()
+    m.libraries = []
+    m.shelves = []
+    m.menu = invalid
+    m.notice = invalid
+    m.changing = {}
+    m.tv = invalid
+    m.song = invalid
+    m.trail = []
+    m.item = invalid
+    m.details = invalid
+    m.grid = invalid
+    m.find = invalid
+    m.features = {}
+    m.rows = []
+    m.row = 0
+    m.bar = -1
+    m.current = {userId:"one",name:"One"}
+    m.sync = invalid
+    m.user = "one"
+    m.server = "http://nas:8096"
+    m.opened = invalid
+    m.keyboardView = invalid
+    m.avatarEdge = {}
+    m.lastStop = invalid
+    m.nav = {places:[],search:actionButton(anyNode(),{key:"search",icon:"search",label:""},0,0,true),strip:anyNode(),width:0,offset:0}
+end sub
+
+sub oneOnHome(kind as string, card as object)
+    m.pageName = "home"
+    m.headings = {latest_in:"New",films:"Films",continue_watching:"C",next_up:"N",episodes:"E",on_now:"O"}
+    m.rows = [{kind:kind,title:"New",shape:"wide",column:0,first:0,items:[card]}]
+end sub
+
+sub presses(key as string)
+    m.opened = invalid
+    onKeyEvent(key,true)
+    onKeyEvent(key,false)
+end sub
+
+sub deletes(card as object)
+    askToDelete(card)
+    menuKey("right")
+    menuKey("OK")
+    hears("cardGone")
+end sub
+
+sub afterDeletionChecks()
+    blankSession()
+    m.find = {library:{id:"l",name:"L",collection:"movies"},scope:invalid,scopeIndex:0,focus:"results",pad:false,row:0,col:0,selected:0,history:[],recent:0,term:"film",mask:"llll",reading:"film",choices:[],choice:0,loaded:true,hints:false,
+        rows:[titleRow("best","Best","poster",[{id:"f1",type:"Movie",name:"Film"}])]}
+    showSearch()
+    presses("OK")
+    onReplyOf("title",{id:"f1",type:"Movie",name:"Film",canDelete:true,userData:{}})
+    deletes(m.item)
+    check(m.pageName = "search" and m.find.focus = "keys" and m.find.rows.count() = 0,"the search is without what was deleted on its page")
+    presses("down")
+
+    blankSession()
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",userData:{}})
+    givesWork(0,[{id:"f1",type:"Movie",name:"F1"}],1)
+    givesWork(1,[{id:"s1",type:"Series",name:"S1"}])
+    for i = 2 to 5
+        givesWork(i,[])
+    end for
+    m.details.section = 2
+    openTitle("s1",false)
+    m.item = {id:"s1",type:"Series",name:"S1",canDelete:true,userData:{}}
+    m.details = {section:0,action:0,rows:[],complete:true}
+    showTitle()
+    deletes(m.item)
+    check(m.item.id = "p" and m.details.section <= m.details.rows.count(),"a person whose last row is gone has the remote on one that is there")
+    presses("OK")
+
+    blankSession()
+    openTitle("show",false)
+    onReplyOf("title",{id:"show",type:"Series",name:"Show",userData:{}})
+    onReplyOf("nextEpisode",{items:[{id:"e2",type:"Episode",name:"E2",seriesId:"show",seasonId:"b"}]})
+    onReplyOf("seasons",{items:[{id:"a",type:"Season",name:"One"},{id:"b",type:"Season",name:"Two"}]})
+    onReplyOf("seasonEpisodes",{items:[{id:"e2",type:"Episode",name:"E2",seriesId:"show",seasonId:"b"}]},m.details.loading)
+    openTitle("b",false)
+    onReplyOf("title",{id:"b",type:"Season",name:"Two",seriesId:"show",canDelete:true,overview:"What happens.",userData:{}})
+    onReplyOf("seasonEpisodes",{items:[{id:"e2",type:"Episode",name:"E2",seriesId:"show",seasonId:"b",overview:"More."}]},0)
+    check(buttonKeys() = "play shuffle watched about more","a season has a button for what it is about")
+    m.paragraphs = invalid
+    runAction("about")
+    check(m.menu <> invalid and m.menu.title = m.words.about_title,"which can be read there")
+    closeMenu()
+    runAction("more")
+    check(menuNames().instr("favourites") > 0 or menuNames().instr("Favourite") >= 0,"its heart is in the menu")
+    closeMenu()
+    deletes(m.item)
+    check(m.pageName = "loading" and asked().instr("/Items/show?") > 0,"a series is asked for again without its season")
+
+    blankSession()
+    openTitle("box",false)
+    onReplyOf("title",{id:"box",type:"BoxSet",name:"Box",userData:{}})
+    onReplyOf("contents",{items:[{id:"a",type:"Movie",name:"A"},{id:"b",type:"Movie",name:"B"}],totalRecordCount:2},-1)
+    openTitle("a",false)
+    m.item = {id:"a",type:"Movie",name:"A",canDelete:true,userData:{}}
+    m.details = {section:0,action:0,rows:[],complete:true}
+    showTitle()
+    deletes(m.item)
+    check(m.item.id = "box" and m.top.request.kind = "contents","a collection is asked for what it has now")
+end sub
+
+sub cardMendChecks()
+    check(sendingMethod({kind:"x"}) = "GET" and sendingMethod({kind:"x",body:{}}) = "POST" and sendingMethod({kind:"x",method:"POST"}) = "POST" and sendingMethod({kind:"x",method:"PUT",body:{}}) = "PUT","a change is sent as one, also without a body")
+    check(waitingForChanges({a:{kind:"cardMark"}}) and waitingForChanges({a:{kind:"cardJoin"}}) and not waitingForChanges({a:{kind:"cardFacts"}}),"the app stays until the server has what was changed on a card")
+
+    blankSession()
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    lists = []
+    for i = 0 to 24
+        lists.push({id:"l"+i.toStr(),name:"L"+i.toStr()})
+    end for
+    offerLists({id:"f",type:"Movie",name:"F"},"Playlist")
+    serial = m.menu.serial
+    onReplyOf("joinLists",{items:lists},serial)
+    turn = m.turn
+    presses("back")
+    forgetAccount()
+    m.top.reply = {kind:"joinRight",turn:turn,status:200,index:serial*1000,data:{canEdit:true}}
+    onReply()
+    check(m.joining = invalid,"nothing more is asked for somebody who has left")
+
+    blankSession()
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",userData:{}})
+    givesWork(0,[{id:"f1",type:"Movie",name:"F1"}],30)
+    for i = 1 to 5
+        givesWork(i,[])
+    end for
+    m.details.section = 1
+    m.details.rows[0].column = 1
+    presses("OK")
+    check(m.pageName = "library" and m.grid.heading.startsWith("Ann"),"Show all opens the list")
+
+    blankSession()
+    m.features = invalid
+    m.item = {id:"film",type:"Movie",name:"Film",runTimeTicks:72000000000#,userData:{playbackPositionTicks:6000000000#}}
+    m.details = {section:0,action:0,rows:[],complete:true}
+    showTitle()
+    openCardMenu(m.item,m.item.id)
+    picks("Remove from Continue watching")
+    hears("cardForget")
+    check(resumeAt(m.item) = 0 and buttonKeys().startsWith("play watched"),"its own page has nothing to resume any more")
+
+    blankSession()
+    m.features = {watching:{v:[1]}}
+    oneOnHome("continue_watching",{id:"x",type:"Movie",name:"X",runTimeTicks:72000000000#,userData:{playbackPositionTicks:6000000000#}})
+    openCardMenu(m.rows[0].items[0])
+    picks("Remove from Continue watching")
+    onReplyOf("cardDrop",{state:"removed"},m.changeSerial)
+    check(m.rows.count() = 0 and m.pageName = "loading" and m.top.request.kind = "home","without its only card Home is asked for again")
+
+    blankSession()
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    m.refresh = true
+    refreshAfterStop()
+    offerLists(m.rows[0].items[0],"Playlist")
+    picks("New playlist")
+    m.typing.text = "Rainy d"
+    m.plugin = true
+    onReplyOf("home",{rows:[{kind:"latest_in",library:"Films",items:[{id:"y",type:"Movie",name:"Y"}]}]})
+    check(m.pageName = "typing" and m.typing.text = "Rainy d" and m.rows[0].items[0].id = "y","late rows for Home wait behind the keyboard")
+    listNamed("")
+    check(m.pageName = "home" and m.naming = invalid,"and are there afterwards")
+
+    blankSession()
+    m.collects = true
+    oneOnHome("latest_in",{id:"x",type:"Movie",name:"X"})
+    openCardMenu(m.rows[0].items[0])
+    for i = 0 to m.menu.choices.count()-1
+        if m.menu.choices[i].name = "Add to a playlist" then m.menu.index = i
+    end for
+    onReplyOf("cardFacts",{id:"x",type:"Movie",name:"X",userData:{}},m.menu.serial)
+    check(m.menu.choices[m.menu.index].name = "Add to a playlist","the highlight stays where it is when more is known")
+    closeMenu()
+    m.collects = false
+    check(libraryCard({id:"p",type:"Person",name:"Ann"}) and libraryCard({id:"v",type:"MusicVideo",name:"V"}),"people and music videos can be opened from a list")
+end sub
 
 sub chooses(item as object, kind as string, value as integer)
     option = {pick:kind,value:value}

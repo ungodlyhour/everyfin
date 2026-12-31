@@ -113,6 +113,12 @@ sub useRows(lists as object, complete = true as boolean)
     if complete then fetchPinned()
     m.refresh = not complete
     if complete then m.parts = invalid
+    ' Somebody types the name of a list over Home.
+    if m.naming <> invalid
+        m.row = keepSelection(m.rows, m.row, rows)
+        m.rows = rows
+        return
+    end if
     if rows.count() = 0
         if complete
             m.rows = []

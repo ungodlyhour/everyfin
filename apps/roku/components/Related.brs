@@ -14,7 +14,14 @@ sub leaveTitle()
         previous = m.trail.pop()
         m.item = previous.item
         m.details = previous.details
+        if m.details.lost = true
+            ' Something of this series is gone.
+            openTitle(m.item.id,false,true)
+            return
+        end if
         showTitle()
+        renewContents()
+        if m.details.stale = true and entryList(m.item) then renewEntries(m.details)
     end if
 end sub
 
@@ -180,7 +187,7 @@ sub openRelated(card as object, play as boolean)
         playSubject(card,false)
         return
     end if
-    if card.type = "Studio"
+    if card.type = "Studio" or card.type = "All"
         openLibraryCard(card,play)
         return
     end if

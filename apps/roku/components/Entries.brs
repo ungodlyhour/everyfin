@@ -288,6 +288,7 @@ end sub
 
 sub renewEntries(page as object)
     page.renewing = true
+    page.stale = false
     askPart(int(page.agenda.index/page.book.size)*page.book.size,page.book.size)
 end sub
 

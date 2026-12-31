@@ -23,7 +23,7 @@ end function
 function libraryCard(item as dynamic) as boolean
     if not validCard(item) then return false
     kind = item.type
-    if kind = "Movie" or kind = "Series" or kind = "Season" or kind = "Episode" or kind = "Recording" or kind = "Video" then return true
+    if kind = "Movie" or kind = "Series" or kind = "Season" or kind = "Episode" or kind = "Recording" or kind = "Video" or kind = "MusicVideo" or kind = "Person" then return true
     if kind = "MusicAlbum" or kind = "MusicArtist" or kind = "MusicGenre" or kind = "Audio" then return true
     return kind = "BoxSet" or kind = "Playlist" or kind = "Studio" or kind = "Folder" or kind = "CollectionFolder"
 end function

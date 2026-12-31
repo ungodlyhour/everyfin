@@ -70,7 +70,11 @@ function titleActions(item as object, words as object, target = invalid as dynam
         if item.userData.isFavorite = true then heart = "favorite"
     end if
     if not empty then actions.push({key:"watched", icon:tick, label:words.watched})
-    actions.push({key:"favorite", icon:heart, label:words.favorite})
+    if item.type <> "Season"
+        actions.push({key:"favorite", icon:heart, label:words.favorite})
+    else if usableText(item.overview)
+        actions.push({key:"about", icon:"info", label:words.about_more})
+    end if
     actions.push({key:"more", icon:"more", label:words.more})
     return actions
 end function
