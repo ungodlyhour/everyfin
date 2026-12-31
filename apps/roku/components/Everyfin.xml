@@ -50,6 +50,8 @@
   <script type="text/brightscript" uri="pkg:/components/Series.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Season.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/player.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/offers.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Offers.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Controls.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/library.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/lists.brs"/>

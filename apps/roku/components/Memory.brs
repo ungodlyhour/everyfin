@@ -1,4 +1,4 @@
-' What the profile says about sounds and subtitles. It is asked for once the first page is there, and until then all is kept.
+' What the profile says about sounds and subtitles, and what the person may do. It is asked for once the first page is there, and until then all is kept.
 sub askWishes()
     if m.sync = invalid or m.wishes.askedFor = m.sync.serial then return
     m.wishes.askedFor = m.sync.serial
@@ -8,16 +8,19 @@ end sub
 
 sub wishesReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
-    useWishes(reply.data.configuration)
-    policy = reply.data.policy
-    m.administers = isMap(policy) and policy.isAdministrator = true
-    m.collects = m.administers or (isMap(policy) and policy.enableCollectionManagement = true)
+    knowPerson(reply.data)
 end sub
 
-sub useWishes(configuration as object)
+sub knowPerson(data as object)
     asked = m.wishes.askedFor
-    m.wishes = trackWishes(configuration)
+    m.wishes = trackWishes(data.configuration)
     m.wishes.askedFor = asked
+    m.configuration = invalid
+    if completeConfiguration(data) then m.configuration = data.configuration
+    policy = data.policy
+    m.mayChange = isMap(policy) and (policy.isAdministrator = true or policy.enableUserPreferenceAccess = true)
+    m.administers = isMap(policy) and policy.isAdministrator = true
+    m.collects = m.administers or (isMap(policy) and policy.enableCollectionManagement = true)
 end sub
 
 ' What was chosen for a series counts more than what was chosen just now in something else.

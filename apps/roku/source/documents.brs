@@ -1,6 +1,7 @@
 ' Same string values and per-setting UTC milliseconds as FollowingSettings.
 function settingDefaults() as object
-    return {backdrops:"on", clock_shown:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", pinned_rows:"[]", resume_step_back:"0", segment_intro:"ask"}
+    return {backdrops:"on", clock_shown:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", offer_next:"on", pinned_rows:"[]", resume_step_back:"0",
+        segment_commercial:"none", segment_intro:"ask", segment_outro:"ask", segment_preview:"none", segment_recap:"none", still_watching:"long"}
 end function
 
 function timedChoice(pair as dynamic) as boolean
@@ -131,8 +132,13 @@ function needsEdit(job as object,data as object) as boolean
     if edit.key = "custom" then return data.customPrefs[edit.name] = invalid or data.customPrefs[edit.name] <> edit.value
     config = data.configuration
     if edit.key = "library" then return libraryHidden(config,edit.id) <> edit.value
-    if edit.key = "subtitleMode" then return config.subtitleMode <> edit.value
-    return config.hidePlayedInLatest <> edit.value
+    return not sameField(config.lookupCI(edit.name),edit.value)
+end function
+
+' The server leaves out what nobody has chosen.
+function sameField(before as dynamic, after as dynamic) as boolean
+    if before = invalid or after = invalid then return before = invalid and after = invalid
+    return formatJson(before) = formatJson(after)
 end function
 
 function applyEdit(job as object,data as object) as boolean
@@ -147,10 +153,10 @@ function applyEdit(job as object,data as object) as boolean
         data.customPrefs[edit.name] = edit.value
     else if edit.key = "library"
         toggleLibrary(data.configuration,edit.id)
-    else if edit.key = "subtitleMode"
-        replaceField(data.configuration,"SubtitleMode",edit.value)
+    else if data.configuration.lookupCI(edit.name) = invalid
+        data.configuration[edit.name] = edit.value
     else
-        replaceField(data.configuration,"HidePlayedInLatest",edit.value)
+        replaceField(data.configuration,edit.name,edit.value)
     end if
     return true
 end function

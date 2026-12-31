@@ -4,9 +4,10 @@ sub drawControls()
     length = 0
     if m.playItem.runTimeTicks <> invalid then length = m.playItem.runTimeTicks / 10000000#
     line = seekLine(length, m.plan.method = "DirectPlay", m.playItem.chapters)
-    bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false}
+    bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers()}
     m.controls = bar
-    bar.following = playNext(m.details, m.playItem, m.queue)
+    bar.following = playNext(m.queue)
+    nameVideo(m.playItem.chapters)
     bar.sheet = previewLayout(m.playItem, m.plan.source, s.playerPreview * m.scale)
     bar.y = s.canvas.h - s.playerBottom - s.playerButtons
     height = s.playerHead + s.playerLine + s.playerGap + s.playerButtons + s.playerBottom
@@ -92,25 +93,30 @@ sub focusLine(index as integer)
         focusAction(bar.buttons[i], i = index)
     end for
     thick = m.s.playerThin
-    if index < 0 then thick = m.s.playerThickness
+    if index < 0 and bar.onOffer <> true then thick = m.s.playerThickness
     for each layer in bar.layers
         layer.height = thick * m.scale
         layer.translation = [bar.x * m.scale, (bar.middle - thick / 2) * m.scale]
     end for
-    bar.dot.visible = index < 0
+    bar.dot.visible = index < 0 and bar.onOffer <> true
 end sub
 
 sub hideBar()
     bar = m.controls
     if bar = invalid or bar.paused or bar.line.place <> invalid or m.menu <> invalid then return
     bar.root.visible = false
+    bar.onOffer = false
+    paintOffer()
 end sub
 
 sub showBar()
     bar = m.controls
-    if not bar.root.visible then focusLine(-1)
+    if not bar.root.visible
+        bar.onOffer = false
+        focusLine(-1)
+    end if
     bar.root.visible = true
-    if bar.skip <> invalid then bar.skip.group.visible = false
+    paintOffer()
     bar.timeout.control = "stop"
     bar.timeout.control = "start"
     paintLine()
@@ -170,24 +176,15 @@ sub videoAdvanced()
     if m.video.duration > 0 then bar.line.length = m.video.duration
     if bar.wanted <> invalid and m.video.state = "playing" and bar.wanted then m.video.control = "pause"
     if bar.jump <> invalid and (abs(m.position - bar.jump) < 2 or bar.watch.totalMilliseconds() - bar.seekTime > 10000) then bar.jump = invalid
-    intro = bar.line.intro
-    if intro <> invalid and m.position >= intro.first and m.position < intro.last
-        action = setting(m.current,"segment_intro")
-        if action = "skip" and bar.jump = invalid then seekVideo(intro.last)
-        if action <> "ask" then intro = invalid
-    else
-        intro = invalid
-    end if
-    if intro <> invalid
-        if bar.skip = invalid
-            bar.skip = actionButton(m.page, {key:"intro", icon:"next", label:m.words.skip_intro}, m.s.canvas.w - m.s.gutter - m.s.buttonWidth, bar.y)
-            focusAction(bar.skip,true)
-        end if
-        bar.skip.group.visible = not bar.root.visible and m.menu = invalid
-    else if bar.skip <> invalid
-        bar.skip.group.visible = false
-    end if
     paintLine()
+    followVideo()
+end sub
+
+' What the chapters say about the parts of this video, next to what the server knows.
+sub nameVideo(chapters as dynamic)
+    bar = m.controls
+    if chapters <> invalid then bar.chapters = chapters
+    nameParts(bar.offers, bar.chapters, bar.line.length, m.playItem.type = "Episode")
 end sub
 
 sub tickMark()
@@ -228,6 +225,7 @@ end sub
 
 sub seekVideo(target as double)
     bar = m.controls
+    jumpInOffers(bar.offers, m.position, target, m.current)
     bar.jump = target
     bar.seekTime = bar.watch.totalMilliseconds()
     m.video.seek = target
@@ -272,13 +270,17 @@ function videoKey(key as string, press as boolean) as boolean
             settleMark(false)
         else if bar.root.visible
             bar.root.visible = false
+            bar.onOffer = false
+            paintOffer()
+        else if offerKey(key)
+            return true
         else
             m.turn++
             stopFilm(false)
         end if
         return true
-    else if key = "OK" and bar.skip <> invalid and bar.skip.group.visible
-        seekVideo(bar.line.intro.last)
+    else if offerKey(key)
+        return true
     else if way <> 0 and (bar.index < 0 or not bar.root.visible or (key <> "left" and key <> "right"))
         if bar.index >= 0 then focusLine(-1)
         from = m.position
@@ -290,6 +292,7 @@ function videoKey(key as string, press as boolean) as boolean
     else if key = "up" or key = "down" or way <> 0
         if not bar.root.visible then showBar()
         if key = "up"
+            if bar.index < 0 and offerShown() then bar.onOffer = true
             focusLine(-1)
         else if key = "down" and bar.index < 0
             focusLine(0)
@@ -333,8 +336,7 @@ sub playerAction(key as string)
         openMenu(m.words.more, choices)
     else if key = "next"
         queue = m.queue
-        if queue <> invalid then queue.shift()
-        stopFilm(false, bar.following, queue)
+        stopFilm(false, queue.shift(), queue)
     end if
 end sub
 
@@ -380,10 +382,19 @@ end sub
 sub playerReply(kind as string, ok as boolean, data as dynamic)
     bar = m.controls
     if kind = "segments"
-        if ok then addSegments(bar.line, data)
+        if ok
+            useParts(bar.offers, data)
+            addEdges(bar.line, bar.offers.found)
+            nameVideo(invalid)
+        end if
+    else if kind = "following"
+        if ok then m.queue = episodesAfter(data, m.playItem)
+        bar.following = playNext(m.queue)
+        refreshTracks()
     else if kind = "timeline"
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.plan.source)
             addChapters(bar.line, data.chapters)
+            nameVideo(data.chapters)
             bar.sheet = previewLayout(data, m.plan.source, m.s.playerPreview * m.scale)
             clearPreviews(bar)
         end if

@@ -3,6 +3,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.queue = queue
     m.playItem = m.item
     if target <> invalid then m.playItem = editableTitle(target)
+    if m.touched = invalid then touch()
     waiting()
     m.turn++
     m.capped = false
@@ -11,10 +12,18 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.position = ticks / 10000000#
     '@trial trialStarting()
     jot("Open " + m.playItem.type + " " + m.playItem.id + " at " + int(m.position).toStr() + " s")
-    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem))
+    askStream()
+end sub
+
+sub askStream()
+    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem))
 end sub
 
 sub beginVideo(answer as object)
+    if recallsOther(answer)
+        askStream()
+        return
+    end if
     m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem)
     if m.plan = invalid
         trouble(m.words.player_error_unplayable)
@@ -53,7 +62,22 @@ sub beginVideo(answer as object)
     drawControls()
     startVideo()
     ask("segments", "/MediaSegments/" + m.plan.source)
+    if m.queue <> invalid then return
+    path = followingPath(m.playItem, m.user)
+    if path <> invalid then ask("following", path)
 end sub
+
+' An episode from a list only says here which sounds and subtitles it has. Whether the server has to be told about others, because
+' those were chosen for the series.
+function recallsOther(answer as object) as boolean
+    item = m.playItem
+    if item.picked <> invalid or item.mediaSources <> invalid or type(answer.mediaSources) <> "roArray" or answer.mediaSources.count() = 0 then return false
+    item.mediaSources = answer.mediaSources
+    recallTracks(item)
+    if item.picked = invalid then return false
+    source = fileOf(item)
+    return heardTrack(item, source) <> source.defaultAudioStreamIndex or shownTrack(item, source) <> shownTrack({}, source)
+end function
 
 sub startVideo()
     ' Roku's Options overlay follows focus even with the native bar off.
@@ -81,8 +105,10 @@ sub onVideoState()
         end if
     else if state = "paused" or state = "playing"
         reportProgress("/Progress")
-    else if state = "finished" or state = "stopped" or state = "error"
-        stopFilm(state = "finished")
+    else if state = "finished"
+        endReached()
+    else if state = "stopped" or state = "error"
+        stopFilm(false)
         if state = "error" then trouble(m.words.player_error_unplayable)
     end if
 end sub
@@ -127,7 +153,7 @@ sub reopenVideo()
     waiting()
     m.turn++
     m.capped = false
-    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem))
+    askStream()
 end sub
 
 sub endVideo()
@@ -142,6 +168,16 @@ sub endVideo()
 end sub
 
 sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
+    closeFilm(finished)
+    if following <> invalid
+        startFilm(true, following, queue)
+        return
+    end if
+    returnToTitle()
+    '@trial trialStopped()
+end sub
+
+sub closeFilm(finished as boolean)
     if m.playing
         if m.video.position > 0 then m.position = m.video.position
         if finished and m.video.duration > 0 then m.position = m.video.duration
@@ -159,14 +195,4 @@ sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invali
     end if
     endVideo()
     m.playItem = invalid
-    if following <> invalid
-        startFilm(true, following, queue)
-        return
-    end if
-    if finished and m.queue <> invalid and m.queue.count() > 0
-        startFilm(true, m.queue.shift(), m.queue)
-        return
-    end if
-    returnToTitle()
-    '@trial trialStopped()
 end sub

@@ -139,16 +139,23 @@ function previewTile(layout as object, at as double) as object
     return {sheet:int(index / count), x:index mod layout.tileWidth, y:int((index mod count) / layout.tileWidth)}
 end function
 
-function playNext(details as dynamic, item as object, queue as dynamic) as dynamic
-    if queue <> invalid
-        if queue.count() > 0 then return queue[0]
-        return invalid
-    end if
-    if item.type <> "Episode" or details = invalid or details.episodes = invalid then return invalid
-    episodes = details.episodes.items
-    index = episodeIndex(episodes, item)
-    if index + 1 < episodes.count() and episodes[index].id = item.id then return episodes[index + 1]
+function playNext(queue as dynamic) as dynamic
+    if queue <> invalid and queue.count() > 0 then return queue[0]
     return invalid
+end function
+
+' Whoever starts an episode goes on with those after it, also in the next season.
+function followingPath(item as object, user as string) as dynamic
+    if item.type <> "Episode" or not usableText(item.seriesId) then return invalid
+    return "/Shows/" + item.seriesId + "/Episodes?startItemId=" + item.id + "&isMissing=false&limit=101&fields=Overview&userId=" + user
+end function
+
+function episodesAfter(answer as dynamic, item as object) as object
+    after = []
+    for each episode in itemsOf(answer)
+        if isMap(episode) and usableText(episode.id) and episode.id <> item.id then after.push(episode)
+    end for
+    return after
 end function
 
 function playerActions(item as object, subs as object, audio as object, words as object, following as dynamic) as object
@@ -163,13 +170,9 @@ function playerActions(item as object, subs as object, audio as object, words as
     return actions
 end function
 
-sub addSegments(line as object, answer as dynamic)
-    for each part in itemsOf(answer)
-        if not isMap(part) or part.startTicks = invalid or part.endTicks = invalid or part.endTicks <= part.startTicks then continue for
-        first = part.startTicks / 10000000#
-        last = part.endTicks / 10000000#
-        line.edges.push(first)
-        line.edges.push(last)
-        if part.type = "Intro" then line.intro = {first:first, last:last}
+sub addEdges(line as object, parts as object)
+    for each part in parts
+        line.edges.push(part.first)
+        line.edges.push(part.last)
     end for
 end sub

@@ -266,6 +266,9 @@ def pictures():
             art[f"images/{name}-{suffix}.png"] = rounded(
                 round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
                 (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), rgb("accent") if name.endswith("-lifted") else white, filled=True)
+        for name, corner in (("offerPicture", sizes["radius"] / 2), ("announced", sizes["radius"])):
+            art[f"images/mask-{name}-{suffix}.png"] = rounded(
+                round(scale * sizes[name]["w"]), round(scale * sizes[name]["h"]), scale * corner, 0, white, None)
         art[f"images/mask-rulePicture-{suffix}.png"] = rounded(
             round(scale * sizes["rulePicture"]), round(scale * sizes["ruleHeight"]), scale * sizes["badgeRadius"], 0, white, None)
         for name, size in (("songEntry", dict.fromkeys(("w", "h"), sizes["songEntry"])), ("filmEntry", sizes["filmEntry"])):
@@ -292,7 +295,7 @@ def pictures():
             def bend(x, y):
                 dx = radius - x - .5 if corner[1] == "l" else x + .5
                 dy = radius - y - .5 if corner[0] == "t" else y + .5
-                return *rgb("surfaceRaised"), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
+                return *white, round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
             art[f"images/corner-{corner}-{suffix}.png"] = png(radius, radius, bend)
         for tone in ("surface", "surfaceRaised", "focus"):
             h = round(scale * (sizes["guideRow"] - sizes["guideGap"]))

@@ -65,7 +65,9 @@ sub fetchOptions()
         o.sections = invalid
         requestDocument("sections")
     else
-        o.configuration = invalid
+        ' What is known already can be used until the server says otherwise.
+        o.configuration = m.configuration
+        o.busy = o.configuration = invalid
         requestDocument("configuration")
     end if
 end sub
@@ -77,10 +79,8 @@ sub saveOption(row as object, value as string)
         requestDocument("sections",{key:"section",id:o.sections.id,slot:row.slot,value:value})
     else if o.page = "libraries"
         requestDocument("configuration",{key:"library",id:row.key,value:not row.hidden})
-    else if row.key = "subtitleMode"
-        requestDocument("configuration",{key:row.key,value:value})
     else
-        requestDocument("configuration",{key:"latest",value:value = "on"})
+        requestDocument("configuration",{key:"field",name:row.field,value:fieldValue(row,value)})
     end if
 end sub
 
@@ -88,11 +88,15 @@ sub settingsReply(reply as object,ok as boolean)
     o = m.options
     o.busy = false
     o.failed = not ok
+    before = o[reply.kind]
+    allowed = m.mayChange
     o[reply.kind] = invalid
+    if reply.kind = "configuration" then m.configuration = invalid
     if ok
         if reply.kind = "configuration"
             o.configuration = reply.data.configuration
-            useWishes(o.configuration)
+            knowPerson(reply.data)
+            if reply.edited <> true and allowed = m.mayChange and formatJson(before) = formatJson(o.configuration) then return
         else
             o.sections = reply.data
         end if

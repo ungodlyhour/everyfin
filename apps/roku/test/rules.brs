@@ -194,6 +194,8 @@ sub main()
     seriesChecks()
     playerChecks()
     choicesChecks()
+    offerChecks()
+    chapterChecks()
     libraryChecks()
     orderChecks()
     filterChecks()
@@ -590,20 +592,155 @@ sub playerChecks()
     check(previewLayout({Trickplay:{"real": {"320":info}}}, "real", 256) = invalid, "broken preview data leaves just the time")
 end sub
 
+function offersOf(parts as object) as object
+    offers = newOffers()
+    items = []
+    for each part in parts
+        items.push({type:part[0],startTicks:part[1]*10000000#,endTicks:part[2]*10000000#})
+    end for
+    useParts(offers,items)
+    nameParts(offers,invalid,2700,true)
+    return offers
+end function
+
+' What is offered or passed over at a place in an episode of 45 minutes, or in another video.
+function offered(offers as object,at as double,who = {} as object,video = invalid as dynamic) as string
+    if video = invalid then video = {length:2700#,episode:true,following:false}
+    found = followOffers(offers,at,video,who)
+    if found.skipped <> invalid then return "passes "+found.skipped.kind
+    if found.offer = invalid then return ""
+    if found.offer.kind = "next" then return "next"
+    return "skip "+found.offer.part.kind
+end function
+
+sub offerChecks()
+    usual = [["Outro",2580,2700],["Intro",30,60]]
+    offers = offersOf(usual)
+    check(offered(offers,29) = "" and offered(offers,30) = "skip Intro" and offered(offers,50) = "skip Intro","an intro can be skipped for as long as it runs")
+    check(offered(offers,58) = "" and offered(offers,60) = "","not when too little of it is left")
+    offers = offersOf(usual)
+    offered(offers,31)
+    dismissOffer(offers,{kind:"skip"})
+    check(offered(offers,32) = "","nobody is asked twice")
+    offered(offers,0)
+    check(offered(offers,31) = "skip Intro","until the intro comes round again")
+    who = {settings:{segment_intro:["none",1&]}}
+    check(offered(offersOf(usual),31,who) = "","nothing about parts that nobody cares about")
+    check(offered(offersOf([["Recap",0,30]]),1) = "" and offered(offersOf([["Recap",0,30]]),1,{settings:{segment_recap:["ask",1&]}}) = "skip Recap","a recap is only offered to those who want it")
+
+    who = {settings:{segment_intro:["skip",1&]}}
+    offers = offersOf(usual)
+    offered(offers,29,who)
+    check(offered(offers,31,who) = "passes Intro" and offered(offers,32,who) = "skip Intro","it is passed over once on the way in")
+    check(offered(offersOf(usual),45,who) = "passes Intro","also when starting inside it")
+    offers = offersOf(usual)
+    offered(offers,120,who)
+    check(offered(offers,40,who) = "skip Intro","whoever goes back into it can see it, and has a way out")
+    for each target in [30,40]
+        offers = offersOf(usual)
+        offered(offers,120,who)
+        jumpInOffers(offers,120,target,who)
+        offered(offers,target,who)
+        seen = true
+        for second = 25 to 59
+            if left(offered(offers,second,who),6) = "passes" then seen = false
+        end for
+        check(seen,"going back to it with a player that begins a little before shows it all")
+        jumpInOffers(offers,25,15,who)
+        offered(offers,15,who)
+        check(offered(offers,30,who) = "passes Intro","it is passed over again after going back further")
+    end for
+    offers = offersOf(usual)
+    offered(offers,120,who)
+    jumpInOffers(offers,120,30,who)
+    offered(offers,25,who)
+    jumpInOffers(offers,25,35,who)
+    check(offered(offers,35,who) = "skip Intro","and stays for whoever goes a little ahead in it")
+    offers = offersOf(usual)
+    offered(offers,10,who)
+    jumpInOffers(offers,10,40,who)
+    check(offered(offers,40,who) = "passes Intro","whoever jumps ahead into it passes over it")
+    check(left(offered(offersOf([["Intro",0,.7]]),0,who),6) <> "passes","what is too short is not worth the jump")
+
+    offers = offersOf([["Intro",30,60],["Intro",31,63]])
+    offered(offers,30)
+    dismissOffer(offers,{kind:"skip"})
+    check(offered(offers,32) = "" and offered(offers,61) = "","two detectors that disagree ask once")
+    offers = offersOf([["Intro",30,60],["Intro",58,63]])
+    check(followOffers(offers,45,{length:2700#,episode:true},{}).offer.part.last = 63,"the button leads past all of what both found")
+
+    going = {length:2700#,episode:true,following:true}
+    offers = offersOf(usual)
+    check(offered(offers,2579,{},going) = "" and offered(offers,2580,{},going) = "next","the next episode is offered when the credits start")
+    dismissOffer(offers,{kind:"next"})
+    check(offered(offers,2581,{},going) = "" and offered(offers,2690,{},going) = "","once hidden it stays away, and so does the question about the credits")
+    check(offered(offersOf([["Outro",2400,2460]]),2401,{},going) = "skip Outro","credits with something after them are only skipped")
+    check(offered(offersOf(usual),2580,{},{length:0#,episode:true,following:true}) = "skip Outro","nobody knows whether credits end a video of unknown length")
+    for each rule in [[720,30],[2700,35],[3600,40]]
+        video = {length:rule[0]*1#,episode:true,following:true}
+        offers = newOffers()
+        check(offered(offers,rule[0]-rule[1]-1,{},video) = "" and offered(offers,rule[0]-rule[1],{},video) = "next" and offered(offers,rule[0]-5,{},video) = "next","the next one is offered "+rule[1].toStr()+" seconds before the end")
+    end for
+    check(offered(newOffers(),2681,{},going) = "" and offered(newOffers(),525,{},{length:540#,episode:true,following:true}) = "","not with hardly any time left, nor in a short one")
+    check(offered(newOffers(),2675,{},{length:2700#,episode:false,following:true}) = "","nor in a film")
+    check(sameOffer({kind:"next"},{kind:"next"}) and not sameOffer(invalid,{kind:"next"}) and not sameOffer({kind:"skip",part:{kind:"Intro",first:1}},{kind:"skip",part:{kind:"Outro",first:1}}),"an offer is known again")
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    check(skipWords("Intro",words) = "Skip intro" and skipWords("Outro",words) = "Skip credits" and skipWords("Commercial",words) = "Skip adverts","each kind has its own words")
+end sub
+
+' Chapters by their minute in a video of 20 minutes, as the parts found.
+function partsNamed(chapters as object,episode = true as boolean) as string
+    all = []
+    for each entry in chapters
+        all.push({startPositionTicks:entry[0]*600000000#,name:entry[1]})
+    end for
+    found = []
+    for each part in namedParts(all,1200,episode)
+        found.push(part.kind+" "+int(part.first+.5).toStr()+"-"+int(part.last+.5).toStr())
+    end for
+    return found.join(", ")
+end function
+
+sub chapterChecks()
+    check(partsNamed([[0,"Prologue"],[1,"OP"],[2.5,"Part A"],[18,"ED"],[19.5,"Preview"]]) = "Intro 60-150, Outro 1080-1170, Preview 1170-1200","the chapters of an anime")
+    check(partsNamed([[0," Recap: "],[1,"opening 2"],[2,"Story"]]) = "Recap 0-60, Intro 60-120","numbers and other signs in the names of chapters")
+    check(partsNamed([[0,"Story"],[14,"End Credits"]]) = "Outro 840-1200" and partsNamed([[0,"Story"],[14,"End Credits"],[19.9,"Logos"]]) = "Outro 840-1194","long credits at the end")
+    for each story in [[[0,"Story"],[10,"Credits"],[15,"Later"]],[[0,"Intro"],[4,"Story"]],[[0,"The Opening Night"],[1,"Ed"],[2,"Where is Ed?"]],[[0,"Chapter 1"],[19,"Chapter 2"]]]
+        check(partsNamed(story) = "","a chapter that is a part of the story is none: "+story[0][1])
+    end for
+    for each pair in [["Introduction","Ending Theme"],["Opening Theme","Ending Song"],["Main Title & Credits","Closing Theme"],["Part 1 - Opening","Part 4 - Ending"],["OP 1: First Light","ED – Last Light"],["OP1","ED2"],["Vorspann","Abspann"],["Générique de début","Générique de fin"],["Introducción","Créditos"],["Заставка","Титры"],["オープニング","エンディング"],["片頭","片尾"]]
+        chapters = [[0,pair[0]],[1.5,"Story"],[19,pair[1]]]
+        check(partsNamed(chapters) = "Intro 0-90, Outro 1140-1200" and partsNamed(chapters,false) = "","in an episode only: "+pair[0])
+    end for
+    for each entry in [["Intro Start","Intro End","Intro"],["Chapter 2: INTRO","End of intro","Intro"],["OP: First Light","OP End","Intro"],["Previously on the show","Recap End","Recap"],["次回予告","Preview End","Preview"]]
+        check(partsNamed([[0,entry[0]],[1,entry[1]],[2,"Story"]]) = entry[2]+" 0-60","only the part between "+entry[0]+" and "+entry[1])
+    end for
+    check(partsNamed([[0,"Opening"],[1,"Main Titles"],[2,"Story"],[17,"Ending"],[19,"Credits"]],false) = "Intro 60-120, Outro 1140-1200","only unambiguous names count in a film")
+    offers = offersOf([["Intro",30,60]])
+    nameParts(offers,[{name:"Intro",startPositionTicks:0},{name:"Story",startPositionTicks:600000000},{name:"Credits",startPositionTicks:26400000000#}],2700,true)
+    check(offers.parts.count() = 2 and offers.parts[0].first = 30 and offers.parts[1].guessed,"chapters only fill in what the server did not find")
+    check(offered(offers,2640,{settings:{segment_outro:["skip",1&]}}) = "skip Outro","what only a name says is never passed over unasked")
+end sub
+
 sub choicesChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     a = {type:"Episode",id:"a",userData:{}}
     b = {type:"Episode",id:"b",userData:{}}
-    page = {episodes:{items:[a,b]}}
-    check(playNext(page,a,invalid).id = "b" and playNext(page,b,invalid) = invalid, "the last episode has no next button")
-    check(playNext(page,b,[a]).id = "a" and playNext(page,a,[]) = invalid, "Shuffle keeps its order to the end")
+    check(playNext([a]).id = "a" and playNext([]) = invalid and playNext(invalid) = invalid, "the last one has no next button")
+    a.seriesId = "show"
+    check(followingPath(a,"me") = "/Shows/show/Episodes?startItemId=a&isMissing=false&limit=101&fields=Overview&userId=me","an episode asks for those after it")
+    check(followingPath(b,"me") = invalid and followingPath({type:"Movie",id:"f"},"me") = invalid,"a film or an episode without its series asks for nothing")
+    after = episodesAfter({items:[a,b,invalid,{name:"no id"}]},a)
+    check(after.count() = 1 and after[0].id = "b","the first of them is the episode itself")
     choices = playerActions(a, [{},{}], [{},{}], words, b)
     check(choices[0].key = "subtitles" and choices[1].key = "audio" and choices[3].key = "next", "only available controls on the TV")
     choices = playerActions(b, [{}], [{}], words, invalid)
     check(choices.count() = 1 and choices[0].key = "favorite", "one sound track and no text need no panels")
     line = seekLine(1000, true, [])
-    addSegments(line, {Items:[{Type:"Intro", StartTicks:10000000, EndTicks:90000000},{Type:"Intro"}]})
-    check(line.edges.count() = 2 and line.intro.last = 9, "Skip intro and the mark share the boundaries")
+    offers = newOffers()
+    useParts(offers, {Items:[{Type:"Intro", StartTicks:10000000, EndTicks:90000000},{Type:"Intro"},invalid,{Type:"Unknown", StartTicks:0, EndTicks:90000000}]})
+    addEdges(line, offers.found)
+    check(line.edges.count() = 2 and offers.found.count() = 1 and offers.found[0].last = 9, "Skip intro and the mark share the boundaries")
 end sub
 
 ' A library as it opens, with this many cards beside each other.
@@ -1244,6 +1381,7 @@ sub settingsChecks()
     rows = settingsRows(o,who,[{id:"m",music:true},{id:"c",kind:"BoxSet"},{id:"tv",live:true}],words)
     check(rows.count() = 2,"only film and series libraries can be included in what is new")
     o.configuration = {hidePlayedInLatest:true}
+    o.mayChange = true
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
     check(rows.count() = 4 and rows[3].detail = words.on,"a plugin server can change all four Home options")
     o.failed = true

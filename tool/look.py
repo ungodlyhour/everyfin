@@ -11,6 +11,7 @@ import struct
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "apps/client/lib"
 OUTPUT = ROOT / "apps/roku/rules/look.brs"
+CONSTANTS = ROOT / "packages/core/lib/src/constants.dart"
 CODES = ROOT / "packages/core/lib/src/language/language_codes.dart"
 LANGUAGES = ROOT / "apps/roku/rules/languages.brs"
 FONTS = ROOT / "tool/fonts"
@@ -426,6 +427,21 @@ def read(client=CLIENT):
         playerPreview=measure("screens/player/seek_preview", r"usualWidth = (\d+)\.0;", "seek preview"),
         quietGap=measure(buttons, r"get _gap => widget.isQuiet \? (\d+) :", "quiet spacing"),
         iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
+        controlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls"),
+    )
+    offer, announced = "screens/player/offer_view", "screens/player/cover"
+    sizes.update(
+        offerWidth=measure(offer, r"=> Container\(\s+width: (\d+),", "card of the next episode"),
+        offerInset=measure(offer, r"padding: const EdgeInsets.all\((\d+)\)", "margin of the next episode"),
+        offerPicture=dict(w=measure(offer, r"_pictureWidth = (\d+)\.0;", "picture of the next episode"),
+                          h=measure(offer, r"SizedBox\(height: (\d+), child: picture\)", "height of the picture of the next episode")),
+        offerSpace=measure(offer, r"child: Row\(\s+spacing: (\d+),", "space beside the next episode"),
+        offerGap=measure(offer, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),", "lines of the next episode"),
+        offerFoot=measure(offer, r"const SizedBox\(height: (\d+)\),\s+ButtonRow", "space above the buttons of the next episode"),
+        announced=dict(w=measure(announced, r"_picture = Size\((\d+), \d+\)", "picture of what comes next"),
+                       h=measure(announced, r"_picture = Size\(\d+, (\d+)\)", "height of the picture of what comes next")),
+        announcedGap=measure(announced, r"spacing: compact \? \d+ : (\d+),", "lines of what comes next"),
+        announcedFoot=measure(announced, r"SizedBox\(height: (\d+)\)\],", "space above the buttons of what comes next"),
     )
     guide = "screens/live_tv/guide_painter"
     channels = "screens/live_tv/channel_list"
@@ -504,6 +520,8 @@ def read(client=CLIENT):
     )
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
+    durations["offerTimeout"] = measure("constants", r"const offerTimeout = Duration\(seconds: (\d+)\);", "time of an offer") * 1000
+    durations["upNextCountdown"] = int(re.search(r"const upNextCountdown = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     durations["holdDelay"] = measure("constants", r"const holdDelay = Duration\(milliseconds: (\d+)\);", "press and hold")
     durations["noticeDuration"] = measure("constants", r"const noticeDuration = Duration\(seconds: (\d+)\);", "message time") * 1000
     line = (client / (timeline + ".dart")).read_text()

@@ -278,6 +278,16 @@ function clientLook() as object
             "playerPreview": 256
             "quietGap": 4
             "iconInset": 13
+            "controlsHeight": 230
+            "offerWidth": 470
+            "offerInset": 14
+            "offerPicture": {"w": 176, "h": 99}
+            "offerSpace": 16
+            "offerGap": 3
+            "offerFoot": 7
+            "announced": {"w": 368, "h": 207}
+            "announcedGap": 14
+            "announcedFoot": 10
             "guideRow": 56
             "guideHeader": 30
             "programmeBand": 118
@@ -390,6 +400,8 @@ function clientLook() as object
             "finsRound": 1800
             "finsDelay": 400
             "controlsTimeout": 4000
+            "offerTimeout": 8000
+            "upNextCountdown": 8000
             "holdDelay": 500
             "noticeDuration": 4000
         }

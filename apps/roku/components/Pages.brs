@@ -161,7 +161,7 @@ function capsule(parent as object, x as float, y as float, width as float, heigh
 end function
 
 ' Raised above what is behind it, with round corners at any size.
-function raisedBox(parent as object, x as float, y as float, width as float, height as float) as object
+function raisedBox(parent as object, x as float, y as float, width as float, height as float, tone = "surfaceRaised" as string) as object
     root = parent.createChild("Group")
     root.translation = [int(x * m.scale + .5),int(y * m.scale + .5)]
     across = int(width * m.scale + .5)
@@ -169,7 +169,7 @@ function raisedBox(parent as object, x as float, y as float, width as float, hei
     edge = int(m.s.radius * m.scale + .5)
     for each part in [[edge,0,across - 2 * edge,down],[0,edge,edge,down - 2 * edge],[across - edge,edge,edge,down - 2 * edge]]
         fill = panel(root,0,0,1,1)
-        fill.color = m.c.surfaceRaised
+        fill.color = m.c[tone]
         fill.translation = [part[0],part[1]]
         fill.width = part[2]
         fill.height = part[3]
@@ -177,6 +177,7 @@ function raisedBox(parent as object, x as float, y as float, width as float, hei
     for each corner in [["tl",0,0],["tr",across - edge,0],["bl",0,down - edge],["br",across - edge,down - edge]]
         bend = picture(root,0,0,m.s.radius,m.s.radius,"corner-" + corner[0] + "-" + m.density)
         bend.translation = [corner[1],corner[2]]
+        bend.blendColor = m.c[tone]
     end for
     return root
 end function

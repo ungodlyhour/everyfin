@@ -43,6 +43,8 @@ sub signedIn(account as object)
     m.features = invalid
     m.collects = false
     m.administers = false
+    m.mayChange = false
+    m.configuration = invalid
     m.joining = invalid
     m.changing = {}
     m.face = account.face
@@ -323,7 +325,7 @@ sub onReply()
         if m.pageName = "library" then libraryReply(reply,ok)
     else if kind = "shelf" or kind = "genreRow" or kind = "offered" or kind = "playList" or kind = "surprise"
         if m.pageName = "library" then listReply(reply,ok)
-    else if kind = "videoMark" or kind = "segments" or kind = "timeline"
+    else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following"
         if m.pageName = "video" then playerReply(kind, ok, data)
     else if kind = "pinIdentity"
         pinIdentityReply(data,ok)

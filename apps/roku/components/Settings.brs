@@ -22,6 +22,7 @@ sub drawSettings()
         shape = "option"
     end if
     if o.page = "about" then o.sharing = sharingWords()
+    o.mayChange = m.mayChange = true
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
@@ -78,7 +79,7 @@ sub settingsPage(row as object)
     o.index = 0
     o.failed = false
     m.turn++
-    if o.page = "rows" or o.page = "libraries" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" then fetchOptions()
+    if o.page = "rows" or o.page = "libraries" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" or o.page = "playback" then fetchOptions()
     drawSettings()
 end sub
 
@@ -118,7 +119,7 @@ function settingsKey(key as string) as boolean
                 if row.key = "pinned"
                     movePinned(row.pin,value)
                     drawSettings()
-                else if row.key = "section" or row.key = "subtitleMode" or row.key = "latest"
+                else if row.key = "section" or row.key = "field"
                     saveOption(row,value)
                 else
                     saveChoice(row.key,value)
@@ -135,7 +136,7 @@ function settingsKey(key as string) as boolean
             o.append(o.trail.pop())
             o.failed = false
             o.busy = false
-            if o.page = "home" and o.plugin = true then fetchOptions()
+            o.configuration = m.configuration
             drawSettings()
         else if o.index >= 0
             o.index = -1

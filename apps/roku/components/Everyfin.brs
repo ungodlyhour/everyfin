@@ -164,6 +164,7 @@ sub checkPictures()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    touch()
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return letGo(key)
     dropHold()
@@ -201,6 +202,7 @@ function pressKey(key as string) as boolean
     if m.pageName = "typing" then return typingKey(key)
     if m.pageName = "code" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
+    if m.pageName = "next" then return nextKey(key)
     if m.pageName = "search" then return searchKey(key)
     if m.pageName = "favorites" then return favoritesKey(key)
     if m.pageName = "library" then return libraryKey(key)

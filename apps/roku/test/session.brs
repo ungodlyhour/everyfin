@@ -90,6 +90,7 @@ sub main()
     memoryChecks()
     afterDeletionChecks()
     cardMendChecks()
+    playingChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -458,7 +459,7 @@ sub controlChecks()
     m.video = {}
     line = seekLine(100, true, [])
     watch = {now:100,totalMilliseconds:keyTime}
-    bar = {watch:watch,line:line,root:{visible:true},sign:{},tick:{},timeout:{},index:-1,paused:true}
+    bar = {watch:watch,line:line,root:{visible:true},sign:{},tick:{},timeout:{},index:-1,paused:true,offers:newOffers()}
     m.controls = bar
     m.position = 41
     moveMark(line, m.position, -1, 0)
@@ -677,8 +678,7 @@ sub directEpisodeChecks()
         row = titleRow("episodes_in_season","Episodes","wide",[first,second])
         m.details = {episodes:row,rows:[row]}
         openRelated(first,true)
-        following = playNext(m.details,first,invalid)
-        check(m.autoPlay and following <> invalid and following.id = "b", "Play from " + kind + " keeps the next episode while opening the stream")
+        check(m.autoPlay, "Play from " + kind + " opens the stream at once")
     end for
     m.trail = []
     m.item = {id:"film",type:"Movie",name:"Film"}
@@ -832,7 +832,7 @@ function picture(parent as object,x as float,y as float,w as float,h as float,pa
     return anyNode()
 end function
 
-function raisedBox(parent as object,x as float,y as float,w as float,h as float) as object
+function raisedBox(parent as object,x as float,y as float,w as float,h as float,tone = "" as string) as object
     return anyNode()
 end function
 
@@ -1041,7 +1041,7 @@ end sub
 
 sub configurationChecks()
     m.options = {page:"home",configuration:{hidePlayedInLatest:true,subtitleMode:"Smart"}}
-    saveOption({key:"latest"},"off")
+    saveOption({field:"HidePlayedInLatest",flag:true},"off")
     check(m.top.request.body = invalid,"a save reads the current server document before posting an edit")
     d = {documents:[m.top.request]}
     first = nextDocument(d)
@@ -1056,7 +1056,7 @@ sub configurationChecks()
     check(m.options.configuration.hidePlayedInLatest,"no confirmation means the old choice is still visible")
     m.turn++
     m.options.page = "subtitles"
-    saveOption({key:"subtitleMode"},"None")
+    saveOption({field:"SubtitleMode",flag:false},"None")
     d.documents.push(m.top.request)
     check(nextDocument(d) = invalid,"Back and opening another page cannot overtake the previous write")
     deliver(m.top,d,posted,0,invalid)
@@ -3038,6 +3038,191 @@ sub cardMendChecks()
     m.collects = false
     check(libraryCard({id:"p",type:"Person",name:"Ann"}) and libraryCard({id:"v",type:"MusicVideo",name:"V"}),"people and music videos can be opened from a list")
 end sub
+' An episode of 45 minutes that plays, after what the server has to say about it.
+sub playsEpisode(id as string, after as object)
+    m.info = deviceFixture()
+    m.item = {id:"page",type:"Movie",name:"Page",userData:{}}
+    m.details = invalid
+    m.menu = invalid
+    m.queue = invalid
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    startFilm(true,{id:id,name:id,type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
+    streamsNow(id)
+    onReplyOf("segments",{items:[{type:"Intro",startTicks:300000000,endTicks:600000000},{type:"Outro",startTicks:25800000000&,endTicks:27000000000&}]})
+    items = [{id:id,name:id,type:"Episode",seriesId:"s"}]
+    for each entry in after
+        items.push({id:entry,name:entry,type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
+    end for
+    onReplyOf("following",{items:items})
+end sub
+
+sub streamsNow(id as string)
+    source = {id:id,container:"mp4",supportsDirectPlay:true,mediaStreams:[]}
+    onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
+    m.video.duration = 2700
+    m.video.state = "playing"
+    m.playing = true
+end sub
+
+sub reaches(seconds as integer)
+    m.video.position = seconds
+    m.controls.root.visible = false
+    onPosition()
+end sub
+
+function offerNames() as string
+    names = []
+    if offerShown()
+        for each b in m.controls.card.buttons
+            names.push(b.label)
+        end for
+    end if
+    return names.join(" ")
+end function
+
+sub playKeys(keys as string)
+    for each key in keys.split(" ")
+        onKeyEvent(key,true)
+        if m.pageName = "video" then onKeyEvent(key,false)
+    end for
+end sub
+
+function announcedWords() as string
+    return m.announced.line.text+": "+m.announced.buttons[0].label+" "+m.announced.buttons[1].label
+end function
+
+sub playingChecks()
+    m.wishes = trackWishes()
+    playsEpisode("e1",["e2","e3"])
+    check(m.pageName = "video" and m.queue.count() = 2 and m.controls.following.id = "e2","an episode goes on with those after it")
+    check(m.controls.buttons.peek().key = "next" or m.controls.buttons[m.controls.buttons.count()-2].key = "next","so there is a button for the next one")
+
+    reaches(31)
+    check(offerNames() = "Skip intro","the intro can be skipped")
+    playKeys("back")
+    check(offerNames() = "" and m.pageName = "video","Back puts the offer away and the video goes on")
+    reaches(2)
+    reaches(31)
+    playKeys("OK")
+    check(m.video.seek = 60,"OK leads to the end of the intro")
+    reaches(61)
+    check(offerNames() = "","after it there is nothing to skip")
+    reaches(2)
+    reaches(31)
+    playKeys("right")
+    check(m.controls.line.place <> invalid,"left and right are still for the line")
+    playKeys("back")
+    showBar()
+    playKeys("up")
+    check(m.controls.onOffer = true and m.controls.index = -1,"above the line is what is offered")
+    playKeys("down")
+    check(m.controls.onOffer = false,"and below it the line again")
+    playKeys("up OK")
+    check(m.video.seek = 60,"it works from there as well")
+    reaches(2)
+    reaches(31)
+    m.controls.offeredAt -= m.look.durations.offerTimeout
+    check(offerNames() = "","after a while it only shows with the controls")
+    showBar()
+    check(offerNames() = "Skip intro","where it still is")
+
+    reaches(2580)
+    check(offerNames() = "Play now Hide" and m.controls.card.line.text = "Up next in 2:00","the next episode is offered when the credits begin")
+    playKeys("right OK")
+    reaches(2600)
+    check(offerNames() = "" and m.pageName = "video","once hidden it stays away")
+    m.top.request = {}
+    m.video.state = "finished"
+    onVideoState()
+    check(m.pageName = "next" and announcedWords() = "Up next in 0:08: Play Back","then it is announced at the end")
+    check(m.top.request.path = "/Stopped" and m.top.request.body.positionTicks = positionTicks(2700),"what ended counts as seen")
+    playKeys("left right OK")
+    check(m.pageName = "title" and m.queue = invalid,"Back leads to the page")
+
+    playsEpisode("e1",["e2","e3"])
+    m.video.state = "finished"
+    onVideoState()
+    m.announced.watch = {now:1,totalMilliseconds:keyTime}
+    was = m.now
+    m.announced.watch.now = 8000
+    countDown()
+    m.now = was
+    check(m.pageName = "loading" and m.playItem.id = "e2" and m.queue.count() = 1,"it starts by itself after the countdown")
+    streamsNow("e2")
+    onReplyOf("segments",invalid)
+    check(m.controls.following.id = "e3" and m.queue.count() = 1,"and the queue goes on")
+    reaches(2666)
+    check(offerNames() = "Play now Hide","without known credits it is offered shortly before the end")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.pageName = "loading" and m.playItem.id = "e3","what was offered follows without a pause")
+    streamsNow("e3")
+    reaches(2699)
+    check(offerNames() = "","nothing comes after the last one")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.pageName = "title","so the page is there again")
+
+    playsEpisode("e1",["e2"])
+    reaches(2581)
+    playKeys("OK")
+    check(m.pageName = "loading" and m.playItem.id = "e2","Play now goes on at once")
+    playsEpisode("e1",[])
+    reaches(2581)
+    check(offerNames() = "Skip credits","without a next one the credits can be skipped")
+    playKeys("OK")
+    check(m.pageName = "title" and m.position = 2700,"and that is the end, which counts as seen")
+
+    m.wishes = trackWishes({enableNextEpisodeAutoPlay:false})
+    playsEpisode("e1",["e2"])
+    reaches(2581)
+    check(m.controls.card.line.text = "Next episode","nothing starts by itself for whoever does not want that")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.announced.watch = invalid and announcedWords() = "Next episode: Play Back","the next one waits")
+    playKeys("play")
+    check(m.playItem.id = "e2","until it is asked for")
+    m.wishes = trackWishes()
+
+    playsEpisode("e1",["e2"])
+    m.touched = {totalSeconds:hoursLater}
+    reaches(2581)
+    check(m.controls.card.line.text = "Next episode","nobody seems to be there")
+    m.video.state = "finished"
+    onVideoState()
+    check(announcedWords() = "Are you still watching?: Keep watching Back","so somebody is asked")
+    playKeys("OK")
+    check(m.playItem.id = "e2" and m.touched.totalSeconds() < 5,"and going on shows that they are")
+    m.current.settings = {still_watching:["never",1&],offer_next:["off",1&]}
+    m.touched = {totalSeconds:hoursLater}
+    check(not isSilentFor(),"unless they never want to be asked")
+    streamsNow("e2")
+    m.controls.following = {id:"x",name:"x",type:"Episode"}
+    reaches(2690)
+    check(offerNames() = "","nor offered anything before the end")
+    endVideo()
+    m.pageName = "home"
+
+    m.chosen = {seriesId:"s",tracks:{subtitle:false}}
+    startFilm(true,{id:"e5",name:"e5",type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
+    answer = {playSessionId:"one",mediaSources:[{id:"e5",container:"mp4",supportsDirectPlay:true,defaultSubtitleStreamIndex:3,mediaStreams:[{type:"Subtitle",index:3,language:"eng"}]}]}
+    m.top.request = {}
+    onReplyOf("stream",answer)
+    check(m.pageName = "loading" and m.top.request.kind = "stream" and m.top.request.body.subtitleStreamIndex = -1,"an episode from a list is asked for again without subtitles, as chosen for its series")
+    onReplyOf("stream",answer)
+    check(m.pageName = "video" and m.plan.shown = -1,"and then plays")
+    m.chosen = invalid
+    endVideo()
+    m.pageName = "home"
+    m.item = invalid
+    m.playItem = invalid
+    m.queue = invalid
+end sub
+
+function hoursLater() as integer
+    return 9000
+end function
 
 sub chooses(item as object, kind as string, value as integer)
     option = {pick:kind,value:value}

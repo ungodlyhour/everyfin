@@ -100,6 +100,63 @@ function choiceRow(key as string, icon as string, name as string, value as strin
     return row
 end function
 
+' One that the profile on the server keeps. Yes and no are texts here as everywhere in the settings, and nothing is an empty one.
+function fieldRow(field as string, icon as dynamic, name as string, configuration as object, choices as object) as object
+    value = configuration.lookupCI(field)
+    text = ""
+    if isYesOrNo(value)
+        text = "off"
+        if value then text = "on"
+    else if usableText(value)
+        text = value
+    end if
+    row = choiceRow("field",icon,name,text,choices)
+    row.field = field
+    row.flag = choices[0].value = "on"
+    return row
+end function
+
+function fieldValue(row as object, value as string) as dynamic
+    if row.flag then return value = "on"
+    if value = "" then return invalid
+    return value
+end function
+
+function skippingRows(who as object, words as object) as object
+    actions = [{value:"ask",name:words.segment_ask},{value:"skip",name:words.segment_skip},{value:"none",name:words.segment_nothing}]
+    names = {Intro:words.segment_intro,Outro:words.segment_credits,Recap:words.segment_recap,Preview:words.segment_preview,Commercial:words.segment_commercial}
+    rows = []
+    for each kind in partKinds()
+        key = partSetting(kind)
+        rows.push(choiceRow(key,invalid,names[kind],setting(who,key),actions))
+    end for
+    return rows
+end function
+
+function playbackRows(o as object, who as object, words as object, flags as object) as object
+    rows = []
+    if o.mayChange and o.configuration <> invalid then rows.push(fieldRow("EnableNextEpisodeAutoPlay","play",words.autoplay,o.configuration,flags))
+    rows.push(choiceRow("offer_next","next",words.offer_next,setting(who,"offer_next"),flags))
+    limits = [{value:"never",name:words.never}]
+    minutes = silentMinutes()
+    for each limit in ["short","medium","long","veryLong"]
+        limits.push({value:limit,name:words.after_time.replace("{time}",words.minutes_other.replace("{count}",minutes[limit].toStr()))})
+    end for
+    rows.push(choiceRow("still_watching","visibility",words.ask_still_watching,setting(who,"still_watching"),limits))
+    rows.push({key:"skipping",icon:"schedule",name:words.skipping})
+    steps = [{value:"0",name:words.off}]
+    for each delay in ["5","10","30"]
+        steps.push({value:delay,name:words.seconds_other.replace("{count}",delay)})
+    end for
+    rows.push(choiceRow("resume_step_back","replay",words.resume_step_back,setting(who,"resume_step_back"),steps))
+    return rows
+end function
+
+' After how long without a touch of the remote somebody is asked whether they are still there: still_watching.dart.
+function silentMinutes() as object
+    return {short:60,medium:90,long:150,veryLong:240}
+end function
+
 function settingsRows(o as object, who as object, libraries as object, words as object) as object
     flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
     if o.page = "main" then return o.subjects
@@ -129,14 +186,8 @@ function settingsRows(o as object, who as object, libraries as object, words as 
             choiceRow("backdrops","photo",words.backdrops,setting(who,"backdrops"),flags)
         ]
     end if
-    if o.page = "playback"
-        steps = [{value:"0",name:words.off}]
-        for each delay in ["5","10","30"]
-            steps.push({value:delay,name:words.seconds_other.replace("{count}",delay)})
-        end for
-        skips = [{value:"none",name:words.segment_nothing},{value:"ask",name:words.segment_ask},{value:"skip",name:words.segment_skip}]
-        return [choiceRow("resume_step_back","replay",words.resume_step_back,setting(who,"resume_step_back"),steps),choiceRow("segment_intro","next",words.segment_intro,setting(who,"segment_intro"),skips)]
-    end if
+    if o.page = "playback" then return playbackRows(o,who,words,flags)
+    if o.page = "skipping" then return skippingRows(who,words)
     if o.page = "music"
         rates = []
         for each rate in ["128","192","320"]
@@ -183,9 +234,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         end for
     else if o.configuration <> invalid
         if o.page = "home"
-            played = "off"
-            if o.configuration.hidePlayedInLatest = true then played = "on"
-            rows.push(choiceRow("latest","watched",words.latest_hides_watched,played,flags))
+            if o.mayChange then rows.push(fieldRow("HidePlayedInLatest","watched",words.latest_hides_watched,o.configuration,flags))
         else if o.page = "libraries"
             for each lib in libraries
                 if lib.live = true or lib.music = true or lib.kind <> invalid or lib.mixed = true then continue for
@@ -201,9 +250,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
                 {value:"OnlyForced",name:words.subtitle_mode_forced}
                 {value:"None",name:words.subtitle_mode_none}
             ]
-            mode = o.configuration.subtitleMode
-            if not usableText(mode) then mode = "Default"
-            rows.push(choiceRow("subtitleMode","subtitles",words.subtitle_mode,mode,modes))
+            if o.mayChange then rows.push(fieldRow("SubtitleMode","subtitles",words.subtitle_mode,o.configuration,modes))
         end if
     end if
     return rows

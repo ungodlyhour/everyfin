@@ -109,10 +109,11 @@ sub keepSeriesTracks(person as object, seriesId as string, chosen as object)
     person.tracks = tracks
 end sub
 
-' What the profile on the server says about sounds and subtitles.
+' What the profile on the server says about sounds and subtitles, and whether the next episode starts by itself.
 function trackWishes(configuration = invalid as dynamic) as object
-    wishes = {audio:{isKept:true, languages:[]}, subtitles:{isKept:true, languages:[]}}
+    wishes = {audio:{isKept:true, languages:[]}, subtitles:{isKept:true, languages:[]}, goesOn:true}
     if not isMap(configuration) then return wishes
+    wishes.goesOn = configuration.enableNextEpisodeAutoPlay <> false
     wishes.audio.isKept = configuration.rememberAudioSelections <> false
     wishes.subtitles.isKept = configuration.rememberSubtitleSelections <> false
     wishes.audio.languages = languageWishes(configuration.audioLanguagePreference)
