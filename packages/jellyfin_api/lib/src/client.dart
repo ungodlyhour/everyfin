@@ -78,7 +78,9 @@ abstract interface class ApiSocket {
 
 /// Throws [ServerUnreachable] when it cannot connect, and [RequestRejected] when the server does not want us.
 abstract interface class ApiSocketConnector {
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers);
+  /// With [ping] it asks the other end that often whether it is still there, and ends when that says nothing. In a browser
+  /// nothing can.
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping});
 }
 
 sealed class ApiException implements Exception {

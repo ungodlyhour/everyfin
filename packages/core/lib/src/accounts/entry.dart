@@ -5,8 +5,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import 'device_request.dart';
 
-/// What our two apps on one phone say to each other, so that the usual one lets people into that for the screen of a car. The
-/// system lets nobody else say or hear any of it, see `Sibling.kt`.
+/// What an app that is on no server yet and one with people in it say to each other, so that these let somebody in there. On one
+/// phone it is that for the screen of a car and the usual one, and the system lets nobody else say or hear any of it, see
+/// `Sibling.kt`. Between two devices the question is an [EntryCode], and the answer a letter.
 sealed class EntryWord {
   const EntryWord();
 
@@ -37,6 +38,7 @@ sealed class EntryWord {
           addresses: [for (final address in addresses.whereType<String>()) ?Uri.tryParse(address)],
           secrets: [...secrets.whereType<String>()],
         ),
+      {'address': final String address} => EntryAddress(address),
       _ => null,
     };
   }
@@ -84,6 +86,16 @@ class EntryAnswer extends EntryWord {
   };
 }
 
+/// Only where the server is, as somebody has typed it into our page on the web, on a phone without the app.
+class EntryAddress extends EntryWord {
+  const EntryAddress(this.address);
+
+  final String address;
+
+  @override
+  Map<String, Object> _toJson() => {'address': address};
+}
+
 /// Has the server of [client] wait for the device that has asked the [question], as a TV does for itself when it shows a code. The
 /// `request` is for whoever says who may be in, and after that the `answer` is for the device. Until then nobody gets in with it.
 Future<({DeviceRequest request, EntryAnswer answer})> expectEntry(
@@ -91,6 +103,7 @@ Future<({DeviceRequest request, EntryAnswer answer})> expectEntry(
   required JellyfinClient client,
   required String serverId,
   required List<Uri> addresses,
+  required String name,
 }) async {
   final api = JellyfinClient(
     route: client.route,
@@ -108,7 +121,7 @@ Future<({DeviceRequest request, EntryAnswer answer})> expectEntry(
     request: DeviceRequest(
       server: addresses.first,
       codes: [for (final number in numbers) number.code ?? ''],
-      device: question.device.client,
+      device: name,
     ),
     answer: EntryAnswer(
       serverId: serverId,

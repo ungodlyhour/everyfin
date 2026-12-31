@@ -93,6 +93,32 @@ abstract interface class ServerDiscovery {
   Stream<DiscoveredServer> search();
 }
 
+/// Where another device at home puts a letter for this one, without anybody in between.
+abstract interface class LetterBoxes {
+  /// Waits for letters at an address that ends with [name]. [onLetter] says whether it can read one. Throws a
+  /// [LetterBoxFailed] where the device does not let the app do so.
+  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter});
+
+  /// Whether somebody at [address] has taken the [letter], and could read it.
+  Future<bool> deliver(Uri address, Uint8List letter);
+}
+
+abstract interface class LetterBox {
+  /// Where it is for the others at home, the likeliest first.
+  List<Uri> get addresses;
+
+  void close();
+}
+
+class LetterBoxFailed implements Exception {
+  const LetterBoxFailed(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'No letter box: $reason';
+}
+
 /// Whoever owns the device has said no when it asked whether this app may look around at home. It cannot reach a server
 /// there by its address either.
 class SearchRefused implements Exception {

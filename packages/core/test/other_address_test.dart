@@ -17,7 +17,7 @@ class _Lines implements ApiSocketConnector {
   Completer<void>? hold;
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
     final line = _Line(uri);
     lines.add(line);
     await hold?.future;

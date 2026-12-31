@@ -30,6 +30,7 @@ class _Context {
     client: server.client(token: 'amy'),
     serverId: 's1',
     addresses: [_home, _outside],
+    name: 'Everyfin video',
   );
 
   Iterable<String> authorizationsTo(String path) => [

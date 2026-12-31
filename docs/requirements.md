@@ -808,6 +808,20 @@ Whoever may only watch for so long each day (SRV-7) can take films along on one 
 
 **Check:** scan the TV from the couch with the camera of an Android phone, an iPhone and an iPad. Sign in through Everyfin, then without it, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size. On a phone, open the sheet under your face and sign in a TV by its number, with a wrong one first, held upright and on its side.
 
+### PPL-12: a phone brings the server to a new TV
+
+- A TV that is on no server shows a QR code beside the list of servers. A phone with Everyfin that reads it, with its own camera or in the app (PHN-33), asks who is to be in there (PHN-34). Then the TV knows every address of the server, and everybody who was ticked is signed in, with a sign-in of their own. Nobody types anything on either of the two.
+- The server is that of whoever is watching on the phone. Where it lets nobody in without a password, the phone says so, and the TV gets only the address and shows the page for signing in.
+- The phone says that somebody is signed in there only once the TV has the answer. If the TV does not answer, it says so and can try again.
+- At home the phone goes straight to the TV, and only to an address of a home network. Where it cannot, such as with a VPN, on mobile data or in a network for guests, both meet at `https://meet.everyfin.org`. That hands on what the phone says to the TV that waits at that moment. It keeps nothing.
+- Before anything goes there, the phone asks whether the TV is in front of whoever holds it, with "Cancel" first. Anybody can make a code for a device of theirs and send it to somebody as a link.
+- Nobody else can read or change it, not even whoever runs that place or the network: it is sealed with a key that stands only in the code. The key is a new one each time the page opens, comes back into view, or was used.
+- On a phone without Everyfin the code opens our page `https://everyfin.org/in`. There one can type the address of the server, which goes to the TV in the same way, and the TV goes on as if it had been typed there. The code stays in the browser.
+- A computer has the code too, but only for the meeting point: it would ask its owner whether something may come in from outside. Without a way for a phone there is no code, and the page is as before. When the network comes later, so does the code. A phone and a tablet show none, and neither does a window that is as narrow as one.
+- While the page is out of sight or behind another one, nothing waits for anybody.
+
+**Check:** take the sign-ins off a TV and start it. Scan it with the camera of an Android phone, then an iPhone, and sign in two people, one of them with a PIN on the phone. Do it again from the page "Sign in a TV". Do it with the Wi-Fi of the phone off, and with the TV on the network for guests: the phone asks first, and "Cancel" leaves the TV as it was. Start the TV with the network off and turn that on after a minute. Do it with Quick Connect switched off on the server. Wait on the sheet, press Home on the TV, and then the button on the phone: it says that the TV does not answer. Open the TV's page again and scan its new code. Without the app, type a wrong address and then the right one. Read along between the two, such as with `tcpdump -A`: there is no address and no name in it.
+
 ### PPL-7: one server with an address at home and one outside
 
 - A server can have several addresses. They belong to the server on this device, not to a person. Settings > Server shows them, says which one is in use, and adds and removes them. The last one stays. Signing in at another address of a server that is known adds that one.
@@ -2881,7 +2895,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - On a device without a camera the page is as before, with the digits only. The app installs there and on TVs all the same.
 - It reads the code that the app shows on a TV, a computer or another phone, also from the side of the couch, in a dim room and with the phone held any way round. The code may be of a version that has one number only.
 - A code says who is to be signed in where: the sheet of PHN-34 opens. The same code asks once and not again while it stays in sight.
-- A code for a server that nobody on this phone is signed in to says so and names it. Any other code is passed over without a word. Nothing that was read is opened, and nothing is ever sent to the address in a code.
+- A code for a server that nobody on this phone is signed in to says so and names it. Any other code is passed over without a word. Nothing that was read is opened, and nothing is ever sent to the address in a code. The one of a TV without a server is no exception outside of the home (PPL-12).
 - The camera is on only while someone looks at the page, never behind another one or out of sight. Its pictures stay on the phone and none is kept. When another app takes it, or it does not start, a line says so with "Try again".
 
 **Check:** open the page on a phone and press the button. Say no, then yes. Scan a TV from the couch, from its side and in the dark, held upright, on either side and on its head. Scan the code of a menu and of a parcel: nothing happens. Scan a TV that asks another server. Turn the camera off in the settings of the phone and look at the page. Leave the app while the camera is on, and look at the sign for it at the top of the screen. Type the digits while the camera is on.

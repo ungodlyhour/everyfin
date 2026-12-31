@@ -30,4 +30,33 @@ void main() {
 
     await hungUp.future.timeout(const Duration(seconds: 5));
   });
+
+  test('ends a line on which nothing comes back any more', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async => (await WebSocketTransformer.upgrade(request)).listen((_) {}));
+    // A router on the way that has forgotten about the line once it is open.
+    final router = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(router.close);
+    router.listen((near) async {
+      final far = await Socket.connect(InternetAddress.loopbackIPv4, server.port);
+      addTearDown(far.destroy);
+      near.listen(far.add, onError: (_) {});
+      var isFirst = true;
+      far.listen((data) {
+        if (isFirst) {
+          near.add(data);
+        }
+        isFirst = false;
+      }, onError: (_) {});
+    });
+
+    final socket = await const IoSocketConnector().connect(
+      Uri.parse('http://127.0.0.1:${router.port}/socket'),
+      const {},
+      ping: const Duration(milliseconds: 50),
+    );
+
+    await expectLater(socket.messages.timeout(const Duration(seconds: 5)), emitsDone);
+  });
 }

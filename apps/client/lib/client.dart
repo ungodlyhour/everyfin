@@ -18,6 +18,7 @@ import 'logger.dart';
 import 'platform/platform.dart';
 import 'platform/shared/github_releases.dart';
 import 'platform/shared/http_file_reader.dart';
+import 'platform/shared/lan_letter_boxes.dart';
 import 'platform/shared/system_ways.dart';
 import 'scope.dart';
 
@@ -64,6 +65,7 @@ Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
       requestsTransport: IoTransport(),
       socketConnector: const IoSocketConnector(),
       files: HttpFileReader(),
+      letterBoxes: const LanLetterBoxes(),
       background: const IsolateBackground(),
       inflater: const ZLibInflater(),
       // Asked first, or else the compiler keeps all of it in a copy for shops as well.

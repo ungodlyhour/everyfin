@@ -34,7 +34,7 @@ class _Connector implements ApiSocketConnector {
   Exception? failure;
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
     attempts.add((uri, headers));
     await hold?.future;
     if (failure case final Exception failure) {

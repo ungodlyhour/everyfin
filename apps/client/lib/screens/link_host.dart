@@ -31,9 +31,10 @@ class _LinkHostState extends State<LinkHost> {
   @override
   void initState() {
     super.initState();
-    final Services(:guestRequest, :entryWord, :titleWish, :picksWish, :accounts) = _services;
+    final Services(:guestRequest, :entryCode, :entryWord, :titleWish, :picksWish, :accounts) = _services;
     _stops = [
-      for (final one in [guestRequest, entryWord, titleWish, picksWish, accounts.question]) one.listen((_) => _ask()),
+      for (final one in [guestRequest, entryCode, entryWord, titleWish, picksWish, accounts.question])
+        one.listen((_) => _ask()),
     ];
     _ask();
   }
@@ -52,7 +53,7 @@ class _LinkHostState extends State<LinkHost> {
     ..scheduleFrame();
 
   void _open() {
-    final Services(:guestRequest, :entryWord, :titleWish, :picksWish, :accounts) = _services;
+    final Services(:guestRequest, :entryCode, :entryWord, :titleWish, :picksWish, :accounts) = _services;
     if (accounts.question.value != null) {
       return;
     }
@@ -62,14 +63,16 @@ class _LinkHostState extends State<LinkHost> {
       guestRequest.value = null;
       _letIn(pages, request);
     }
+    if (entryCode.value case final EntryCode code) {
+      entryCode.value = null;
+      unawaited(letDeviceIn(pages, DeviceNewcomer(_services, code)));
+    }
     if (entryWord.value case final EntryWord word) {
       entryWord.value = null;
       unawaited(switch (word) {
         final EntryQuestion question when !isCarApp => letDeviceIn(
           pages,
-          question,
-          answer: (answer) => _services.platform.sibling!.say(answer.toText()),
-          onNobody: _services.platform.exit,
+          SiblingNewcomer(_services.platform, question),
         ),
         final EntryAnswer answer when isCarApp => enterWithAnswer(pages, answer),
         // Only the app for the screen of a car asks, and only the usual one answers.

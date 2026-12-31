@@ -3,6 +3,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../packages/core/test/fake_letter_boxes.dart';
 import '../../../packages/core/test/quick_connect_server.dart';
 import 'harness.dart';
 
@@ -32,9 +33,10 @@ class GuestContext extends TestContext {
     bool isAskedWho = false,
     String Function(QuickConnectServer door)? linkOf,
     FakeSibling? sibling,
+    FakeLetterBoxes? letterBoxes,
   }) async {
     final door = QuickConnectServer();
-    final ctx = GuestContext(tester, door, door.answers);
+    final ctx = GuestContext(tester, door, door.answers)..letterBoxes = letterBoxes;
     if (hasCamera) {
       ctx.platform.codeReader = FakeCodeReader();
     }

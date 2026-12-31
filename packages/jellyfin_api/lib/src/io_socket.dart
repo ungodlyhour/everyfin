@@ -13,11 +13,11 @@ class IoSocketConnector implements ApiSocketConnector {
   final Duration _timeout;
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
     final address = uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws');
     final opening = WebSocket.connect('$address', headers: headers);
     try {
-      return _IoSocket(await opening.timeout(_timeout));
+      return _IoSocket((await opening.timeout(_timeout))..pingInterval = ping);
     } on TimeoutException {
       // It may still open later, when nobody is waiting for it any more.
       unawaited(opening.then<void>((socket) => socket.close(), onError: (_) {}));

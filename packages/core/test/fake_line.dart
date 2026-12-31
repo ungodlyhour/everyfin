@@ -21,7 +21,7 @@ class FakeLine implements ApiSocketConnector {
   void emit(SessionMessageType type, [Object? data]) => _incoming.add({'MessageType': type.value, 'Data': data});
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
     _incoming = StreamController(sync: true);
     return _FakeSocket(_incoming, sent);
   }

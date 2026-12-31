@@ -32,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_folder.dart';
+import '../../../packages/core/test/fake_letter_boxes.dart';
 import '../../../packages/core/test/fake_releases.dart';
 import '../../../packages/core/test/memory_files.dart';
 import 'fingers.dart';
@@ -1288,6 +1289,8 @@ extension PretendWindow on FakePlatform {
 
 /// The line to the server. Tests send events with [emit].
 class FakeSocket implements ApiSocketConnector, ApiSocket {
+  /// Our meeting point on the web, which is no server.
+  ApiSocketConnector? meeting;
   StreamController<Object?> _incoming = StreamController();
   final sent = <Object>[];
   bool isOpen = false;
@@ -1298,7 +1301,11 @@ class FakeSocket implements ApiSocketConnector, ApiSocket {
   void hangUp() => unawaited(_incoming.close());
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
+    if ('$uri'.startsWith(meetingAddress)) {
+      return await meeting?.connect(uri, headers) ?? (throw const ServerUnreachable(''));
+    }
+
     _incoming = StreamController();
     isOpen = true;
     return this;
@@ -1457,6 +1464,11 @@ class TestContext {
 
   /// Set before the start, or else nothing plays on Chromecasts from here.
   CastReach? castReach;
+
+  /// Set before the start, or else no code brings a server here, and none is taken to another device.
+  FakeLetterBoxes? get letterBoxes => _letterBoxes;
+  set letterBoxes(FakeLetterBoxes? boxes) => socket.meeting = _letterBoxes = boxes;
+  FakeLetterBoxes? _letterBoxes;
   late final services = Services(
     background: const IsolateBackground(),
     inflater: const ZLibInflater(),
@@ -1468,6 +1480,7 @@ class TestContext {
     files: server,
     releases: releases,
     castReach: castReach,
+    letterBoxes: letterBoxes,
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),

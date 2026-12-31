@@ -45,6 +45,7 @@ class Services {
     required this.inflater,
     this.releases,
     this.castReach,
+    this.letterBoxes,
     ApiTransport? requestsTransport,
   }) : requestsTransport = requestsTransport ?? transport {
     _lastPress = clock.steady;
@@ -136,6 +137,9 @@ class Services {
   /// What another app has opened in this one, until somebody is asked about it. See [LinkHost].
   final guestRequest = Observable<DeviceRequest?>(null);
 
+  /// The same for the code of a device that is on no server yet.
+  final entryCode = Observable<EntryCode?>(null);
+
   /// The same for what the other one of our two apps on this phone says.
   final entryWord = Observable<EntryWord?>(null);
 
@@ -173,6 +177,9 @@ class Services {
 
   /// Null where this app cannot reach receivers directly.
   final CastReach? castReach;
+
+  /// Null where this app is a page of a browser, which no other device can hand anything.
+  final LetterBoxes? letterBoxes;
 
   /// Null where nothing is ever asked about new versions.
   late final NewVersions? versions = switch (releases) {
@@ -226,6 +233,8 @@ class Services {
   void _onLink(String address) {
     if (DeviceRequest.tryParse(address) case final DeviceRequest request) {
       guestRequest.value = request;
+    } else if (EntryCode.tryParse(address) case final EntryCode code) {
+      entryCode.value = code;
     } else if (TitleAddress.tryParse(address) case final TitleAddress title) {
       _wish(title);
     } else {

@@ -21,6 +21,7 @@ import '../../input/remote.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../entry.dart';
 import '../guest_sheet.dart';
 
 /// Goes to where another device is signed in, or says why that is not possible.
@@ -103,6 +104,11 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
 
   /// Any other code is passed over without a word.
   Future<void> _letGuestsIn(String text) async {
+    if (EntryCode.tryParse(text) case final EntryCode code) {
+      final newcomer = DeviceNewcomer(ServicesScope.of(context), code);
+      return _leaveOnce(await letDeviceIn(context, newcomer, wantedId: _person?.id), text);
+    }
+
     final request = DeviceRequest.tryParse(text);
     if (request == null) {
       return;
@@ -121,6 +127,10 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
       serverId: serverId,
       wantedId: serverId == _session.account.serverId ? _person?.id : null,
     );
+    _leaveOnce(isAnyoneIn, text);
+  }
+
+  void _leaveOnce(bool isAnyoneIn, String text) {
     if (!mounted) {
       return;
     }

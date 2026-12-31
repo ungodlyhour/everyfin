@@ -31,5 +31,6 @@ apps/client/tvos/Flutter/
 apps/client/tvos/Runner/GeneratedPluginRegistrant.*
 apps/client/.flutter-plugins-dependencies
 .terraform/
+.wrangler/
 *.tfplan
 .env

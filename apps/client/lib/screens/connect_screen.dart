@@ -5,10 +5,13 @@ import 'package:flutter/widgets.dart';
 
 import '../components/button_row.dart';
 import '../components/markable.dart';
+import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/qr_view.dart';
 import '../components/room.dart';
 import '../components/sight_listener.dart';
 import '../components/spinner.dart';
+import '../components/stay_awake.dart';
 import '../components/step_page.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -16,6 +19,7 @@ import '../icons.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'entry.dart';
 import 'find_server.dart';
 import 'form_screen.dart';
 import 'sibling_sign_in.dart';
@@ -59,9 +63,33 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// By their ID.
   final _servers = <String, DiscoveredServer>{};
   late final Services _services = ServicesScope.of(context);
+  final _list = GlobalKey();
   late final SightListener _sight;
   late StreamSubscription<DiscoveredServer> _search;
   Timer? _again;
+
+  /// Null in a browser.
+  late final EntryWait? _phone = switch (_services.letterBoxes) {
+    final LetterBoxes boxes => EntryWait(
+      deviceId: _services.identity.deviceId,
+      device: _services.platform.deviceName,
+      // A computer asks its owner before it lets anything in from outside.
+      boxes: _services.platform.isNear ? null : boxes,
+      meeting: _services.socketConnector,
+      logger: _services.logger,
+      onAnswer: (word) => unawaited(_enter(word)),
+    ),
+    _ => null,
+  };
+  late final void Function()? _stopCode;
+
+  /// Whether there is room for a code, which only goes once it is clear that there is none.
+  late bool _hasCode = _phone != null;
+
+  /// Whether this page is in front and has a place for a code.
+  bool _isShown = false;
+  bool _isEntering = false;
+  bool _isWaiting = false;
   bool _isSearching = true;
   SearchRefused? _refusal;
   bool _isConnecting = false;
@@ -75,19 +103,50 @@ class _ConnectScreenState extends State<ConnectScreen> {
   void initState() {
     super.initState();
     _sight = SightListener(_services.platform, onHide: _rest, onShow: _look);
-    _look();
+    _stopCode = _phone?.code.listen((code) => code == null || _hasCode ? null : setState(() => _hasCode = true));
+    _askAround();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isShown = !StepPage.suits(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    _waitForPhone();
   }
 
   @override
   void dispose() {
     _sight.dispose();
-    _rest();
+    _stopCode?.call();
+    _phone?.stop();
+    _restSearch();
     super.dispose();
   }
 
   /// Goes on until there is a server. A Mac lets no question out before its owner has allowed that, which can take a
   /// while, and a server or the network may still be on its way.
   void _look() {
+    _waitForPhone();
+    _askAround();
+  }
+
+  /// Only while somebody can read the code.
+  void _waitForPhone() {
+    final isWanted = _isShown && _sight.isInSight && !_isEntering;
+    if (isWanted != _isWaiting) {
+      _isWaiting = isWanted;
+      isWanted ? unawaited(_showCode()) : _phone?.stop();
+    }
+  }
+
+  Future<void> _showCode() async {
+    final hasWay = await _phone?.start() ?? false;
+    if (mounted && !hasWay && _hasCode) {
+      setState(() => _hasCode = false);
+    }
+  }
+
+  void _askAround() {
     SearchRefused? refusal;
     _search = _services.platform.discovery.search().listen(
       (server) => setState(() => _servers[server.id] = server),
@@ -101,13 +160,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
           });
         }
         if (_servers.isEmpty) {
-          _again = Timer(searchAgainDelay, _look);
+          _again = Timer(searchAgainDelay, _askAround);
         }
       },
     );
   }
 
   void _rest() {
+    _waitForPhone();
+    _restSearch();
+  }
+
+  void _restSearch() {
     _again?.cancel();
     unawaited(_search.cancel());
   }
@@ -126,6 +190,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
         }
       case _Allowed(:final refusal):
         await refusal.openSettings();
+    }
+  }
+
+  /// The code was good for that one answer, so there is another one for whoever comes back to this page.
+  Future<void> _enter(EntryWord word) async {
+    _isEntering = true;
+    _waitForPhone();
+    _comeBack();
+    await switch (word) {
+      EntryAddress(:final address) => _connect(_lastTyped = address),
+      final EntryAnswer answer => enterWithAnswer(context, answer),
+      EntryQuestion() => Future<void>.value(),
+    };
+    _isEntering = false;
+    if (mounted) {
+      _waitForPhone();
     }
   }
 
@@ -185,7 +265,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final accounts = _services.accounts.all.value;
     final known = {for (final account in accounts) account.serverId: account};
     final others = _servers.values.where((server) => !known.containsKey(server.id));
-    return StepPage.suits(context) ? _buildByHand(known.values, others) : _buildList(known.values, others);
+    return StepPage.suits(context) ? _buildByHand(known.values, others) : _buildFromAfar(known.values, others);
   }
 
   Widget _buildByHand(Iterable<Account> known, Iterable<DiscoveredServer> others) =>
@@ -236,56 +316,109 @@ class _ConnectScreenState extends State<ConnectScreen> {
     ),
   );
 
-  Widget _buildList(Iterable<Account> known, Iterable<DiscoveredServer> others) => ColoredBox(
+  Widget _buildFromAfar(Iterable<Account> known, Iterable<DiscoveredServer> others) => ColoredBox(
     color: Palette.background,
-    child: PageColumn(
-      width: 620,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 90),
-          Text(t('connect_title'), style: TextStyles.display),
-          const SizedBox(height: 10),
-          SizedBox(height: 34, child: _status()),
-          const SizedBox(height: 18),
-          Expanded(
-            child: OptionList<_Choice>(
-              isAutofocused: true,
-              onSelect: (option) => unawaited(_choose(option.value)),
-              options: [
-                for (final account in known)
-                  Option(
-                    value: _Known(account),
-                    label: account.serverName,
-                    detail: '${addressesOf(context, account).address}',
-                    icon: AppIcons.server,
+    child: _hasCode
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(110, 90, 110, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('connect_title'), style: TextStyles.display),
+                const SizedBox(height: 44),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: StayAwake(limit: readingLimit, child: _buildCode()),
+                      ),
+                      const SizedBox(width: 70),
+                      Expanded(flex: 5, child: _buildList(known, others)),
+                    ],
                   ),
-                for (final server in others)
-                  Option(
-                    value: _Found(server.address),
-                    label: server.name,
-                    detail: server.address,
-                    icon: AppIcons.server,
-                  ),
-                if (_refusal case final SearchRefused refusal)
-                  Option(
-                    value: _Allowed(refusal),
-                    label: t('open_settings'),
-                    detail: t('open_settings_detail', {'app': appName}),
-                    icon: AppIcons.settings,
-                  ),
-                Option(
-                  value: const _Typed(),
-                  label: t('connect_enter_address'),
-                  detail: t('connect_enter_address_detail'),
-                  icon: AppIcons.add,
                 ),
               ],
             ),
+          )
+        : PageColumn(
+            width: 620,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 90),
+                Text(t('connect_title'), style: TextStyles.display),
+                const SizedBox(height: 10),
+                Expanded(child: _buildList(known, others)),
+              ],
+            ),
+          ),
+  );
+
+  Widget _buildCode() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 26,
+    children: [
+      Text(t('entry_title'), style: TextStyles.heading),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 28,
+        children: [
+          SizedBox.square(
+            dimension: 230,
+            child: Observe(
+              _phone!.code,
+              builder: (context, code) =>
+                  code == null ? const SizedBox.shrink() : QrView('${code.getAddress()}', size: 230),
+            ),
+          ),
+          Expanded(
+            child: Text(t('entry_help', {'app': appName}), style: TextStyles.body.copyWith(color: Palette.textMuted)),
           ),
         ],
       ),
-    ),
+    ],
+  );
+
+  /// Keeps its focus when the code beside it comes or goes.
+  Widget _buildList(Iterable<Account> known, Iterable<DiscoveredServer> others) => Column(
+    key: _list,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(height: 34, child: _status()),
+      const SizedBox(height: 18),
+      Expanded(
+        child: OptionList<_Choice>(
+          isAutofocused: true,
+          onSelect: (option) => unawaited(_choose(option.value)),
+          options: [
+            for (final account in known)
+              Option(
+                value: _Known(account),
+                label: account.serverName,
+                detail: '${addressesOf(context, account).address}',
+                icon: AppIcons.server,
+              ),
+            for (final server in others)
+              Option(value: _Found(server.address), label: server.name, detail: server.address, icon: AppIcons.server),
+            if (_refusal case final SearchRefused refusal)
+              Option(
+                value: _Allowed(refusal),
+                label: t('open_settings'),
+                detail: t('open_settings_detail', {'app': appName}),
+                icon: AppIcons.settings,
+              ),
+            Option(
+              value: const _Typed(),
+              label: t('connect_enter_address'),
+              detail: t('connect_enter_address_detail'),
+              icon: AppIcons.add,
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 
   String _describeProgress({required String whenFound}) {

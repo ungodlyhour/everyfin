@@ -35,6 +35,23 @@ const quickConnectPollInterval = Duration(seconds: 2);
 /// How many people one QR code lets in at once. Each of them makes it finer, and so harder to read from afar.
 const placesInCode = 6;
 
+/// How many of the addresses of a device its code has. A computer is often in networks that no phone is in.
+const addressesInCode = 2;
+
+/// How long a phone waits for the other device to take what it sends. At home that is there at once, or after a second when the
+/// first packet got lost.
+const letterLimit = Duration(seconds: 4);
+const letterLimitAtHome = Duration(milliseconds: 2500);
+
+/// The networks that homes use, the likeliest first. That of Docker comes last.
+final homeNetworks = [RegExp(r'^192\.168\.'), RegExp(r'^10\.'), RegExp(r'^172\.(1[6-9]|2\d|3[01])\.')];
+
+/// Where a phone and a device find each other when the one cannot reach the other, see the folder `meet`. The device makes sure
+/// that the line is still there every [meetingPing]. Whatever does not work out it tries again after [waitAgainDelay].
+const meetingAddress = 'https://meet.everyfin.org';
+const meetingPing = Duration(seconds: 30);
+const waitAgainDelay = Duration(seconds: 20);
+
 /// Our page on the web that has a phone open the app, or the page of the server where there is no app. AndroidManifest.xml
 /// and the folder `site` have the same address.
 const doorstepAddress = 'https://everyfin.org/in';

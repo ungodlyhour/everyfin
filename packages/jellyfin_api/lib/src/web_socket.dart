@@ -15,7 +15,7 @@ class WebSocketConnector implements ApiSocketConnector {
   final Duration _timeout;
 
   @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
     // A browser sends no headers of ours with this, so what signs us in goes into the address.
     final token = RegExp('Token="([^"]*)"').firstMatch(headers['Authorization'] ?? '')?[1];
     final address = uri.replace(

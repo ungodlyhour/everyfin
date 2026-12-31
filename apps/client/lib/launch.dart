@@ -52,6 +52,7 @@ class Surroundings {
     this.requestsTransport,
     this.releases,
     this.castReach,
+    this.letterBoxes,
   });
 
   /// [onDate] gets what time it is on a server.
@@ -63,6 +64,7 @@ class Surroundings {
   final ApiTransport? requestsTransport;
   final ReleasePage? releases;
   final CastReach? castReach;
+  final LetterBoxes? letterBoxes;
 }
 
 /// Puts together what the app needs, with the texts for whoever was here last.
@@ -95,6 +97,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, Surroundings
     inflater: around.inflater,
     releases: around.releases,
     castReach: around.castReach,
+    letterBoxes: around.letterBoxes,
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: identity,

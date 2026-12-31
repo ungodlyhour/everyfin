@@ -9,18 +9,19 @@ import 'question.dart';
 import 'room.dart';
 import 'spinner.dart';
 
-/// Asks before doing something. Leaving with Back counts as no.
+/// Asks before doing something. Leaving with Back counts as no, and so does [until] when it completes.
 Future<bool> confirm(
   BuildContext context, {
   required String question,
   required String yes,
   String? detail,
   bool isGrave = false,
+  Future<void>? until,
 }) async {
   final answers = [(yes, true), (t('cancel'), false)];
   // The remote starts on the first one, so what cannot be undone comes second.
   final ordered = isGrave ? [...answers.reversed] : answers;
-  return await askQuestion(context, title: question, detail: detail, answers: ordered) ?? false;
+  return await askQuestion(context, title: question, detail: detail, answers: ordered, until: until) ?? false;
 }
 
 /// Says something that is worth reading before going on.

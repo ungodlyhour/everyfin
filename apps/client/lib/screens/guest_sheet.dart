@@ -26,11 +26,39 @@ import 'pin_screen.dart';
 /// What is said where nobody here is on the server of a [request].
 String describeStrangeServer(DeviceRequest request) => t('guests_other_server', {'server': request.server.host});
 
+/// Calls [onNext] when another code has been read outside of the app, which gets a sheet of its own. Returns what ends that.
+void Function() listenForCodes(Services services, void Function() onNext) {
+  final stops = [
+    for (final one in <Observable<Object?>>[services.guestRequest, services.entryCode])
+      one.listen((code) => code == null ? null : onNext()),
+  ];
+  return () {
+    for (final stop in stops) {
+      stop();
+    }
+  };
+}
+
 String _nameOf(DeviceRequest request) => request.device ?? t('guests_device');
 
-/// Asks who is to be signed in on the device that made the [request], and lets them in there. Somebody here is on the server
-/// with the [serverId], where [wantedId] is the user that was chosen for it already. Returns whether anybody was let in.
+/// The same as [chooseGuests], for a device that waits for nothing else. Returns whether anybody was let in.
 Future<bool> letGuestsIn(
+  BuildContext context,
+  DeviceRequest request, {
+  required String serverId,
+  String? wantedId,
+}) async {
+  final toasts = ServicesScope.of(context).toasts;
+  final people = await chooseGuests(context, request, serverId: serverId, wantedId: wantedId);
+  if (people.isNotEmpty) {
+    announceGuests(toasts, request, people);
+  }
+  return people.isNotEmpty;
+}
+
+/// Asks who is to be signed in on the device that made the [request], and lets them in there. Somebody here is on the server
+/// with the [serverId], where [wantedId] is the user that was chosen for it already. Returns who was let in.
+Future<List<Account>> chooseGuests(
   BuildContext context,
   DeviceRequest request, {
   required String serverId,
@@ -46,13 +74,12 @@ Future<bool> letGuestsIn(
     wantedId: wantedId,
   );
   await Navigator.of(context).push(OverRoute<void>((_) => _GuestSheet(letting), from: context));
-  final people = letting.arrived;
-  if (people.isEmpty) {
-    return false;
-  }
+  return letting.arrived;
+}
 
+void announceGuests(Toasts toasts, DeviceRequest request, List<Account> people) {
   final target = {'target': _nameOf(request)};
-  services.toasts.show(
+  toasts.show(
     Toast(
       people.length == 1
           ? t('guests_in_one', {...target, 'name': people.single.userName})
@@ -61,7 +88,6 @@ Future<bool> letGuestsIn(
       isAboutPeople: true,
     ),
   );
-  return true;
 }
 
 class _GuestSheet extends StatefulWidget {
@@ -93,8 +119,7 @@ class _GuestSheetState extends State<_GuestSheet> {
   void initState() {
     super.initState();
     unawaited(_look());
-    // Another code has been read outside of the app, and gets a sheet of its own.
-    _stopListening = ServicesScope.of(context).guestRequest.listen((request) => request == null ? null : _leave());
+    _stopListening = listenForCodes(ServicesScope.of(context), _leave);
   }
 
   @override
