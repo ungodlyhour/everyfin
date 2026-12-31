@@ -38,7 +38,7 @@ class _LargeButtons {
       button.remove();
     }
     _buttons.clear();
-    final isCompact = kind == _LargeKind.choices && _clip.clientWidth < size('compactBelow');
+    final isCompact = kind == _LargeKind.choices && root.clientWidth < size('compactBelow');
     root.classList.toggle('compact', isCompact);
     for (final (index, action) in actions.indexed) {
       final button = add(index < _fixed ? _line : root, 'large-button large');

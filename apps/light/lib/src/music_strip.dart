@@ -105,6 +105,13 @@ class MusicStrip {
 
   Future<void> shuffle(BaseItemDto item) => _openAfter(session.listening.play(item, isShuffled: true));
 
+  /// Returns whether it plays.
+  Future<bool> playWhole(BaseItemDto item) async {
+    final start = session.listening.play(item);
+    await _openAfter(start);
+    return start;
+  }
+
   Future<void> _openAfter(Future<bool> start) async {
     final request = _opening = session.player.asked.value;
     if (await start && _opening == request && session.player.asked.value == request && page.active) open();

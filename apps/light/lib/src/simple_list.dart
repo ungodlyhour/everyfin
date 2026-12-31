@@ -12,7 +12,9 @@ abstract class _LargeList {
   List<_Large> get tabs;
   int get trailing => 0;
   void choose(BaseItemDto item);
-  void hold(BaseItemDto item) {}
+
+  /// Without this OK counts as soon as it goes down, however long somebody holds it.
+  void Function(BaseItemDto)? get hold => null;
 
   /// Before there is a list, it is on its way, or [failure] is why there is none.
   bool isWaiting = false;
@@ -51,9 +53,11 @@ abstract class _LargeList {
     here
       ..press = _press
       ..repeat = _press
-      ..hold = () {
-        if (_sheet?.item case final item? when _isBelow) hold(item);
-      }
+      ..hold = hold == null
+          ? null
+          : () {
+              if (_sheet?.item case final item? when _isBelow) hold!(item);
+            }
       ..whenBrowsing = () {
         _sheet?.draw();
         _light();
@@ -112,14 +116,6 @@ abstract class _LargeList {
         ..visit();
     }
     _light();
-  }
-
-  /// OK tries again from here.
-  void _sign(web.HTMLElement area, Exception failure) {
-    final sign = add(area, 'large-failure');
-    add(sign, 'glyph error');
-    add(sign, 'type-heading', problem(failure));
-    add(sign, 'button', t('try_again'));
   }
 
   web.HTMLElement? get _again => page!.root.querySelector('.large-area .button') as web.HTMLElement?;
@@ -224,7 +220,7 @@ class _Sheet {
     _note = null;
     if (item == null) {
       if (items.failure case final failure?) {
-        list._sign(_note = add(area, ''), failure);
+        _sign(_note = add(area, ''), failure);
       } else {
         _note = add(area, 'empty type-heading', items.total == 0 ? t('library_empty') : '…');
       }
@@ -387,5 +383,6 @@ class _Everything extends _LargeList {
   void choose(BaseItemDto item) => app.title(session, item, show);
 
   @override
-  void hold(BaseItemDto item) => app.itemMenu(session, item, show);
+  void Function(BaseItemDto) get hold =>
+      (item) => app.itemMenu(session, item, show);
 }

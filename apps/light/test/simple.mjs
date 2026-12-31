@@ -166,6 +166,61 @@ async function checkEverything() {
   await see('.six');
 }
 
+/** The page of a title, its episodes, and a place for it among the six. */
+async function checkTitles() {
+  await press(0);
+  await see('.large-card');
+  await press('Down', 'Right', 'Right', 'Enter');
+  await see('.simple-title .title-story');
+  assert.equal(await text('.title-name'), 'Coffee Run');
+  assert.equal(await text('.type-simpleFacts'), '3 minutes, 2020');
+  assert.deepEqual(await all('.large-button'), ['Watch', 'Keep on my home page']);
+  await press('Right', 'Enter');
+  await see('.keeping .six-place.selected');
+  assert.equal(await text('.six-question'), 'Where do you want to keep Coffee Run?');
+  assert.equal(await text('.six-room'), 'Carry on makes room for it.');
+  await press(4);
+  assert.match(await lit(), /^1/, 'The digits belong to the first page');
+  await press('Right');
+  assert.equal((await text('.six-room')).trim(), '', 'Nothing has to make room on an empty place');
+  await press('Right', 'Down', 'Enter');
+  await see('.question');
+  await press('Right', 'Enter');
+  await gone('.question');
+  assert.match(await lit(), /^6/);
+  await press('Enter');
+  await see('.question');
+  pageOf(me).rev++;
+  await press('Enter');
+  await says('Somebody else has changed this just now');
+  await press('Enter');
+  await see('.question');
+  await press('Enter');
+  await see('.six:not(.keeping)');
+  await wait(async () => (await names())[5] === 'Coffee Run');
+  assert.deepEqual(it.asked.filter(({ method }) => method === 'PUT').map(({ body }) => body.number), [6, 6]);
+
+  await press(0);
+  await see('.large-card');
+  await press('Right', 'Enter');
+  await wait(async () => (await text('.large-title')) === 'All series, from A to Z');
+  await see('.large-card');
+  await press('Down', 'Enter');
+  await wait(async () => (await all('.large-button')).length === 3);
+  assert.equal(await text('.title-name'), 'Caminandes');
+  await press('Right', 'Enter');
+  await see('.large-button.on');
+  await see('.large-card');
+  assert.deepEqual([await text('.large-button.on'), await text('.large-title')], ['Series 1', 'Caminandes']);
+  await press('Down', 'Right');
+  assert.match(await text('.large-card.selected'), /^Gran Dillama/);
+  await press('Escape');
+  await see('.simple-title');
+  assert.equal(await text('.large-button.selected'), 'Episodes');
+  await press('Escape', 'Escape');
+  await see('.six');
+}
+
 async function checkSwitch() {
   await press(0);
   await see('.large-card');
@@ -190,8 +245,9 @@ try {
   await checkChanges();
   await checkFailure();
   await checkEverything();
+  await checkTitles();
   await checkSwitch();
-  console.log('The simple home page opens its six places and everything else');
+  console.log('The simple home page opens its six places, everything else and titles');
 } catch (error) {
   if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/simple-problem.png');
   console.error(page.logged.slice(-6).join('\n'));

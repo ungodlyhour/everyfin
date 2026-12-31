@@ -38,7 +38,7 @@ extension SimpleHomePage on App {
   /// Starts exactly the item that was shown: startTitle in the client. Only pictures and books have a page before that.
   Future<bool> startTitle(Session session, BaseItemDto item, Action back, {Duration? from}) async {
     if (LightPlatform.looks.contains(item.type)) {
-      title(session, item, back);
+      fullTitle(session, item, back);
       return true;
     }
     if (item.type == BaseItemKind.photoAlbum || item.type == BaseItemKind.book) return _refuse();
@@ -51,8 +51,7 @@ extension SimpleHomePage on App {
       return true;
     }
     if (item.isMusic) {
-      music ??= MusicStrip(this, session);
-      return session.listening.play(item);
+      return (music ??= MusicStrip(this, session)).playWhole(item);
     }
     if (item.isVideo) {
       watch(session, item, back, position: from ?? (item.isPlayed ? Duration.zero : item.resumePosition));

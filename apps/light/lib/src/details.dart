@@ -2,6 +2,11 @@ part of 'pages.dart';
 
 extension DetailsPage on App {
   void title(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
+    if (session.usesSimpleHome && openSimply(session, item, back)) return;
+    fullTitle(session, item, back, next: next, place: place);
+  }
+
+  void fullTitle(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
     if (item.type == BaseItemKind.playlist) return playlist(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
     if (item.type == BaseItemKind.boxSet) return collection(session, item, back);

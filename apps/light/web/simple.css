@@ -78,7 +78,8 @@
 .tabs .large-button + .large-button, .tabs .large-clip + .large-button { margin-left: var(--tabGap); }
 .tabs .large-button .glyph { font-size: calc(var(--tab-fontSize) * var(--iconShare)); }
 .tabs .large-button.quiet .glyph { font-size: calc(var(--quietTab-fontSize) * var(--iconShare)); }
-.large-failure { position: absolute; top: 50%; left: 50%; max-width: 100%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+.large-failure { position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
+.large-failure .large-row { width: 100%; justify-content: center; }
 .large-failure .glyph.error { font-size: var(--errorSign); color: var(--textMuted); }
 .large-failure > * + * { margin-top: var(--errorGap); }
 .large-failure .type-heading { text-align: center; }
@@ -96,6 +97,17 @@
 .large-frame { display: flex; align-items: center; justify-content: center; }
 .large-frame > .glyph { font-size: var(--missing-fontSize); color: var(--textMuted); }
 .type-cardName, .type-cardNote { overflow: hidden; }
+
+.title-shade, .title-column { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.title-shade { background: var(--titleDown), var(--titleSide); }
+.title-column { display: flex; flex-direction: column; padding: var(--titleTop) var(--gutter) var(--titleFoot); }
+/* The words stand a little above the middle of what is left for them. */
+.title-words { flex: 1; min-height: 0; max-width: var(--titleColumn); margin-bottom: var(--titleButtons); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.title-words::before { content: ""; flex: 3; }
+.title-words::after { content: ""; flex: 5; }
+.title-words > * + * { margin-top: var(--titleGap); }
+.title-name { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title-story { flex: none; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
 
 .asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
 .question { width: var(--questionWidth); padding: var(--questionTop) var(--questionInset); border-radius: var(--questionRadius); background: var(--surface); text-align: center; }

@@ -1066,7 +1066,7 @@ def simple_home(data):
     """The large places, buttons and words of the simple home page."""
     sizes, palette, styles = data["sizes"], data["palette"], data["styles"]
     pages = {name: on_tv((CLIENT / "screens/simple_home" / (name + ".dart")).read_text())
-             for name in ("large_buttons", "places", "everything")}
+             for name in ("large_buttons", "places", "everything", "title")}
 
     def find(page, pattern, what):
         found = re.search(pattern, pages[page])
@@ -1120,12 +1120,19 @@ def simple_home(data):
         ("largeBelow", "everything", r"SizedBox\(height: (\d+) :"),
         ("wholeTop", "everything", r"top: hasTabs \? \((\d+) :"),
         ("wholeBelow", "everything", r"bottom: (\d+) :"),
+        ("titleFoot", "title", r"bottom: (\d+) : 16"),
+        ("titleColumn", "title", r"maxWidth: (\d+) :"),
+        ("titleGap", "title", r"spacing: (\d+) : 8"),
+        ("titleButtons", "title", r"SizedBox\(height: (\d+)\),\s+LargeButtons"),
+        ("storyLines", "title", r"maxLines: (\d+) :"),
         ("logoSide", "places", r"fromLTRB\(w \* \.(\d+)"),
         ("logoAbove", "places", r"fromLTRB\(w \* \.\d+, h \* \.(\d+)"),
         ("logoBelow", "places", r"w \* \.\d+, h \* \.(\d+)\)"),
     ):
         sizes[name] = find(page, pattern, name)
     palette["placeShade"] = fade(pages["places"], palette, "const DecoratedBox(")
+    palette["titleSide"] = fade(pages["title"], palette, "gradient: LinearGradient(\n              begin: AlignmentDirectional", "to right, ")
+    palette["titleDown"] = fade(pages["title"], palette, "const DecoratedBox(")
     box = re.search(r"maxWidth: (\d+), maxHeight: (\d+)", pages["places"])
     sizes["keepingBox"] = dict(w=int(box[1]), h=int(box[2]))
     sizes["wholeInset"] = measurement(CLIENT, "components/artwork_image", r"width < _smallest \? 0 : (\d+)\)", "space around a logo")
@@ -1146,6 +1153,10 @@ def simple_home(data):
         whole=words(find("everything", r"line\(widget.title, (\d+) :", "title of a list"), 500, palette["quiet"]),
         cardName=words(find("everything", r"line\(item.name \?\? '', (\d+) :", "name of a large card")),
         cardNote=words(find("everything", r"line\(detail, (\d+) :", "line of a large card"), 500, palette["quiet"]),
+        simpleTitle=words(find("title", r"item.name \?\? '',\s+(\d+) :", "large title")),
+        simpleFacts=words(find("title", r"line\(facts, (\d+) :", "facts of a large title"), 500, palette["quiet"]),
+        simpleStory=dict(words(find("title", r"style: largeText\((\d+) :", "story of a large title"), 500),
+                         height=float(re.search(r"copyWith\(height: ([\d.]+)\)", pages["title"])[1])),
         asked=words(find("places", r"\}\),\s+(\d+) :", "question where to keep it")),
         room=words(find("places", r": '',\s+(\d+) :", "what makes room"), 500),
         greeting=words(find("places", r"words,\s+(\d+) :", "greeting")),
@@ -1157,6 +1168,7 @@ def simple_home(data):
         place=words(sizes["placeName"]),
         placeNote=words(sizes["placeNote"], 500),
     )
+    sizes["storyLine"] = round(styles["simpleStory"]["fontSize"] * styles["simpleStory"]["height"])
     digit = float(re.search(r"largeText\(size \* ([\d.]+)\)", pages["places"])[1])
     palette.update({name + "Share": sizes[name] / 100 for name in ("logoSide", "logoAbove", "logoBelow")})
     palette.update(digitShare=digit, iconShare=float(re.search(r"size: font \* ([\d.]+)", pages["large_buttons"])[1]),
