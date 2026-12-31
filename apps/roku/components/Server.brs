@@ -50,6 +50,9 @@ sub signedIn(account as object)
     m.policy = invalid
     m.unnoted = false
     m.collects = false
+    m.subtitles = false
+    m.searched = invalid
+    m.awaited = []
     m.administers = false
     m.mayChange = false
     m.converts = invalid
@@ -241,7 +244,15 @@ sub onReply()
         cardFactsReply(reply,ok)
         return
     end if
-    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh"
+    if kind = "found"
+        foundReply(reply,ok)
+        return
+    end if
+    if kind = "arrived"
+        arrivedReply(reply,ok)
+        return
+    end if
+    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "cardFile" or kind = "cardFileGone"
         cardChanged(reply,ok)
         return
     end if

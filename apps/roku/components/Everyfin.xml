@@ -101,6 +101,8 @@
   <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Queue.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Panels.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Files.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/files.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/guide.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/live.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/recordings.brs"/>

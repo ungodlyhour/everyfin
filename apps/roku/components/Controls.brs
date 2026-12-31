@@ -96,7 +96,7 @@ sub refreshTracks()
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
     bar.buttons = []
     x = m.s.gutter
-    way = {chapters:itemsOf(bar.chapters).count(), before:stepsBack() <> 0 and m.film = invalid, following:bar.following}
+    way = {chapters:itemsOf(bar.chapters).count(), before:stepsBack() <> 0 and m.film = invalid, following:bar.following, searches:searchesHere()}
     for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, way)
         b = actionButton(bar.row, action, x, bar.y, true)
         b.x = x

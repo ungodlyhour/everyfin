@@ -31,6 +31,7 @@ sub knowPerson(data as object)
     m.convertsSound = not isMap(policy) or policy.enableAudioPlaybackTranscoding <> false
     m.mayChange = isMap(policy) and (policy.isAdministrator = true or policy.enableUserPreferenceAccess = true)
     m.administers = isMap(policy) and policy.isAdministrator = true
+    m.subtitles = m.administers or (isMap(policy) and policy.enableSubtitleManagement = true)
     m.collects = m.administers or (isMap(policy) and policy.enableCollectionManagement = true)
 end sub
 

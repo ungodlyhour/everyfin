@@ -124,6 +124,7 @@ sub main()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
+    subtitleFileChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1027,6 +1028,7 @@ end sub
 function label(parent as object,words as string,x as float,y as float,w as float,style as object,lines = 1 as integer) as object
     node = anyNode()
     node.text = words
+    m.written = words
     node.width = w
     node.translation = [x,y]
     node.visible = true
@@ -3505,6 +3507,164 @@ end sub
 sub streams(session as string, source as object)
     onReplyOf("stream",{playSessionId:session,mediaSources:[source]})
     if m.video <> invalid then m.video.duration = 7200
+end sub
+
+' Whether the words at the top right end like this. They can take more than one line.
+function tells(text as string) as boolean
+    return m.notice <> invalid and text.endsWith(m.written)
+end function
+
+function filmWithFiles(files as object) as object
+    streams = []
+    names = {fre:"French",swe:"Swedish"}
+    for i = 0 to files.count() - 1
+        streams.push({type:"Subtitle",index:i,codec:"subrip",isTextSubtitleStream:true,isExternal:true,language:files[i],displayTitle:names[files[i]],path:"/films/one." + files[i] + ".srt"})
+    end for
+    count = files.count()
+    streams.push({type:"Video",index:count,codec:"h264"})
+    streams.push({type:"Audio",index:count + 1,codec:"aac",language:"eng"})
+    streams.push({type:"Audio",index:count + 2,codec:"aac",language:"dan"})
+    streams.push({type:"Subtitle",index:count + 3,codec:"subrip",isTextSubtitleStream:true,language:"ger",displayTitle:"German"})
+    return {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&,mediaSources:[{id:"file",container:"mp4",supportsDirectPlay:true,mediaStreams:streams}]}
+end function
+
+sub looksForFiles()
+    m.top.request = {}
+    lookForFiles()
+end sub
+
+sub subtitleFileChecks()
+    blankSession()
+    m.sync = {serial:7}
+    m.languages = invalid
+    m.searched = invalid
+    m.awaited = []
+    m.arrivals = invalid
+    m.changeSerial = 0
+    m.locale = "en"
+    m.administers = true
+    m.subtitles = true
+    m.profile = {subtitleLanguagePreference:"dan"}
+    m.user = "one"
+    m.server = "http://nas:8096"
+    m.item = filmWithFiles(["fre"])
+    m.item.picked = {audio:2,subtitle:4}
+    m.details = {section:0,action:0,rows:[]}
+    m.pageName = "title"
+    m.detailsView = invalid
+
+    ' From the menu of a title.
+    openCardMenu(m.item,"film")
+    check(instr(1,menuNames(),"About the file, Search for subtitles, Delete subtitles, Refresh information") > 0,"both stand with what else there is for the file")
+    picks("Search for subtitles")
+    check(m.menu.title = m.words.search_subtitles and m.top.request.kind = "cultures" and m.menu.fins <> invalid,"the server knows the languages")
+    languages = [{threeLetterISOLanguageName:"aar",displayName:"Afar"},{threeLetterISOLanguageName:"dan",displayName:"Danish"},{threeLetterISOLanguageName:"eng",displayName:"English"},{threeLetterISOLanguageName:"swe",displayName:"Swedish"}]
+    onReplyOf("cultures",languages,7)
+    check(menuNames() = "Danish, English, Afar, Swedish" and m.menu.index = 0 and m.menu.selected = 0,"it starts at the language somebody has subtitles in")
+    picks("Swedish")
+    check(m.top.request.kind = "found" and asked().endsWith("/Items/file/RemoteSearch/Subtitles/swe") and m.menu.fins <> invalid,"the search takes a while")
+    answer("found",500,invalid,m.menu.serial)
+    check(buttonsSaid() = "again report","and can fail")
+    menuKey("OK")
+    onReplyOf("found",[],m.menu.serial)
+    check(m.menu.title = m.words.search_subtitles and m.menu.lines[0] = m.words.nothing_found,"or find nothing")
+    menuKey("back")
+    findSubtitles(m.item,fileOf(m.item))
+    check(m.menu.choices[m.menu.index].name = "Swedish" and m.menu.fins = invalid,"the next search starts where the last one was")
+    menuKey("OK")
+    onReplyOf("found",[{id:"r1",name:"One"},{id:"a b",name:"Two",isHashMatch:true}],m.menu.serial)
+    check(menuNames() = "Two, One","the exact ones come first")
+    menuKey("OK")
+    check(m.menu = invalid and m.top.request.kind = "cardFile" and m.top.request.method = "POST" and asked().endsWith("/Subtitles/a%20b"),"the server is to keep the one that was chosen")
+    check(tells(m.words.subtitles_fetching),"which it does by itself")
+    hears("cardFile",500)
+    check(tells(m.words.subtitles_refused) and m.awaited.count() = 0,"when it cannot, it says so")
+
+    ' It takes the server a moment to see the new file.
+    useFinding({item:m.item,file:fileOf(m.item),language:"swe"},{value:"r1"})
+    hears("cardFile")
+    check(m.awaited.count() = 1 and m.arrivals.control = "start","then it is looked for")
+    looksForFiles()
+    serial = m.top.request.index
+    check(m.top.request.kind = "arrived" and asked().endsWith("/Items/film?userId=one"),"in the title itself")
+    looksForFiles()
+    check(m.top.request.kind = invalid,"one question at a time")
+    onReplyOf("arrived",filmWithFiles(["fre"]),serial)
+    check(m.awaited.count() = 1,"until it is there")
+    looksForFiles()
+    onReplyOf("arrived",filmWithFiles(["fre","swe"]),serial)
+    check(m.awaited.count() = 0 and tells(m.words.subtitles_added),"which is said")
+    check(fileOf(m.item).mediaStreams.count() = 6 and m.item.picked.audio = 3 and m.item.picked.subtitle = 5,"what was chosen on the page stays so under its new number")
+    looksForFiles()
+    check(m.arrivals.control = "stop" and m.top.request.kind = invalid,"then nothing is looked for")
+    useFinding({item:m.item,file:fileOf(m.item),language:"swe"},{value:"r1"})
+    hears("cardFile")
+    for i = 1 to m.look.limits.subtitleTries
+        check(m.awaited.count() = 1,"it is given time")
+        looksForFiles()
+        onReplyOf("arrived",m.item,m.top.request.index)
+    end for
+    check(m.awaited.count() = 0 and tells(m.words.subtitles_late),"but not for ever")
+
+    ' One that somebody deletes.
+    openCardMenu(m.item,"film")
+    picks("Delete subtitles")
+    check(menuNames() = "French, Swedish" and m.menu.choices[1].detail = "one.swe.srt","only what lies beside the video can go")
+    picks("Swedish")
+    check(m.menu.answers.count() = 2 and m.menu.index = 0,"it is asked first, and starts on keeping it")
+    menuKey("OK")
+    check(m.menu = invalid and m.top.request.kind <> "cardFileGone","keeping it changes nothing")
+    offerFiles(m.item,fileOf(m.item))
+    picks("Swedish")
+    menuKey("right")
+    menuKey("OK")
+    check(m.top.request.kind = "cardFileGone" and m.top.request.method = "DELETE" and asked().endsWith("/Videos/file/Subtitles/1"),"the server deletes it")
+    hears("cardFileGone",403)
+    check(tells(m.words.error_not_allowed),"unless it may not")
+    offerFiles(m.item,fileOf(m.item))
+    picks("Swedish")
+    menuKey("right")
+    menuKey("OK")
+    hears("cardFileGone")
+    check(m.top.request.kind = "arrived","the title is read anew at once")
+    onReplyOf("arrived",filmWithFiles(["fre"]),m.top.request.index)
+    check(m.awaited.count() = 0 and fileOf(m.item).mediaStreams.count() = 5 and m.item.picked.audio = 2 and m.item.picked.subtitle = 4,"and its numbers are as before")
+
+    ' In the player, where they come on by themselves.
+    m.here = {}
+    film = filmWithFiles([])
+    film.picked = {audio:2}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",film.mediaSources[0])
+    m.playing = true
+    m.video.state = "playing"
+    playerAction("subtitles")
+    check(m.menu.choices.peek().name = "Search for subtitles" and m.menu.choices.peek().icon = "search","the search stands below the subtitles")
+    takes("Search for subtitles")
+    takes("Swedish")
+    onReplyOf("found",[{id:"r1",name:"One"}],m.menu.serial)
+    takes("One")
+    hears("cardFile")
+    looksForFiles()
+    heard = m.plan.heard
+    onReplyOf("arrived",filmWithFiles(["swe"]),m.top.request.index)
+    check(m.plan.shown = 0 and m.plan.heard = heard + 1 and m.captions.wanted = 0,"the new ones are on, and the sound is the same as before")
+    check(tells(m.words.subtitles_added) and m.controls.subs.count() = 3,"they stand in the menu from now on")
+    m.awaited = [{item:film,file:film.mediaSources[0],serial:99,tries:1}]
+    reopenVideo()
+    onReplyOf("arrived",filmWithFiles(["fre","swe"]),99)
+    check(m.pageName = "loading" and m.playItem.picked.subtitle = 1 and m.playItem.picked.audio = 4,"a video that is opened again meanwhile keeps its tracks as well")
+    streams("one",m.playItem.mediaSources[0])
+    m.playing = true
+    m.video.state = "playing"
+    m.subtitles = false
+    refreshTracks()
+    playerAction("subtitles")
+    check(instr(1,menuNames(),"Search") = 0,"whoever may not add any is not offered it")
+    menuKey("back")
+    m.administers = false
+    check(instr(1,choiceNames(cardChoices(film,menuFacts(film,"",invalid),m.words)),"subtitles") = 0,"nor on the page")
 end sub
 
 sub captionChecks()

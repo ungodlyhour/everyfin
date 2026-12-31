@@ -22,6 +22,7 @@ sub init()
     m.tileSerial = 0
     m.changeSerial = 0
     m.changing = {}
+    m.awaited = []
     m.locale = left(m.info.getCurrentLocale(),2)
     m.region = m.info.getCurrentLocale()
     m.systemTwelve = m.info.getClockFormat() = "12h"
@@ -107,6 +108,7 @@ sub forgetAccount()
     m.line = invalid
     m.testing = invalid
     m.changing = {}
+    m.awaited = []
     m.joining = invalid
     m.naming = invalid
     m.cameFrom = invalid

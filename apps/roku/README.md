@@ -84,7 +84,8 @@ OK pauses or resumes. Tap or hold an arrow, then rest or press OK to jump. Down 
 the available buttons. Back cancels a pending jump, hides the controls and leaves the video.
 The sound panel uses the tracks Roku reports. Subtitles come from Jellyfin as lines with their times.
 `source/captions.brs` makes them ready on the network thread, `rules/subtitles.brs` reads them by the examples in
-`conformance/subtitles.json`, `components/Captions.brs` times them and `components/SubtitleView.brs` draws them. Pictures
+`conformance/subtitles.json`, `components/Captions.brs` times them and `components/SubtitleView.brs` draws them.
+`components/Files.brs` searches for more and deletes those beside a video, by the rules in `rules/files.brs`. Pictures
 of words, and whatever else somebody leaves to the server, come in the picture. `components/More.brs` has what stands
 under More, `components/LiveMore.brs` the same over a channel and `components/Insight.brs` the playback information. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
 The star and volume keys stay with Roku. When backing
@@ -288,7 +289,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

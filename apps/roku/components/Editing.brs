@@ -10,6 +10,10 @@ function deleteKey(key as string) as boolean
     if questionKey(key) then return true
     menu = m.menu
     closeMenu()
+    if menu.index = 1 and menu.track <> invalid
+        removeFile(menu)
+        return true
+    end if
     if menu.index = 1 then changeCard("cardGone","/Items/" + menu.card.id,invalid,{card:menu.card,page:aboutHere()},{method:"DELETE",key:"deleted"})
     return true
 end function

@@ -27,9 +27,14 @@ sub openTracks(choice as object)
         lit = placeIn(rows, m.plan.second)
         if lit < 0 then lit = 0
         if rows.count() > 1 then options.push({pick:"more", value:"second", icon:"language", name:m.words.second_subtitles, detail:rows[lit].name})
+        if searchesHere() then options.push({pick:"more", value:"search", icon:"search", name:m.words.search_subtitles})
     end if
     openMenu(choice.name, options, choice.index)
 end sub
+
+function searchesHere() as boolean
+    return m.subtitles = true and searchesSubtitles(m.playItem)
+end function
 
 ' Whether it was one of ours.
 function chosenInMore(option as object) as boolean
@@ -94,6 +99,8 @@ sub openMore(key as string)
         lit = placeIn(rows, m.plan.second)
         if lit < 0 then lit = 0
         openMenu(m.words.second_subtitles, rows, lit)
+    else if key = "search"
+        findSubtitles(m.playItem, m.plan.file)
     else if key = "look"
         openLooks(0)
     else if key = "repeat"

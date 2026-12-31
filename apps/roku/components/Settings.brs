@@ -355,7 +355,9 @@ sub languagesReply(reply as object, ok as boolean)
     waits = m.menu <> invalid and m.menu.request <> invalid and m.menu.request.kind = "cultures"
     if ok
         m.languages = languageList(reply.data)
-        if waits
+        if waits and m.menu.finding <> invalid
+            offerSearch()
+        else if waits
             pickLanguage()
             m.options.stale = true
         else if m.pageName = "settings" and m.menu = invalid
@@ -372,15 +374,15 @@ sub chooseLanguage(row as object)
     if m.languages <> invalid then pickLanguage()
 end sub
 
-function languagesFor(row as object) as object
+function likelyLanguages(fixed as object) as object
     likely = [m.locale]
     if m.profile <> invalid then likely = [m.profile.audioLanguagePreference,m.profile.subtitleLanguagePreference,m.locale]
-    return languageChoices(row.choices,m.languages,likely)
+    return languageChoices(fixed,m.languages,likely)
 end function
 
 ' The remote starts on the one in force.
 sub pickLanguage()
-    choices = languagesFor(m.menu.setting)
+    choices = likelyLanguages(m.menu.setting.choices)
     fillMenu(choices,intAtLeast(placeIn(choices,m.menu.setting.value),0))
 end sub
 

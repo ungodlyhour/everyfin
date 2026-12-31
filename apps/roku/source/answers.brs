@@ -158,9 +158,9 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "ownPassword" or kind = "ownPicture" then return true
     if kind = "ownApproval" or kind = "ownApprove" then return isYesOrNo(data)
     if kind = "ownPeople" then return type(data) = "roArray"
-    if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
+    if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "cardFile" or kind = "cardFileGone" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
-    if kind = "queue" or kind = "show" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "advice" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "conversion" or kind = "folders"
+    if kind = "queue" or kind = "show" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "advice" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "found" or kind = "conversion" or kind = "folders"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
@@ -211,7 +211,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "lineup" or kind = "inside" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example" or kind = "suggested" or kind = "pinned"
         return type(data.items) = "roArray"
     end if
-    if kind = "title"
+    if kind = "title" or kind = "arrived"
         if not validCard(data) or not usableText(data.type) then return false
         if data.type = "Season" and not usableText(data.seriesId) then return false
         for each key in ["people","studios","genreItems","albumArtists","artistItems"]

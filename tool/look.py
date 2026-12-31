@@ -648,6 +648,7 @@ def read(client=CLIENT):
     durations["tooMuchRest"] = int(re.search(r"const tooMuchRest = Duration\(minutes: (\d+)\);", CONSTANTS.read_text())[1]) * 60000
     durations["provenAfter"] = int(re.search(r"const provenAfter = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     durations["subtitlePatience"] = int(re.search(r"const subtitlePatience = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
+    durations["subtitleArrival"] = int(re.search(r"const subtitleArrivalInterval = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
     durations["offerTimeout"] = measure("constants", r"const offerTimeout = Duration\(seconds: (\d+)\);", "time of an offer") * 1000
@@ -723,6 +724,7 @@ def limits():
     for name in ("qualityDrop", "usableSpeed"):
         found[name] = float(re.search(r"const " + name + r" = ([\d.]+);", text)[1])
     found["mostDroughts"] = int(re.search(r"const mostDroughts = (\d+);", text)[1])
+    found["subtitleTries"] = int(re.search(r"const subtitleArrivalTries = (\d+);", text)[1])
     found["displayLevels"] = display_levels()
     return found
 

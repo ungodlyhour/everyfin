@@ -163,7 +163,7 @@ end function
 function playerActions(item as object, subs as object, audio as object, words as object, way as object) as object
     actions = []
     if audio.count() > 1 then actions.push({key:"audio", icon:"audio", label:words.audio})
-    if subs.count() > 1 then actions.push({key:"subtitles", icon:"subtitles", label:words.subtitles})
+    if subs.count() > 1 or way.searches = true then actions.push({key:"subtitles", icon:"subtitles", label:words.subtitles})
     if way.chapters > 1 then actions.push({key:"chapters", icon:"chapters", label:words.chapters})
     if way.before then actions.push({key:"previous", icon:"previous", label:words.previous})
     if way.following <> invalid

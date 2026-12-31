@@ -258,7 +258,7 @@ sub addPerson()
     cameFrom = invalid
     if m.current <> invalid
         cameFrom = {account:m.current, known:{}, behind:m.peopleBehind, unnoted:m.unnoted, page:m.pageName, find:m.find, sleep:m.sleep, libraries:m.libraries, rows:m.rows}
-        for each key in ["policy","features","profile","configuration","languages","wishes","mayChange","administers","collects","converts","convertsSound","away"]
+        for each key in ["policy","features","profile","configuration","languages","wishes","mayChange","administers","collects","subtitles","converts","convertsSound","away"]
             cameFrom.known[key] = m[key]
         end for
     end if

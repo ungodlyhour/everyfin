@@ -18,6 +18,7 @@ sub main()
     unnotedRules()
     queueRules()
     twoServerRules()
+    fileRules()
     quietChannelChecks()
     growingChecks()
     planChecks()
@@ -384,6 +385,57 @@ sub badgeRules(words as object)
     check(textsOf(fileBadges(item,words))[0] = "Dolby Digital 6 channels" and textsOf(fileBadges(item,words))[1] = "1 subtitle","six channels can be arranged in two ways")
     check(soundLayout({channels:1},words) = "Mono" and soundLayout({channelLayout:"stereo"},words) = "Stereo" and soundLayout({},words) = "","the layout begins with a large letter")
     check(codecName("mpeg2video") = "MPEG-2" and codecName("av1") = "AV1","a codec is called what people call it")
+end sub
+
+sub fileRules()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    for each kind in ["Movie","Episode"]
+        check(searchesSubtitles({type:kind}),"the server looks for films and episodes")
+    end for
+    for each item in [{type:"MusicVideo"},{type:"Series"},{type:"Episode",locationType:"Virtual"},{type:"Movie",growing:true}]
+        check(not searchesSubtitles(item),"for nothing else")
+    end for
+
+    found = foundChoices([
+        {id:"r1",name:"plain",format:"srt",isHashMatch:false,forced:false}
+        {id:"r2",name:"signs",forced:true,machineTranslated:true,providerName:"Subs",downloadCount:1}
+        {id:"r3",name:"sounds",isHashMatch:true,hearingImpaired:true,downloadCount:1234567}
+        {id:"r4",aiTranslated:true,machineTranslated:true,downloadCount:0}
+        {name:"nobody can fetch this"}
+        7
+    ],words)
+    details = []
+    for each choice in found
+        details.push(choice.value + ": " + choice.name + ": " + choice.detail)
+    end for
+    check(details[0] = "r3: sounds: Made for this file  ·  For the hard of hearing  ·  1,234,567 downloads","those for exactly this file come first")
+    check(details[1] = "r1: plain: SRT" and details[2] = "r2: signs: Translated by a machine  ·  Forced  ·  Subs  ·  1 download","each says what kind it is")
+    check(details[3] = "r4: : Translated by AI  ·  0 downloads" and found.count() = 4,"some call one translation both")
+    check(foundChoices(invalid,words).count() = 0,"nothing is no list")
+    for each pair in [[0,"0"],[999,"999"],[1000,"1,000"],[45678,"45,678"]]
+        check(grouped(pair[0],words) = pair[1],"thousands stand apart")
+    end for
+
+    english = {language:"eng",displayTitle:"English"}
+    danish = newTrack("Subtitle",{language:"dan",displayTitle:"Danish",isExternal:true,path:"/films/one.da.srt"},0)
+    inside = newTrack("Subtitle",english,3)
+    before = {id:"file",mediaStreams:[danish,{type:"Video",index:1},newTrack("Audio",english,2),inside]}
+    choices = fileChoices(before,words)
+    check(choices.count() = 1 and choices[0].index = 0 and choices[0].name = "Danish" and choices[0].detail = "one.da.srt","what is in the film itself cannot be deleted")
+    danish.path = "\\nas\films\one.da.srt"
+    check(fileChoices(before,words)[0].detail = "one.da.srt","a server on Windows writes paths another way")
+    danish.path = invalid
+    check(fileChoices(before,words)[0].detail = invalid,"and some keep them to themselves")
+    danish.path = "/films/one.da.srt"
+
+    ' Files beside the video come first, and number the others anew.
+    dutch = newTrack("Subtitle",{language:"dut",displayTitle:"Dutch",isExternal:true,path:"/films/one.nl.srt"},1)
+    after = {id:"file",mediaStreams:[danish,dutch,{type:"Video",index:2},newTrack("Audio",english,3),newTrack("Subtitle",english,4)]}
+    check(newFile(before,after).index = 1 and newFile(after,after) = invalid,"the new one is found by its path")
+    check(renumbered(0,before,after) = 0 and renumbered(2,before,after) = 3 and renumbered(3,before,after) = 4,"each track is still the same one")
+    check(renumbered(1,after,before) = -1 and renumbered(4,after,before) = 3,"also when one is gone")
+    check(renumbered(-1,before,after) = -1 and renumbered(invalid,before,after) = -1 and renumbered(9,before,after) = -1,"none stays none")
+    check(versionOf({mediaSources:[{id:"a"},{id:"file"}]},"file").id = "file" and versionOf({},"file") = invalid,"each version has files of its own")
 end sub
 
 function newTrack(kind as string, facts as object, index = 1 as integer) as object

@@ -531,6 +531,7 @@ function clientLook() as object
             "tooMuchRest": 300000
             "provenAfter": 20000
             "subtitlePatience": 2000
+            "subtitleArrival": 1000
             "controlsTimeout": 4000
             "offerTimeout": 8000
             "upNextCountdown": 8000
@@ -704,6 +705,7 @@ function clientLook() as object
             "qualityDrop": 0.75
             "usableSpeed": 0.7
             "mostDroughts": 2
+            "subtitleTries": 15
             "displayLevels": [["80", 80], ["90", 90], ["100", 100], ["larger", 110], ["largest", 125]]
         }
     }

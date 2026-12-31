@@ -298,10 +298,11 @@ function menuKey(key as string) as boolean
     else if key = "OK" or key = "play"
         selected = menu.choices[menu.index]
         closeMenu()
-        if selected <> invalid
-            if selected.pick <> invalid
-                useChoice(selected)
-            end if
+        if selected = invalid then return true
+        if menu.finding <> invalid
+            useFinding(menu.finding, selected)
+        else if selected.pick <> invalid
+            useChoice(selected)
         end if
     else
         return false

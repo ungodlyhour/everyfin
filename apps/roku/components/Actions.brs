@@ -51,7 +51,7 @@ sub openCardMenu(card as object, page = "" as string, special = invalid as dynam
 end sub
 
 function menuFacts(card as object, page as string, special as dynamic) as object
-    facts = {page:page, special:special, collects:m.collects = true, administers:m.administers = true, playing:m.song <> invalid, pinned:pinAt(pinnedRows(m.current),card.id) >= 0}
+    facts = {page:page, special:special, collects:m.collects = true, administers:m.administers = true, subtitles:m.subtitles = true, playing:m.song <> invalid, pinned:pinAt(pinnedRows(m.current),card.id) >= 0}
     facts.keepsPlaces = isMap(m.features) and m.features.watching <> invalid
     facts.isWatching = inWatching(m.rows,card.id)
     return facts
@@ -78,7 +78,11 @@ function cardMenuKey(key as string) as boolean
     if key <> "OK" and key <> "play" then return menuKey(key)
     closeMenu()
     choice = menu.choices[menu.index]
-    if choice <> invalid then useCard(choice,menu.card)
+    if choice <> invalid and choice.act = "deleteFile"
+        askToDeleteFile(menu.card,menu.file,choice)
+    else if choice <> invalid
+        useCard(choice,menu.card)
+    end if
     return true
 end function
 
@@ -127,6 +131,10 @@ sub useCard(choice as object, card as object)
         askToDelete(card)
     else if act = "file"
         tellInPanel(m.words.media_info,fileLines(card,m.words))
+    else if act = "findSubtitles"
+        findSubtitles(card,fileOf(card))
+    else if act = "files"
+        offerFiles(card,fileOf(card))
     end if
 end sub
 
@@ -164,6 +172,10 @@ sub cardChanged(reply as object, ok as boolean)
     about = m.changing[reply.index.toStr()]
     if about = invalid then return
     m.changing.delete(reply.index.toStr())
+    if reply.kind = "cardFile" or reply.kind = "cardFileGone"
+        filesChanged(reply,about,ok)
+        return
+    end if
     if not ok
         notify(failureWords(reply.status,m.words))
         return

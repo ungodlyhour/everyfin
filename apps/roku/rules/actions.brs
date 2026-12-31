@@ -33,7 +33,11 @@ function cardChoices(item as object, facts as object, words as object) as object
     choices.append(watchingChoices(item,facts,words))
     choices.append(joinChoices(item,facts.collects,words))
     choices.append(linkChoices(item,facts.page,words))
-    if itemsOf(item.mediaSources).count() > 0 then choices.push({act:"file",name:words.media_info,icon:"info"})
+    if itemsOf(item.mediaSources).count() > 0
+        choices.push({act:"file",name:words.media_info,icon:"info"})
+        if facts.subtitles = true and searchesSubtitles(item) then choices.push({act:"findSubtitles",name:words.search_subtitles,icon:"subtitles"})
+    end if
+    if facts.administers and fileChoices(fileOf(item),words).count() > 0 then choices.push({act:"files",name:words.delete_subtitles,icon:"subtitles"})
     if facts.administers and item.growing <> true then choices.push({act:"refresh",name:words.refresh,icon:"refresh"})
     if item.canDelete = true then choices.push({act:"delete",name:words.delete,icon:"delete"})
     return choices
