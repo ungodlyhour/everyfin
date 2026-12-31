@@ -7,8 +7,12 @@ import { television } from './watch_tv.mjs';
 
 const REQUEST = '0'.repeat(31) + '1';
 const it = await serveSimple(process.env.LIGHT_BUILD, {
-  reply({ path, json }) {
-    if (path.includes('/Subtitles/')) json({ TrackEvents: [{ StartPositionTicks: 0, EndPositionTicks: 72000000000, Text: 'Good morning' }] });
+  reply({ path, search, body, method, headers, json, server }) {
+    // A channel shows whichever film is on at this hour, and some of those have subtitles.
+    if (path === `/Items/${it.titles('Northlight').Id}/PlaybackInfo`) {
+      server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: found }) => json({ ...found,
+        MediaSources: found.MediaSources.map(source => ({ ...source, MediaStreams: source.MediaStreams.filter(({ Type }) => Type !== 'Subtitle') })) }));
+    } else if (path.includes('/Subtitles/')) json({ TrackEvents: [{ StartPositionTicks: 0, EndPositionTicks: 72000000000, Text: 'Good morning' }] });
     else if (path.startsWith('/MediaSegments/')) json({ Items: path.includes(it.titles('Spring').Id) ? [{ Type: 'Intro', StartTicks: 6300000000, EndTicks: 7200000000 }] : [] });
     else return false;
     return true;
