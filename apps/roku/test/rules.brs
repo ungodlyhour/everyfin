@@ -2281,6 +2281,27 @@ sub unnotedRules()
         end while
         check(said.count() = 2 and said[0].startsWith("base/UserItems/f/UserData"),"it hears what it knew before, " + moment)
     end for
+    ' It comes back a moment before the next try, and somebody leaves the title just then.
+    away = {reports:[],sending:false}
+    takeBackPlayback(away,{steps:takingBack(way,"f",marks)})
+    for each status in [204,204,503]
+        nextReport(away,0)
+        reportSettled(away,status,0)
+    end for
+    rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
+    rememberPlayback(away,{kind:"progress",path:"/Stopped",url:"base/Sessions/Playing/Stopped",body:{itemId:"f"}})
+    rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"other"}})
+    said = []
+    for now = 0 to 1000 step 100
+        one = nextReport(away,now)
+        if one <> invalid
+            title = one.body.itemId
+            if title = invalid then title = ""
+            said.push(one.path + " " + title)
+            reportSettled(away,204,now)
+        end if
+    end for
+    check(said.join(",") = " other,/Marks , f,/Stopped f","what is noted anew comes after what it is to put back, and another title goes on")
     d = {steps:takingBack(way,"f",marks)}
     for i = 1 to 2
         tunerAnswer(d,nextStep(d,0),204,invalid,0)
@@ -2288,6 +2309,13 @@ sub unnotedRules()
     tunerAnswer(d,nextStep(d,0),503,invalid,0)
     tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"f"}})
     check(d.steps.count() = 1 and nextStep(d,10).url.startsWith("base/UserItems/f/UserData"),"a running recording as well")
+    for each word in ["livePulse","liveLeave"]
+        d = {steps:takingBack(way,"f",marks).slice(2)}
+        d.steps[0].dueAt = 10
+        d.tuner = {index:1,item:"f",recording:"f",server:"base",stage:"ready",left:false,returned:false,busy:false}
+        tunerMessage(d,{kind:word,index:1,body:{itemId:"f"}})
+        check(nextTuner(d,0).url.startsWith("base/UserItems/f/UserData"),"and before anything names it, " + word)
+    end for
     ' Noted again, and then not, before the server has heard of it.
     for each hears in [false,true]
         d = {steps:takingBack(way,"f",serverMarks({userData:{playCount:2,lastPlayedDate:"then"}}))}

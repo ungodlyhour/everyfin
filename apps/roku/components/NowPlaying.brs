@@ -531,7 +531,9 @@ function songKey(key as string) as boolean
     end if
     if v.asks and sleepKey(key) then return true
     if key = "back" and v.queue <> invalid and v.queue.list.carried <> invalid
-        carrySong(lesser(v.queue.list.carried.from,m.mix.items.count()-1))
+        lifted = v.queue.list.carried
+        putSongBack(m.mix,lifted)
+        v.queue.list.index = lifted.from
         v.queue.list.carried = invalid
     else if key = "back"
         hideSong()

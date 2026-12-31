@@ -28,7 +28,7 @@ sub paintSongQueue()
     state = mix.index.toStr()+" "+mix.items.count().toStr()+" "+(mix.original <> invalid).toStr()
     if list.carried <> invalid
         at = nearestEntry(mix.items,q.held,list.carried.last)
-        list.carried = {first:at,last:at,from:list.carried.from}
+        list.carried.append({first:at,last:at})
         if at < 0 then list.carried = invalid else list.index = at
     else if v.browsing
         found = nearestEntry(mix.items,q.held,list.index)
@@ -79,7 +79,7 @@ end function
 sub carrySong(target as integer)
     list = m.nowPlaying.queue.list
     moveSong(m.mix,list.carried.last,target)
-    list.carried = {first:target,last:target,from:list.carried.from}
+    list.carried.append({first:target,last:target})
     list.index = target
 end sub
 
@@ -114,7 +114,7 @@ sub useQueuedSong(choice as object)
     else if way = "move" and v.queue <> invalid
         v.queue.held = choice.serial
         v.queue.list.index = at
-        v.queue.list.carried = {first:at,last:at,from:at}
+        v.queue.list.carried = liftedSong(mix,at)
         v.browsing = true
     end if
     if queueRunsOut(mix) then askQueue(50)

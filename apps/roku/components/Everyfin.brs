@@ -48,6 +48,8 @@ sub init()
     m.signs = []
     m.likes = {}
     m.persist = true
+    m.person = 0
+    m.management = -1
     m.top.setFocus(true)
 end sub
 

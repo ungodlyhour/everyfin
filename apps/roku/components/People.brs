@@ -106,12 +106,14 @@ sub savedPeople(ok as boolean)
         saveNext(change.entry)
     else if change.managed = true
         if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
+        if change.account.pin = invalid then m.management = -1
         backToPeople()
     else if change.account <> invalid
         signedIn(change.account)
     else if change.expired = true
         trouble(m.words.error_signed_out)
     else
+        m.management = -1
         backToPeople()
     end if
 end sub
@@ -119,12 +121,13 @@ end sub
 sub showPeople()
     index = personIndex(m.people,m.current)
     if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
+    m.management = -1
     listPeople(index)
 end sub
 
-' To the page that was open already. Whoever has just set a PIN is still here.
+' To the page that was open already, with the highlight where it was. Whoever has just set a PIN is still here.
 sub backToPeople()
-    listPeople(personIndex(m.people,m.current))
+    listPeople(lesser(m.person,m.people.count()))
 end sub
 
 sub listPeople(index as integer)
@@ -136,7 +139,6 @@ sub listPeople(index as integer)
     newPage("people")
     m.person = index
     if m.person < 0 then m.person = 0
-    m.management = -1
     s = m.s
     m.faces = []
     topY = (s.canvas.h - (m.t.display.fontSize * m.t.display.height + s.peopleGap + s.face + s.faceWords + s.actionGap + s.navHeight + s.smallGap)) / 2
@@ -326,7 +328,12 @@ end sub
 sub leaveChange()
     change = m.change
     m.change = invalid
-    if change.login = true then keepSignIn(change.account)
+    if change.login = true
+        ' Whoever else a phone has brought comes no further either.
+        people = [change.account]
+        if change.entry <> invalid then people.append(change.entry.people)
+        leaveGuests(people,false)
+    end if
     if change.fromHere = true
         leavePeople()
     else if m.cameFrom <> invalid
@@ -357,10 +364,10 @@ sub stayHere()
     m.refresh = true
     m.find = was.find
     if was.page = "people"
+        m.person = m.people.count()
+        m.management = -1
         backToPeople()
         m.peopleBehind = was.behind
-        m.person = m.people.count()
-        refreshPeople()
     else
         showSearch()
     end if

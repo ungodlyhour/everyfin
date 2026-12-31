@@ -50,9 +50,10 @@ function queueHasMore(queue as object) as boolean
     return queue.source.asked <> true and queue.source.next < queue.source.total
 end function
 
-' The next part comes well before the last song that is here. A shuffled queue stays as it is.
+' The next part comes well before the last song that is here. What stands behind the place where it goes in has no use for it. A
+' shuffled queue stays as it is.
 function queueRunsOut(queue as object) as boolean
-    return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.source.at
+    return queueHasMore(queue) and queue.original = invalid and queue.index < queue.source.at and queue.index+10 >= queue.source.at
 end function
 
 ' Where an entry of the queue is by now. A song can be in it more than once.
@@ -94,6 +95,21 @@ sub moveSong(queue as object, first as integer, last as integer)
     end if
 end sub
 
+' One that is carried knows where it was. Which side of the place where parts go in that was, its number alone does not say.
+function liftedSong(queue as object, index as integer) as object
+    lifted = {first:index,last:index,from:index,behind:false}
+    if queue.source <> invalid and queue.original = invalid then lifted.behind = index >= queue.source.at
+    return lifted
+end function
+
+sub putSongBack(queue as object, lifted as object)
+    lifted.from = lesser(lifted.from,queue.items.count()-1)
+    moveSong(queue,lifted.last,lifted.from)
+    if queue.source = invalid or queue.original <> invalid then return
+    if lifted.behind and queue.source.at > lifted.from then queue.source.at = lifted.from
+    if not lifted.behind and queue.source.at <= lifted.from then queue.source.at = lifted.from+1
+end sub
+
 ' The one that plays stays.
 sub dropSong(queue as object, index as integer)
     if index = queue.index then return
@@ -122,7 +138,7 @@ sub keepOnlyCurrent(queue as object)
     queue.order = [0]
 end sub
 
-sub extendQueue(queue as object, songs as object, received as integer)
+sub extendQueue(queue as object, songs as object, received as integer, lifted = invalid as dynamic)
     source = queue.source
     source.asked = false
     source.next += received
@@ -133,6 +149,7 @@ sub extendQueue(queue as object, songs as object, received as integer)
         return
     end if
     if queue.index >= source.at then queue.index += songs.count()
+    if lifted <> invalid and lifted.behind then lifted.from += songs.count()
     putSongs(queue.items,songs,source.at)
     source.at += songs.count()
     if queue.items.count() <= 300 or queue.index < 150 then return
@@ -141,6 +158,7 @@ sub extendQueue(queue as object, songs as object, received as integer)
     end for
     queue.index -= 100
     source.at = intAtLeast(source.at-100,0)
+    if lifted <> invalid then lifted.from = intAtLeast(lifted.from-100,0)
 end sub
 
 sub putSongs(items as object, songs as object, at as integer)

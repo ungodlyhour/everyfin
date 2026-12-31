@@ -7603,10 +7603,46 @@ sub partQueueChecks()
     playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
     joinSongs(musicCards({items:[{id:"added",name:"Added",type:"Audio"}]},true),"end")
     songButton(1)
+    playSong(35,true)
+    check(m.mix.source.asked = true,"the last ones of those that are there need more")
     playSong(45,true)
-    check(m.mix.source.asked = true,"the last one of those that are there needs more")
     onReplyOf("queue",songsFixture(50),m.queueSerial)
     check(m.mix.index = 95 and m.mix.items[95].id = "added" and queueShown().playing = 95,"what plays keeps its place behind the new ones")
+
+    playsSongs(45,{path:"/Songs?a=b",next:45,total:2000})
+    joinSongs(musicCards({items:[{id:"added",name:"Added",type:"Audio"}]},true),"end")
+    songButton(1)
+    playSong(45,true)
+    songKeys("up up up up up up")
+    check(m.mix.source.asked <> true and shownAt(queueShown().index) = "s42","what stands behind the new ones needs none of them, whatever is pressed")
+    songKeys("down down down OK")
+    entryChosen()
+    check(m.song.item.id = "s45" and m.mix.source.asked = true,"until somebody goes back in front of them")
+
+    ' Back while one is moved, with a part that came meanwhile, or that comes later.
+    for each one in [["x1","up up",95],["x2","up",96],["s45","down",44],["s45","up up",44]]
+        for each comes in ["meanwhile","later"]
+            playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
+            joinSongs(musicCards({items:[{id:"x1",name:"X1",type:"Audio"},{id:"x2",name:"X2",type:"Audio"}]},true),"end")
+            songButton(1)
+            songKeys("up up")
+            while shownAt(queueShown().index) <> one[0]
+                onKeyEvent("down",true)
+            end while
+            onKeyEvent("options",true)
+            picks("Move")
+            songKeys(one[1])
+            if comes = "later" then onKeyEvent("back",true)
+            playSong(36,true)
+            part = songsFixture(50)
+            for each song in part.items
+                song.id = "n" + song.id
+            end for
+            onReplyOf("queue",part,m.queueSerial)
+            if comes = "meanwhile" then onKeyEvent("back",true)
+            check(m.mix.items.count() = 97 and m.mix.items[one[2]].id = one[0] and m.mix.items[45].id = "ns1" and shownAt(queueShown().index) = one[0],"Back puts " + one[0] + " where it was, and what comes " + comes + " goes in at its place")
+        end for
+    end for
 
     playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
     playSong(30,true)
@@ -7808,6 +7844,7 @@ sub comingBackChecks()
     check(m.pageName = "pin","whoever has a PIN here is asked for it")
     onKeyEvent("back",true)
     check(tokensHere() = "tb ta new","and Back keeps their new sign-in, as the old one is over")
+    check(watching() = "people, nobody" and m.person = 2,"with the highlight on them")
 
     entersAs(0)
     before = m.turn
@@ -7856,6 +7893,19 @@ sub comingBackChecks()
     savedPeople(false)
     onKeyEvent("back",true)
     check(m.token = "new" and tokensHere() = "tb new tc","after a failure whoever was here goes on with the new sign-in")
+    ' Several at once, of whom the first or the second cannot be saved.
+    for each saved in [0,1]
+        goesToDoor()
+        for i = 0 to 1
+            m.door.numbers[i].open = false
+            m.door.numbers[i].account = newAccount({accessToken:"new" + i.toStr(),user:{id:["b","a"][i],name:["Bo","Ann"][i],serverId:"one"}},m)
+        end for
+        enterGuests()
+        if saved = 1 then savedPeople(true)
+        savedPeople(false)
+        onKeyEvent("back",true)
+        check(tokensHere() = "new0 new1 tc" and watching() = "loading, Ann" and m.token = "new1","after a failure everybody who was let in keeps the new sign-in")
+    end for
 end sub
 
 ' What is known about somebody stays so while they look at the pages for people.
@@ -7892,12 +7942,16 @@ sub peoplePageChecks()
             songKeys("left down OK")
             check(m.pageName = "pin","somebody sets a PIN for another one")
             onKeyEvent("back",true)
+            check(m.person = 0 and m.management = 0,"and thinks better of it, with the highlight still on that")
+            onKeyEvent("up",true)
         else if way = "add"
             songKeys("right right OK back")
         else if way = "cancel"
             songKeys("left down right OK")
             check(m.pageName = "remove","or thinks of removing them")
             onKeyEvent("back",true)
+            check(m.person = 0 and m.management = 1,"and leaves it, with the highlight still on that")
+            onKeyEvent("up",true)
         else
             savePeople({remove:0})
             savedPeople(true)

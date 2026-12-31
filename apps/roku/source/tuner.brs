@@ -10,7 +10,10 @@ sub tunerMessage(d as object, request as object)
         steps = stepsWithout(itemsOf(d.steps),request.body.itemId)
         if steps.count() < itemsOf(d.steps).count() then d.owed = request.body.itemId
         d.steps = steps
+        hurrySteps(d)
     end if
+    ' The end of a recording names it as well.
+    if (request.kind = "liveOpen" or request.kind = "liveLeave") and lease <> invalid and lease.recording <> invalid then hurrySteps(d)
     if request.kind = "liveOpen"
         d.wanted = request
         if lease <> invalid then lease.left = true
@@ -32,6 +35,14 @@ sub tunerMessage(d as object, request as object)
             lease.pulse = request
         end if
     end if
+end sub
+
+' What the server still has to put back comes before whatever is noted anew. It is there again, or that would not be heard either.
+sub hurrySteps(d as object)
+    if d.tuner = invalid then return
+    for each one in itemsOf(d.steps)
+        if one.server = d.tuner.server then one.dueAt = invalid
+    end for
 end sub
 
 ' Nobody is to know any more what is on. The server may know it from the last time it was opened, too.

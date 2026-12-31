@@ -77,7 +77,9 @@ end function
 sub queueReply(reply as object, ok as boolean)
     if m.mix = invalid or m.mix.serial <> reply.index then return
     if ok
-        extendQueue(m.mix,musicCards(reply.data,true),itemsOf(reply.data).count())
+        lifted = invalid
+        if m.nowPlaying <> invalid and m.nowPlaying.queue <> invalid then lifted = m.nowPlaying.queue.list.carried
+        extendQueue(m.mix,musicCards(reply.data,true),itemsOf(reply.data).count(),lifted)
     else
         m.mix.source.asked = false
     end if

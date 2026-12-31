@@ -52,14 +52,19 @@ function nextReport(delivery as object, now as integer) as dynamic
     return delivery.active
 end function
 
-' The first that has to wait for nothing. The steps for one server stay in their order.
+' The first that has to wait for nothing. The steps for one server stay in their order, and whatever is noted anew of a title comes
+' after those about it.
 function firstDue(queue as object, now as double, isClosing as boolean) as integer
     waiting = {}
     for at = 0 to queue.count() - 1
         one = queue[at]
-        if one.server = invalid then return at
+        if one.server = invalid
+            if isMap(one.body) and one.body.itemId <> invalid and waiting["item "+one.body.itemId] = true then continue for
+            return at
+        end if
         if waiting[one.server] = invalid and (isClosing or one.dueAt = invalid or now >= one.dueAt) then return at
         waiting[one.server] = true
+        waiting["item "+one.item] = true
     end for
     return -1
 end function

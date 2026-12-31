@@ -87,6 +87,11 @@ function pinKey(key as string) as boolean
         if gate.fromHere = true
             leavePeople()
         else
+            ' Whoever has come in at the door was not chosen on that page.
+            if gate.action = "login"
+                m.person = personIndex(m.people,gate.person)
+                m.management = -1
+            end if
             backToPeople()
         end if
         return true
