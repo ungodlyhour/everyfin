@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/about_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -106,8 +107,6 @@ class _ReadingPageState extends State<ReadingPage> {
     ),
   );
 }
-
-typedef Fact = ({String label, String value});
 
 /// Facts under each other, with their names beside them.
 class FactList extends StatelessWidget {

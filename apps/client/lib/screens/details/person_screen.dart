@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/about_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -17,7 +18,6 @@ import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -183,7 +183,7 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final life = _describeLife(person, ServicesScope.of(context).now());
+    final life = describeLife(person, ServicesScope.of(context).now());
     return SpokenHeading(child: Room.of(context).isAmple ? _buildWhole(context, life) : _buildFlowing(context, life));
   }
 
@@ -308,7 +308,7 @@ class _Heading extends StatelessWidget {
 }
 
 void _openBiography(BuildContext context, BaseItemDto person) {
-  final life = _describeLife(person, ServicesScope.of(context).now());
+  final life = describeLife(person, ServicesScope.of(context).now());
   openReadingPage(
     context,
     title: person.name ?? '',
@@ -318,24 +318,4 @@ void _openBiography(BuildContext context, BaseItemDto person) {
     ],
     isOutside: person.isOutside,
   );
-}
-
-/// `Born 5 March 1971 in Bergen, 55 years old`, and when they died.
-List<String> _describeLife(BaseItemDto person, DateTime now) {
-  final birth = person.premiereDate;
-  final death = person.endDate;
-  final place = person.productionLocations.firstOrNull;
-  return [
-    if (birth != null)
-      [
-        t('born_on', {'date': formatDate(birth)}),
-        if (death == null) plural('years_old', yearsBetween(birth, now)),
-      ].join(', '),
-    if (place != null && place.isNotEmpty) t('born_in', {'place': place}),
-    if (death != null)
-      [
-        t('died_on', {'date': formatDate(death)}),
-        if (birth != null) t('aged', {'count': yearsBetween(birth, death)}),
-      ].join(', '),
-  ];
 }
