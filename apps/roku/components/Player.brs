@@ -13,6 +13,11 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.offers = invalid
     m.resumePaused = false
     m.learning = invalid
+    if first
+        for each page in pagesBehind()
+            page.before = invalid
+        end for
+    end if
     if first and m.film = invalid
         m.loop = "off"
         forgetPast()

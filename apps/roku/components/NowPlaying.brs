@@ -284,8 +284,8 @@ sub paintSong()
     v.fill.translation = v.base.translation
     v.fill.width = fraction*v.track.width*m.scale
     v.dot.visible = lit
-    along = s.playerDot+(v.track.width-2*s.playerDot)*fraction
-    v.dot.translation = [(v.track.x+along-s.playerDot)*m.scale,(v.track.y-s.playerDot)*m.scale]
+    knob = s.playerDot+(v.track.width-2*s.playerDot)*fraction
+    v.dot.translation = [(v.track.x+knob-s.playerDot)*m.scale,(v.track.y-s.playerDot)*m.scale]
     if v.side = "queue"
         paintSongQueue()
     else if v.side = "lyrics"

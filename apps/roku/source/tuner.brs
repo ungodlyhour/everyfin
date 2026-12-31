@@ -53,6 +53,14 @@ function nextStep(d as object, now as double) as dynamic
     return d.stepping
 end function
 
+function isNamedAgain(lease as dynamic, item as string) as boolean
+    if lease = invalid or lease.item <> item then return false
+    for each one in [lease.start,lease.pulse]
+        if one <> invalid and one.quiet <> true and isMap(one.body) and one.body.itemId = item then return true
+    end for
+    return isMap(lease.report) and lease.report.itemId = item
+end function
+
 function tunerIdle(d as object) as boolean
     return d.tuner = invalid and d.stepping = invalid and itemsOf(d.steps).count() = 0
 end function
@@ -61,6 +69,7 @@ end function
 sub keepQuiet(lease as object)
     lease.quiet = true
     lease.told = false
+    lease.checkPlayed = false
     lease.pulse = invalid
     if lease.recording <> invalid then lease.report = {PlaySessionId:lease.session,Failed:true}
 end sub
@@ -254,7 +263,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
         one = d.stepping
         d.stepping = invalid
         later = nextStepIn(one,status)
-        if later < 0 or d.closing = true then return false
+        if later < 0 or d.closing = true or isNamedAgain(d.tuner,one.item) then return false
         one.dueAt = now+later/1000
         d.steps.unshift(one)
         return false
@@ -275,7 +284,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
     end if
     lease.busy = false
     if kind = "readPlayed"
-        if ok and isMap(data) and data.id = lease.recording and isMap(data.userData)
+        if lease.quiet <> true and ok and isMap(data) and data.id = lease.recording and isMap(data.userData)
             played = data.userData.played
             if type(played) = "Boolean" or type(played) = "roBoolean" then lease.setPlayed = played <> (lease.atEnd = true)
         end if

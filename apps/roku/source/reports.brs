@@ -67,6 +67,10 @@ function reportSettled(delivery as object, status as integer, now as integer) as
         later = nextStepIn(request, status)
         ' When the app ends there is no time to ask twice, and what was cut off has most likely been heard.
         if later < 0 or delivery.closing = true then return true
+        for each other in delivery.reports
+            ' It is noted again, and that comes after this.
+            if other.path <> "/Marks" and isMap(other.body) and other.body.itemId = request.item then return true
+        end for
         request.dueAt = now + later
         delivery.reports.unshift(request)
         return false
@@ -83,13 +87,13 @@ function reportSettled(delivery as object, status as integer, now as integer) as
     return true
 end function
 
-' The server may be away for a while. It is told as soon as it is back, for some two minutes. Says when to try next, in
-' milliseconds, or that it is over.
+' The server may be away for a while. It is told as soon as it is back, for about an hour, because each try against one that
+' is gone for good holds up what comes after it. Says when to try next, in milliseconds, or that it is over.
 function nextStepIn(one as object, status as integer) as integer
     if status > 0 and status <> 408 and status <> 429 and status < 500 then return -1
     tried = 0
     if one.attempt <> invalid then tried = one.attempt
-    if tried >= 18 then return -1
+    if tried >= 360 then return -1
     one.attempt = tried + 1
     if tried >= 6 then return 10000
     return 200 * 2 ^ tried

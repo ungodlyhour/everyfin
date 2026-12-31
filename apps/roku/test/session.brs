@@ -6410,6 +6410,7 @@ sub unnotedChecks()
     m.policy = {}
     m.people = []
     playsEpisode("e1",["e2"])
+    m.trail = [{item:{id:"s",type:"Series"},details:{before:{id:"e1",target:{id:"e0"},column:0},target:{id:"e1"},episodes:{items:[],column:1},rows:[]}}]
     m.playItem.userData = {playbackPositionTicks:70000000&,playCount:2,played:false,lastPlayedDate:"then"}
     m.marks = serverMarks(m.playItem)
     reaches(100)
@@ -6421,6 +6422,8 @@ sub unnotedChecks()
     check(m.unnoted and request.kind = "takeBack" and request.steps.count() = 2 and request.steps[0].body.itemId = "e1" and request.last = invalid,"switched on, the server takes back what it noted at once")
     check(request.steps[1].body.playbackPositionTicks = 70000000& and request.steps[1].body.playCount = 2,"and has the place from before")
     check(m.controls.unnoted.visible and m.notice <> invalid,"a sign and a message say so")
+    check(m.trail[0].details.target.id = "e0" and m.trail[0].details.episodes.column = 0,"and Play on the series is what it was before")
+    m.trail = []
     m.top.request = {}
     reaches(200)
     reaches(202)
@@ -6510,6 +6513,23 @@ sub unnotedChecks()
     m.top.request = {}
     liveReport(false)
     check(m.top.request.kind = invalid,"and not reported any more")
+
+    ' One channel up and at once back again.
+    setUnnoted(false)
+    p.tuned.userData = {playCount:3}
+    p.note.marks = serverMarks(p.tuned)
+    p.picked.audio = 2
+    p.sounds = [{index:1},{index:2}]
+    p.previous = {id:"nine"}
+    chooseStation(m.tv.channels[1],false,true)
+    chooseStation(m.tv.channels[0],false,true)
+    tuneStation()
+    check(p.picked.audio = 2 and p.sounds.count() = 2 and p.previous.id = "nine" and not p.pending,"it goes on with all that was chosen for it")
+    retuneStation()
+    m.top.request = {}
+    setUnnoted(true)
+    check(m.top.request.kind = "liveQuiet" and m.top.request.told and m.top.request.steps.peek().body.playCount = 3,"and what was noted of it can still be taken back")
+    channelComes("again")
     chooseStation(m.tv.channels[1],false)
     onReplyOf("liveOpen",{playSessionId:"x",mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",transcodingUrl:"/live.m3u8",mediaStreams:[]}]},p.ticket)
     check(m.top.request.kind = "liveStart" and m.top.request.quiet,"nor is the next one")

@@ -18,6 +18,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
         showStrip()
         return
     end if
+    if p.pending <> true then p.before = {way:p.way, picked:p.picked, sounds:p.sounds, subtitles:p.subtitles, previous:p.previous, fresh:false}
     if p.tuned <> invalid and p.tuned.id <> station.id then p.previous = p.tuned
     if p.recording <> invalid or recording <> invalid
         p.fresh = true
@@ -124,6 +125,7 @@ sub tuneStation()
     p = tv.player
     if p.tuned <> invalid and p.tuned.id = p.station.id and p.played
         p.pending = false
+        p.append(p.before)
         updateStrip()
         return
     end if

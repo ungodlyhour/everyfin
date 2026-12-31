@@ -597,6 +597,15 @@ sub seriesChecks()
     check(page.target.id = "b" and page.episodes.column = 1, "finishing moves the button and highlight together")
     advanceSeries(page, first, false)
     check(page.target.id = "a" and page.episodes.column = 0, "leaving halfway offers the same episode")
+    page = {target:first,episodes:titleRow("episodes_in_season","Episodes","wide",[first,second])}
+    advanceSeries(page, second, false)
+    advanceSeries(page, second, true)
+    takeSeriesBack(page, first)
+    check(page.target.id = "b" and page.episodes.column = 1, "another episode has nothing to do with it")
+    takeSeriesBack(page, second)
+    check(page.target.id = "a" and page.episodes.column = 0, "what is taken back leaves Play as it was before")
+    takeSeriesBack(page, second)
+    check(page.target.id = "a", "once is enough")
     check(shufflePath("one","person").endsWith("sortBy=Random&limit=100"), "Shuffle asks for a random series order")
     check(shufflePath("one","person","two").endsWith("seasonId=two&sortBy=Random&limit=300"), "a shuffled season stays in that season")
     check(releaseDate("2016-01-30T00:00:00Z",words) = "30 January 2016" and releaseDate("2016",words) = "2016", "the date is readable even with only a year")
@@ -2150,6 +2159,32 @@ sub unnotedRules()
     check(away.reports.count() = 3,"another title changes nothing about it")
     rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
     check(away.reports.count() = 2 and away.reports[0].body.itemId = "other","what was tried in vain is left alone once the title is noted again")
+    ' Noted again while the first step hangs.
+    away = {reports:[],sending:false}
+    takeBackPlayback(away,{steps:takingBack(way,"f",marks)})
+    nextReport(away,0)
+    rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
+    reportSettled(away,0,8000)
+    said = []
+    while nextReport(away,8000) <> invalid
+        said.push(away.active.path = "/Marks")
+        reportSettled(away,204,8000)
+    end while
+    check(formatJson(said) = "[true,true,false]","what failed is not said after the new start")
+    ' An outage of five minutes.
+    away = {reports:[],sending:false}
+    takeBackPlayback(away,{steps:takingBack(way,"f",marks)})
+    heard = []
+    for now = 0 to 330000 step 1000
+        one = nextReport(away,now)
+        if one <> invalid
+            status = 0
+            if now > 300000 then status = 204
+            if status = 204 then heard.push(isMap(one.body) and one.body.failed = true)
+            reportSettled(away,status,now)
+        end if
+    end for
+    check(formatJson(heard) = "[true,false,false]","all of it is heard, in its order")
     away = {reports:[],sending:false,closing:true}
     takeBackPlayback(away,{steps:takingBack(way,"f",marks),last:namelessReport(way,{method:"Transcode",session:"s"},"/Stopped")})
     closePlayback(away)
@@ -2279,6 +2314,38 @@ sub quietChannelChecks()
     settled(d,outgoing(d,"liveStep"))
     settled(d,outgoing(d,"released"))
     checkedReturns(d,"a channel with a server that comes and goes")
+
+    ' Noted again while the first step hangs.
+    d = preparedChannel()
+    settled(d,outgoing(d,"liveList"),200)
+    d.tuner.item = "channel"
+    tunerMessage(d,{kind:"liveQuiet",item:"channel",told:true,steps:quietSteps()})
+    first = outgoing(d,"liveStep")
+    tunerMessage(d,{kind:"livePulse",index:1,url:"base/Sessions/Playing",body:{itemId:"channel"}})
+    settled(d,first,0)
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"livePulse"))
+    d.time += 5
+    noRequest(d,"what had failed does not come after the new start")
+    leftAll(d)
+
+    ' A recording whose marks are being looked at.
+    d = tunerFixture()
+    queueChannel(d,1)
+    d.wanted.recording = "file"
+    d.wanted.item = "file"
+    d.wanted.user = "viewer"
+    settled(d,nextTuner(d,0),200,answer)
+    tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"file",playSessionId:"conversion"}})
+    settled(d,outgoing(d,"liveStart"))
+    tunerMessage(d,{kind:"liveLeave",index:1,finalReport:{itemId:"file",playSessionId:"conversion"}})
+    tunerAnswer(d,outgoing(d,"released"),204,invalid,d.time)
+    read = outgoing(d,"readPlayed")
+    tunerMessage(d,{kind:"liveQuiet",item:"file",told:true,steps:quietSteps()})
+    settled(d,read,200,{id:"file",userData:{played:true}})
+    settled(d,outgoing(d,"liveStep"))
+    settled(d,outgoing(d,"liveStep"))
+    noRequest(d,"what is put back is not marked once more")
 
     ' While the title opens again nothing of it is open.
     d = preparedChannel()

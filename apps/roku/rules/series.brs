@@ -90,8 +90,18 @@ sub advanceSeries(page as object, item as object, finished as boolean)
         following++
     end while
     if finished and following < episodes.count() then index = following
+    if page.before = invalid or page.before.id <> item.id then page.before = {id:item.id, target:page.target, column:page.episodes.column}
     page.episodes.column = index
     page.target = episodes[index]
+end sub
+
+' Play on a series stands for what it stood for before this episode.
+sub takeSeriesBack(page as object, item as object)
+    if page.before = invalid or page.before.id <> item.id then return
+    page.target = page.before.target
+    if page.target <> invalid and page.target.id = item.id then page.target = item
+    page.episodes.column = page.before.column
+    page.before = invalid
 end sub
 
 function shufflePath(series as string, user as string, season = invalid as dynamic) as string

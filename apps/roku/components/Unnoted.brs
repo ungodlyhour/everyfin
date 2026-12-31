@@ -39,6 +39,9 @@ sub setUnnoted(wanted as boolean)
             takeBack(filmWay(), m.playItem.id, m.marks, m.plan)
             putMarksBack(m.playItem, m.marks)
             syncCard(m.playItem, false)
+            for each page in pagesBehind()
+                takeSeriesBack(page, m.playItem)
+            end for
         else if not wanted and m.playing = true
             reportProgress("")
         end if
@@ -71,6 +74,16 @@ end function
 
 function songWay() as object
     return {server:m.song.server, user:m.user, auth:m.song.auth, device:m.boot.device}
+end function
+
+' Of titles, below the one that is open or the video.
+function pagesBehind() as object
+    pages = []
+    if m.details <> invalid then pages.push(m.details)
+    for each previous in m.trail
+        if previous.details <> invalid then pages.push(previous.details)
+    end for
+    return pages
 end function
 
 ' An eye with a line through it.
