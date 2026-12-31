@@ -69,7 +69,7 @@ Poster, letter and number searches all expand collections. A change that can aff
 clears the filtered pages. The grid waits for the server and reloads at the nearest position.
 A collection has the page of a title. `components/Collection.brs` puts what it holds below the buttons. `rules/collection.brs`
 sorts that into rows by kind. A single kind, or more than five hundred titles, becomes one row with a `book` of pages,
-which `paintPosters` draws like a library. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
+which `paintPosters` draws like a library. What only that page can do with a card stands in `specialHere`. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
 of 50 entries and draws only the rows in sight. OK acts when it is let go, because holding it opens
 the menu of an entry. `source/playlists.brs` reads the whole order before it moves or removes anything. The heart before Settings shows up to twenty favourites per kind.
 Libraries without a kind, such as Recordings, use their actual name and begin with their folders.

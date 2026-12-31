@@ -36,8 +36,10 @@ sub showTitle()
     drawActions()
     drawChoices()
     if collectionPage(m.item) and m.details.rows.count() = 0
-        empty = label(content, m.words.nothing_in_it, s.gutter, m.detailsView.head, s.titleWidth, m.t.heading)
-        empty.color = m.c.textMuted
+        text = m.words.nothing_in_it
+        if m.collects = true then text = m.words.collection_empty_on_tv
+        m.detailsView.empty = label(content, text, s.gutter, m.detailsView.head, s.titleWidth, m.t.heading)
+        m.detailsView.empty.color = m.c.textMuted
     end if
     if m.details.book <> invalid then dropPending(m.details.book)
     layoutTitle()

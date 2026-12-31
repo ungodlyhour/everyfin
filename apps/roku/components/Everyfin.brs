@@ -150,7 +150,7 @@ end sub
 sub heldOK()
     if m.hold = invalid then return
     dropHold()
-    if m.heldCard <> invalid then openCardMenu(m.heldCard,aboutHere()) else entryHeld()
+    if m.heldCard <> invalid then openCardMenu(m.heldCard,aboutHere(),specialHere()) else entryHeld()
 end sub
 
 function letGo(key as string) as boolean
@@ -218,7 +218,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = "OK" or (key = "options" and m.pageName <> "home")
         card = litCard()
         if card <> invalid
-            if key = "OK" then holdOK(card) else openCardMenu(card,aboutHere())
+            if key = "OK" then holdOK(card) else openCardMenu(card,aboutHere(),specialHere())
             return true
         end if
     end if

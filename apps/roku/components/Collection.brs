@@ -42,6 +42,7 @@ sub takeContents(page as object, data as object)
     keepPlaces(rows,before)
     page.rows = rows
     if page.section > rows.count() then page.section = rows.count()
+    if not first and m.item.childCount <> invalid then m.item.childCount = data.totalRecordCount
     if first
         play = m.autoPlay
         m.autoPlay = false
@@ -50,6 +51,7 @@ sub takeContents(page as object, data as object)
     else if sameRows(rows,before)
         bindAgain(m.detailsView.shelves)
         layoutTitle()
+        updateEnding()
     else
         showTitle()
     end if

@@ -2408,6 +2408,7 @@ sub collectionChecks()
     leaveTitle()
     collectionPlayChecks()
     collectionMarkChecks()
+    leavingCollectionChecks()
 end sub
 
 sub collectionPlayChecks()
@@ -2448,6 +2449,76 @@ sub collectionPlayChecks()
     m.item = invalid
     m.details = invalid
     m.trail = []
+end sub
+
+' Whoever may change collections takes a title out where it stands.
+sub leavingCollectionChecks()
+    m.changeSerial = 0
+    m.changing = {}
+    openCollection(heldFixture("Movie Movie Movie Series"))
+    page = m.details
+    page.section = 1
+    page.rows[0].column = 1
+    m.collects = false
+    onKeyEvent("options",true)
+    check(menuNames().startsWith("Play, Details"),"nobody else is offered to")
+    closeMenu()
+    m.collects = true
+    onKeyEvent("options",true)
+    check(menuNames().startsWith("Play, Remove from this collection, Details"),"a title can be taken out of its collection")
+    onReplyOf("cardFacts",{id:"1",name:"Movie1",type:"Movie",userData:{}},m.menu.serial)
+    check(instr(1,menuNames(),"Remove from this collection") > 0,"also once the server has said more about it")
+    m.top.request = {}
+    picks("Remove from this collection")
+    check(m.top.request.method = "DELETE" and asked().endsWith("/Collections/set/Items?ids=1") and page.rows[0].items.count() = 3,"the server is asked to")
+    hears("cardLeave",403)
+    check(page.rows[0].items.count() = 3 and tells(failureWords(403,m.words)),"it says why when it does not")
+    onKeyEvent("options",true)
+    picks("Remove from this collection")
+    hears("cardLeave")
+    check(m.top.request.kind = "contents" and m.pageName = "title","then what is in it is asked for again")
+    items = heldFixture("Movie Movie Movie Series")
+    items.delete(1)
+    giveContents(items)
+    row = m.details.rows[0]
+    check(row.items.count() = 2 and row.items[row.column].id = "2" and m.details.section = 1,"with the highlight on the next one")
+    check(m.item.childCount = 3,"and the heading counts one less")
+    onKeyEvent("options",true)
+    picks("Remove from this collection")
+    openTitle("elsewhere",false)
+    hears("cardLeave")
+    check(m.trail.peek().details.stale = true,"a page that somebody has left meanwhile is asked for again on the way back")
+
+    openCollection(heldFixture("Movie Series Video"))
+    m.collects = true
+    m.details.section = 1
+    onKeyEvent("options",true)
+    picks("Remove from this collection")
+    hears("cardLeave")
+    giveContents(heldFixture("Series Video",1))
+    check(m.details.section = 1 and cardHere().id = "1","when the last of a kind goes the highlight is on the next kind")
+
+    openCollection(manyFilms(20))
+    m.collects = true
+    m.details.section = 1
+    m.details.book.index = 19
+    onKeyEvent("options",true)
+    picks("Remove from this collection")
+    check(asked().endsWith("ids=19"),"so can one of a long list")
+    hears("cardLeave")
+    giveContents(manyFilms(19))
+    check(m.details.book.total = 19 and m.details.book.index = 18,"which is one shorter then")
+
+    openCollection(manyFilms(1))
+    m.collects = true
+    m.details.section = 1
+    onKeyEvent("options",true)
+    picks("Remove from this collection")
+    hears("cardLeave")
+    giveContents([])
+    check(m.details.rows.count() = 0 and m.details.section = 0 and m.detailsView.empty.text = m.words.collection_empty_on_tv,"an empty one says how to add something")
+    m.collects = false
+    m.menu = invalid
 end sub
 
 sub collectionMarkChecks()

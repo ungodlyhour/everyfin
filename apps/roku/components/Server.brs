@@ -270,7 +270,7 @@ sub onReply()
         arrivedReply(reply,ok)
         return
     end if
-    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "cardFile" or kind = "cardFileGone"
+    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardLeave" or kind = "cardGone" or kind = "cardRefresh" or kind = "cardFile" or kind = "cardFileGone"
         cardChanged(reply,ok)
         return
     end if

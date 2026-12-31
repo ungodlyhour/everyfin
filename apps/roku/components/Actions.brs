@@ -40,6 +40,12 @@ function aboutHere() as string
     return ""
 end function
 
+' What can be done with it only where it is.
+function specialHere() as dynamic
+    if m.pageName <> "title" or not collectionPage(m.item) or m.collects <> true then return invalid
+    return [{act:"leave",name:m.words.remove_from_collection,icon:"close"}]
+end function
+
 sub openCardMenu(card as object, page = "" as string, special = invalid as dynamic)
     facts = menuFacts(card,page,special)
     openMenu(card.name,cardChoices(card,facts,m.words))
@@ -119,6 +125,8 @@ sub useCard(choice as object, card as object)
         offerLists(card,choice.kind)
     else if act = "list"
         if choice.id = invalid then askListName(choice.kind,[card.id]) else joinList(choice,card)
+    else if act = "leave"
+        changeCard("cardLeave","/Collections/" + m.item.id + "/Items?ids=" + card.id,invalid,{list:m.item.id},{method:"DELETE"})
     else if act = "pin"
         togglePin(card)
     else if act = "drop"
@@ -190,7 +198,10 @@ sub cardChanged(reply as object, ok as boolean)
         return
     else if reply.kind = "cardJoin"
         notify(m.words.added_to.replace("{name}",about.name))
-        listGrew(about.list)
+        listChanged(about.list)
+        return
+    else if reply.kind = "cardLeave"
+        listChanged(about.list)
         return
     else if reply.kind = "cardDrop"
         useWatching(withoutWatching(m.rows,about.id))
@@ -215,8 +226,8 @@ sub cardChanged(reply as object, ok as boolean)
     end if
 end sub
 
-' An open list has one more now.
-sub listGrew(id as dynamic)
+' An open list has one more now, or one less.
+sub listChanged(id as dynamic)
     if id = invalid then return
     for each previous in m.trail
         if previous.item <> invalid and previous.item.id = id then previous.details.stale = true
