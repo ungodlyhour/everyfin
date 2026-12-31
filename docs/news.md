@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.14.0
+
+When your phone sets up a new TV or another device, both show the same four-digit number now, and you say whether they match. So you can be sure that your phone talks to your own TV and nothing in between. Both need this version for it.
+
 ## 0.13.0
 
 The settings are easier to find your way in: the page of each subject opens beside the list, in groups with clear names, and what is on or off is a switch. On a new TV, scan its code and your phone tells it which server to use. You don't have to type the address any more.
