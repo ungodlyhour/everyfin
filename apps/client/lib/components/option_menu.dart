@@ -426,16 +426,19 @@ class _OptionListState<T> extends State<OptionList<T>> {
       null => null,
       final edges => (int index, _) => index < edges.length - 1 ? edges[index + 1] - edges[index] : null,
     };
-    Widget buildRow(BuildContext _, int index) => _buildRow(index, iconWidth);
+    final rows = _Rows(
+      (_, index) => _buildRow(index, iconWidth),
+      childCount: widget.options.length,
+      end: _edges?.last ?? widget.options.length * _rowHeight,
+    );
     return switch (_head) {
-      null => ListView.builder(
+      null => ListView.custom(
         controller: _scroll,
         shrinkWrap: true,
         padding: padding,
         itemExtent: _edges == null ? _rowHeight : null,
         itemExtentBuilder: extentOf,
-        itemCount: widget.options.length,
-        itemBuilder: buildRow,
+        childrenDelegate: rows,
       ),
       final head => CustomScrollView(
         controller: _scroll,
@@ -448,11 +451,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
           ),
           SliverPadding(
             padding: padding,
-            sliver: SliverVariedExtentList.builder(
-              itemExtentBuilder: extentOf ?? (_, _) => _rowHeight,
-              itemCount: widget.options.length,
-              itemBuilder: buildRow,
-            ),
+            sliver: SliverVariedExtentList(itemExtentBuilder: extentOf ?? (_, _) => _rowHeight, delegate: rows),
           ),
         ],
       ),
@@ -476,6 +475,22 @@ class _OptionListState<T> extends State<OptionList<T>> {
     );
     return _isCarded ? _cardAt(index, child: row) : row;
   }
+}
+
+/// Rows that know where the last one ends. A list guesses it from those in sight, and could not be scrolled to its end while
+/// higher ones are further down.
+class _Rows extends SliverChildBuilderDelegate {
+  const _Rows(super.builder, {required super.childCount, required this.end});
+
+  final double end;
+
+  @override
+  double estimateMaxScrollOffset(
+    int firstIndex,
+    int lastIndex,
+    double leadingScrollOffset,
+    double trailingScrollOffset,
+  ) => end;
 }
 
 /// The part of a card that is behind one row, and above the first one what the card is about.
