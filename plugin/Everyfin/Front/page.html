@@ -1,12 +1,12 @@
-<div data-feature="front" style="order: 0">
-  <h2>The address of this server</h2>
-  <div class="checkboxContainer checkboxContainer-withDescription">
-    <label>
-      <input is="emby-checkbox" type="checkbox" name="isOn">
-      <span>Whoever opens it in a browser gets Everyfin</span>
-    </label>
-    <div class="fieldDescription checkboxFieldDescription">Jellyfin's own page and this dashboard stay at <a is="emby-linkbutton" class="everyfin-jellyfins button-link" href="../web/"></a>. Other apps for Jellyfin go on as before.</div>
-  </div>
+<div data-feature="front" class="everyfin-card" style="order: 11">
+  <label class="everyfin-line">
+    <span class="everyfin-words">
+      <span class="everyfin-name" role="heading" aria-level="3">Everyfin as the web page of this server</span>
+      <span class="everyfin-about">Whoever opens the address of your server in a browser gets Everyfin. Jellyfin's own page and this dashboard stay at <a is="emby-linkbutton" class="everyfin-jellyfins button-link" href="../web/"></a>. Other apps go on as before.</span>
+      <span class="everyfin-state" role="status"></span>
+    </span>
+    <input type="checkbox" role="switch" class="everyfin-switch" name="isOn">
+  </label>
   <script>
     {
       const link = everyfinPage.querySelector('.everyfin-jellyfins');

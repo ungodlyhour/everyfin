@@ -23,6 +23,8 @@ const until = async (code, what) => {
 const isSeen = (what) => page.run(`${$(what)}.checkVisibility()`);
 const shoot = async (name) => process.env.PICTURES && (await page.shoot(join(process.env.PICTURES, `${name}.png`)));
 const untilSaved = () => until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+/** What has more to set is closed at first. */
+const openAll = () => page.run(`for (const part of everyfinPage.querySelectorAll('details[data-feature]')) part.open = true`);
 const text = (what) => page.run(`${$(what)}.textContent.trim()`);
 
 try {
@@ -30,6 +32,13 @@ try {
   assert.match(await text('.content-primary'), new RegExp(`Version ${version.replaceAll('.', '\\.')}\\s`));
   if (features) await use();
   else {
+    await until(`${$('[data-feature=requests]')}.before`, 'what is set');
+    assert.equal(await isSeen('[data-feature=requests] [name=address]'), false);
+    assert.equal(await isSeen('[data-feature=downloads] [name=room]'), false);
+    await openAll();
+    assert.equal(await isSeen('[data-feature=requests] [name=address]'), true);
+    const orders = await page.run(`[...${$('.everyfin-list')}.children].map((card) => Number(card.style.order))`);
+    assert.deepEqual(orders, orders.toSorted((a, b) => a - b));
     await useSubtitles();
     await useRequests();
     await useLimits();
@@ -86,9 +95,15 @@ async function useDebug() {
 async function useSubtitles() {
   const [part, box] = ['[data-feature=subtitles]', '[data-feature=subtitles] [name=isOn]'];
   await until(`${$(`${part} .everyfin-state`)}?.textContent === 'Nothing is ready yet.'`, 'the subtitles');
-  // Jellyfin draws the tick only when the label holds the box and its text, and nothing else.
-  await until(`${$(`${part} .checkboxIcon-checked`)}?.checkVisibility()`, 'the tick in the box');
-  assert.equal(await page.run(`${$(box)}.checked`), true);
+  assert.deepEqual([await page.run(`${$(box)}.checked`), await isSeen(box)], [true, true]);
+  // There is a button for it only while there is something to save.
+  assert.equal(await isSeen('.everyfin-save'), false);
+  await page.run(`${$(box)}.click()`);
+  assert.equal(await isSeen('.everyfin-save'), true);
+  assert.deepEqual(await page.run(`(({ top, bottom }) => [top > 0, bottom <= innerHeight])(${$('.everyfin-bar')}.getBoundingClientRect())`), [true, true]);
+  // On a keyboard, Enter would else send the form.
+  await page.run(`${$(box)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+  assert.deepEqual([await page.run(`${$(box)}.checked`), await isSeen('.everyfin-save')], [true, false]);
   await shoot('subtitles');
   for (const isOn of [false, true]) {
     await page.run(`${$(box)}.click(); ${$('.everyfin-save')}.click()`);
@@ -105,7 +120,7 @@ async function useRequests() {
   const [address, key, failed, save] = ['[name=address]', '[name=key]', '.everyfin-failed', '.everyfin-save'].map($);
   const type = (field, value) => page.run(`${field}.value = ${JSON.stringify(value)}; ${field}.dispatchEvent(new Event('input', { bubbles: true }))`);
   await until(person, 'the names of everybody');
-  assert.deepEqual([await isSeen('.everyfin-save'), await isSeen('.everyfin-delete'), await text('.everyfin-problems'), await text('.everyfin-failed')], [true, true, '', '']);
+  assert.deepEqual([await isSeen('.everyfin-save'), await isSeen('.everyfin-delete'), await text('.everyfin-problems'), await text('.everyfin-failed')], [false, true, '', '']);
   assert.equal(await text(state), 'Not connected.');
   assert.equal(await text(button), 'Test the connection');
   assert.equal(await page.run(`${$(answer)}.getAttribute('role')`), 'status');
@@ -114,7 +129,7 @@ async function useRequests() {
   await until(person, 'the names again');
 
   // Keep an answer on its way until somebody has changed a field.
-  const works = 'It works. This is Seerr 3.5.2, and it knows 12 people. Press Save to use it.';
+  const works = 'It works. This is Seerr 3.5.2, and it knows 12 people. Save changes to use it.';
   await page.run(`everyfinPage.askBefore = everyfinPage.ask;
     everyfinPage.ask = () => new Promise((done) => { everyfinPage.finish = () => done({ answer: '${works}' }); });
     ${$(button)}.click()`);
@@ -137,7 +152,7 @@ async function useRequests() {
   await until(`${failed}.textContent.includes('Requests with Seerr')`, 'the refusal beside Save');
   assert.equal(await page.run(`${failed}.nextElementSibling === ${save} && ${failed}.getAttribute('role') === 'alert' && ${failed}.checkVisibility()`), true);
   assert.equal(await text(state), problem);
-  assert.equal(await text('.everyfin-failed'), 'Not saved\nRequests with Seerr: ' + problem + '\nThe other settings were saved.');
+  assert.equal(await text('.everyfin-failed'), 'Not saved\nRequests with Seerr: ' + problem);
   assert.equal(await page.run(`${key}.value`), 'a-key');
   await type(address, 'http://127.0.0.1:8096');
   assert.equal(await text('.everyfin-failed'), '');
@@ -211,7 +226,7 @@ async function matchPeople(requests) {
       part.show(saved);
     }
   })()`);
-  assert.deepEqual(found[0], [200, true, '1', '', '3', 'gone', '', true, true, '200', 'Suggested. Press Save to use it.', 'This account has gone.', 'No match.']);
+  assert.deepEqual(found[0], [200, true, '1', '', '3', 'gone', '', true, true, '200', 'Suggested. Save changes to use it.', 'This account has gone.', 'No match.']);
   assert.match(found[1][0], /share limits/);
   assert.match(found[1][1], /share limits/);
   assert.deepEqual(found[1].slice(2), ['Nobody', 201, 'Reader0 · reader1@example.org']);
@@ -228,7 +243,7 @@ async function useCare(kim) {
   const choose = (id) => page.run(`${select}.value = '${id}'; ${select}.dispatchEvent(new Event('change', { bubbles: true }))`);
   const box = `${part}.querySelector('.checkboxList input')`;
   await choose(kim);
-  assert.equal(await page.run(`${part}.querySelector('h3').textContent`), "Who looks after Kim's home page");
+  assert.equal(await page.run(`${part}.querySelector('h3').textContent`), 'Who can change the home page of Kim');
   assert.equal(await page.run(`${part}.querySelector('.checkboxList').textContent.trim()`), 'tester');
   await page.run(`${box}.click()`);
   await choose(administrator);
@@ -256,10 +271,11 @@ async function useLimits() {
   const ask = (type, path, content) => page.run(`ApiClient.ajax({ type: '${type}', url: ApiClient.getUrl('${path}'), contentType: 'application/json', dataType: 'json', data: ${JSON.stringify(JSON.stringify(content))} })`);
   const load = async () => {
     // Jellyfin may keep the page. Then its old fields are there until new ones are drawn, which would undo what is typed into them.
-    await page.run(`everyfinPage.querySelector('${limits} .everyfin-children').textContent = ''; Dashboard.navigate('dashboard')`);
+    await page.run(`everyfinPage.querySelector('${limits} .everyfin-children').textContent = ''; everyfinPage.querySelector('${limits}').before = null; Dashboard.navigate('dashboard')`);
     await until(`!${$('')}?.checkVisibility()`, 'another page');
     await page.run(`Dashboard.navigate('configurationpage?name=Everyfin')`);
-    await until(`window.everyfinPage.checkVisibility() && everyfinPage.querySelector('.everyfin-save').checkVisibility()`, 'the page again');
+    await until(`window.everyfinPage.checkVisibility() && everyfinPage.querySelector('${limits}').before`, 'the page again');
+    await openAll();
   };
   // An administrator has none.
   const fields = () => page.run(`[...everyfinPage.querySelectorAll('${limits} .everyfin-child')].map((child) => [child.querySelector('h3').textContent, child.querySelector('input').value])`);
@@ -275,9 +291,14 @@ async function useLimits() {
   assert.deepEqual(await fields(), [['Kim', '']]);
   assert.equal(await page.run(`everyfinPage.querySelector('${limits} [name=zone]').value`), await page.run('Intl.DateTimeFormat().resolvedOptions().timeZone'));
 
+  // What is wrong with a field can only be said where it can be seen.
+  await page.run(`everyfinPage.querySelector('${limits}').open = false`);
+  await save(2000, 'Europe/Berlin');
+  assert.equal(await page.run(`everyfinPage.querySelector('${limits}').open`), true);
+
   await save(45, 'Berlin');
   await until(`${line} === 'This is no time zone. One looks like this: Europe/Berlin'`, 'what is wrong with the zone');
-  assert.match(await text('.everyfin-failed'), /Time for children: This is no time zone/);
+  assert.match(await text('.everyfin-failed'), /Screen time for children: This is no time zone/);
   await save(45, 'Europe/Berlin');
   await untilSaved();
   assert.equal(await text('.everyfin-failed'), '');
@@ -294,7 +315,7 @@ async function useLimits() {
   await untilTold('Now 45 minutes are left today.', false, 'that it was taken back');
   await press('more');
   await untilTold('Now 60 minutes are left today. 15 minutes were given for today.', true, 'more time once more');
-  await page.run(`${child}.querySelector('details').open = true; [...${child}.querySelectorAll('details input')].slice(5).forEach((input) => { input.value = '90'; })`);
+  await page.run(`${child}.querySelector('details').open = true; [...${child}.querySelectorAll(':scope details input')].slice(5).forEach((input) => { input.value = '90'; })`);
   await page.run(`everyfinPage.querySelector('${limits}').scrollIntoView()`);
   await shoot('limits');
   await load();
@@ -326,8 +347,8 @@ async function useLimits() {
   await until(`${line} === 'Somebody else has changed the time of Kim meanwhile. Load this page again.'`, 'that somebody else was quicker');
   await load();
   await until(`${child}?.querySelector('details').open`, 'the day that has a time of its own');
-  assert.equal(await page.run(`${child}.querySelectorAll('details input')[5].value`), '90');
-  await page.run(`${child}.querySelectorAll('details input')[5].value = ''`);
+  assert.equal(await page.run(`${child}.querySelectorAll(':scope details input')[5].value`), '90');
+  await page.run(`${child}.querySelectorAll(':scope details input')[5].value = ''`);
   await save('', 'Europe/Berlin');
   await until(`${line} === ''`, 'the end of the limit');
   await page.run(`ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Users/${kim}') })`);
@@ -367,7 +388,7 @@ async function useFront() {
   const find = (what) => `everyfinPage.querySelector('${what}')`;
   const box = find('[data-feature=front] [name=isOn]');
   const save = async (isOn) => {
-    await until(`!document.querySelector('.toast') && window.everyfinPage && ${box}.checked === ${!isOn} && ${find('.everyfin-save')}.checkVisibility()`, 'the page');
+    await until(`!document.querySelector('.toast') && window.everyfinPage?.checkVisibility() && ${find('[data-feature=front]')}.before && ${box}.checked === ${!isOn}`, 'the page');
     await page.run(`${box}.click(); ${find('.everyfin-save')}.click()`);
     await untilSaved();
   };
@@ -392,7 +413,7 @@ async function use() {
   const fields = () => page.run(`[...${$(echo)}.querySelectorAll('[name]')].map((field) => field.type === 'checkbox' ? field.checked : field.value)`);
   await until(`${$(`${echo} .everyfin-state`)}?.textContent.includes('looked at')`, 'the feature that works');
   assert.deepEqual(await fields(), ['Hello', '1', false]);
-  assert.equal(await isSeen('.everyfin-save'), true);
+  assert.equal(await isSeen('.everyfin-save'), false);
   // The one with a part says it there, in place of its field. The others have a line below.
   assert.deepEqual([await isSeen(`${lost} [name=never]`), await text(`${lost} .everyfin-state`)], [false, 'Does not work with this version of Jellyfin. The log says why.']);
   assert.match(await text('.everyfin-problems'), /Lost-service: Does not work .*\nWorker: Stopped because of an error/s);

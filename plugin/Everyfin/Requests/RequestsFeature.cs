@@ -128,7 +128,7 @@ internal sealed class RequestsFeature : Feature
             answer += " " + matching.Explain();
         }
 
-        return new(null, isSaved ? answer : answer + " Press Save to use it.")
+        return new(null, isSaved ? answer : answer + " Save changes to use it.")
         {
             Details = matching is null ? null : new { matching, users },
         };

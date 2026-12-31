@@ -160,17 +160,23 @@ Several people can watch what one of them plays, and Jellyfin hears nothing of t
 ### Its part of the page
 
 ```html
-<div data-feature="echo" style="order: 1">
-  <h2>Echo</h2>
-  <input is="emby-input" type="text" name="word" label="Word">
-</div>
+<label data-feature="echo" class="everyfin-card everyfin-line" style="order: 17">
+  <span class="everyfin-words">
+    <span class="everyfin-name" role="heading" aria-level="3">Echo</span>
+    <span class="everyfin-about">Says again what was said to it.</span>
+    <span class="everyfin-state" role="status"></span>
+  </span>
+  <input type="checkbox" role="switch" class="everyfin-switch" name="isOn">
+</label>
 ```
 
-The page fills every field with the setting of its name and sends them all when somebody presses Save: a box to tick as `true` or `false`, a number as a number, everything else as text. Below them it shows the line from `GetState`, or what is wrong. A refusal also stands above Save with the name from the heading. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders.
+It is a card. What only goes on and off is a label with a switch, as here. What has more to set is a `<details>` with such a line as its `<summary>`, an `.everyfin-sum` at the end of that for a word on how it stands ("Off", "Nobody"), and an `.everyfin-body` with the fields. The name is the same as in the app, and what stands below it says what people get, in words that need no knowledge of the plugin.
+
+The page fills every field with the setting of its name. When somebody presses Save changes, it sends all fields of every part that has changed: a box to tick as `true` or `false`, a number as a number, everything else as text. The button is only there while something differs from what was loaded. In `.everyfin-state` stands the line from `GetState`, or what is wrong. A refusal also stands beside the button with the name of the part, which opens. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders: from 11 on what is for everybody, from 21 on for some people, and from 31 on for when something is wrong.
 
 An administrator can try settings without saving at `POST settings/<feature>/test` where a feature has a `TestSettings`. It returns a `SettingsTest` with either an `answer` or a `problem`. Else the address gives a 404.
 
-What needs more has a `<script>` that gives its part a `show(settings)` and a `read()`. `everyfinPage` is the page in there, and `everyfinPage.ask('GET', 'echo/1/word')` asks the plugin. Jellyfin replaces every dollar with braces in a page by a translation, so template strings do not work.
+What needs more has a `<script>` that gives its part a `show(settings)` and a `read()`. What `read()` returns before and after a change is compared, so it has to be the same for the same settings. `everyfinPage` is the page in there, and `everyfinPage.ask('GET', 'echo/1/word')` asks the plugin. Jellyfin replaces every dollar with braces in a page by a translation, so template strings do not work.
 
 ### In the app
 

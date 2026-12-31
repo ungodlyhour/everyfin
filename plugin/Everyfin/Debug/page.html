@@ -1,31 +1,44 @@
-<div data-feature="debug" style="order: 9">
-  <h2>Debug information</h2>
-  <p>Reports include the device, recent errors, titles played and playback statistics, without private playback, passwords, sign-in keys, server addresses or searches.</p>
-  <div class="debug-choice">
-    <div class="selectContainer">
-      <select is="emby-select" label="For whom?" class="debug-who">
-        <option value="all">Everybody</option>
-        <option value="some">Some people</option>
-      </select>
+<details data-feature="debug" class="everyfin-card" style="order: 31">
+  <summary class="everyfin-line">
+    <span class="everyfin-words">
+      <span class="everyfin-name" role="heading" aria-level="3">Debug information</span>
+      <span class="everyfin-about">Has the apps send this server what they note down for a while, to find out why something does not work.</span>
+      <span class="everyfin-state" role="status"></span>
+    </span>
+    <span class="everyfin-sum"></span>
+  </summary>
+  <div class="everyfin-body">
+    <p class="fieldDescription">That is the device, recent errors, titles played and how well they played. Private playback, passwords, sign-in keys, server addresses and searches are left out. All of it is deleted a week after the end.</p>
+    <div class="debug-choice">
+      <div class="everyfin-row">
+        <div class="selectContainer">
+          <select is="emby-select" label="For whom?" class="debug-who">
+            <option value="all">Everybody</option>
+            <option value="some">Some people</option>
+          </select>
+        </div>
+        <div class="selectContainer">
+          <select is="emby-select" label="For how long?" class="debug-hours">
+            <option value="1">An hour</option>
+            <option value="24" selected>A day</option>
+            <option value="168">A week</option>
+          </select>
+        </div>
+      </div>
+      <div class="checkboxList debug-people"></div>
+      <button is="emby-button" type="button" class="raised debug-start">Start</button>
     </div>
-    <div class="checkboxList debug-people"></div>
-    <div class="selectContainer">
-      <select is="emby-select" label="For how long?" class="debug-hours">
-        <option value="1">An hour</option>
-        <option value="24" selected>A day</option>
-        <option value="168">A week</option>
-      </select>
+    <p class="debug-until" role="status"></p>
+    <button is="emby-button" type="button" class="raised debug-stop">Stop now</button>
+    <h3>What has come in</h3>
+    <div class="debug-devices" style="overflow-wrap: anywhere; margin-bottom: 1em"></div>
+    <div class="everyfin-row">
+      <button is="emby-button" type="button" class="raised debug-refresh">Refresh</button>
+      <button is="emby-button" type="button" class="raised debug-download">Download</button>
+      <button is="emby-button" type="button" class="raised debug-delete">Delete</button>
     </div>
-    <button is="emby-button" type="button" class="raised debug-start">Start</button>
+    <p class="debug-problem" role="alert"></p>
   </div>
-  <p class="debug-until" role="status"></p>
-  <button is="emby-button" type="button" class="raised debug-stop">Stop now</button>
-  <div class="debug-devices" style="overflow-wrap: anywhere"></div>
-  <p class="fieldDescription">Reports are deleted a week after collection ends.</p>
-  <button is="emby-button" type="button" class="raised debug-refresh">Refresh</button>
-  <button is="emby-button" type="button" class="raised debug-download">Download</button>
-  <button is="emby-button" type="button" class="raised debug-delete">Delete</button>
-  <p class="debug-problem" role="alert"></p>
   <script>
     {
       const page = everyfinPage;
@@ -65,6 +78,7 @@
         find('stop').classList.toggle('hide', !until);
         const names = selected ? people.filter(person => selected.includes(person.id)).map(person => person.name).join(', ') : 'Everybody';
         find('until').textContent = until ? names + ' until ' + time(until) : 'Off';
+        part.querySelector('.everyfin-sum').textContent = until ? 'On' : 'Off';
         list.replaceChildren();
         for (const person of people) {
           list.insertAdjacentHTML('beforeend', '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox"><span></span></label>');
@@ -115,4 +129,4 @@
       });
     }
   </script>
-</div>
+</details>

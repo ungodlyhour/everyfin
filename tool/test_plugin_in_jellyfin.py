@@ -260,6 +260,8 @@ def check_features(jellyfin, before):
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)
     status, content = [jellyfin.ask("everyfin/api/clumsy/1/fails", Authorization=jellyfin.identity())[at] for at in (0, 2)]
     expect("an answer that fails", (status, content), (424, b'{"state":"failed"}'))
+    # The log comes a moment after the answer.
+    wait_until(lambda: any(line.startswith("clumsy") for line in jellyfin.complaints()), "the last one fails")
     said = {line.split(" of Everyfin has failed")[0] for line in jellyfin.complaints()[before:]}
     expect("who is in the log", said, {name for name, problem in failing.items() if problem})
 

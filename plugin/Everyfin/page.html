@@ -33,16 +33,7 @@
           field.type === 'checkbox' ? field.checked : field.type === 'number' ? (field.value === '' ? null : Number(field.value)) : field.value,
         ]));
 
-        const say = (part, words) => {
-          let line = part.querySelector(':scope > .everyfin-state');
-          if (!line) {
-            line = document.createElement('p');
-            line.className = 'everyfin-state fieldDescription';
-            line.setAttribute('role', 'status');
-            part.append(line);
-          }
-          line.textContent = words ?? '';
-        };
+        const say = (part, words) => part.querySelector('.everyfin-state').textContent = words ?? '';
 
         const refused = new Map();
         const clear = () => {
@@ -52,8 +43,17 @@
           refused.clear();
         };
 
+        // Save is there while there is something to save. A part whose settings change by themselves calls this, too.
+        const note = (part) => JSON.stringify(read(part));
+        const isChanged = (part) => part.isOn && note(part) !== part.before;
+        page.weigh = () => {
+          const isAny = parts().some(isChanged);
+          for (const what of ['save', 'undo']) find(what).classList.toggle('hide', !isAny);
+          find('bar').classList.toggle('hide', !isAny && !find('failed').textContent);
+        };
+
         const report = (last) => {
-          const lines = [...refused].map(([part, problem]) => part.querySelector('h2').textContent + ': ' + problem);
+          const lines = [...refused].map(([part, problem]) => part.querySelector('.everyfin-name').textContent + ': ' + problem);
           if (lines.length) lines.unshift('Not saved');
           if (last) lines.push(last);
           find('failed').textContent = lines.join('\n');
@@ -64,26 +64,30 @@
           for (const part of parts()) {
             const { problem, settings, state } = features[part.dataset.feature] ?? { problem: 'Not there.' };
             // What is off says why, in place of its fields.
-            for (const element of part.children) element.classList.toggle('hide', Boolean(problem) && !element.matches('h2, .everyfin-state'));
+            part.classList.toggle('everyfin-lost', Boolean(problem));
             part.state = problem ?? state;
             say(part, refused.get(part) ?? part.state);
             part.isOn = !problem;
-            if (part.isOn && !refused.has(part)) show(part, settings ?? {});
+            if (!part.isOn || refused.has(part)) continue;
+            show(part, settings ?? {});
+            part.before = note(part);
           }
           const without = Object.entries(features).filter(([name, { problem }]) => problem && !parts().some((part) => part.dataset.feature === name));
           find('problems').textContent = without.map(([name, { problem }]) => name[0].toUpperCase() + name.slice(1) + ': ' + problem).join('\n');
-          find('save').classList.toggle('hide', !parts().some((part) => part.isOn));
         };
 
         const save = async () => {
-          const enabled = parts().filter((part) => part.isOn);
-          for (const part of enabled) {
+          const changed = parts().filter(isChanged);
+          if (!changed.length) return;
+          for (const part of changed) {
             const { problem } = await page.ask('POST', 'settings/' + part.dataset.feature, read(part));
-            if (problem) refused.set(part, problem);
+            if (!problem) continue;
+            refused.set(part, problem);
+            if (part.matches('details')) part.open = true;
           }
           await load();
           if (!refused.size) return Dashboard.processPluginConfigurationUpdateResult();
-          report(refused.size < enabled.length ? 'The other settings were saved.' : '');
+          report(refused.size < changed.length ? 'The other settings were saved.' : '');
         };
 
         const deleteEverything = async () => {
@@ -101,40 +105,139 @@
           } catch {
             report('The server does not answer as it should. Load this page again.');
           } finally {
+            page.weigh();
             Dashboard.hideLoadingMsg();
           }
         };
 
+        // The build joins the parts by their names. Tab and a screen reader go by where they are.
+        page.addEventListener('viewshow', () => {
+          const list = find('list');
+          list.append(...[...list.children].sort((a, b) => a.style.order - b.style.order));
+        }, { once: true });
         page.addEventListener('viewshow', attempt(load));
-        page.addEventListener('input', clear);
-        page.addEventListener('change', clear);
+        for (const change of ['input', 'change']) {
+          // With the look for a TV, a list of choices tells only itself. What it changes comes after this.
+          page.addEventListener(change, () => {
+            clear();
+            setTimeout(page.weigh);
+          }, true);
+        }
+        find('settings').addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' || !event.target.matches('.everyfin-switch')) return;
+          event.preventDefault();
+          event.target.click();
+        });
+        // The browser says what is wrong with a field only where that can be seen.
+        find('settings').addEventListener('invalid', (event) => {
+          for (let card = event.target.closest('details'); card; card = card.parentElement.closest('details')) card.open = true;
+        }, true);
         find('open').href = ApiClient.getUrl('everyfin/');
         find('settings').addEventListener('submit', (event) => {
           event.preventDefault();
           attempt(save)();
         });
+        find('undo').addEventListener('click', attempt(load));
         find('delete').addEventListener('click', () => Dashboard.confirm(
           'All settings of Everyfin on this server and everything it has noted will be deleted. Accounts, films and what people have watched stay as they are.',
-          'Delete everything',
+          'Delete what Everyfin keeps',
           (isMeant) => isMeant && attempt(deleteEverything)(),
         ));
       }
     </script>
+    <style>
+      /* Jellyfin hides what goes over the edge here on a wide window, and then the bar with Save would stay at the end. */
+      #EveryfinPage > div[data-role=content] { overflow: visible; }
+      #EveryfinPage .everyfin { max-width: 46em; --everyfin-line: rgba(127, 127, 127, .28); --everyfin-accent: var(--jf-palette-primary-main, #00a4dc); }
+      #EveryfinPage .everyfin p { margin: 0; }
+      #EveryfinPage .everyfin-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1em; margin: .5em 0 1.5em; }
+      #EveryfinPage .everyfin-head svg { width: 3.4em; height: 3.4em; flex: none; }
+      #EveryfinPage .everyfin-head h1 { margin: 0; line-height: 1.2; }
+      #EveryfinPage .everyfin-head a { margin: 0 0 0 auto; }
+      #EveryfinPage .everyfin-list { display: flex; flex-direction: column; gap: .6em; }
+      #EveryfinPage .everyfin-list > h2 { margin: 1.1em 0 .1em; font-size: 1.05em; font-weight: 600; opacity: .75; }
+      #EveryfinPage .everyfin-card { border: 1px solid var(--everyfin-line); border-radius: .7em; background: rgba(127, 127, 127, .09); }
+      #EveryfinPage .everyfin-line { display: flex; align-items: center; gap: 1.2em; padding: .9em 1.1em; cursor: pointer; list-style: none; border-radius: .7em; }
+      #EveryfinPage div.everyfin-line { cursor: default; }
+      #EveryfinPage .everyfin-line::-webkit-details-marker { display: none; }
+      #EveryfinPage .everyfin-line:focus-visible { outline: 2px solid var(--everyfin-accent); outline-offset: 2px; }
+      #EveryfinPage .everyfin-words { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+      #EveryfinPage .everyfin-name { display: block; font-weight: 600; font-size: 1.05em; }
+      #EveryfinPage .everyfin-about { display: block; opacity: .75; font-size: .93em; }
+      #EveryfinPage .everyfin-state { display: block; font-size: .93em; margin-top: .3em; }
+      #EveryfinPage .everyfin-state:empty { display: none; }
+      #EveryfinPage .everyfin-sum { flex: none; max-width: 40%; text-align: end; opacity: .8; font-size: .93em; }
+      #EveryfinPage summary.everyfin-line::after { content: ""; flex: none; width: .5em; height: .5em; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -.15em; opacity: .7; }
+      #EveryfinPage [open] > summary.everyfin-line::after { rotate: -135deg; translate: 0 .15em; }
+      #EveryfinPage .everyfin-switch { appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box; width: 2.9em; height: 1.7em; margin: 0; padding: 0; border: 2px solid rgba(127, 127, 127, .9); border-radius: 1em; background: transparent; cursor: pointer; position: relative; transition: background .15s; }
+      #EveryfinPage .everyfin-switch::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: .28em; margin-block: auto; width: .85em; height: .85em; border-radius: 50%; background: rgba(127, 127, 127, 1); transition: all .15s; }
+      #EveryfinPage .everyfin-switch:checked { background: var(--everyfin-accent); border-color: var(--everyfin-accent); }
+      #EveryfinPage .everyfin-switch:checked::before { inset-inline-start: 1.28em; width: 1.1em; height: 1.1em; background: #fff; }
+      #EveryfinPage .everyfin-switch:focus-visible { outline: 2px solid var(--everyfin-accent); outline-offset: 2px; }
+      #EveryfinPage .everyfin-body { padding: 1em 1.1em; border-top: 1px solid var(--everyfin-line); }
+      #EveryfinPage .everyfin-body > :last-child { margin-bottom: 0; }
+      #EveryfinPage .everyfin-body h3 { margin: 1.4em 0 .5em; font-size: 1em; font-weight: 600; }
+      #EveryfinPage .everyfin-body > p { margin: 0 0 1em; }
+      #EveryfinPage .everyfin-body .fieldDescription { color: inherit; opacity: .75; padding-inline: 0; }
+      #EveryfinPage .everyfin-body button { margin-inline: 0; }
+      #EveryfinPage .everyfin-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 1em; }
+      #EveryfinPage .everyfin-row > .inputContainer, #EveryfinPage .everyfin-row > .selectContainer { margin: 0 0 1em; flex: 1 1 9em; }
+      #EveryfinPage .everyfin-row > .everyfin-first { flex-basis: 14em; }
+      #EveryfinPage .everyfin-row > button, #EveryfinPage .everyfin-line button { margin: 0; }
+      #EveryfinPage .everyfin-lost .everyfin-switch, #EveryfinPage .everyfin-lost .everyfin-body, #EveryfinPage .everyfin-lost .everyfin-sum, #EveryfinPage .everyfin-lost > .everyfin-line::after { display: none; }
+      #EveryfinPage .everyfin-lost > .everyfin-line { pointer-events: none; }
+      #EveryfinPage .everyfin-problems { white-space: pre-line; }
+      #EveryfinPage .everyfin-problems:not(:empty) { margin-top: 1.5em; }
+      #EveryfinPage .everyfin-bar { position: sticky; bottom: .8em; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-top: 1.5em; padding: .8em; border: 1px solid var(--everyfin-line); border-radius: .7em; background: var(--jf-palette-background-paper, #202020); box-shadow: 0 .3em 1.4em rgba(0, 0, 0, .45); }
+      #EveryfinPage .everyfin-bar.hide, #EveryfinPage .everyfin-bar .hide { display: none; }
+      #EveryfinPage .everyfin-bar button { margin: 0; }
+      #EveryfinPage .everyfin-failed { flex: 1 1 100%; white-space: pre-line; overflow-wrap: anywhere; font-weight: bold; line-height: 1.6; padding: .3em .7em; border-radius: .4em; background: #8b1a1a; color: #fff; }
+      #EveryfinPage .everyfin-failed:empty { display: none; }
+    </style>
     <div data-role="content">
-      <div class="content-primary">
-        <h1>Everyfin</h1>
-        <p>Everyfin in a browser, for everybody who has an account on this server.</p>
-        <p><a is="emby-linkbutton" class="everyfin-open raised button-submit" href="../everyfin/" target="_blank">Open Everyfin</a></p>
-        <p>Version {version}</p>
-        <form class="everyfin-settings">
-          <div style="display: flex; flex-direction: column">
-{parts}
+      <div class="content-primary everyfin">
+        <div class="everyfin-head">
+          <svg viewBox="0 0 512 512" aria-hidden="true">
+            <defs>
+              <linearGradient id="everyfin-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a2f78"/><stop offset="1" stop-color="#ffa15f"/></linearGradient>
+              <clipPath id="everyfin-tile"><rect width="512" height="512" rx="112"/></clipPath>
+            </defs>
+            <g clip-path="url(#everyfin-tile)">
+              <rect width="512" height="512" fill="url(#everyfin-sky)"/>
+              <path d="M78.88 400C117.92 258.48 222.84 141.36 364.36 102.32C396.08 93.78 415.6 116.96 400.96 143.8C357.04 224.32 371.68 317.04 440 400Z" fill="#421858"/>
+              <path d="M105.6 400C134.4 295.6 211.8 209.2 316.2 180.4C339.6 174.1 354 191.2 343.2 211C310.8 270.4 321.6 338.8 372 400Z" fill="#d8486b"/>
+              <path d="M128.32 400C146.88 332.72 196.76 277.04 264.04 258.48C279.12 254.42 288.4 265.44 281.44 278.2C260.56 316.48 267.52 360.56 300 400Z" fill="#ffe0a0"/>
+              <path d="M0 358C90 320 166 320 256 352C346 384 422 386 512 348L512 512L0 512Z" fill="#2c1648"/>
+              <path d="M0 426C90 388 166 388 256 420C346 452 422 454 512 416L512 512L0 512Z" fill="#1c0f35"/>
+            </g>
+          </svg>
+          <div>
+            <h1>Everyfin</h1>
+            <p class="fieldDescription">Version {version}</p>
           </div>
-          <p class="everyfin-problems" style="white-space: pre-line"></p>
-          <p class="everyfin-failed" role="alert" style="white-space: pre-line; overflow-wrap: anywhere; font-weight: bold; background: #8b1a1a; color: white; line-height: 1.6; padding-inline: .7em"></p>
-          <button is="emby-button" type="submit" class="everyfin-save raised button-submit block hide"><span>Save</span></button>
-          <button is="emby-button" type="button" class="everyfin-delete raised"><span>Delete everything</span></button>
-          <p class="everyfin-deleted" role="status"></p>
+          <a is="emby-linkbutton" class="everyfin-open raised button-submit" href="../everyfin/" target="_blank">Open Everyfin</a>
+        </div>
+        <form class="everyfin-settings">
+          <div class="everyfin-list">
+            <h2 style="order: 10">For everybody</h2>
+            <h2 style="order: 20">For some people</h2>
+            <h2 style="order: 30">When something is wrong</h2>
+{parts}
+            <div class="everyfin-card everyfin-line" style="order: 39">
+              <div class="everyfin-words">
+                <span class="everyfin-name" role="heading" aria-level="3">Delete what Everyfin keeps</span>
+                <span class="everyfin-about">All settings on this page and everything it has noted. Do this before you turn the plugin off for good. Uninstalling it does it by itself. Accounts, films and what people have watched stay as they are.</span>
+                <span class="everyfin-deleted everyfin-state" role="status"></span>
+              </div>
+              <button is="emby-button" type="button" class="everyfin-delete raised"><span>Delete</span></button>
+            </div>
+          </div>
+          <p class="everyfin-problems"></p>
+          <div class="everyfin-bar hide">
+            <p class="everyfin-failed" role="alert"></p>
+            <button is="emby-button" type="submit" class="everyfin-save raised button-submit"><span>Save changes</span></button>
+            <button is="emby-button" type="button" class="everyfin-undo raised"><span>Undo</span></button>
+          </div>
         </form>
       </div>
     </div>

@@ -1,27 +1,35 @@
-<div data-feature="requests" style="order: 3">
-  <h2>Requests with Seerr</h2>
-  <p>People request films and series that this server does not have. You connect Seerr here once, for everybody and on every device.</p>
-  <div class="inputContainer">
-    <input is="emby-input" type="text" name="address" label="Address" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="fieldDescription">Where this server finds Seerr, such as http://10.0.0.20:5055. Leave it empty to turn requests off.</div>
+<details data-feature="requests" class="everyfin-card" style="order: 12">
+  <summary class="everyfin-line">
+    <span class="everyfin-words">
+      <span class="everyfin-name" role="heading" aria-level="3">Requests with Seerr</span>
+      <span class="everyfin-about">People can ask for films and series that this server does not have. You connect Seerr here once, for everybody and every device.</span>
+      <span class="everyfin-state" role="status"></span>
+    </span>
+    <span class="everyfin-sum"></span>
+  </summary>
+  <div class="everyfin-body">
+    <div class="inputContainer">
+      <input is="emby-input" type="text" name="address" label="Address of Seerr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="fieldDescription">Where this server finds it, such as http://10.0.0.20:5055. Leave it empty to turn requests off.</div>
+    </div>
+    <div class="inputContainer">
+      <input is="emby-input" type="password" name="key" label="API key of Seerr" autocomplete="new-password">
+      <div class="fieldDescription">In Seerr under Settings, General. It stays on this server.</div>
+    </div>
+    <div class="everyfin-row">
+      <button is="emby-button" type="button" class="everyfin-test raised"><span>Test the connection</span></button>
+      <span class="everyfin-answer" role="status" style="overflow-wrap: anywhere"></span>
+    </div>
+    <div class="everyfin-matching" hidden>
+      <h3>Who is who in Seerr</h3>
+      <p>Check the suggestions before you save. Choose "Nobody" to leave someone without an account for requests.</p>
+      <input is="emby-input" type="search" label="Find a person" autocomplete="off">
+      <div class="everyfin-matches" style="max-height: 28em; overflow: auto"></div>
+    </div>
+    <h3>Turn requests off for</h3>
+    <div class="checkboxList everyfin-without"></div>
+    <div class="fieldDescription">Whoever has an age limit never gets requests.</div>
   </div>
-  <div class="inputContainer">
-    <input is="emby-input" type="password" name="key" label="Key" autocomplete="new-password">
-    <div class="fieldDescription">Seerr shows it under Settings, General, as API Key. It stays on this server.</div>
-  </div>
-  <div style="display: flex; align-items: center; flex-wrap: wrap; gap: .5em">
-    <button is="emby-button" type="button" class="everyfin-test raised"><span>Test the connection</span></button>
-    <span class="everyfin-answer" role="status" style="overflow-wrap: anywhere"></span>
-  </div>
-  <div class="everyfin-matching" hidden>
-    <h3>Accounts in Seerr</h3>
-    <p>Check the suggestions before you save. Choose "Nobody" to leave someone without an account for requests.</p>
-    <input is="emby-input" type="search" label="Find a person" autocomplete="off">
-    <div class="everyfin-matches" style="max-height: 28em; overflow: auto"></div>
-  </div>
-  <h3 class="checkboxListLabel">Not for</h3>
-  <div class="checkboxList everyfin-without"></div>
-  <div class="fieldDescription">Whoever has an age limit never gets requests.</div>
   <script>
     {
       const page = everyfinPage;
@@ -29,6 +37,7 @@
       const [address, key, list] = ['[name=address]', '[name=key]', '.everyfin-without'].map((what) => part.querySelector(what));
       const button = part.querySelector('.everyfin-test');
       const line = part.querySelector('.everyfin-answer');
+      const sum = part.querySelector('.everyfin-sum');
       const section = part.querySelector('.everyfin-matching');
       const search = section.querySelector('input');
       const rows = section.querySelector('.everyfin-matches');
@@ -36,6 +45,8 @@
       let matching;
       let draft = {};
       let people;
+      // The accounts that were saved are those of this kind of server.
+      let saved;
       const boxes = new Map();
       const clear = (event) => {
         if (event?.target === search) return;
@@ -65,7 +76,7 @@
           const words = [];
           if (select.value === 'gone') words.push('This account has gone.');
           else if (!select.value) words.push('No match.');
-          else if (suggested) words.push('Suggested. Press Save to use it.');
+          else if (suggested) words.push('Suggested. Save changes to use it.');
           if (select.disabled) words.push('Requests are off for this person.');
           else if (shared.get(select.value) > 1 && select.value !== 'gone') words.push("They share limits and see each other's requests.");
           note.textContent = words.join(' ');
@@ -102,10 +113,10 @@
         const options = users.map((user) => new Option(label(user), user.account.id));
         for (const { id, name } of people) {
           const box = boxes.get(id);
-          const saved = Object.hasOwn(draft, id) ? draft[id] : matching.choices[id];
-          const suggested = saved === undefined && !box.checked && names.get(name.toLowerCase());
-          const user = suggested || byId.get(String(saved?.id));
-          const gone = saved && saved.createdAt !== user?.account.createdAt;
+          const chosen = Object.hasOwn(draft, id) ? draft[id] : matching.choices[id];
+          const suggested = chosen === undefined && !box.checked && names.get(name.toLowerCase());
+          const user = suggested || byId.get(String(chosen?.id));
+          const gone = chosen && chosen.createdAt !== user?.account.createdAt;
           const row = box.row = document.createElement('div');
           row.innerHTML = '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: .25em 1em; padding: .4em 0"><span style="flex: 1 1 10em; overflow-wrap: anywhere"></span><div style="flex: 3 1 18em; min-width: 0"><select is="emby-select"></select><div class="fieldDescription"></div></div></div>';
           row.querySelector('span').textContent = name;
@@ -157,7 +168,14 @@
           const { problem, answer, details } = await page.ask('POST', 'settings/requests/test', part.read(false));
           if (before !== change) return;
           line.textContent = problem ?? (opening ? '' : answer);
-          if (!problem) showMatches(details);
+          if (problem) return;
+          showMatches(details);
+          // What was found for the saved connection is nothing to save, unless Seerr belongs to another kind of server now.
+          if (saved?.kind !== details?.matching.kind) part.before = null;
+          else if (opening) part.before = JSON.stringify(part.read(false));
+          const suggested = [...rows.children].filter((row) => row.suggested && !row.select.disabled).length;
+          if (opening && suggested) sum.textContent = suggested + ' to check';
+          page.weigh();
         } catch {
           if (before === change) line.textContent = 'That did not work. Try it again.';
         } finally {
@@ -165,15 +183,18 @@
         }
       };
       button.addEventListener('click', () => test(false));
+      part.addEventListener('toggle', () => page.weigh());
 
       part.show = (settings) => {
         clear();
         showMatches();
         people = settings.people;
+        saved = settings.matching;
         boxes.clear();
         address.value = settings.address ?? '';
         key.value = '';
         key.placeholder = settings.hasKey ? 'Saved. Enter another one to change it.' : '';
+        sum.textContent = settings.address ? 'On' : 'Off';
         list.textContent = '';
         for (const { id, name, hasAgeLimit } of settings.people) {
           list.insertAdjacentHTML('beforeend', '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox"><span></span></label>');
@@ -192,7 +213,8 @@
 
       part.read = (saving = true) => {
         const choices = { ...matching?.choices, ...draft };
-        if (saving) for (const row of rows.children) row.save(choices);
+        // A suggestion counts only for whoever can see it.
+        if (saving && part.open) for (const row of rows.children) row.save(choices);
         return {
           address: address.value,
           key: key.value,
@@ -202,4 +224,4 @@
       };
     }
   </script>
-</div>
+</details>

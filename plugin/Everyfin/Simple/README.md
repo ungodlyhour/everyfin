@@ -35,7 +35,7 @@ Only the person can ask for `GET {id}/picture/{number}/{stamp}`. It gives the he
 
 Only the person sends `POST {id}/opened` with `{"number":1,"stamp":1}`. This clears the new message for that filling of the place. It returns the page, also when repeated. A replacement gets 409 with the newer page. Opening changes neither `rev` nor what a helper sees.
 
-The plugin keeps one note per account. The usual clean-up after an account is deleted removes its note. Removing the plugin or choosing "Delete everything" removes them all.
+The plugin keeps one note per account. The usual clean-up after an account is deleted removes its note. Removing the plugin or choosing "Delete what Everyfin keeps" removes them all.
 
 ## The person's screen
 

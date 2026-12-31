@@ -1,6 +1,6 @@
-# Subtitles always ready
+# Subtitles without waiting
 
-What it does for people is in [the README of the plugin](../../README.md#subtitles-always-ready), how it is built in [docs/design.md](../../../docs/design.md#subtitles-beforehand).
+What it does for people is in [the README of the plugin](../../README.md#subtitles-without-waiting), how it is built in [docs/design.md](../../../docs/design.md#subtitles-beforehand).
 
 ## What an app asks
 

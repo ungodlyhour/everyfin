@@ -1,17 +1,31 @@
-<div data-feature="limits" style="order: 4">
-  <h2>Time for children</h2>
-  <p>How long somebody may watch in a day, in every app for Jellyfin. Films, series and live TV count. Music and audiobooks do not.</p>
-  <div class="everyfin-children"></div>
-  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Administrators find the same in Everyfin, in the settings under Server.</div>
-  <div class="inputContainer" style="margin-top: 1.5em">
-    <input is="emby-input" type="text" name="zone" label="Time zone" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="fieldDescription">Where they live, such as Europe/Berlin. A day begins there at 4:00 in the morning.</div>
+<details data-feature="limits" class="everyfin-card" style="order: 21">
+  <summary class="everyfin-line">
+    <span class="everyfin-words">
+      <span class="everyfin-name" role="heading" aria-level="3">Screen time for children</span>
+      <span class="everyfin-about">How long somebody may watch in a day, in every app for Jellyfin. Films, series and live TV count. Music and audiobooks do not.</span>
+      <span class="everyfin-state" role="status"></span>
+    </span>
+    <span class="everyfin-sum"></span>
+  </summary>
+  <div class="everyfin-body">
+    <div class="fieldDescription">Leave it empty for no limit. Administrators never have one. They can also set the times in Everyfin, in the settings under Server.</div>
+    <style>
+      #EveryfinPage .everyfin-child { padding: .2em 0 1.2em; border-bottom: 1px solid var(--everyfin-line); margin-bottom: .4em; }
+      #EveryfinPage .everyfin-child .inputContainer { flex: 0 1 8.5em; max-width: 8.5em; margin-bottom: .8em; }
+      #EveryfinPage .everyfin-child summary { cursor: pointer; margin-bottom: .8em; }
+      #EveryfinPage .everyfin-child .fieldDescription { margin: 0 0 .8em; }
+    </style>
+    <div class="everyfin-children"></div>
+    <div class="inputContainer" style="margin-top: 1.5em">
+      <input is="emby-input" type="text" name="zone" label="Time zone" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="fieldDescription">Where they live, such as Europe/Berlin. A day begins there at 4:00 in the morning.</div>
+    </div>
+    <div class="fieldDescription">Whoever knows another account, or finds one without a password, can go on watching there.</div>
   </div>
-  <div class="fieldDescription">Whoever knows another account, or finds one without a password, can go on watching there. Administrators have no limit.</div>
   <script>
     {
       const part = everyfinPage.querySelector('[data-feature=limits]');
-      const [list, zone] = [part.querySelector('.everyfin-children'), part.querySelector('[name=zone]')];
+      const [list, zone, sum] = ['.everyfin-children', '[name=zone]', '.everyfin-sum'].map((what) => part.querySelector(what));
       const week = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
       const addTo = (parent, name, settings = {}) => {
@@ -22,7 +36,6 @@
       };
       const addMinutes = (parent, label, value) => {
         const field = addTo(parent, 'div', { className: 'inputContainer' });
-        field.style.width = '10em';
         field.innerHTML = '<input is="emby-input" type="number" min="0" max="1440" step="1">';
         const input = field.firstChild;
         input.setAttribute('label', label);
@@ -52,28 +65,28 @@
       const addPerson = ({ id, name, minutes, days, rev, extra, device, devices, previousUntil }) => {
         const person = addTo(list, 'div', { className: 'everyfin-child' });
         person.dataset.person = id;
-        person.style.marginBottom = '1em';
         addTo(person, 'h3', { textContent: name });
-        const every = addMinutes(person, 'Every day', minutes);
+        const every = addMinutes(person, 'Minutes a day', minutes);
+        every.placeholder = 'No limit';
+        every.setAttribute('aria-label', name + ', minutes a day');
         const others = addTo(person, 'details', { open: Object.keys(days ?? {}).length > 0 });
-        addTo(others, 'summary', { textContent: 'Other days' }).style.cursor = 'pointer';
-        const row = addTo(others, 'div');
-        row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 0 1em; margin-top: 1em';
+        addTo(others, 'summary', { textContent: 'Another time on some days' });
+        const row = addTo(others, 'div', { className: 'everyfin-row' });
         const own = Object.entries(week).map(([day, label]) => [day, addMinutes(row, label, days?.[day])]);
-        addTo(others, 'div', { className: 'fieldDescription', textContent: 'A day that stays empty has as much as every day. With 0 there is nothing on it.' });
+        addTo(others, 'div', { className: 'fieldDescription', textContent: 'Minutes, too. A day that stays empty has as much as every day, and with 0 there is nothing on it.' });
         // It is about whoever has a limit.
         const taken = rev ? addDevice(person, device, devices) : null;
         if (previousUntil) addTo(person, 'div', { className: 'fieldDescription', textContent: 'A previous device may still play films without your server until ' + new Date(previousUntil).toLocaleString() + '.' });
         person.read = () => ({ rev, device: taken?.value ?? null, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
 
         if (!rev) return;
+        const today = addTo(person, 'div', { className: 'everyfin-row' });
         const [more, less] = [[15, 'everyfin-more', '15 more minutes today'], [-15, 'everyfin-less', 'Take 15 minutes back']].map(([minutes, className, textContent]) => {
-          const button = addTo(person, 'button', { type: 'button', className: 'raised ' + className, textContent });
-          button.style.marginRight = '1em';
+          const button = addTo(today, 'button', { type: 'button', className: 'raised ' + className, textContent });
           button.addEventListener('click', () => give(minutes));
           return button;
         });
-        const said = addTo(person, 'span', { className: 'fieldDescription' });
+        const said = addTo(today, 'span', { className: 'fieldDescription' });
         said.setAttribute('role', 'status');
         const show = (left, given) => {
           less.style.display = given > 0 ? '' : 'none';
@@ -82,8 +95,8 @@
         const give = async (minutes) => {
           more.disabled = less.disabled = true;
           try {
-            const { today } = await everyfinPage.ask('POST', 'limits/1/people/' + id + '/today', { more: minutes, order: newOrder() });
-            show(today.left === null ? 'There is no limit today.' : 'Now ' + Math.ceil(today.left / 60) + ' minutes are left today.', Math.floor(today.extra / 60));
+            const { today: now } = await everyfinPage.ask('POST', 'limits/1/people/' + id + '/today', { more: minutes, order: newOrder() });
+            show(now.left === null ? 'There is no limit today.' : 'Now ' + Math.ceil(now.left / 60) + ' minutes are left today.', Math.floor(now.extra / 60));
           } catch {
             said.textContent = 'That did not work. Try it again.';
           }
@@ -99,6 +112,7 @@
         zone.value = settings.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
         list.textContent = '';
         settings.people.forEach(addPerson);
+        sum.textContent = settings.people.filter(({ rev }) => rev).map(({ name }) => name).join(', ') || 'Nobody';
       };
 
       part.read = () => ({
@@ -107,4 +121,4 @@
       });
     }
   </script>
-</div>
+</details>

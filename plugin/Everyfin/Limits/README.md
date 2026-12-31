@@ -1,6 +1,6 @@
-# Time for children
+# Screen time for children
 
-An administrator says how long somebody may watch in a day, on the page of the plugin or in the app. What it does for people is in [the README of the plugin](../../README.md#time-for-children), how it is built in [docs/design.md](../../../docs/design.md#limits-of-time). It holds in every app for Jellyfin, and an app needs none of what is here. One that asks can say how much is left.
+An administrator says how long somebody may watch in a day, on the page of the plugin or in the app. What it does for people is in [the README of the plugin](../../README.md#screen-time-for-children), how it is built in [docs/design.md](../../../docs/design.md#limits-of-time). It holds in every app for Jellyfin, and an app needs none of what is here. One that asks can say how much is left.
 
 ## For whom
 

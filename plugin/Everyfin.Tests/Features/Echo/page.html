@@ -1,14 +1,21 @@
-<div data-feature="echo" style="order: 1">
-  <h2>Echo</h2>
-  <div class="inputContainer">
-    <input is="emby-input" type="text" name="word" label="Word">
-    <div class="fieldDescription">Said to whoever asks.</div>
+<div data-feature="echo" class="everyfin-card" style="order: 1">
+  <div class="everyfin-line">
+    <span class="everyfin-words">
+      <span class="everyfin-name" role="heading" aria-level="3">Echo</span>
+      <span class="everyfin-state" role="status"></span>
+    </span>
   </div>
-  <div class="inputContainer">
-    <input is="emby-input" type="number" name="times" label="How often" min="1" max="9">
+  <div class="everyfin-body">
+    <div class="inputContainer">
+      <input is="emby-input" type="text" name="word" label="Word">
+      <div class="fieldDescription">Said to whoever asks.</div>
+    </div>
+    <div class="inputContainer">
+      <input is="emby-input" type="number" name="times" label="How often" min="1" max="9">
+    </div>
+    <label class="checkboxContainer">
+      <input is="emby-checkbox" type="checkbox" name="isLoud">
+      <span>Loud</span>
+    </label>
   </div>
-  <label class="checkboxContainer">
-    <input is="emby-checkbox" type="checkbox" name="isLoud">
-    <span>Loud</span>
-  </label>
 </div>

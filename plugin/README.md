@@ -34,15 +34,15 @@ What it cannot do, and the apps can:
 
 ## At the address of your server
 
-Whoever opens the address of your server in a browser, such as `http://192.168.1.10:8096`, gets Jellyfin's page. If you would rather have Everyfin there, open the page of Everyfin in the Dashboard, tick "Whoever opens it in a browser gets Everyfin", and press Save. It counts at once, and is off from the start.
+Whoever opens the address of your server in a browser, such as `http://192.168.1.10:8096`, gets Jellyfin's page. If you would rather have Everyfin there, open the page of Everyfin in the Dashboard, turn on "Everyfin as the web page of this server", and press Save changes. It counts at once, and is off from the start.
 
-- **Jellyfin's page stays at the same address with `/web/` at its end**, such as `http://192.168.1.10:8096/web/`, and with it the Dashboard. So the way back is always there: open that, go to the page of Everyfin in the Dashboard and take the tick away.
+- **Jellyfin's page stays at the same address with `/web/` at its end**, such as `http://192.168.1.10:8096/web/`, and with it the Dashboard. So the way back is always there: open that, go to the page of Everyfin in the Dashboard and turn it off.
 - Bookmarks and links into Jellyfin's page go on, and so do its own apps, other plugins, and signing in through another service.
 - A page that shows Jellyfin inside of itself, such as a start page for everything at home, needs the address with `/web/`. No other site can show Everyfin inside its own.
 - In Everyfin itself, Settings, Server leads to Jellyfin's page, and an administrator to the Dashboard. Both open in a new tab. That page has a sign-in of its own, so you may have to sign in there once more.
 - When the plugin is turned off or taken off, the address leads to Jellyfin's page again. It also does when an update did not fit onto the disk.
 
-## Subtitles always ready
+## Subtitles without waiting
 
 Many films have their subtitles inside. When somebody turns them on, Jellyfin reads the whole film before the first words appear, which takes minutes for a large one on a slow disk. With this plugin they are there at once, in Everyfin and in every other app for Jellyfin.
 
@@ -62,9 +62,9 @@ Whoever downloads a smaller film in Everyfin then chooses between "Overnight" an
 
 It is off until you say how much room it may take:
 
-1. Open the page of Everyfin in the Dashboard, and tick "Make smaller films for phones beforehand".
+1. Open the page of Everyfin in the Dashboard, and turn on "Downloads made overnight".
 2. Enter how many GB there are for that. 50 GB are about 25 films of two hours in a good quality. While one is made it needs twice its size.
-3. Say from when to when. That goes by the clock of your browser, also when the server runs in another time zone.
+3. Say from when to when, and press Save changes. The hours go by the clock of your browser, also when the server runs in another time zone.
 
 - It uses the graphics and all else that is set in Jellyfin under Playback, Transcoding, as if somebody watched a film that has to be converted.
 - It stops as soon as somebody presses play, and goes on from there afterwards. It waits while Jellyfin does something else, and while less than 5 GB are free.
@@ -77,10 +77,10 @@ It is off until you say how much room it may take:
 With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. Whoever had connected Seerr in the app by themselves has nothing to do. An app older than this plugin goes on with its own connection.
 
 1. Use Seerr 3.3 or newer, set up with this Jellyfin, Plex or Emby.
-2. Open the page of Everyfin in the Dashboard. Enter the address at which your server finds Seerr. In containers that may be another one than in your browser, such as `http://seerr:5055`.
+2. Open the page of Everyfin in the Dashboard, and there "Requests with Seerr". Enter the address at which your server finds Seerr. In containers that may be another one than in your browser, such as `http://seerr:5055`.
 3. In Seerr, open Settings, General, copy the API Key, and enter it as well.
 4. Press **Test the connection**. If Seerr uses Plex or Emby, choose an account for each person. Check the suggestions, and choose **Nobody** for anyone without an account there. People sharing an account share its limits and see each other's requests.
-5. Tick whoever should not get it, and press Save. The page says so when something is wrong with the address or the key.
+5. Tick whoever should not get it, and press Save changes. The page says so when something is wrong with the address or the key.
 
 - Everybody asks as themselves, with the rights and limits that they have in Seerr. When Seerr uses this Jellyfin, whoever is new there is added if "Enable New Jellyfin Sign-In" is on in Seerr.
 - With Plex or Emby, nobody is added. Only the matches you save count. If an account goes, choose another on this page. A change of address or server kind needs new matches.
@@ -89,14 +89,14 @@ With [Seerr](https://seerr.dev), people ask for films and series that your serve
 - The key can do everything in Seerr. It stays on your server, and no app gets it.
 - Pictures of these titles come through your server from TMDB, so that TMDB does not learn who looks at what.
 
-## Time for children
+## Screen time for children
 
 You say how many minutes somebody may watch in a day, and that holds on every device and in every app for Jellyfin, not only in Everyfin. Nobody has a limit until you set one, and nothing changes for everybody else.
 
-1. Open the page of Everyfin in the Dashboard, and enter the minutes below their name. "Other days" are for the ones on which they may watch for longer, shorter or not at all.
-2. Look whether the time zone is where they live, and press Save.
+1. Open the page of Everyfin in the Dashboard, and there "Screen time for children". Enter the minutes below their name. "Another time on some days" is for the ones on which they may watch for longer, shorter or not at all.
+2. Look whether the time zone is where they live, and press Save changes.
 
-In Everyfin itself you find the same as "Time for children" in the settings, under Server, and behind your own face once somebody has a limit. There it counts with each press.
+In Everyfin itself you find the same as "Screen time for children" in the settings, under Server, and behind your own face once somebody has a limit. There it counts with each press.
 
 - **"15 more minutes"** is for today alone, and again and again if you like. What was too much can be taken back. It works while a film runs, and also when their time is over: in Everyfin the film then waits on their screen with "Keep watching". There you can give more at their TV as well, if you have signed in on it and have a PIN.
 - Films, series, recordings and live TV count, also when an app is told not to note what is watched. A pause does not count, and two devices at once cost no more than one. Music and audiobooks do not count, and go on when the time is over.
@@ -143,7 +143,7 @@ For this, your server asks GitHub for the address from step 2. GitHub sees the i
 
 Open Plugins, Everyfin, and press Uninstall. That also deletes everything it has kept, and after the next restart nothing of it is left. Subtitles that are ready stay, because Jellyfin keeps them itself, and deletes them with the film. If you do not want it back, also remove it under Manage Repositories.
 
-**Do not turn it off first.** Jellyfin tells only a plugin that runs that it goes. If you want to turn it off and leave it off, press "Delete everything" on its page before that. It keeps nothing more from then on, until Jellyfin starts with it again.
+**Do not turn it off first.** Jellyfin tells only a plugin that runs that it goes. If you want to turn it off and leave it off, press "Delete" on its page before that, beside "Delete what Everyfin keeps". It keeps nothing more from then on, until Jellyfin starts with it again.
 
 ## What it keeps, and where
 
@@ -155,7 +155,7 @@ Open Plugins, Everyfin, and press Uninstall. That also deletes everything it has
 
 If it was turned off or deleted by hand, delete these yourself. Your films and accounts are in none of them.
 
-**A backup that Jellyfin makes holds the first one**, so your settings come back with it. The key of Seerr is in there too, and anybody who gets the backup can read it. "Delete everything" does not reach backups. The other two are in no backup.
+**A backup that Jellyfin makes holds the first one**, so your settings come back with it. The key of Seerr is in there too, and anybody who gets the backup can read it. "Delete" does not reach backups. The other two are in no backup.
 
 ## Licence
 

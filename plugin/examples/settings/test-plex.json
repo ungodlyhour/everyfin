@@ -1,6 +1,6 @@
 {
  "problem": null,
- "answer": "It works. This is Seerr 3.5.2, and it knows 1 person. This Seerr uses Plex, so match each person here with their account there. Press Save to use it.",
+ "answer": "It works. This is Seerr 3.5.2, and it knows 1 person. This Seerr uses Plex, so match each person here with their account there. Save changes to use it.",
  "details": {
   "matching": {"address": "http://seerr.example.org", "kind": 1, "choices": {}},
   "users": [

@@ -111,7 +111,7 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         var before = await GetPage();
         const string works = "It works. This is Seerr 3.5.2, and it knows 1 person.";
         Assert.Equal(works, (string?)(await Test(key: ""))["answer"]);
-        Assert.Equal(works + " Press Save to use it.", (string?)(await Test(key: "", without: [_anna]))["answer"]);
+        Assert.Equal(works + " Save changes to use it.", (string?)(await Test(key: "", without: [_anna]))["answer"]);
         _seerr.Answers["GET settings/public"] = (502, "");
         Assert.Equal($"Nobody answers at {_seerr.Address}.", (string?)(await Test(key: ""))["problem"]);
         Assert.True(JsonNode.DeepEquals(before, await GetPage()));
@@ -148,7 +148,7 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         var tested = await Test();
 
         Assert.Null(tested["problem"]);
-        Assert.Equal("It works. Seerr did not give its version and the number of people it knows. Press Save to use it.", (string?)tested["answer"]);
+        Assert.Equal("It works. Seerr did not give its version and the number of people it knows. Save changes to use it.", (string?)tested["answer"]);
     }
 
     [Fact]

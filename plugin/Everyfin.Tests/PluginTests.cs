@@ -28,7 +28,7 @@ public sealed class PluginTests
 
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Assert.True(page.EnableInMainMenu);
-        Assert.Contains($"<p>Version {version}</p>", text, StringComparison.Ordinal);
+        Assert.Contains($">Version {version}</p>", text, StringComparison.Ordinal);
         Assert.Contains("ApiClient.getUrl('everyfin/');", text, StringComparison.Ordinal);
     }
 
@@ -38,12 +38,12 @@ public sealed class PluginTests
         using var content = new StreamReader(typeof(Plugin).Assembly.GetManifestResourceStream("page.html")!);
         var text = content.ReadToEnd();
 
-        Assert.Contains("<div data-feature=\"requests\"", text, StringComparison.Ordinal);
+        Assert.Contains("<details data-feature=\"requests\"", text, StringComparison.Ordinal);
         Assert.Contains("<div data-feature=\"subtitles\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("{parts}", text, StringComparison.Ordinal);
         // Jellyfin would put a translation there.
         Assert.DoesNotContain("${", text, StringComparison.Ordinal);
-        Assert.Contains("<span>Delete everything</span>", text, StringComparison.Ordinal);
+        Assert.Contains(">Delete what Everyfin keeps</span>", text, StringComparison.Ordinal);
     }
 
     private static Plugin NewPlugin() => new(new(null!, NullLogger<Features>.Instance, [], TimeProvider.System));
