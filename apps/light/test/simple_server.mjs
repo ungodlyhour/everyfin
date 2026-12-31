@@ -51,6 +51,7 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
         json({ plugin: '0.8.0', features: { care: { ...state.care, v: [1] }, simple: { on: true, enabled: state.on, v: [1] } } });
         return true;
       }
+      if (!state.isOffered && path.startsWith('/everyfin/api/')) return send(404), true;
       if (reply?.({ ...data, state })) return true;
       if (path === '/Items') {
         const ids = new URLSearchParams(search).getAll('ids').flatMap(one => one.split(','));
@@ -129,11 +130,12 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
   const accountOf = person => serverId + '/' + person.Id;
   return Object.assign(state, {
     server, lines, titles, place,
-    /** Runs in the page before the app does. These [names] are signed in, the first of them is here, and [more] is what they chose. */
-    signIn(names, more = {}) {
+    /** Runs in the page before the app does. These [names] are signed in, the first of them is here, and [more] is what they chose. Some have [pins], and
+     * [device] is what holds for the TV. */
+    signIn(names, more = {}, { pins = {}, device = {} } = {}) {
       const chosen = names.map(name => people.find(person => person.Name === name));
-      const accounts = chosen.map(person => ({ serverId, serverName: 'Home', userId: person.Id, userName: person.Name, token: person.token, imageTag: 'try', baseUrl: server.origin }));
-      const stored = { accounts: JSON.stringify(accounts), active_account: accountOf(chosen[0]), ask_who: 'off', ...Object.fromEntries(Object.entries(more).map(([key, value]) => [accountOf(chosen[0]) + '/' + key, value])) };
+      const accounts = chosen.map(person => ({ serverId, serverName: 'Home', userId: person.Id, userName: person.Name, token: person.token, imageTag: 'try', baseUrl: server.origin, pin: pins[person.Name] }));
+      const stored = { accounts: JSON.stringify(accounts), active_account: accountOf(chosen[0]), ask_who: 'off', ...device, ...Object.fromEntries(Object.entries(more).map(([key, value]) => [accountOf(chosen[0]) + '/' + key, value])) };
       return `if (!localStorage.length) for (const [key, value] of Object.entries(${JSON.stringify(stored)})) localStorage.setItem('everyfin-light:' + key, value);`;
     },
     /** What the plugin says over the line. */

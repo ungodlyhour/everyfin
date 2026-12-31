@@ -63,7 +63,7 @@
 .large-clip.closed { flex: 1; overflow: hidden; }
 .large-line { display: flex; width: max-content; min-width: 0; position: relative; }
 .moving-row .large-line, .moving-row > .track { transition: transform var(--scrollDuration) cubic-bezier(.215,.61,.355,1); }
-.closed .large-line { padding: var(--largeOut); }
+.closed .large-line { min-height: calc(var(--tabHigh) + 2 * var(--largeOut)); padding: var(--largeOut); }
 .large-button {
   flex: none; display: flex; align-items: center; height: var(--largeHigh); padding: 0 var(--largePad); background: var(--surfaceRaised); color: var(--text); white-space: nowrap;
   font: var(--large-fontWeight) var(--large-fontSize)/var(--large-height) var(--typeface), sans-serif;
