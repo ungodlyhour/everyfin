@@ -3,7 +3,13 @@
 ' Where somebody is there. Without anything on the screen yet it only says what was to come.
 function leaveLive() as object
     tv = m.tv
-    left = {place:tv.place,card:tv.card,tab:tv.tab,origin:tv.origin,pages:[],rows:[],hasList:tv.list <> invalid}
+    if tv.left <> invalid
+        ' It is not even back yet.
+        left = tv.left
+        disposeLive()
+        return {page:"live",live:left}
+    end if
+    left = {place:tv.place,card:tv.card,tab:tv.tab,origin:tv.origin,pages:[],rows:[],hasList:tv.list <> invalid,canRecord:tv.canRecord}
     left.kept = copyOf(tv,["focus","tool","top","filter","showLive","showNew","places"])
     if left.hasList
         if tv.channels.count() > 0 then left.station = tv.channels[tv.row].id
@@ -15,8 +21,15 @@ function leaveLive() as object
         end if
     end if
     for each page in itemsOf(tv.pages)
-        left.pages.push(copyOf(page,["kind","cell","station","id","name","rows","section","action","cast","related","story","genres","about"]))
+        copy = copyOf(page,["kind","cell","station","id","name","rows","section","action","cast","related","story","genres","about","rule"])
+        if page.list <> invalid then copy.at = {index:page.index,side:page.side,next:page.next,entries:page.list.entries,entry:page.list.index}
+        left.pages.push(copy)
     end for
+    if tv.player <> invalid
+        if tv.player.recording <> invalid and tv.player.played then keepPoint()
+        left.player = copyOf(tv.player,["recording","previous","resumeAt","resumePaused"])
+        left.player.channel = tv.player.station.id
+    end if
     disposeLive()
     return {page:"live",live:left}
 end function
@@ -33,7 +46,14 @@ sub reopenLive(left as object)
     tv = m.tv
     tv.left = invalid
     tv.append(left.kept)
+    if tv.canRecord = invalid then tv.canRecord = left.canRecord
     filterChannels()
+    ' The channel or recording that was on below it all. Music that was chosen since goes on instead.
+    player = left.player
+    if player <> invalid and m.song = invalid and stationIndex(tv.all,player.channel) >= 0
+        chooseStation(tv.all[stationIndex(tv.all,player.channel)],false,false,player.recording)
+        tv.player.append(player)
+    end if
     if left.hasList
         tv.row = intAtLeast(stationIndex(tv.channels,left.station),0)
         if left.time <> invalid and left.time.cursor > tv.now
@@ -53,12 +73,21 @@ sub reopenLive(left as object)
         if page.kind = "programme"
             programmePage(page.cell,page)
         else if page.kind = "rule"
-            rulePage(page.id,page.name)
+            rulePage(page.id,page.name,page)
         else if stationIndex(tv.all,page.station.id) >= 0
-            channelPage(tv.all[stationIndex(tv.all,page.station.id)])
+            channelPage(tv.all[stationIndex(tv.all,page.station.id)],page)
         end if
     end for
-    if tv.list = invalid and tv.pages.count() = 0 then exitLive()
+    if tv.list = invalid and tv.pages.count() = 0 and tv.player = invalid then exitLive()
+end sub
+
+' The remote stands where it did on the page of a series or a channel, and the list is there at once.
+sub standAsLeft(page as object, at as object)
+    page.index = at.index
+    page.side = at.side
+    page.next = at.next
+    fillAgenda(page.list,at.entries)
+    page.list.index = at.entry
 end sub
 
 ' Back from the title leads to the page it was opened from.

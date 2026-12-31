@@ -82,7 +82,7 @@ sub showAgain(behind as object)
     if behind.live <> invalid
         enterLive(behind.live.place,behind.live.card,false,behind.live.tab)
         m.tv.origin = behind.live.origin
-        if behind.live.hasList or behind.live.pages.count() > 0 then m.tv.left = behind.live
+        if behind.live.hasList or behind.live.pages.count() > 0 or behind.live.player <> invalid then m.tv.left = behind.live
     else if name = "video"
         backToVideo(behind)
     else if name = "title"

@@ -227,8 +227,8 @@ A running recording has no tuner of its own. `source/tuner.brs` looks after it l
 
 The tabs are Guide, Programmes, Channels, Recordings, Schedule and Series. `liveTabs` in `rules/live.brs` leaves out
 the last three for someone who may not record, unless there is something in them. `components/Programme.brs` keeps the pages above a tab in a stack, so Back
-returns to the same row. A title needs the app for itself: `components/LiveBack.brs` closes live TV for it, remembers the pages
-and what the list below shows, and builds both again on the way back. A change to a timer goes through `source/documents.brs`. It reads the newest version, changes one
+returns to the same row. A title needs the app for itself: `components/LiveBack.brs` closes live TV for it, remembers the pages,
+what the list below shows and which channel was on, and builds all of it again on the way back. A change to a timer goes through `source/documents.brs`. It reads the newest version, changes one
 field and sends the whole timer back, because Jellyfin replaces all of it.
 
 ## How Home is made

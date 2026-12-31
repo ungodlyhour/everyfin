@@ -172,13 +172,20 @@ sub planSaved(reply as object, ok as boolean)
     if ok and reply.refused <> true then plansChanged() else failedChange(reply.status)
 end sub
 
-sub rulePage(id as string, name as string)
+sub rulePage(id as string, name as string, left = {} as object)
     page = {kind:"rule",id:id,name:name,index:0,side:true,rows:[]}
     pushPage(page)
     titleFace(page.root)
     page.y = m.s.titleTop+m.t.title.fontSize*m.t.title.height+m.s.sectionGap
     page.list = newAgenda(page.root,"ruleList",page.y,m.s.lineInset,[])
-    awaitRule(page)
+    if left.rule = invalid
+        awaitRule(page)
+        return
+    end if
+    page.rule = left.rule
+    standAsLeft(page,left.at)
+    drawRule(page)
+    askRule(page)
 end sub
 
 sub awaitRule(page as object)
@@ -257,7 +264,7 @@ sub drawRule(page as object)
     paintSide(page)
 end sub
 
-sub channelPage(station as object)
+sub channelPage(station as object, left = {} as object)
     s = m.s
     page = {kind:"channel",station:station,index:0,side:true,rows:[]}
     pushPage(page)
@@ -271,6 +278,7 @@ sub channelPage(station as object)
     page.options = newOptions(page.root,s.gutter-s.optionInset,y,"sideRow",s.sideRow,s.optionHeight)
     page.list = newAgenda(page.root,"channelList",s.cornerSpace,s.titleTop,[])
     page.y = s.cornerSpace
+    if left.at <> invalid then standAsLeft(page,left.at)
     askComing(page)
     drawChannel(page)
 end sub
@@ -278,7 +286,10 @@ end sub
 sub askComing(page as object, start = 0 as integer)
     page.asked = start
     page.since = m.tv.now
-    ask("coming","/LiveTv/Programs?userId="+m.user+"&channelIds="+page.station.id+"&hasAired=false&maxStartDate="+guideIso(m.tv.now+604800)+"&sortBy=StartDate&enableImages=false&enableUserData=false&startIndex="+start.toStr()+"&limit=60",invalid,page.serial)
+    limit = 60
+    ' What is lit is still among them.
+    if start = 0 then limit = intAtLeast(page.list.index+21,limit)
+    ask("coming","/LiveTv/Programs?userId="+m.user+"&channelIds="+page.station.id+"&hasAired=false&maxStartDate="+guideIso(m.tv.now+604800)+"&sortBy=StartDate&enableImages=false&enableUserData=false&startIndex="+start.toStr()+"&limit="+limit.toStr(),invalid,page.serial)
 end sub
 
 sub comingReply(page as object, reply as object, ok as boolean)

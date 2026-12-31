@@ -74,6 +74,7 @@ sub main()
     broadcastChecks()
     programmeRowChecks()
     wayBackChecks()
+    wayBackToPlaceChecks()
     entryPageChecks()
     longQueueChecks()
     recordPageChecks()
@@ -3642,6 +3643,98 @@ sub wayBackChecks()
     check(m.tv = invalid and m.pageName = "home","and Back from it leads to Home")
     blankSession()
 end sub
+
+' From a film to the page that it was opened from, which has a place of its own, or a channel below it.
+sub wayBackToPlaceChecks()
+    blankSession()
+    m.info = deviceFixture()
+    m.here = {}
+    m.current.name = "One"
+    p = channelOn()
+    p.previous = m.tv.all[1]
+    tv = m.tv
+    tv.canRecord = true
+    channelPage(tv.all[1])
+    items = []
+    for i = 1 to 80
+        items.push(showingFixture(tv.now+i*3600,{id:"c"+i.toStr()}))
+    end for
+    onReplyOf("coming",{items:items,totalRecordCount:90},topPage().serial)
+    page = topPage()
+    page.side = false
+    page.list.index = 70
+    presses("OK")
+    check(topPage().kind = "programme" and topPage().cell.id = "c71","one of the things that are coming up has its page")
+    likeProgramme(topPage(),{items:[{id:"f",name:"Film",type:"Movie",userData:{}}]})
+    overKey("down")
+    presses("OK")
+    check(m.tv = invalid,"a film below it takes the place of all that")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    check(m.tv.player <> invalid and m.tv.player.station.id = "one" and m.tv.player.previous.id = "two","the channel that was on comes back below the page")
+    check(m.tv.pages.count() = 2 and topPage().kind = "programme","which is the one that was open")
+    onKeyEvent("back",true)
+    page = topPage()
+    check(page.kind = "channel" and not page.side and page.list.entries[page.list.index].id = "c71","and what is coming up stands where it did")
+    renewPage(page)
+    check(instr(1,asked(),"&limit=91") > 0,"as much of it is asked for")
+    onReplyOf("coming",{items:items,totalRecordCount:90},page.serial)
+    check(page.list.index = 70 and not page.side,"so that it stays there")
+    onKeyEvent("back",true)
+    check(m.tv <> invalid and stationAlone(),"behind it is the picture")
+
+    recording = recordingItem({id:"run",name:"Boats",timerId:"t"})
+    chooseStation(m.tv.all[1],false,false,recording)
+    m.tv.player.append({played:true,position:300,edge:900})
+    showAgain(leaveLive())
+    liveIsBack(tv)
+    check(m.tv.player.recording.id = "run" and m.tv.player.resumeAt = 300,"a running recording goes on from where it was")
+    aboveFilm(m.tv.now+7200)
+    behind = leaveLive()
+    startQueue(musicCards(songsFixture(1),true),0,false)
+    showAgain(behind)
+    liveIsBack(tv)
+    check(m.song <> invalid and m.tv.player = invalid and m.tv.pages.count() = 1,"music that was chosen since plays on")
+    stopSong()
+    m.tv.list = invalid
+    chooseStation(m.tv.all[0],false)
+
+    rulePage("r","Boats")
+    page = topPage()
+    onReplyOf("rule",{id:"r",name:"Boats",recordAnyTime:true,recordAnyChannel:false,recordNewOnly:false},page.serial)
+    onReplyOf("rulePlans",{items:[timerFixture("t1",tv.now+7200),timerFixture("t2",tv.now+9000)]},page.serial)
+    page.side = false
+    page.list.index = 1
+    behind = leaveLive()
+    showAgain(behind)
+    liveIsBack(tv)
+    page = topPage()
+    check(page.kind = "rule" and page.rule.id = "r" and page.rows.count() > 0 and not page.side and page.list.index = 1,"so does the page of a series that is recorded")
+
+    ' Left again before the channels are there.
+    openLiveFixture(true)
+    m.pageName = "live"
+    m.current.name = "One"
+    tv = m.tv
+    tv.limit = tv.now+90000
+    tv.all[1].favorite = true
+    liveNow(tv)
+    tv.filter = true
+    filterChannels()
+    showListing()
+    tv.cursor = tv.now+86400
+    tv.start = tv.cursor-tv.cursor mod 1800
+    aboveFilm(tv.cursor)
+    showAgain(leaveLive())
+    showAgain(leaveLive())
+    liveIsBack(tv)
+    check(topPage() <> invalid and m.tv.filter and m.tv.cursor = tv.cursor,"whoever leaves again before live TV is back finds it as it was all the same")
+    blankSession()
+end sub
+
+function timerFixture(id as string, first as integer) as object
+    return {id:id,name:"Boats",type:"Timer",programId:"p"+id,channelId:"two",status:"New",startDate:guideIso(first),endDate:guideIso(first+1800)}
+end function
 
 sub deletesHere(card as object)
     askToDelete(card)
