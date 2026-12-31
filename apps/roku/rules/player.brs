@@ -174,7 +174,7 @@ function playerActions(item as object, subs as object, audio as object, words as
     heart = "favoriteBorder"
     if item.userData.isFavorite = true then heart = "favorite"
     actions.push({key:"favorite", icon:heart, label:""})
-    if fileBadges(item, words).count() > 0 or aboutLines(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
+    actions.push({key:"more", icon:"more", label:words.more})
     return actions
 end function
 

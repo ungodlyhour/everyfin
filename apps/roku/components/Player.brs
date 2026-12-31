@@ -9,6 +9,10 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
     m.offers = invalid
+    if first and m.film = invalid
+        m.loop = "off"
+        forgetPast()
+    end if
     if m.touched = invalid then touch()
     waiting()
     m.turn++
@@ -282,6 +286,7 @@ end sub
 
 function playbackReport(path as string, kind as string) as object
     body = progressBody(m.plan, m.playItem.id, m.position, m.video.state = "paused")
+    body.RepeatMode = {off:"RepeatNone", one:"RepeatOne", all:"RepeatAll"}[m.loop]
     return {kind: kind, path: path, url: m.server + "/Sessions/Playing" + path, auth: authorization(), body: body}
 end function
 
@@ -323,7 +328,7 @@ sub reopenVideo()
     m.offers = offers
     waiting()
     m.turn++
-    askStream()
+    if waitsForLine() then m.awaiting = m.turn else askStream()
 end sub
 
 sub endVideo()

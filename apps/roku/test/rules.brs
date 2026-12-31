@@ -137,6 +137,7 @@ sub main()
     qualityChecks()
     speedChecks()
     offerMendChecks()
+    moreChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -825,7 +826,7 @@ sub choicesChecks()
     for each choice in choices
         keys.push(choice.key)
     end for
-    check(keys.join(" ") = "audio subtitles chapters previous next favorite","the buttons stand in the order of the client")
+    check(keys.join(" ") = "audio subtitles chapters previous next favorite more","the buttons stand in the order of the client")
     check(playerActions(b,[{}],[{}],words,{chapters:0,before:false,following:{type:"Movie"}})[0].label = "Next","what is no episode is just the next one")
     check(episodeBefore({items:[b,a]},a).id = "b" and episodeBefore({items:[a,b]},a) = invalid and episodeBefore({items:[invalid,b]},a) = invalid,"the one before an episode")
     chapters = [{name:"Opening",startPositionTicks:0,imageTag:"x"},{startPositionTicks:6000000000#}]
@@ -837,7 +838,7 @@ sub choicesChecks()
     many = {id:"film",chapters:[],mediaSources:[{id:"film"},{id:"cut"}]}
     check(hasOwnTimeline(many,"film") and not hasOwnTimeline(many,"cut") and not hasOwnTimeline({id:"e"},"e"),"another version has chapters of its own")
     choices = playerActions(b, [{}], [{}], words, {chapters:1,before:false,following:invalid})
-    check(choices.count() = 1 and choices[0].key = "favorite", "one sound track and no text need no panels")
+    check(choices.count() = 2 and choices[0].key = "favorite" and choices[1].key = "more", "one sound track and no text need no panels")
     line = seekLine(1000, true, [])
     offers = newOffers()
     useParts(offers, {Items:[{Type:"Intro", StartTicks:10000000, EndTicks:90000000},{Type:"Intro"},invalid,{Type:"Unknown", StartTicks:0, EndTicks:90000000}]})
@@ -2475,4 +2476,25 @@ sub speedChecks()
     test.started = false
     check(speedLate(test).status = 0,"a test that never began is over")
     check(acceptAnswer("speed",{bits:1}) and not acceptAnswer("speed",{}) and acceptAnswer("place",{isInNetwork:true}),"both answers are let in")
+end sub
+
+sub moreChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    ways = {about:true,number:2,count:5,version:"Large",quality:"Best",loop:"all",person:"Zed",converts:true,delivery:"repackaged"}
+    rows = moreChoices(ways,words)
+    check(codesOf(rows) = "about queue version quality look repeat sleep person delivery","More has the order of the client")
+    check(rows[1].detail = "2 of 5" and rows[2].detail = "Large" and rows[5].detail = "Everything in the queue" and rows[6].detail = "Off" and rows[7].detail = "Zed" and rows[8].detail = "Repackaged by your server","and says what is on")
+    rows = moreChoices({about:false,number:1,count:1,loop:"off",person:"Zed",converts:false,delivery:""},words)
+    check(codesOf(rows) = "look repeat sleep person","what there is nothing of is left out")
+    check(codesOf(sleepChoices({type:"Episode"},words)) = "off 30 60 90 after" and sleepChoices({type:"Movie"},words).peek().name = "At the end of this film" and sleepEnd({type:"Video"},words) = "When this is over","the sleep timer knows what plays")
+    source = {id:"a",name:"Large",size:38200000000,mediaStreams:[{type:"Video",codec:"hevc",width:3840,height:2160,videoRangeType:"HDR10"}]}
+    rows = versionRows({mediaSources:[source,{id:"b"},{}]},words)
+    check(rows.count() = 2 and rows[0].detail = "4K  ·  HDR10  ·  HEVC  ·  38.2 GB" and rows[1].name = "Version" and rows[1].detail = "","each version says what it is")
+    check(sizeText(1200000) = "2 MB" and sizeText(2000000000) = "2 GB","sizes are written as in the client")
+    a = {id:"a"}
+    b = {id:"b"}
+    check(comingAfter([b],[],a,"off").id = "b" and comingAfter([],[b],a,"off") = invalid and comingAfter([],[b],a,"all").id = "b" and comingAfter(invalid,[],a,"all").id = "a","a queue that goes round has a first one after the last")
+    body = progressBody({source:"s",session:"p",method:"DirectPlay",heard:1,shown:-1},"f",1,false)
+    check(body.audioStreamIndex = 1 and body.subtitleStreamIndex = -1,"the server hears which tracks are on")
+    check(progressBody({source:"s"},"f",1,false).audioStreamIndex = invalid,"where that is known")
 end sub

@@ -525,6 +525,7 @@ sub forgetQueue()
     m.earlier = []
     m.alone = false
     m.playItem = invalid
+    forgetPast()
 end sub
 
 sub returnToTitle()

@@ -1,0 +1,95 @@
+' What stands under More in the player: _showMore in player_menu.dart, in its order. Playing on another device and watching
+' together are not possible here.
+function moreChoices(way as object, words as object) as object
+    rows = []
+    if way.about then rows.push(moreRow("about", "info", words.about_title))
+    if way.count > 1 then rows.push(moreRow("queue", "playlist", words.queue, queuePlace(way, words)))
+    if way.version <> invalid then rows.push(moreRow("version", "movie", words.version, way.version))
+    if way.quality <> invalid then rows.push(moreRow("quality", "quality", words.quality, way.quality))
+    rows.push(moreRow("look", "subtitles", words.subtitle_look))
+    rows.push(moreRow("repeat", "repeat", words.repeat, namedIn(loopChoices(words), way.loop)))
+    if way.sleep = invalid then way.sleep = words.off
+    rows.push(moreRow("sleep", "sleep", words.sleep_timer, way.sleep))
+    rows.push(moreRow("person", "switchPerson", words.switch_person, way.person))
+    if way.converts then rows.push(moreRow("delivery", "server", words.how_played, namedIn(deliveryChoices(words), way.delivery)))
+    return rows
+end function
+
+function moreRow(key as string, icon as string, caption as string, detail = invalid as dynamic) as object
+    return {pick:"more", value:key, icon:icon, name:caption, detail:detail}
+end function
+
+function queuePlace(way as object, words as object) as string
+    return words.queue_position.replace("{number}", way.number.toStr()).replace("{count}", way.count.toStr())
+end function
+
+' The place and the name of the one with this value.
+function placeIn(choices as object, value as dynamic) as integer
+    for i = 0 to choices.count() - 1
+        if choices[i].value = value then return i
+    end for
+    return -1
+end function
+
+function namedIn(choices as object, value as string) as string
+    return choices[placeIn(choices, value)].name
+end function
+
+function loopChoices(words as object) as object
+    return [{pick:"loop", value:"off", name:words.off}, {pick:"loop", value:"one", name:words.repeat_this}, {pick:"loop", value:"all", name:words.repeat_queue}]
+end function
+
+function deliveryChoices(words as object) as object
+    return [
+        {pick:"delivery", value:"", name:words.automatic}
+        {pick:"delivery", value:"original", name:words.info_original}
+        {pick:"delivery", value:"repackaged", name:words.info_repackaged, detail:words.repackaged_detail}
+        {pick:"delivery", value:"converted", name:words.music_converted, detail:words.converted_detail}
+    ]
+end function
+
+function sleepEnd(item as object, words as object) as string
+    if item.type = "Episode" then return words.sleep_end_episode
+    if item.type = "Movie" then return words.sleep_end_movie
+    return words.sleep_end_other
+end function
+
+function sleepChoices(item as object, words as object) as object
+    choices = [{pick:"sleep", value:"off", name:words.off}]
+    for each minutes in ["30", "60", "90"]
+        choices.push({pick:"sleep", value:minutes, name:words.minutes_other.replace("{count}", minutes)})
+    end for
+    choices.push({pick:"sleep", value:"after", name:sleepEnd(item, words)})
+    return choices
+end function
+
+' Each file of a title, with what tells it from the others.
+function versionRows(item as object, words as object) as object
+    rows = []
+    for each source in itemsOf(item.mediaSources)
+        if not isMap(source) or source.id = invalid then continue for
+        name = source.name
+        if not usableText(name) then name = words.version
+        facts = []
+        addPicture(facts, firstVideo(source), words)
+        details = textsOf(facts)
+        video = firstVideo(source)
+        if isMap(video) and usableText(video.codec) then details.push(codecName(video.codec))
+        if source.size <> invalid then details.push(sizeText(source.size))
+        rows.push({pick:"playVersion", value:source.id, name:name, detail:details.join("  ·  ")})
+    end for
+    return rows
+end function
+
+function sizeText(bytes as double) as string
+    if bytes >= 1000000000 then return shortNumber(bytes / 1000000000) + " GB"
+    return (-int(-bytes / 1000000)).toStr() + " MB"
+end function
+
+' What comes after this one. Invalid at the end.
+function comingAfter(queue as dynamic, earlier as object, item as object, loop as string) as dynamic
+    following = playNext(queue)
+    if following <> invalid or loop <> "all" then return following
+    if earlier.count() > 0 then return earlier[0]
+    return item
+end function

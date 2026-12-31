@@ -32,6 +32,7 @@ sub init()
     m.grid = invalid
     m.memory = {}
     m.earlier = []
+    m.loop = "off"
     m.alone = false
     m.posters = []
     m.sending = false

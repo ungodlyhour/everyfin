@@ -57,10 +57,14 @@ function positionTicks(seconds as double) as longinteger
 end function
 
 function progressBody(plan as object, id as string, seconds as double, paused as boolean) as object
-    return {
+    body = {
         ItemId: id, MediaSourceId: plan.source, PlaySessionId: plan.session, PlayMethod: plan.method
         PositionTicks: positionTicks(seconds), IsPaused: paused, CanSeek: true
     }
+    ' The server remembers the tracks for the next episode, but only when it is told.
+    if plan.heard <> invalid then body.AudioStreamIndex = plan.heard
+    if plan.shown <> invalid then body.SubtitleStreamIndex = plan.shown
+    return body
 end function
 
 function streamPath(path as string) as string

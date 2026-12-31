@@ -1,0 +1,304 @@
+' What stands under More in the player, and what comes of it: player_menu.dart and playing_choices.dart in the client.
+function moreWays() as object
+    file = fileOf(m.playItem)
+    ways = {about:aboutLines(m.playItem, m.words).count() > 0, number:m.earlier.count() + 1, count:1, loop:m.loop, person:m.current.name}
+    if m.film = invalid then ways.count = m.earlier.count() + 1 + itemsOf(m.queue).count()
+    if itemsOf(m.playItem.mediaSources).count() > 1
+        ways.version = file.name
+        if not usableText(ways.version) then ways.version = m.words.version
+    end if
+    ways.converts = m.converts <> false
+    if ways.converts then ways.quality = qualityName(hereSetting(m.here, qualityKey(m.away)), m.words)
+    ways.delivery = m.way
+    if m.way = invalid then ways.delivery = ""
+    ways.sleep = sleepText()
+    return ways
+end function
+
+' Whether it was one of ours.
+function chosenInMore(option as object) as boolean
+    if option.pick = "more"
+        openMore(option.value)
+    else if option.pick = "entry"
+        goToEntry(option.value)
+    else if option.pick = "playVersion"
+        playVersion(option.value)
+    else if option.pick = "bits"
+        playQuality(option.value)
+    else if option.pick = "loop"
+        m.loop = option.value
+        m.controls.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
+        refreshTracks()
+        reportProgress("/Progress")
+    else if option.pick = "sleep"
+        planSleep(option.value)
+    else if option.pick = "delivery"
+        playWay(option.value)
+    else if option.pick = "look"
+        openLookOf(option.row)
+    else if option.pick = "looks"
+        saveChoice(option.key, option.value)
+        openLooks(option.back)
+    else
+        return false
+    end if
+    return true
+end function
+
+sub openMore(key as string)
+    if key = "about"
+        tellInPanel(m.words.about_title, aboutLines(m.playItem, m.words))
+    else if key = "queue"
+        showQueue()
+    else if key = "version"
+        rows = versionRows(m.playItem, m.words)
+        openMenu(m.words.version, rows, placeIn(rows, fileOf(m.playItem).id))
+    else if key = "quality"
+        chosen = hereSetting(m.here, qualityKey(m.away))
+        rows = qualityChoices(m.words, m.look.limits.qualitySteps, chosen, m.plan.file.bitrate)
+        for each row in rows
+            row.pick = "bits"
+        end for
+        openMenu(m.words.quality, rows, placeIn(rows, chosen))
+    else if key = "look"
+        openLooks(0)
+    else if key = "repeat"
+        rows = loopChoices(m.words)
+        openMenu(m.words.repeat, rows, placeIn(rows, m.loop))
+    else if key = "sleep"
+        lit = -1
+        if m.sleep = invalid then lit = 0
+        rows = sleepChoices(m.playItem, m.words)
+        if sleepsAfterThis() then lit = rows.count() - 1
+        openMenu(m.words.sleep_timer, rows, lit)
+    else if key = "delivery"
+        rows = deliveryChoices(m.words)
+        lit = 0
+        if m.way <> invalid then lit = placeIn(rows, m.way)
+        openMenu(m.words.how_played, rows, lit)
+    else if key = "person"
+        m.turn++
+        closeFilm(false)
+        forgetQueue()
+        showPeople()
+    end if
+end sub
+
+' All of the queue, with the place of what plays beside its name.
+sub showQueue()
+    s = m.s
+    rows = []
+    for each entry in wholeQueue()
+        code = episodeCode(entry)
+        details = []
+        if code <> "" then details.push(code)
+        if usableText(entry.seriesName) then details.push(entry.seriesName)
+        if details.count() = 0 then details = textsOf(cardFacts(entry, m.words))
+        rows.push({pick:"entry", value:rows.count(), name:entry.name, detail:details.join(" · "), picture:pictureOf(entry, true)})
+    end for
+    rows[m.earlier.count()].playing = true
+    openMenu(m.words.queue, rows)
+    m.menu.index = m.earlier.count()
+    paintMenu()
+    x = s.canvas.w - s.channelPanel + s.panelInset + s.optionInset + textWidth(m.words.queue, m.t.title) + s.queueCount
+    y = s.panelTop + (m.t.title.fontSize * m.t.title.height - m.t.small.fontSize * m.t.small.height) / 2
+    label(m.menu.root, queuePlace(moreWays(), m.words), x, y, s.panelRow, m.t.small)
+end sub
+
+function wholeQueue() as object
+    all = []
+    all.append(m.earlier)
+    all.push(m.playItem)
+    all.append(itemsOf(m.queue))
+    return all
+end function
+
+sub goToEntry(index as integer)
+    if index = m.earlier.count() then return
+    all = wholeQueue()
+    following = all[index]
+    m.earlier = []
+    queue = []
+    for i = 0 to all.count() - 1
+        if i < index then m.earlier.push(all[i])
+        if i > index then queue.push(all[i])
+    end for
+    stopFilm(false, following, queue)
+end sub
+
+' The next one, with the queue as it is from there on. When it goes round, the first comes after the last.
+function takeNext() as dynamic
+    if itemsOf(m.queue).count() > 0
+        m.earlier.push(m.playItem)
+        return m.queue.shift()
+    end if
+    if m.loop <> "all" then return invalid
+    m.queue = wholeQueue()
+    m.earlier = []
+    return m.queue.shift()
+end function
+
+sub playVersion(id as string)
+    if sameSource(id, fileOf(m.playItem).id) then return
+    pickOption(m.playItem, {pick:"version", value:id})
+    recallTracks(m.playItem)
+    m.way = invalid
+    m.delivery = "original"
+    m.found = invalid
+    reopenVideo()
+    ' Its intro may be somewhere else.
+    m.offers = invalid
+end sub
+
+sub playQuality(chosen as string)
+    keepHere(qualityKey(m.away), chosen)
+    m.found = invalid
+    reopenVideo()
+end sub
+
+sub playWay(way as string)
+    m.way = invalid
+    m.delivery = "original"
+    if way <> "" then m.way = way
+    reopenVideo()
+end sub
+
+' How the words look, one row for each choice, with the video beside them.
+sub openLooks(index as integer)
+    flags = [{value:"on", name:m.words.on}, {value:"off", name:m.words.off}]
+    rows = subtitleLookRows(m.current, m.words, flags)
+    choices = []
+    for i = 0 to rows.count() - 1
+        choices.push({pick:"look", value:i, row:rows[i], icon:rows[i].icon, name:rows[i].name, detail:rows[i].detail})
+        rows[i].place = i
+    end for
+    openMenu(m.words.subtitle_look, choices)
+    m.menu.index = index
+    paintMenu()
+    if m.captions <> invalid
+        m.captions.key = "new"
+        moveCaptions()
+    end if
+end sub
+
+sub openLookOf(row as object)
+    if row.turns
+        saveChoice(row.key, row.choices[1 - row.index].value)
+        openLooks(row.place)
+        return
+    end if
+    for each entry in row.choices
+        entry.append({pick:"looks", key:row.key, back:row.place})
+    end for
+    openMenu(row.name, row.choices, row.index)
+end sub
+
+' For people who fall asleep over it: sleep_timer.dart. It ends at a time, or once what plays now is over.
+sub planSleep(chosen as string)
+    if m.sleepTimer <> invalid then m.sleepTimer.control = "stop"
+    m.sleep = invalid
+    if chosen = "after" then m.sleep = {after:true}
+    minutes = val(chosen, 10)
+    if minutes > 0 then sleepIn(minutes * 60000)
+    if m.controls <> invalid then paintOffer()
+end sub
+
+sub sleepIn(length as integer)
+    m.sleep = {watch:CreateObject("roTimespan"), length:length, hidden:false}
+    if m.sleepTimer = invalid
+        m.sleepTimer = m.top.createChild("Timer")
+        m.sleepTimer.duration = .5
+        m.sleepTimer.repeat = true
+        m.sleepTimer.observeField("fire", "sleepTick")
+    end if
+    m.sleepTimer.control = "start"
+end sub
+
+function sleepsAfterThis() as boolean
+    return m.sleep <> invalid and m.sleep.after = true
+end function
+
+' Until it stops, in milliseconds. Below zero when nobody looked in time, such as while the TV was off.
+function sleepLeft() as integer
+    return m.sleep.length - m.sleep.watch.totalMilliseconds()
+end function
+
+function sleepWarns() as boolean
+    if m.sleep = invalid or sleepsAfterThis() or m.sleep.hidden then return false
+    return sleepLeft() <= m.look.durations.sleepWarning
+end function
+
+function sleepText() as dynamic
+    if m.sleep = invalid then return invalid
+    if sleepsAfterThis() then return sleepEnd(m.playItem, m.words)
+    return m.words.sleep_ends.replace("{time}", durationText((sleepLeft() + 30000) * 10000&, m.words))
+end function
+
+sub sleepLater()
+    left = sleepLeft()
+    if left < 0 then left = 0
+    sleepIn(left + m.look.durations.sleepExtension)
+    followVideo()
+end sub
+
+' "This" was what is not on any more, and when the time came while nothing played, whoever is there now is awake.
+sub forgetPast()
+    if m.sleep = invalid then return
+    if sleepsAfterThis() then m.sleep = invalid else if sleepLeft() <= 0 then m.sleep = invalid
+end sub
+
+sub sleepTick()
+    if m.sleep = invalid or sleepsAfterThis()
+        m.sleepTimer.control = "stop"
+        return
+    end if
+    if sleepLeft() > 0
+        if m.video <> invalid and m.playing then followVideo()
+        return
+    end if
+    isRecent = sleepLeft() > -m.look.durations.sleepGrace
+    m.sleep = invalid
+    m.sleepTimer.control = "stop"
+    if not isRecent then return
+    if m.video <> invalid
+        m.turn++
+        stopFilm(false)
+    else if m.pageName = "next"
+        m.turn++
+        returnToTitle()
+    else if m.tv <> invalid and m.tv.player <> invalid
+        stopStation()
+    else if m.song <> invalid
+        stopSong()
+    end if
+end sub
+
+' The last minute is a card like that of the next episode.
+sub drawSleep(card as object)
+    s = m.s
+    card.width = s.offerWidth
+    card.height = s.offerPicture.h + 2 * s.offerInset
+    raisedBox(card.root, 0, 0, card.width, card.height, "surface")
+    raisedBox(card.root, s.offerInset, s.offerInset, s.offerPicture.h, s.offerPicture.h, "surfaceRaised", s.radius / 2)
+    sign = label(card.root, chr(m.icons.sleep), s.offerInset, s.offerInset + (s.offerPicture.h - s.sleepIcon) / 2, s.offerPicture.h, m.t.sleep)
+    sign.horizAlign = "center"
+    x = s.offerInset + s.offerPicture.h + s.offerSpace
+    lines = [m.t.small.height * m.t.small.fontSize, m.t.label.height * m.t.label.fontSize]
+    y = (card.height - lines[0] - lines[1] - 3 * s.offerGap - s.offerFoot - s.buttonHeight) / 2
+    label(card.root, m.words.sleep_timer, x, y, card.width - x - s.offerInset, m.t.small)
+    y += lines[0] + s.offerGap
+    card.time = label(card.root, "", x, y, card.width - x - s.offerInset, m.t.label)
+    y += lines[1] + 2 * s.offerGap + s.offerFoot
+    longer = m.words.sleep_more.replace("{count}", int(m.look.durations.sleepExtension / 60000).toStr())
+    for each action in [{key:"longer", label:longer}, {key:"hide", label:m.words.hide}]
+        b = actionButton(card.root, action, x, y)
+        card.buttons.push(b)
+        x += b.width + s.actionSpace
+    end for
+end sub
+
+sub paintSleep(card as object)
+    if m.sleep = invalid or sleepsAfterThis() then return
+    text = m.words.sleep_ends.replace("{time}", clockLabel(-int(-sleepLeft() / 1000)))
+    if card.time.text <> text then card.time.text = text
+end sub

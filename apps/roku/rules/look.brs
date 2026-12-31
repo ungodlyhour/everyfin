@@ -284,6 +284,10 @@ function clientLook() as object
             "playerPreview": 256
             "quietGap": 4
             "iconInset": 13
+            "queueStill": {"w": 75, "h": 42}
+            "queueTop": 10
+            "queueCount": 14
+            "sleepIcon": 44
             "chapterRow": 84
             "chapterPicture": {"w": 120, "h": 68}
             "controlsHeight": 230
@@ -410,6 +414,7 @@ function clientLook() as object
             "songTitle": {"color": "#F1F4F9", "height": 1.25, "fontSize": 26, "fontWeight": 700}
             "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}
             "cover": {"color": "#9BA6B8", "height": 1, "fontSize": 96, "fontWeight": 0}
+            "sleep": {"color": "#6FE0CF", "height": 1, "fontSize": 44, "fontWeight": 0}
             "track": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
             "playing": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
             "heart": {"color": "#9BA6B8", "height": 1, "fontSize": 18, "fontWeight": 0}
@@ -427,6 +432,9 @@ function clientLook() as object
             "droughtLimit": 3000
             "droughtMemory": 300000
             "picturesApart": 12000
+            "sleepWarning": 60000
+            "sleepExtension": 600000
+            "sleepGrace": 60000
             "speedTestLifetime": 3600000
             "tooMuchRest": 300000
             "provenAfter": 20000

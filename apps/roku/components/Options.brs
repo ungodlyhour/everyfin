@@ -37,13 +37,20 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         row = rows[first+i]
         leftEdge = s.optionInset
         slot.glyph.text = ""
-        if list.pictures = true
-            leftEdge += s.chapterPicture.w+s.optionGap
+        if list.picture <> invalid
+            size = s[list.picture]
+            leftEdge += size.w+list.beside
             if slot.picture <> invalid and slot.path <> row.picture then slot.root.removeChild(slot.picture)
             if slot.path <> row.picture or slot.picture = invalid
                 slot.path = row.picture
-                slot.picture = framedPicture(slot.root,s.optionInset,(list.extent-s.smallGap-s.chapterPicture.h)/2,"chapterPicture",row.picture)
+                slot.picture = framedPicture(slot.root,s.optionInset,(list.extent-list.apart-size.h)/2,list.picture,row.picture)
             end if
+            slot.picture.visible = row.playing <> true
+            if slot.sign = invalid
+                slot.sign = label(slot.root,chr(m.icons.playing),s.optionInset,(list.extent-m.t.playing.fontSize)/2,size.w,m.t.playing)
+                slot.sign.horizAlign = "center"
+            end if
+            slot.sign.visible = row.playing = true
         else if row.icon <> invalid
             slot.glyph.text = chr(m.icons[row.icon])
             leftEdge += s.optionIcon+s.optionGap
@@ -62,6 +69,7 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         end if
         slot.lines.translation = [leftEdge*m.scale,(list.extent-height)*m.scale/2]
         slot.name.color = m.c.text
+        if row.playing = true then slot.name.color = m.c.accent
         slot.detail.color = m.c.textMuted
         slot.tick.color = m.c.accent
         if first+i = lit
@@ -70,6 +78,7 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
             slot.tick.color = m.c.onFocus
         end if
         slot.glyph.color = slot.name.color
+        if slot.sign <> invalid then slot.sign.color = slot.name.color
     end for
 end sub
 

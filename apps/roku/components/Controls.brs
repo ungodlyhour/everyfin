@@ -11,7 +11,7 @@ sub drawControls()
     bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers(), watchedFrom:m.position}
     if m.offers <> invalid then bar.offers = m.offers
     m.controls = bar
-    bar.following = playNext(m.queue)
+    bar.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
     if m.film <> invalid and bar.following = invalid then bar.following = m.film.item
     nameVideo(chapters, m.playItem.id)
     bar.sheet = previewLayout(m.playItem, m.plan.source, s.playerPreview * m.scale)
@@ -374,19 +374,15 @@ sub playerAction(key as string)
         if bar.mark.method = "POST" then body = {}
         ask("videoMark", bar.mark.path + "?userId=" + m.user, body, 0, bar.mark)
     else if key = "more"
-        choices = []
-        if aboutLines(m.playItem, m.words).count() > 0 then choices.push({key:"about", name:m.words.about_title})
-        if fileBadges(m.playItem, m.words).count() > 0 then choices.push({key:"file", name:m.words.media_info})
-        openMenu(m.words.more, choices)
+        openMenu(m.words.more, moreChoices(moreWays(), m.words))
     else if key = "next"
         if m.film <> invalid
             closeFilm(false)
             nextIntro()
             return
         end if
-        m.earlier.push(m.playItem)
-        queue = m.queue
-        stopFilm(false, queue.shift(), queue)
+        following = takeNext()
+        stopFilm(false, following, m.queue)
     else if key = "previous"
         ' As on every music player, first to the beginning.
         if m.position > 5
@@ -418,6 +414,7 @@ sub switchTrack(option as object)
         seekVideo(option.start)
         return
     end if
+    if chosenInMore(option) then return
     pickOption(m.playItem, option)
     rememberTrack(m.playItem, option)
     if option.pick = "audio"
@@ -442,7 +439,7 @@ sub playerReply(kind as string, ok as boolean, data as dynamic)
         end if
     else if kind = "following"
         if ok then m.queue = episodesAfter(data, m.playItem)
-        bar.following = playNext(m.queue)
+        bar.following = comingAfter(m.queue, m.earlier, m.playItem, m.loop)
         refreshTracks()
     else if kind = "earlier"
         before = invalid

@@ -95,6 +95,7 @@ sub main()
     playingChecks()
     introChecks()
     playerMendChecks()
+    moreMenuChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -840,7 +841,7 @@ function picture(parent as object,x as float,y as float,w as float,h as float,pa
     return anyNode()
 end function
 
-function raisedBox(parent as object,x as float,y as float,w as float,h as float,tone = "" as string) as object
+function raisedBox(parent as object,x as float,y as float,w as float,h as float,tone = "" as string,radius = -1 as float) as object
     return anyNode()
 end function
 
@@ -4284,6 +4285,7 @@ sub connectChecks()
 end sub
 
 sub qualityLineChecks()
+    m.away = invalid
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.look = clientLook()
     m.here = {}
@@ -4563,4 +4565,171 @@ end function
 
 sub startAnew()
     m.ms = 0
+end sub
+
+' OK on an entry of the menu that is open.
+sub takes(name as string)
+    for i = 0 to m.menu.choices.count()-1
+        if m.menu.choices[i].name = name then m.menu.index = i
+    end for
+    onKeyEvent("OK",true)
+    if m.pageName = "video" then onKeyEvent("OK",false)
+end sub
+
+function detailOf(name as string) as dynamic
+    playerAction("more")
+    for each row in m.menu.choices
+        if row.name = name
+            closeMenu()
+            return row.detail
+        end if
+    end for
+    closeMenu()
+    return "missing"
+end function
+
+sub moreMenuChecks()
+    m.sync = {serial:7}
+    m.memory = {kept:{}}
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.earlier = []
+    m.alone = false
+    playsEpisode("e1",["e2","e3"])
+    playerAction("more")
+    check(m.menu.title = "More" and detailOf("Queue") = "1 of 3" and detailOf("Repeat") = "Off" and detailOf("Quality") = "Best for this TV" and detailOf("How it is played") = "Automatic" and detailOf("Switch person") = "One","More says what is on")
+    playerAction("more")
+    takes("Queue")
+    check(m.menu.choices.count() = 3 and m.menu.choices[0].playing = true and m.menu.index = 0,"the queue has a sign beside what plays")
+    takes("e3")
+    check(m.playItem.id = "e3" and m.earlier.count() = 2 and m.queue.count() = 0 and m.pageName = "loading","any of it can be played")
+    streamsNow("e3")
+    playerAction("more")
+    takes("Queue")
+    check(m.menu.index = 2,"and opens where it is")
+    takes("e1")
+    check(m.playItem.id = "e1" and m.earlier.count() = 0 and m.queue.count() = 2,"also one from before")
+    streamsNow("e1")
+    playerAction("more")
+    takes("Queue")
+    takes("e1")
+    check(m.pageName = "video" and m.playItem.id = "e1","what plays already goes on")
+
+    ' Repeat.
+    playerAction("more")
+    takes("Repeat")
+    takes("This one")
+    check(m.loop = "one" and detailOf("Repeat") = "This one" and m.top.request.body.repeatMode = "RepeatOne","one can repeat, and the server knows")
+    m.controls.line.length = 2700
+    reaches(2690)
+    check(offerNames() = "","then the next one is not offered")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.playItem.id = "e1" and m.pageName = "loading" and m.earlier.count() = 0,"it starts again")
+    streamsNow("e1")
+    m.loop = "all"
+    m.queue = []
+    m.earlier = [{id:"e0",name:"e0",type:"Movie"}]
+    m.controls.following = comingAfter(m.queue,m.earlier,m.playItem,m.loop)
+    playerAction("next")
+    check(m.playItem.id = "e0" and m.queue.count() = 1 and m.queue[0].id = "e1","the queue goes round")
+    playsEpisode("e1",["e2"])
+    check(m.loop = "off","something else starts without it")
+
+    ' The version.
+    source = {id:"big",name:"Large",container:"mp4",supportsDirectPlay:true,mediaStreams:[]}
+    m.playItem.mediaSources = [{id:"e1",name:"Small",mediaStreams:[]},source]
+    check(detailOf("Version") = "Small","the version has its name")
+    m.position = 100
+    m.video.position = 100
+    playerAction("more")
+    takes("Version")
+    check(m.menu.selected = 0,"with a tick in the list")
+    takes("Large")
+    check(m.pageName = "loading" and m.top.request.body.mediaSourceId = "big" and m.top.request.body.startTimeTicks = 1000000000 and m.offers = invalid,"another one goes on at the same place, with an intro of its own")
+    streams("two",source)
+    check(m.plan.source = "big","and plays")
+
+    ' The quality.
+    m.plan.file.bitrate = 9000000
+    playerAction("more")
+    takes("Quality")
+    check(m.menu.choices[2].name = "Up to 8 Mbps" and m.menu.selected = 0,"only less than the file has is offered")
+    takes("Up to 3 Mbps")
+    check(m.here.max_bitrate = "3000000" and m.top.request.body.maxStreamingBitrate = 3000000,"a quality counts at once and stays for this place")
+    m.here = {}
+    streams("three",source)
+
+    ' How it is played.
+    playerAction("more")
+    takes("How it is played")
+    takes("Converted by your server")
+    check(m.top.request.body.allowVideoStreamCopy = false and m.way = "converted","somebody can have it converted")
+    source.supportsDirectPlay = false
+    source.transcodingUrl = "/Videos/e1/master.m3u8"
+    streams("four",source)
+    check(detailOf("How it is played") = "Converted by your server","and sees that")
+    playerAction("more")
+    takes("How it is played")
+    takes("Automatic")
+    check(m.way = invalid and m.top.request.body.enableDirectPlay,"or leave it to the app")
+    source.supportsDirectPlay = true
+    streams("five",source)
+
+    ' How the words look.
+    playerAction("more")
+    takes("Subtitle timing and style")
+    takes("Size")
+    takes("140 %")
+    check(setting(m.current,"subtitle_size") = "140" and m.menu.title = "Subtitle timing and style" and m.menu.index = 0 and m.menu.choices[0].detail = "140 %","the look changes under the open list")
+    takes("Bold")
+    check(setting(m.current,"subtitle_bold") = "off" and m.menu.index = 4,"yes and no need no list")
+    closeMenu()
+
+    ' The sleep timer.
+    playerAction("more")
+    takes("Sleep timer")
+    check(m.menu.selected = 0,"no sleep at first")
+    takes("30 minutes")
+    check(detailOf("Sleep timer") = "Stops in 30m","the time that is left stands there")
+    m.sleep.watch = {ms:1770000,totalMilliseconds:sinceMark}
+    m.video.state = "playing"
+    m.playing = true
+    m.controls.root.visible = false
+    sleepTick()
+    check(offerNames() = "10 more minutes Hide" and m.controls.card.time.text = "Stops in 0:30","the last minute has a card")
+    playKeys("OK")
+    check(offerNames() = "" and sleepLeft() > 600000,"which gives more time")
+    m.sleep.watch = {ms:m.sleep.length-20000,totalMilliseconds:sinceMark}
+    sleepTick()
+    playKeys("right OK")
+    check(offerNames() = "" and m.sleep.hidden,"or goes away")
+    m.sleep.watch.ms = m.sleep.length
+    m.refresh = false
+    sleepTick()
+    check(m.video = invalid and m.sleep = invalid,"then the video stops")
+    playsEpisode("e1",["e2"])
+    planSleep("30")
+    m.sleep.watch = {ms:m.sleep.length+90000,totalMilliseconds:sinceMark}
+    sleepTick()
+    check(m.pageName = "video" and m.sleep = invalid,"not when the TV was off at that time and somebody is there now")
+    planSleep("after")
+    check(detailOf("Sleep timer") = "At the end of this episode" and not goesOnAlone(),"it can be the end of this one")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.video = invalid and m.pageName <> "next" and m.sleep = invalid,"after which nothing comes")
+    playsEpisode("e1",["e2"])
+    planSleep("after")
+    endReached(true)
+    check(m.playItem.id = "e2","unless somebody wants the next one")
+    planSleep("60")
+    playsEpisode("e1",[])
+    check(m.sleep <> invalid and m.sleep.length = 3600000,"a time goes on over what somebody starts")
+    planSleep("off")
+    check(m.sleep = invalid,"and can be switched off")
+    playerAction("more")
+    takes("Switch person")
+    check(m.pageName = "people" and m.video = invalid,"somebody else can take over")
 end sub

@@ -3,7 +3,13 @@
 sub followVideo()
     bar = m.controls
     video = {length:bar.line.length, episode:m.playItem.type = "Episode", following:m.film = invalid and bar.following <> invalid and setting(m.current,"offer_next") = "on"}
-    found = followOffers(bar.offers, placeNow(), video, m.current)
+    if m.loop = "one" then video.following = false
+    if sleepWarns()
+        ' Until that is answered, it is all there is.
+        found = {offer:{kind:"sleep"}}
+    else
+        found = followOffers(bar.offers, placeNow(), video, m.current)
+    end if
     if found.skipped <> invalid
         passPart(found.skipped)
         return
@@ -28,6 +34,8 @@ sub drawOffer()
     if bar.offer.kind = "skip"
         card.buttons.push(actionButton(root, {key:"skip", icon:"next", label:skipWords(bar.offer.part.kind, m.words)}, 0, 0))
         card.width = card.buttons[0].width
+    else if bar.offer.kind = "sleep"
+        drawSleep(card)
     else
         card.width = s.offerWidth
         card.height = s.offerPicture.h + 2 * s.offerInset
@@ -93,6 +101,10 @@ sub paintOffer()
     for i = 0 to card.buttons.count() - 1
         focusAction(card.buttons[i], lit and i = card.index)
     end for
+    if bar.offer.kind = "sleep"
+        paintSleep(card)
+        return
+    end if
     if card.line = invalid then return
     text = m.words.next_episode
     if goesOnAlone()
@@ -114,6 +126,8 @@ function offerKey(key as string) as boolean
             passPart(bar.offer.part)
         else if chosen = "now"
             endReached(true)
+        else if chosen = "longer"
+            sleepLater()
         else
             hideOffer()
         end if
@@ -133,7 +147,7 @@ end function
 
 sub hideOffer()
     bar = m.controls
-    dismissOffer(bar.offers, bar.offer)
+    if bar.offer.kind = "sleep" then m.sleep.hidden = true else dismissOffer(bar.offers, bar.offer)
     bar.offer = invalid
     bar.onOffer = false
     drawOffer()
@@ -151,7 +165,7 @@ sub passPart(part as object)
 end sub
 
 function goesOnAlone() as boolean
-    return m.wishes.goesOn and not isSilentFor()
+    return m.wishes.goesOn and not isSilentFor() and not sleepsAfterThis()
 end function
 
 ' Whether nobody has touched the remote for as long as they said.
@@ -171,17 +185,24 @@ sub endReached(chosen = false as boolean)
         nextIntro()
         return
     end if
-    queue = m.queue
-    if queue = invalid or queue.count() = 0
+    if sleepsAfterThis() and not chosen
+        m.sleep = invalid
         stopFilm(true)
         return
     end if
+    if m.loop = "one" and not chosen
+        stopFilm(true, m.playItem, m.queue)
+        return
+    end if
     offered = m.controls.offer <> invalid and m.controls.offer.kind = "next"
-    m.earlier.push(m.playItem)
-    following = queue.shift()
+    following = takeNext()
+    if following = invalid
+        stopFilm(true)
+        return
+    end if
     if chosen or following.type <> "Episode" or (offered and goesOnAlone())
         if chosen then touch()
-        stopFilm(true, following, queue)
+        stopFilm(true, following, m.queue)
         return
     end if
     closeFilm(true)

@@ -431,6 +431,10 @@ def read(client=CLIENT):
         playerPreview=measure("screens/player/seek_preview", r"usualWidth = (\d+)\.0;", "seek preview"),
         quietGap=measure(buttons, r"get _gap => widget.isQuiet \? (\d+) :", "quiet spacing"),
         iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
+        queueStill=dict(w=measure(songs, r"_still = Size\((\d+), \d+\)", "picture in the queue"), h=measure(songs, r"_still = Size\(\d+, (\d+)\)", "height of a picture in the queue")),
+        queueTop=measure("screens/music/queue_panel", r"fromLTRB\(SongRow.inset, 0, SongRow.inset, (\d+)\)", "space below the heading of the queue"),
+        queueCount=measure("screens/music/queue_panel", r"spacing: (\d+),\s+children: \[\s+Text\(t\('queue'\)", "space beside the heading of the queue"),
+        sleepIcon=measure("screens/player/offer_view", r"AppIcons.sleep, size: (\d+)", "sign of the sleep timer"),
         chapterRow=measure("screens/player/playing_choices", r"rowHeight: hasPictures \? (\d+) :", "row of a chapter"),
         chapterPicture=dict(w=measure("screens/player/playing_choices", r"picture = Size\((\d+), \d+\)", "picture of a chapter"),
                             h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
@@ -550,7 +554,8 @@ def read(client=CLIENT):
         (subtitles if kind == "Color" else palette)[name if kind == "Color" else "subtitle-" + name] = colour(value, palette)
     if len(subtitles) != 4 or "subtitle-solid" not in palette:
         raise ValueError("Cannot read the colours in subtitle_view.dart.")
-    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds")):
+    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes"), ("picturesApart", "seconds"),
+                       ("sleepWarning", "minutes"), ("sleepExtension", "minutes"), ("sleepGrace", "minutes")):
         found = int(re.search(r"const " + name + r" = Duration\(" + unit + r": (\d+)\);", CONSTANTS.read_text())[1])
         durations[name] = found * (1000 if unit == "seconds" else 60000)
     durations["speedTestLifetime"] = int(re.search(r"const speedTestLifetime = Duration\(hours: (\d+)\);", CONSTANTS.read_text())[1]) * 3600000
@@ -606,6 +611,7 @@ def read(client=CLIENT):
     typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))
     typefaces["cover"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"_ => (\d+),\s+\};", "icon of a large picture"), color=palette["textMuted"])
+    typefaces["sleep"] = dict(typefaces["icon"], fontSize=sizes["sleepIcon"], color=palette["accent"])
     typefaces["track"] = dict(typefaces["small"], fontSize=measure(songs, r"faint.copyWith\(fontSize: (\d+)\)", "number of a song"))
     typefaces["playing"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.playing, size: (\d+)", "sign of what plays"), color=palette["accent"])
     typefaces["heart"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.favorite,\s+size: (\d+)", "heart in a row"), color=palette["textMuted"])
