@@ -182,7 +182,7 @@ Two clients can still write between one another’s read and save.
 
 Live TV follows Jellyfin’s order in the bar. Use a plugin that includes Live TV in its
 list of places or plain Jellyfin. In Guide, Down from the tab goes to the programmes.
-Left from now reaches the day, favourite channels, number pad and badge settings.
+Left from now reaches the day, favourite channels, number pad and badge settings, which stay open until Back.
 OK watches a channel or opens a future programme. Use Play to tune from any time.
 Hold OK for the menu of a programme or a channel. `components/Broadcasts.brs` has it for every page, also outside Live TV.
 Record and cancel are available with permission. Stopping a recording asks first.

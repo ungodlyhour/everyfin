@@ -226,11 +226,7 @@ sub liveTool(key as string)
         if tv.filter then chosen = 1
         openMenu(m.words.channels,[{name:m.words.all_channels},{name:m.words.favorites}],chosen)
     else
-        fresh = m.words.off
-        broadcast = m.words.off
-        if tv.showNew then fresh = m.words.on
-        if tv.showLive then broadcast = m.words.on
-        openMenu(m.words.guide_settings,[{name:m.words.guide_badge_new,detail:fresh},{name:m.words.guide_badge_live,detail:broadcast}])
+        openMenu(m.words.guide_settings,[{name:m.words.guide_badge_live,key:"showLive",isOn:tv.showLive},{name:m.words.guide_badge_new,key:"showNew",isOn:tv.showNew}])
     end if
     m.menu.action = key
 end sub
@@ -255,6 +251,16 @@ sub listingMenuKey(key as string)
         return
     end if
     if questionKey(key) then return
+    ' What is chosen here can be seen in the guide beside the panel, which stays for the next choice.
+    if menu.action = "settings" and (key = "OK" or key = "play")
+        chosen = menu.choices[menu.index]
+        chosen.isOn = not chosen.isOn
+        tv[chosen.key] = chosen.isOn
+        tv.version++
+        paintMenu()
+        drawListing()
+        return
+    end if
     if key <> "OK" or menu.lines <> invalid
         menuKey(key)
         return
@@ -276,8 +282,6 @@ sub listingMenuKey(key as string)
         tv.row = 0
         tv.top = 0
         tv.blocks = {}
-    else if menu.action = "settings"
-        if menu.index = 0 then tv.showNew = not tv.showNew else tv.showLive = not tv.showLive
     end if
     showListing()
 end sub

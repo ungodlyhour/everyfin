@@ -129,6 +129,7 @@ sub main()
     stayingChecks()
     colourChecks()
     passingChecks()
+    guideSettingChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -10204,5 +10205,38 @@ sub passingChecks()
     end for
     m.passing = invalid
     m.smooth = false
+    blankSession()
+end sub
+
+sub guideSettingChecks()
+    blankSession()
+    openLiveFixture(true)
+    m.menu = invalid
+    tv = m.tv
+    tv.cursor = tv.now
+    tv.start = tv.now - tv.now mod 1800
+    tv.limit = tv.now + 90000
+    shows = {}
+    shows.one = [{id:"on",name:"News",channelId:"one",first:tv.start,last:tv.start + 3600,live:true,fresh:true,detail:""}]
+    tv.blocks[scheduleKey(0,tv.start)] = {rows:shows}
+    showListing()
+    tv.focus = "tools"
+    tv.tool = 3
+    drawListing()
+    listingKey("OK")
+    check(m.menu.title = m.words.guide_settings and choiceNames(m.menu.choices) = m.words.guide_badge_live + ", " + m.words.guide_badge_new,"the settings of the guide have the order of the client")
+    check(m.menu.choices[0].isOn and m.menu.choices[1].isOn and tv.list.rows[0].cells[0].badge.text = m.words.live,"both are on, and Live goes before New")
+    listingMenuKey("OK")
+    check(m.menu <> invalid and m.menu.index = 0 and not m.menu.choices[0].isOn and not tv.showLive,"a choice switches one off, and the panel stays")
+    check(tv.list.rows[0].cells[0].badge.text = m.words.new,"the guide beside it shows that at once")
+    listingMenuKey("down")
+    listingMenuKey("OK")
+    check(m.menu.index = 1 and not tv.showNew and not tv.list.rows[0].cells[0].badge.visible,"the next one can follow")
+    listingMenuKey("up")
+    listingMenuKey("OK")
+    check(tv.showLive and m.menu.choices[0].isOn and tv.list.rows[0].cells[0].badge.text = m.words.live,"and the first one be taken back")
+    listingMenuKey("back")
+    check(m.menu = invalid and tv.focus = "tools" and tv.tool = 3 and tv.showLive and not tv.showNew,"Back leads to where it was opened")
+    m.tv = invalid
     blankSession()
 end sub
