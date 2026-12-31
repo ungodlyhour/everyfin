@@ -87,6 +87,7 @@ class NowPlaying {
     this.hasNext = false,
     this.hasPrevious = false,
     this.canSeek = false,
+    this.hasSkips = false,
     this.volume = 1,
     this.isFavorite,
     this.isShuffled,
@@ -114,6 +115,9 @@ class NowPlaying {
 
   /// Whether it can go to another place, by a [ControlSkip] or a [ControlSeek].
   final bool canSeek;
+
+  /// Whether people jump around in it by a few seconds, where in music they go from one song to the next.
+  final bool hasSkips;
 
   /// How far the buttons for that go, for a device that says only that one was pressed.
   final Duration skipBack;
@@ -154,8 +158,8 @@ class NowPlaying {
   bool isLike(NowPlaying other) => other._facts == _facts;
 
   Object get _facts => (
-    (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
-    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue, isElsewhere, endsThere, loudness),
+    (title, status, speed, speeds, hasNext, hasPrevious, canSeek, hasSkips, skipBack, skipForward),
+    (volume, isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue, isElsewhere, endsThere, loudness),
   );
 }
 

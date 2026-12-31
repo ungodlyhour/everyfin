@@ -336,13 +336,13 @@ class RemoteCommands {
   /// Never in front of a video: whoever is browsing on the phone may not be the one watching. Nor in place of
   /// what was asked to play since.
   Future<void> _show(String itemId) async {
-    if (itemId.isEmpty || _player.hasVideo) {
+    if (itemId.isEmpty || _player.isWatching) {
       return;
     }
 
     final wish = (++_pages, _player.asked.value);
     final item = await _library.getItem(itemId);
-    if (wish == (_pages, _player.asked.value) && !_player.hasVideo) {
+    if (wish == (_pages, _player.asked.value) && !_player.isWatching) {
       screen?.show(item);
     }
   }

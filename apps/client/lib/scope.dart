@@ -771,7 +771,7 @@ class Session {
   /// Plays on where they stopped, as whoever presses play means it who sees no page. Returns false when there is nothing,
   /// or throws a [MediaException] that says why. A video that is still open waits for somebody who looks.
   Future<bool> goOn() async {
-    if (player.isIdle || player.hasVideo) {
+    if (player.isIdle || player.isWatching) {
       return await entrance.play(() => tree.play(MediaTree.goOn));
     }
 

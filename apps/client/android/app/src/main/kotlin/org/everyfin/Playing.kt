@@ -8,8 +8,8 @@ data class Switch(val isOn: Boolean, val label: String)
 /** How much is repeated, by a name of `RepeatMode`, and what the button for that is called. */
 data class Repeat(val mode: String, val label: String)
 
-/** What the buttons of an audiobook are called. */
-data class Spoken(val back: String, val forward: String, val speed: String)
+/** What the buttons of an audiobook are called, and those of a video that is only heard. Without a [speed] there is only one. */
+data class Spoken(val back: String, val forward: String, val speed: String?)
 
 /** How loud another device is, from 0 to [LOUDEST]. */
 data class Loudness(val level: Int, val isMuted: Boolean)
@@ -49,7 +49,7 @@ data class Playing(
     val shuffle: Switch?,
     /** Null where nobody repeats anything. */
     val repeat: Repeat?,
-    /** Null for anything but an audiobook. */
+    /** Null for songs, and for anything that is seen. */
     val spoken: Spoken?,
     /** All that plays one after the other. It is the same list for as long as nothing in it changes. */
     val queue: List<Queued>,
@@ -120,7 +120,7 @@ data class Playing(
                 shuffle = readSwitch(said["shuffle"]),
                 repeat = (said["repeat"] as Map<*, *>?)?.let { Repeat(it["mode"] as String, it["label"] as String) },
                 spoken = (said["spoken"] as Map<*, *>?)?.let {
-                    Spoken(it["back"] as String, it["forward"] as String, it["speed"] as String)
+                    Spoken(it["back"] as String, it["forward"] as String, it["speed"] as String?)
                 },
                 queue = (said["queue"] as List<*>?)?.map { readQueued(it as Map<*, *>) } ?: before?.queue.orEmpty(),
                 isElsewhere = said["isElsewhere"] == true,

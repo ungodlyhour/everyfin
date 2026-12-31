@@ -56,6 +56,7 @@ class PlayingTest {
         val spoken = mapOf("back" to "Skip back", "forward" to "Skip forward", "speed" to "Speed 1.25×")
 
         assertEquals(Spoken("Skip back", "Skip forward", "Speed 1.25×"), read("spoken" to spoken).spoken)
+        assertEquals(Spoken("Skip back", "Skip forward", null), read("spoken" to spoken - "speed").spoken)
         assertNull(read().spoken)
     }
 

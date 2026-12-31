@@ -177,8 +177,9 @@ class ControlsLink {
       speeds: hasSpeeds ? _findSpeeds() : _oneSpeed,
       hasNext: queue.after != null,
       // Going back to its start is what this does first in music. In a film it would only cost the place.
-      hasPrevious: queue.before != null || item.isHeard,
+      hasPrevious: queue.before != null || item.isHeard && !_player.isWatching,
       canSeek: isOpen && !_player.hasFailed && _player.canSeek,
+      hasSkips: !item.isSong,
       skipBack: _profile.skipBackLength,
       skipForward: _profile.skipForwardLength,
       volume: _playback.volume.value.factor,

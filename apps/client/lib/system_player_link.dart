@@ -55,11 +55,12 @@ class SystemPlayerLink {
     _stopHearing = [
       ?session?.memory.last.listen((_) => _last?.id == _told ? null : _tell()),
       ?session?.player.state.listen((_) => _noteVideo()),
+      ?session?.player.pictureHiding.listen((_) => _noteVideo()),
     ];
     _noteVideo();
   }
 
-  void _noteVideo() => _hasVideo.value = _session.value?.player.hasVideo ?? false;
+  void _noteVideo() => _hasVideo.value = _session.value?.player.isWatching ?? false;
 
   /// What the one before heard is nobody else's business.
   void _changePerson() {

@@ -1272,7 +1272,7 @@ extension PretendHand on FakePlatform {
     smallWindow = FakeSmallWindow();
     systemPlayer = FakeSystemPlayer();
     mediaTree = FakeTreeHost();
-    whileHidden = WhileHidden.music;
+    whileHidden = WhileHidden.sound;
     atHand.value = inHand;
     backAtStart = BackAtStart.hides;
   }

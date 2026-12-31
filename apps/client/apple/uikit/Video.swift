@@ -9,6 +9,8 @@ private let filePatience: TimeInterval = 10
 /// last whole one can be far before the place that was asked for, and AVPlayer does not say how much has come from there.
 private let enoughOfList: TimeInterval = 2
 private let enoughOfFile: TimeInterval = 20
+/// How long what is only heard waits for a picture.
+private let unseenPatience: TimeInterval = 2
 /// The sound and the picture of a video seldom end together.
 private let lastBit: TimeInterval = 1
 /// Sound often goes on after the last picture. Nobody can say of a list of pieces how long the picture in it is.
@@ -66,6 +68,7 @@ final class Video {
   private var clock: Timer?
   private var pictureWatch: Watch
   private var fileWatch = Watch(patience: filePatience)
+  private var unseenWatch = Watch(patience: unseenPatience)
   private var lastReceived: Int64 = 0
   /// Where it was last sent to.
   private var place = CMTime.zero
@@ -74,6 +77,7 @@ final class Video {
   private var jumpCount = 0
   private var isWanted = false
   private var isEndTold = false
+  private var isSoundEnough = false
   private var hasMoved = false
   private var speed: Float = 1
 
@@ -181,6 +185,7 @@ final class Video {
     ]
     clock = Timer.scheduledTimer(withTimeInterval: watchInterval, repeats: true) { [unowned self] _ in
       checkFile()
+      checkUnseen()
       checkPicture()
     }
   }
@@ -370,7 +375,7 @@ final class Video {
       return fail(loss)
     }
 
-    if layer?.isReadyForDisplay != false || isPastEnd {
+    if layer?.isReadyForDisplay != false || isPastEnd || isSoundEnough {
       let answer = preparing
       preparing = nil
       answer?(nil)
@@ -397,6 +402,15 @@ final class Video {
     let isStarved = player.timeControlStatus == .waitingToPlayAtSpecifiedRate && item.isPlaybackBufferEmpty
     if fileWatch.isStuck(isDue: wish.isFile && isStarved, isThere: false) {
       fail(Failure("Nothing more comes from the server"))
+    }
+  }
+
+  /// Behind a locked screen the small window may get no picture, and iOS stops an app that stays silent there.
+  private func checkUnseen() {
+    let isDue = preparing != nil && item.status == .readyToPlay && UIApplication.shared.applicationState == .background
+    if unseenWatch.isStuck(isDue: isDue, isThere: false) {
+      isSoundEnough = true
+      settle()
     }
   }
 

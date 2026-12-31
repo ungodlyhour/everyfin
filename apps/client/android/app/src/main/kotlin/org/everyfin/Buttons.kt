@@ -23,10 +23,10 @@ val OUR_BUTTONS = listOf(FAVORITE, SHUFFLE, REPEAT, EARLIER, LATER, FASTER, LET_
  */
 @OptIn(UnstableApi::class)
 fun findButtons(playing: Playing) = playing.spoken?.let {
-    listOf(
+    listOfNotNull(
         newButton(EARLIER, it.back, CommandButton.ICON_SKIP_BACK_30, CommandButton.SLOT_BACK),
         newButton(LATER, it.forward, CommandButton.ICON_SKIP_FORWARD_30, CommandButton.SLOT_FORWARD),
-        newButton(FASTER, it.speed, findSpeedSign(playing.speed)),
+        it.speed?.let { speed -> newButton(FASTER, speed, findSpeedSign(playing.speed)) },
     )
 } ?: listOfNotNull(
     playing.letGo?.let { newButton(LET_GO, it) { setCustomIconResId(R.drawable.sign_close) } },

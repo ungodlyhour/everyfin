@@ -206,8 +206,11 @@ class QueuePlayer {
   /// Opens the entry once more, just as it was asked for.
   late Future<void> Function({required bool isPaused}) _openAgain;
 
-  /// Whether what goes with the video was asked for. That waits until the video itself plays.
-  bool _hasExtras = false;
+  /// How the video was played when what goes with it was asked for. Null before that, which waits until it plays.
+  ({bool isHeard})? _extrasFor;
+
+  /// Whether the device went out another way while nobody saw the picture.
+  bool _isLineUnseen = false;
 
   /// The server went away while this was meant to play.
   ({QueueEntry entry, DateTime since})? _outage;
@@ -264,7 +267,7 @@ class QueuePlayer {
   /// Whether somebody is at a video, with its picture or with the screen off for a while.
   bool get isWatching =>
       hasVideo ||
-      pictureHiding.value == PictureHiding.unseen && !isIdle && !(queue.state.value.current?.item.isHeard ?? true);
+      pictureHiding.value != PictureHiding.forbidden && !isIdle && !(queue.state.value.current?.item.isHeard ?? true);
 
   /// Nothing is open any more to pause or to move around in.
   bool get _isOver => state.value.phase == QueuePhase.upNext || hasFailed;
@@ -337,7 +340,7 @@ class QueuePlayer {
     _stillWatching.touch();
     _chosen = _nothingChosen;
     _rememberTracks(item, _findVersion(item, tracks.sourceId), tracks);
-    queue.replace([item]);
+    _begin([item]);
     final entry = queue.state.value.current;
     _earliestId = entry?.id;
     final started = _open(from: from, tracks: tracks, isFirst: true);
@@ -348,6 +351,14 @@ class QueuePlayer {
     }
     await started;
     return true;
+  }
+
+  /// Only what somebody has seen before goes on without its picture. Anything else waits for somebody who looks.
+  void _begin(List<BaseItemDto> items, {int start = 0, bool isShuffled = false}) {
+    if (pictureHiding.value == PictureHiding.unseen) {
+      pictureHiding.value = null;
+    }
+    queue.replace(items, start: start, isShuffled: isShuffled);
   }
 
   /// For someone who is about to [play] this: asks the server now what it would have to be asked then. That costs it
@@ -435,7 +446,7 @@ class QueuePlayer {
 
     _stillWatching.touch();
     _chosen = _nothingChosen;
-    queue.replace(items, start: start, isShuffled: isShuffled);
+    _begin(items, start: start, isShuffled: isShuffled);
     if (parts != null) {
       _goToPart(parts);
     }
@@ -1168,8 +1179,6 @@ class QueuePlayer {
       return unawaited(next());
     }
 
-    // The parts that a title names itself are only looked for where there is something to see.
-    _hasExtras = isPictureHidden && _hasExtras;
     final turned = isPictureHidden ? item.asSound : item.asVideo;
     state.value = QueuePlayerState(
       phase: phase,
@@ -1178,14 +1187,22 @@ class QueuePlayer {
       secondsLeft: secondsLeft,
       isAskingToGoOn: isAskingToGoOn,
     );
-    unawaited(
-      playback.turnInto(
-        turned,
-        findLimit: () => _getLimit(isMusic: turned.isHeard),
-        // Whoever has only switched the screen off at home is better off without a gap.
-        isDear: () => pictureHiding.value == PictureHiding.forbidden || _connection.isCostly,
-      ),
+    unawaited(_turnInto(turned));
+  }
+
+  Future<void> _turnInto(BaseItemDto item) async {
+    final hasOpened = await playback.turnInto(
+      item,
+      findLimit: () => _getLimit(isMusic: item.isHeard),
+      // Whoever has only switched the screen off at home is better off without a gap.
+      isDear: () => pictureHiding.value == PictureHiding.forbidden || _connection.isCostly,
     );
+    if (_isLineUnseen && !isPictureHidden) {
+      _isLineUnseen = false;
+      if (!hasOpened) {
+        await _onLine();
+      }
+    }
   }
 
   /// How a title of the queue is played for now.
@@ -1213,8 +1230,10 @@ class QueuePlayer {
       return;
     }
 
+    _isLineUnseen = isPictureHidden;
     final attempt = _attempt;
-    playback.changeLine(() => _getLimit(isMusic: item.isHeard));
+    // Whether it still is by then.
+    playback.changeLine(() => _getLimit(isMusic: _isHeard));
     final limit = item.isHeard ? null : await _getKnownLimit(isMusic: false);
     if (limit != null && attempt == _attempt) {
       await playback.adaptTo(limit);
@@ -1348,7 +1367,7 @@ class QueuePlayer {
     final chosen = _dress(entry.item);
     _openAgain = ({required isPaused}) =>
         _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
-    _hasExtras = false;
+    _extrasFor = null;
     _isNextChosen = false;
     _instead = null;
     _expected = null;
@@ -1578,14 +1597,17 @@ class QueuePlayer {
   }
 
   Future<void> _loadExtras() async {
-    if (_hasExtras) {
+    // The parts that a title names itself are only looked for where there is something to see.
+    final before = _extrasFor;
+    final isNews = before == null || before.isHeard && !_isHeard;
+    if (!isNews) {
       return;
     }
 
-    _hasExtras = true;
+    final wish = _extrasFor = (isHeard: _isHeard);
     final attempt = _attempt;
     final source = playback.state.value.source;
-    bool isCurrent() => attempt == _attempt && source?.id == playback.state.value.source?.id;
+    bool isCurrent() => attempt == _attempt && wish == _extrasFor && source?.id == playback.state.value.source?.id;
 
     final loading = _loadChapters();
     final segments = await _getSegments(source);
@@ -1593,7 +1615,7 @@ class QueuePlayer {
       return;
     }
 
-    _offers.begin(segments);
+    before == null ? _offers.begin(segments) : _offers.renew(segments);
     parts.value = _offers.segments;
     // Another version's chapters may take longer than its intro.
     await loading;

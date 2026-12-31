@@ -207,7 +207,7 @@ void main() {
 
   group('out of sight', () {
     /// Three songs and a film, any of which can be asked for by its ID.
-    Future<TestContext> given(WidgetTester tester, {WhileHidden goesOn = WhileHidden.music, FakeSleep? sleep}) async {
+    Future<TestContext> given(WidgetTester tester, {WhileHidden goesOn = WhileHidden.sound, FakeSleep? sleep}) async {
       final titles = {for (var i = 1; i <= 3; i++) 's$i': newSong(i), 'm1': newFilm(1)};
       final ctx = TestContext(tester, {
         ...MusicServer(songs: 3).all(),
@@ -270,7 +270,7 @@ void main() {
     });
 
     testWidgets('a film that was left is not played by a button that nobody sees the result of', (tester) async {
-      final ctx = await given(tester);
+      final ctx = await given(tester, goesOn: WhileHidden.music);
       await ask(ctx, ['m1']);
       hideApp(tester);
       await ctx.settle();

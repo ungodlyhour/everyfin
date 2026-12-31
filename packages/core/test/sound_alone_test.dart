@@ -100,6 +100,9 @@ void main() {
     expect((film.isHeard, film.isSoundAlone), (false, false));
     expect((film.asSound.isHeard, film.asSound.isSoundAlone, film.asSound.type), (true, true, BaseItemKind.movie));
     expect(film.asSound.asSound, film.asSound);
+    for (final type in ['Trailer', 'TvChannel', 'Recording']) {
+      expect(BaseItemDto(_newTitle('t', type: type)).asSound.asVideo.isHeard, isFalse, reason: type);
+    }
     final song = BaseItemDto.of(id: 's', type: BaseItemKind.audio, mediaType: MediaType.audio);
     expect((song.isHeard, song.isSoundAlone), (true, false));
   });
@@ -491,6 +494,97 @@ void main() {
       await ctx.goOn(const Duration(seconds: 1));
 
       expect((ctx.player.sessions.length, ctx.opened.path), (2, '/Audio/e1/stream.aac'));
+    });
+
+    test('goes once the line cannot carry it, whatever that costs', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      await ctx.goOn(unseenPictureLimit);
+
+      await ctx.wait(standstillLimit);
+      await ctx.wait(standstillLimit);
+
+      expect((ctx.player.sessions.length, ctx.opened.path), (2, '/Audio/e1/stream.aac'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('is as good as the line allows by then for whoever left the house with it paused', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      await ctx.sut.pause();
+      ctx.server.answers['GET /System/Endpoint'] = {'IsInNetwork': false};
+      ctx.network.way.value = const (kind: NetworkKind.costly, id: 'mobile');
+      await pumpEventQueue();
+
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+
+      final asked = ctx.server.to('/Items/e1/PlaybackInfo').last.body! as Map<String, Object?>;
+      expect((ctx.sut.hasVideo, asked['MaxStreamingBitrate']), (true, costlyBitrate));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+    });
+
+    test('is still waited for by whoever looks again while the server is away', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      final answer = ctx.server.answers['POST /Items/e1/PlaybackInfo'];
+      ctx.server.answers['POST /Items/e1/PlaybackInfo'] = const ServerUnreachable('gone');
+      ctx.player
+        ..failures.addAll(['gone', 'gone'])
+        ..current.emit(const PlayerFailed('gone'));
+      await pumpEventQueue();
+      expect(ctx.sut.awaitsServer.value, isTrue);
+
+      ctx.sut.showPicture();
+      expect(ctx.sut.playback.state.value.problem, PlaybackProblem.serverUnreachable);
+      ctx.player.failures.clear();
+      ctx.server.answers
+        ..['POST /Items/e1/PlaybackInfo'] = answer
+        ..['GET /Users/Me'] = {'Id': 'u'};
+      await ctx.wait(outageCheckInterval);
+
+      expect((ctx.sut.hasVideo, ctx.sut.playback.state.value.phase), (true, PlaybackPhase.playing));
+      expect(ctx.opened.path, '/Videos/e1/stream.mkv');
+    });
+
+    test('comes with the parts of a link, which nobody asks for while it is only heard', () async {
+      final title = _newTitle('e1');
+      (title['MediaSources']! as List<Map<String, Object?>>).single['Protocol'] = 'Http';
+      final ctx = _newContext(title);
+      ctx.server.answers['GET /MediaSegments/e1'] = {
+        'Items': [
+          {'Type': 'Intro', 'StartTicks': 0, 'EndTicks': _minute.inTicks},
+        ],
+      };
+      ctx.sut.hidePicture(PictureHiding.forbidden);
+      await ctx.sut.play(BaseItemDto(title));
+      await ctx.goOn(const Duration(seconds: 1));
+      expect(ctx.sut.isMoving, isTrue);
+      expect(ctx.server.to('/MediaSegments/e1'), isEmpty);
+
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+      await ctx.goOn(const Duration(seconds: 1));
+
+      expect(ctx.sut.offer.value, isA<SkipOffer>());
+    });
+
+    test('is missing from every trailer before a film', () async {
+      final ctx = _newContext();
+      ctx.server.answers['GET /Items/e3/Intros'] = {
+        'Items': [_newTitle('e1', type: 'Trailer'), _newTitle('e2', type: 'Trailer')],
+      };
+      for (final id in ['e1', 'e2']) {
+        ctx.server.answers['GET /Items/$id'] = _newTitle(id, type: 'Trailer');
+      }
+      await ctx.sut.play(BaseItemDto(_newTitle('e3', type: 'Movie')));
+      await pumpEventQueue();
+      expect((ctx.playing, ctx.sut.hasVideo), ('e1', true));
+
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      await ctx.finishItem();
+
+      expect((ctx.playing, ctx.sut.hasVideo, ctx.sut.isMoving), ('e2', false, true));
     });
 
     test('still comes in while nobody listens, and where the server makes no sound alone', () async {

@@ -1936,13 +1936,14 @@ class Playback {
 
   /// Takes [item] for what is on: the same title without its picture, or with it again. The sound goes on where it is.
   /// Once the picture has been out of sight for a while, it does not come in any more either where it [isDear]: the sound
-  /// is missing for a moment then. [findLimit] says what the line may carry for the title as it is from now on.
-  Future<void> turnInto(
+  /// is missing for a moment then. The same goes for a line that cannot carry it. [findLimit] says what the line may carry
+  /// for the title as it is from now on. Returns whether that had to be opened again.
+  Future<bool> turnInto(
     BaseItemDto item, {
     required Future<BitrateLimit> Function() findLimit,
     required bool Function() isDear,
   }) async {
-    _set(item: item);
+    _set(item: item, problem: state.value.problem);
     _unseen = item.isSoundAlone ? (at: _now(), findLimit: findLimit, isDear: isDear) : null;
     final isMissing = !item.isSoundAlone && (_session == null || _isOpenForSound);
     final mustOpen = switch (state.value.phase) {
@@ -1955,6 +1956,7 @@ class Playback {
       _beginAtBest(item, state.value.source);
       await _open();
     }
+    return mustOpen;
   }
 
   /// Whether a picture comes in that nobody has seen for a while. Only the server knows where someone is in what grows, and
@@ -1968,7 +1970,7 @@ class Playback {
         isElsewhere &&
         isIdle &&
         _now().difference(unseen.at) >= unseenPictureLimit &&
-        unseen.isDear();
+        (state.value.isStalled || unseen.isDear());
   }
 
   /// Goes over to the sound alone, for which the server is asked while the one that is on still plays. Where it makes none,

@@ -89,6 +89,9 @@ class OfferWatch {
     _isSkipHidden = _isNextHidden = _hasOfferedNext = false;
   }
 
+  /// More is known about the same video. Whatever someone has put away or gone back to stays that way.
+  void renew(List<Segment> segments) => _segments = segments.isEmpty ? _segments : _join(segments);
+
   /// Fill in only the kinds the server did not find, keeping any offer that was already dismissed.
   void addNamedParts(List<Segment> parts) {
     final known = {for (final segment in _segments) segment.type};

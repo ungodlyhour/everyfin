@@ -575,6 +575,25 @@ void main() {
       expect(ctx.shown.hasPrevious, isTrue);
     });
 
+    test('jumps for a film that is only heard, and nothing that would only cost the place', () async {
+      final ctx = given([video('Movie', const {})]);
+      await ctx.play();
+      expect((ctx.shown.hasPrevious, ctx.shown.hasSkips), (false, true));
+
+      ctx.player.hidePicture(PictureHiding.unseen);
+      await pumpEventQueue();
+
+      expect((ctx.shown.title.isVideo, ctx.shown.hasPrevious, ctx.shown.hasSkips), (false, false, true));
+    });
+
+    test('no jumps in a song', () async {
+      final ctx = given([newSong(1)]);
+
+      await ctx.play();
+
+      expect(ctx.shown.hasSkips, isFalse);
+    });
+
     test('a heart and mixing for songs alone, and says how both are', () async {
       final ctx = given([newSong(1), newSong(2)]);
       ctx.server.answers['POST /UserFavoriteItems/s1'] = {'IsFavorite': true};

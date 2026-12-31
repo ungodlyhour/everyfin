@@ -577,6 +577,33 @@ void main() {
       expect(ctx.playing, 'e2');
     });
 
+    test('are not made twice to someone who switched the screen off and on again', () async {
+      final ctx = newContext([intro, credits]);
+      ctx.person.segmentAction(MediaSegmentType.intro).value = SegmentAction.skip;
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.playUpTo(_at(1, 45));
+      await ctx.sut.seekTo(_at(0, 10));
+      await ctx.playUpTo(_at(0, 11));
+      Future<void> look() async {
+        ctx.sut
+          ..hidePicture(PictureHiding.unseen)
+          ..showPicture();
+        await pumpEventQueue();
+      }
+
+      await look();
+      await ctx.playUpTo(_at(0, 12));
+      expect(ctx.sut.playback.position.value, _at(0, 12));
+
+      await ctx.sut.seekTo(_at(18, 5));
+      await ctx.playUpTo(_at(18, 5));
+      expect(ctx.sut.offer.value, isA<NextOffer>());
+      ctx.sut.dismissOffer();
+      await look();
+      await ctx.playUpTo(_at(18, 6));
+      expect(ctx.sut.offer.value, isNull);
+    });
+
     test('announces the next episode at the end when the offer was put away', () async {
       final ctx = newContext([credits]);
       await ctx.sut.play(BaseItemDto(newItem('e1')));

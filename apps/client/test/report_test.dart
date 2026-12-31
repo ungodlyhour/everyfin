@@ -89,6 +89,43 @@ void main() {
     });
   }
 
+  testWidgets('sharing that begins during a film is told after it, also when the screen was off in between', (
+    tester,
+  ) async {
+    final debug = {
+      'v': [1],
+      'on': false,
+      'until': testNow(tester).add(const Duration(days: 1)).toUtc().toIso8601String(),
+      'remainingMs': 86400000,
+      'period': 'one',
+    };
+    final ctx = TestContext(tester, {
+      'GET /everyfin/api/about': {
+        'plugin': '1',
+        'features': {'debug': debug},
+      },
+      'POST /everyfin/api/debug/1/batch': {'state': 'ok'},
+    });
+    ctx.platform.whileHidden = WhileHidden.sound;
+    await ctx.start();
+    await ctx.play(newFilm(1));
+    debug['on'] = true;
+    await ctx.session.plugin.ask();
+    await ctx.settle();
+    hideApp(tester);
+    await ctx.settle();
+    showApp(tester);
+    await ctx.settle();
+    expect(ctx.session.debugInformation.until.value, isNotNull);
+    expect(ctx.services.toasts.shown.value, isEmpty);
+
+    await ctx.session.player.stop();
+    await ctx.settle();
+
+    expect(ctx.services.toasts.shown.value.single.text, 'Sharing debug information');
+    await ctx.finish();
+  });
+
   testWidgets('sharing is announced once and can be stopped in About on this device', (tester) async {
     const path = '/everyfin/api/debug/1/batch';
     final until = testNow(tester).add(const Duration(days: 1)).toUtc();

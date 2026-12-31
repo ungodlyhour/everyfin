@@ -5,7 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _channel = MethodChannel('client/controls');
 
-NowPlaying _newPlaying(PlayingTitle title, {PlayingStatus status = PlayingStatus.playing}) => NowPlaying(
+NowPlaying _newPlaying(
+  PlayingTitle title, {
+  PlayingStatus status = PlayingStatus.playing,
+  bool canSeek = false,
+  bool hasSkips = false,
+}) => NowPlaying(
   title: title,
   status: status,
   position: const Duration(seconds: 3),
@@ -13,6 +18,8 @@ NowPlaying _newPlaying(PlayingTitle title, {PlayingStatus status = PlayingStatus
   skipForward: const Duration(seconds: 30),
   speeds: const [0.5, 1, 2],
   hasNext: true,
+  canSeek: canSeek,
+  hasSkips: hasSkips,
   volume: 0.4,
 );
 
@@ -67,10 +74,20 @@ void main() {
       'hasNext': true,
       'hasPrevious': false,
       'canSeek': false,
+      'hasSkips': false,
       'skipBack': 10000000,
       'skipForward': 30000000,
       'volume': 0.4,
     });
+  });
+
+  test('has jumps where people jump, as long as it can go anywhere', () async {
+    const title = PlayingTitle(id: 'a', isVideo: false, name: 'Film');
+    for (final (canSeek, hasSkips) in [(true, true), (true, false), (false, true)]) {
+      await sut.show(_newPlaying(title, canSeek: canSeek, hasSkips: hasSkips));
+
+      expect(lastShown()['hasSkips'], canSeek && hasSkips);
+    }
   });
 
   test('leaves out the title while it is the same', () async {

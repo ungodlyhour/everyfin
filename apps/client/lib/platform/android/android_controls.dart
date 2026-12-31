@@ -64,11 +64,11 @@ class AndroidControls implements MediaControls {
     if (playing.isElsewhere) 'letGo': t(playing.endsThere ? 'cast_stop' : 'disconnect'),
     if (playing.loudness case (:final level, :final isMuted)) 'loudness': {'level': level, 'isMuted': isMuted},
     if (playing.repeat case final RepeatMode mode) 'repeat': {'mode': mode.value, 'label': _nameRepeat(mode)},
-    if (!playing.title.isVideo && playing.speeds.length > 1)
+    if (!playing.title.isVideo && playing.hasSkips && (playing.canSeek || playing.speeds.length > 1))
       'spoken': {
         'back': t('skip_back'),
         'forward': t('skip_forward'),
-        'speed': '${t('speed')} ${describeSpeed(playing.speed)}',
+        if (playing.speeds.length > 1) 'speed': '${t('speed')} ${describeSpeed(playing.speed)}',
       },
     if (!identical(playing.queue, before?.queue)) 'queue': [...playing.queue.map(_describeQueued)],
   };

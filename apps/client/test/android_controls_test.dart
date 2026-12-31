@@ -19,6 +19,7 @@ NowPlaying _newPlaying({
   PlayingStatus status = PlayingStatus.playing,
   double speed = 1,
   List<double> speeds = const [1],
+  bool hasSkips = false,
   bool? isFavorite,
   bool? isShuffled,
   RepeatMode? repeat,
@@ -37,6 +38,7 @@ NowPlaying _newPlaying({
   speeds: speeds,
   hasNext: true,
   canSeek: true,
+  hasSkips: hasSkips,
   isFavorite: isFavorite,
   isShuffled: isShuffled,
   repeat: repeat,
@@ -128,10 +130,13 @@ void main() {
   test('has other buttons for what is read out, and none of them for a film', () async {
     await loadStrings();
 
-    await sut.show(_newPlaying(title: _book, speed: 1.25, speeds: const [1, 1.25]));
+    await sut.show(_newPlaying(title: _book, hasSkips: true, speed: 1.25, speeds: const [1, 1.25]));
     expect(last()['spoken'], {'back': 'Skip back', 'forward': 'Skip forward', 'speed': 'Speed 1.25×'});
+    // Such as a film that a group watches, while it is only heard.
+    await sut.show(_newPlaying(title: _book, hasSkips: true));
+    expect(last()['spoken'], {'back': 'Skip back', 'forward': 'Skip forward'});
 
-    await sut.show(_newPlaying(speeds: const [1, 1.25]));
+    await sut.show(_newPlaying(hasSkips: true, speeds: const [1, 1.25]));
     expect(last(), isNot(contains('spoken')));
   });
 

@@ -514,9 +514,12 @@ void main() {
       expect(ctx.state.subtitleIndex, isNull);
     });
 
-    test('is not covered by what someone looks at on the phone', () async {
+    test('is not covered by what someone looks at on the phone, also while it is only heard', () async {
       final ctx = await newPlaying();
+      await ctx.obey('DisplayContent', {'ItemId': 'e3'});
+      expect(ctx.screen.log, isEmpty);
 
+      ctx.player.hidePicture(PictureHiding.unseen);
       await ctx.obey('DisplayContent', {'ItemId': 'e3'});
 
       expect(ctx.screen.log, isEmpty);

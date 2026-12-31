@@ -496,8 +496,9 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a film that was on when the phone was put away stays paused behind the PIN', (tester) async {
+    testWidgets('a film that stopped when the phone was put away stays paused behind the PIN', (tester) async {
       final ctx = await pickUp(tester, pin: '1234');
+      ctx.services.preferences.isHeardUnseen.value = false;
       await _tapPin(ctx);
       await ctx.play(newFilm(1));
       await ctx.settle();

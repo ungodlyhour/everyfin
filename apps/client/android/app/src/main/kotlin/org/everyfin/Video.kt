@@ -139,8 +139,9 @@ class Video(
             field = value || wish.isSoundAlone
             isComingBack = !field
             watch.reset()
+            // Where nothing stays in the buffer, no whole picture would be left to come back to, and the sound would break off.
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, field)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, field && (wish.isSoundAlone || keptMs > 0))
                 .build()
         }
 

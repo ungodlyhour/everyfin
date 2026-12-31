@@ -6,6 +6,7 @@ import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -34,6 +35,17 @@ Map<String, Object?> _newTitle({required bool isMusic}) => {
     },
   ],
 };
+
+/// Those who watch along.
+class _Others implements PlaybackDirector {
+  int pauses = 0;
+
+  @override
+  Future<void> pause() async => pauses++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 void main() {
   for (final (goesOn, isMusic, plays) in [
@@ -69,24 +81,36 @@ void main() {
   }
 
   group('with the screen off', () {
-    Future<TestContext> watch(WidgetTester tester) async {
-      final source = (newEpisode(2)['MediaSources']! as List).single as Map<String, Object?>;
+    Future<TestContext> watch(WidgetTester tester, {bool? isComingBack, Size? phone}) async {
       final ctx = TestContext(tester, {
         ...newSeriesAnswers(),
-        'POST /Items/e2/PlaybackInfo': {
-          'PlaySessionId': 'p',
-          'MediaSources': [
-            {...source, 'TranscodingUrl': '/videos/e2/master.m3u8'},
-          ],
-        },
+        for (final episode in [1, 2])
+          'POST /Items/e$episode/PlaybackInfo': {
+            'PlaySessionId': 'p',
+            'MediaSources': [
+              {
+                ...(newEpisode(episode)['MediaSources']! as List).single as Map<String, Object?>,
+                'TranscodingUrl': '/videos/e$episode/master.m3u8',
+              },
+            ],
+          },
       });
       ctx.platform
+        ..isComingBack = isComingBack
         ..smallWindow = FakeSmallWindow()
         ..whileHidden = WhileHidden.sound;
-      await ctx.start();
+      await ctx.start(phone: phone);
       await ctx.play(newEpisode(1));
       await ctx.settle();
       return ctx;
+    }
+
+    /// What plays goes on for so many seconds.
+    Future<void> playOn(WidgetTester tester, TestContext ctx, int seconds) async {
+      for (var i = 0; i < seconds; i++) {
+        ctx.platform.player.sessions.last.position += const Duration(seconds: 1);
+        await tester.pump(const Duration(seconds: 1));
+      }
     }
 
     PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
@@ -171,6 +195,112 @@ void main() {
       await ctx.settle();
       expect(phaseOf(ctx), PlaybackPhase.playing);
       showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('a small window that grows large for a PIN was not closed', (tester) async {
+      final ctx = await watch(tester, phone: const Size(892, 412));
+      final accounts = ctx.services.accounts;
+      final watching = ctx.session.player.playback;
+      await accounts.update(ctx.session.account, (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true));
+      final window = ctx.platform.smallWindow!..goAway();
+      await ctx.settle();
+      hideApp(tester);
+      await playOn(tester, ctx, 70);
+      showApp(tester);
+      await ctx.settle();
+      expect((accounts.question.value, watching.state.value.phase), (WatcherQuestion.pin, PlaybackPhase.playing));
+
+      window.isOn.value = false;
+      await ctx.settle();
+      expect(watching.state.value.phase, PlaybackPhase.playing);
+      await accounts.activate(accounts.active.value);
+      await ctx.settle();
+
+      expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('those who watch along go on when the small window is closed here', (tester) async {
+      final ctx = await watch(tester);
+      final others = _Others();
+      ctx.session.player.director = others;
+      final window = ctx.platform.smallWindow!..goAway();
+      await ctx.settle();
+
+      hideApp(tester);
+      window.isOn.value = false;
+      await ctx.settle();
+
+      expect((others.pauses, phaseOf(ctx)), (0, PlaybackPhase.paused));
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('a film that another device asks for meanwhile waits for somebody who looks', (tester) async {
+      final ctx = await watch(tester);
+      hideApp(tester);
+      await ctx.settle();
+      final before = ctx.platform.player.sessions.length;
+
+      unawaited(ctx.session.player.play(BaseItemDto(newEpisode(2))));
+      await ctx.settle();
+
+      expect(phaseOf(ctx), isNot(PlaybackPhase.playing));
+      expect(ctx.platform.player.sessions, hasLength(before));
+      showApp(tester);
+      await ctx.settle();
+      expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('a film that was let go of after a long pause is not what headphones begin', (tester) async {
+      final ctx = await watch(tester);
+      ctx.platform.systemPlayer = FakeSystemPlayer();
+      hideApp(tester);
+      await ctx.settle();
+      await ctx.session.player.pause();
+      await tester.pump(unseenPauseLimit);
+      await ctx.settle();
+      expect(ctx.socket.isOpen, isFalse);
+      final before = ctx.platform.player.sessions.length;
+      unawaited(ctx.session.goOn());
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, hasLength(before));
+      expect(phaseOf(ctx), isNot(PlaybackPhase.playing));
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('one that was paused out there is on the disk, and no more once it goes on', (tester) async {
+      final ctx = await watch(tester, isComingBack: false);
+      hideApp(tester);
+      await ctx.settle();
+      expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+
+      await ctx.session.player.pause();
+      await ctx.settle();
+      expect(ctx.platform.store.values, contains('left_halfway'));
+
+      await ctx.session.player.unpause();
+      await ctx.settle();
+      expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('nothing that was said out there is still on screen when somebody looks', (tester) async {
+      final ctx = await watch(tester);
+      ctx.session.player.sleep.stopIn(const Duration(minutes: 2));
+      hideApp(tester);
+
+      await playOn(tester, ctx, 130);
+      expect(ctx.session.player.isIdle, isTrue);
+      showApp(tester);
+      await ctx.settle();
+
+      expect(ctx.services.toasts.shown.value, isEmpty);
       await ctx.finish();
     });
 

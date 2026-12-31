@@ -119,7 +119,9 @@ class Running with WidgetsBindingObserver {
     final next = account == null ? null : services.openSession(account);
     final wishes = next?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
-    _keeper = next == null ? null : (SessionKeeper(next, services: services, isSeen: () => _isSeen)..start());
+    _keeper = next == null
+        ? null
+        : (SessionKeeper(next, services: services, isInSight: () => _sight.isInSight, isSeen: () => _isSeen)..start());
     session.value = next;
   }
 

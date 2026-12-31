@@ -2741,7 +2741,9 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A video that is paused stays where it is, and has nothing on the lock screen.
 - Nobody sees a picture, so after ten seconds none is decoded. On mobile data the server then sends only the sound, where it can, which is missing for about a second on the way. On Wi-Fi all of it still comes in, and there is no gap. The next episode comes as sound from the start. The server hears the place all the same, and a child's time runs on (PPL-9).
 - Whoever has fallen asleep does not get through the whole series: once nobody has pressed anything for as long as "Still watching" says, the episode is the last one (PLY-3).
-- What was heard that way never takes the place of the music that headphones go on with. In a car, what is said about cars holds.
+- What was heard that way never takes the place of the music that headphones go on with. In a car, what is said about cars holds, also in one with Android built in.
+- What another device or a group asks for meanwhile waits for somebody who looks, unless a video is heard already. Closing the small window of a video that is watched with others stops it only here.
+- Where the line is too slow for the picture, only the sound is sent, also on Wi-Fi.
 - A TV and a browser on a phone stop as before.
 
 **Check:** play an episode on a phone and switch the screen off: it is heard without a gap. Pause and play on the lock screen and with headphones. Leave it for more than a minute on mobile data, and look at the server: it sends sound only. Unlock: the page is there at once, and the picture within a second or two, at the place that was heard. Let an episode end with the screen off: the next one is heard, and is there with its picture. Do it with a channel. Swipe the app away while an episode is heard, open it again at once, and see the picture. Go to the home screen with the small window switched off in the settings, then with it on, and close it. Switch "Keep playing with the screen off" off, and do the first step again. `adb shell dumpsys media.metrics` names no decoder for pictures while the screen is off.

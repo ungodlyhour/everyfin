@@ -219,7 +219,7 @@ class _SessionHostState extends State<SessionHost> {
   /// The screens for what plays ask about the sleep timer themselves. Anywhere else it is only said, once.
   void _onOffer(Offer? offer) {
     final isWarning = offer is SleepOffer;
-    if (isWarning && !_isWarned && !_player.hasVideo && !(_listening?.isCurrent ?? false)) {
+    if (isWarning && !_isWarned && !_player.isWatching && !(_listening?.isCurrent ?? false)) {
       final time = formatClock(Duration(seconds: offer.secondsLeft));
       _services.toasts.show(
         Toast(t('sleep_ends', {'time': time}), title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout),
@@ -236,6 +236,8 @@ class _SessionHostState extends State<SessionHost> {
       MusicNotice.failed => Toast(t('error_unexpected')),
       // The screen for music says so by itself.
       MusicNotice.stopped when _listening?.isCurrent ?? false => null,
+      // So does that of a video, for whoever looks at it again.
+      MusicNotice.stopped when _player.isWatching => null,
       MusicNotice.stopped => Toast(
         describeMusicFailure(_session),
         title: _music.song.value?.name,

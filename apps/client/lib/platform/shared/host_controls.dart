@@ -50,6 +50,7 @@ class HostControls implements MediaControls {
       'hasNext': playing.hasNext,
       'hasPrevious': playing.hasPrevious,
       'canSeek': playing.canSeek,
+      'hasSkips': playing.canSeek && playing.hasSkips,
       'skipBack': playing.skipBack.inMicroseconds,
       'skipForward': playing.skipForward.inMicroseconds,
       'volume': playing.volume,

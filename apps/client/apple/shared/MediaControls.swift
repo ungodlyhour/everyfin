@@ -58,9 +58,7 @@ final class MediaControls {
     ]) { $1 }
     center.playbackState = playing["isPaused"] as! Bool ? .paused : .playing
 
-    // Only songs have no speeds. An audiobook does, and so does a video that is only heard.
-    let isVideo = title[MPNowPlayingInfoPropertyMediaType] as? UInt == MPNowPlayingInfoMediaType.video.rawValue
-    let hasSkips = canSeek && (isVideo || playing["slowest"] as! Double != playing["fastest"] as! Double)
+    let hasSkips = playing["hasSkips"] as! Bool
     for command in [commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand, commands.stopCommand]
     {
       command.isEnabled = true

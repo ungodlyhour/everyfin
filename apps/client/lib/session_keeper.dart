@@ -14,14 +14,22 @@ import 'scope.dart';
 /// Keeps going what belongs to whoever is watching, wherever they are in the app and also without a page of it: what
 /// plays, the line to the server, and what others ask for from there.
 class SessionKeeper {
-  SessionKeeper(this._session, {required Services services, required bool Function() isSeen})
-    : _services = services,
-      _isSeen = isSeen,
-      // Now rather than when a page asks for it, because it has to hear of the first song already.
-      _music = _session.music;
+  SessionKeeper(
+    this._session, {
+    required Services services,
+    required bool Function() isInSight,
+    required bool Function() isSeen,
+  }) : _services = services,
+       _isInSight = isInSight,
+       _isSeen = isSeen,
+       // Now rather than when a page asks for it, because it has to hear of the first song already.
+       _music = _session.music;
 
   final Session _session;
   final Services _services;
+
+  /// Whether anybody can see the app, also while that only asks who they are.
+  final bool Function() _isInSight;
 
   /// Whether anybody can see a page of this session, or of what it plays.
   final bool Function() _isSeen;
@@ -59,6 +67,9 @@ class SessionKeeper {
   /// Whether the picture of a video that waits is still to come back. A computer that wakes up shows the app sooner than
   /// it finds its network.
   bool _isWaking = false;
+
+  /// Whether the place of a video that waits out of sight is on the disk.
+  bool _isPlaceKept = false;
 
   /// When the small window was closed last.
   DateTime? _smallClosed;
@@ -111,8 +122,8 @@ class SessionKeeper {
     _session.commands.start();
     _session.syncPlay.start();
     _session.devices.start();
-    _session.names.start(isBusy: () => _player.hasVideo || !_isSeen());
-    _session.keptRows.start(isBusy: () => _player.hasVideo);
+    _session.names.start(isBusy: () => _player.isWatching || !_isSeen());
+    _session.keptRows.start(isBusy: () => _player.isWatching);
     _comeBackToCast();
   }
 
@@ -155,28 +166,33 @@ class SessionKeeper {
     WhileHidden.everything => true,
   };
 
-  /// Whether what is on goes on without its picture, and so does all that follows. Whoever closes the small window wants
-  /// nothing more of it. In a car the picture has rules of its own.
+  /// Whether the video that is on goes on without its picture, and so does all that follows. Whoever closes the small window
+  /// wants nothing more of it, and what is on its way to another device goes on there or not at all. In a car the picture has
+  /// rules of its own.
   bool get _isHeardUnseen {
     final closed = _smallClosed;
     return _platform.whileHidden == WhileHidden.sound &&
         _services.preferences.isHeardUnseen.value &&
+        _player.hasVideo &&
         (_player.isMoving || _player.state.value.secondsLeft != null) &&
-        !_player.isPictureHidden &&
+        !_platform.isInCar &&
+        !_hasOther &&
+        _session.devices.comingItem == null &&
         (closed == null || _services.now().difference(closed) > smallWindowAfterglow);
   }
 
   /// A device may say that the small window is gone before or after it says that nobody sees the app.
   void _onSmallWindow(bool isOn) {
     _smallClosed = isOn ? null : _services.now();
-    if (!isOn && !_isSeen() && _player.pictureHiding.value == PictureHiding.unseen) {
+    if (!isOn && !_isInSight() && _player.pictureHiding.value == PictureHiding.unseen) {
       unawaited(_endUnseen());
     }
   }
 
+  /// Only here: those who watch along go on.
   Future<void> _endUnseen() async {
-    await _player.pause();
-    if (!_isSeen() && !_isLeaving) {
+    await _player.playback.pause();
+    if (!_isInSight() && !_isLeaving) {
       await suspend();
     }
   }
@@ -229,11 +245,12 @@ class SessionKeeper {
     }
 
     _isAsleep = false;
-    _tellWhenFree();
     _session.plugin.show();
     _resume();
     _comeBackToCast();
     _followCar();
+    // Now it is known whether there is a video in front of everybody.
+    _tellWhenFree();
     unawaited(_session.comeback?.comeBack());
   }
 
@@ -294,6 +311,7 @@ class SessionKeeper {
   /// then. A video waits until someone looks, also one that comes after music.
   void _keepUnseen() {
     _waitForMusic();
+    _keepPlace();
     if (_isSeen() || _isAsleep || !_player.isMoving || _session.isOver) {
       return;
     }
@@ -307,6 +325,16 @@ class SessionKeeper {
     } else if (_player.state.value.phase == QueuePhase.open) {
       // Someone pressed play. What is not open yet waits by itself.
       unawaited(_player.suspend());
+    }
+  }
+
+  /// The device may end the app while a video waits out there that was heard until then. Any other was suspended.
+  void _keepPlace() {
+    final isWaiting =
+        _player.pictureHiding.value == PictureHiding.unseen && !_isLeaving && !_player.isIdle && !_player.isMoving;
+    if (isWaiting != _isPlaceKept) {
+      _isPlaceKept = isWaiting;
+      unawaited(isWaiting ? _session.comeback?.leave() : _session.comeback?.forget());
     }
   }
 
@@ -390,7 +418,7 @@ class SessionKeeper {
   /// Behind a video nobody sees it, so it waits until the video is over.
   void _refreshNow() {
     final change = _pending;
-    if (change == null || _player.hasVideo) {
+    if (change == null || _player.isWatching) {
       return;
     }
 
@@ -412,11 +440,11 @@ class SessionKeeper {
       });
     }
 
-    if (_hadVideo && !_player.hasVideo) {
+    if (_hadVideo && !_player.isWatching) {
       // The server is about to hear where the video stopped, which changes the same lists once more.
       _refreshSoon();
     }
-    _hadVideo = _player.hasVideo;
+    _hadVideo = _player.isWatching;
     _stayAwake();
   }
 

@@ -98,9 +98,7 @@ final class Videos {
     case "close":
       let end = describe(video)
       videos[id] = nil
-      if UIApplication.shared.applicationState == .background {
-        askForTime()
-      }
+      askForTimeUnseen()
       needsPicture() && video.layer != nil ? freeze(video) : keep(video.close())
       result(end)
     default:
@@ -126,6 +124,8 @@ final class Videos {
     successor = nil
     videos[id] = video
     last = id
+    // The one before may have ended while somebody still looked.
+    askForTimeUnseen()
     picture.show(video.layer)
     if video.layer === frozen?.layer {
       frozen = nil
@@ -138,6 +138,12 @@ final class Videos {
   private func askForTime() {
     overtime.renew()
     overtime.take()
+  }
+
+  private func askForTimeUnseen() {
+    if UIApplication.shared.applicationState == .background {
+      askForTime()
+    }
   }
 
   private func freeze(_ video: Video) {

@@ -8,6 +8,7 @@ const shownKinds = {
   BaseItemKind.episode,
   BaseItemKind.video,
   BaseItemKind.musicVideo,
+  BaseItemKind.trailer,
   BaseItemKind.recording,
   BaseItemKind.tvChannel,
 };

@@ -50,7 +50,6 @@ extension on TestContext {
   Future<void> startInCar([CarState car = CarState.parked]) async {
     platform
       ..takeInHand(const Size(1408, 792))
-      ..whileHidden = WhileHidden.music
       ..car = FakeCar(car);
     await start();
   }
@@ -115,12 +114,11 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('a car that sets off while the app is out of sight has the page for listening from then on', (
+  testWidgets('a phone that comes to a car with its screen off has the page for listening from then on', (
     tester,
   ) async {
     final ctx = _newContext(tester);
-    await ctx.startInCar();
-    ctx.platform.whileHidden = WhileHidden.sound;
+    await ctx.startInCar(CarState.away);
     await ctx.play(_film);
     hideApp(tester);
     await ctx.settle();
