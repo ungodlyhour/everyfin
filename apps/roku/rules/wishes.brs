@@ -132,8 +132,8 @@ end function
 function wishedSubtitle(source as object, codes as object, mode as string, heard as dynamic) as dynamic
     tracks = streamsOf(source,"Subtitle")
     sounds = streamsOf(source,"Audio")
-    spoken = languageAt(sounds,heard)
-    if codes.count() = 0 or (spoken = languageAt(sounds,source.defaultAudioStreamIndex) and languageAt(tracks,source.defaultSubtitleStreamIndex) = codes[0]) then return invalid
+    tongue = languageAt(sounds,heard)
+    if codes.count() = 0 or (tongue = languageAt(sounds,source.defaultAudioStreamIndex) and languageAt(tracks,source.defaultSubtitleStreamIndex) = codes[0]) then return invalid
     best = invalid
     if mode = "Always"
         best = wishedTrack(onlyForced(tracks,false),codes)
@@ -143,7 +143,7 @@ function wishedSubtitle(source as object, codes as object, mode as string, heard
     else if mode = "Smart"
         ' Nobody reads a language they want less than the one they hear.
         spokenAt = -1
-        if spoken <> "" then spokenAt = wishPlace(codes,spoken)
+        if tongue <> "" then spokenAt = wishPlace(codes,tongue)
         wanted = []
         for i = 0 to codes.count()-1
             if i = spokenAt then exit for

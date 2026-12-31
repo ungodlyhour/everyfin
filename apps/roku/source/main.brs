@@ -16,6 +16,7 @@ sub main()
         boot.people = [parseJson(registry.read("account"))]
     end if
     if registry.exists("declined") then boot.declined = parseJson(registry.read("declined"))
+    if registry.exists("here") then boot.here = parseJson(registry.read("here"))
     '@trial boot.elapsed = clock.totalMilliseconds()
     scene.boot = boot
 
@@ -51,6 +52,8 @@ sub main()
                 waitForLetters(delivery, request, port)
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
+            else if request.kind = "here"
+                if registry.write("here", formatJson(request.settings)) then registry.flush()
             else if request.kind = "preferences"
                 if not storePeople(registry, request.people) and scene <> invalid then scene.reply = {kind:"preferencesFailed", turn:request.turn, status:500}
             else if request.kind = "remember"
@@ -87,6 +90,8 @@ sub main()
                 if status = 200 and event.getString() <> ""
                     if call.kind = "liveList"
                         answer = liveList(event.getString(),call.url)
+                    else if call.kind = "captions"
+                        answer = timedTexts(parseJson(event.getString()))
                     else
                         answer = parseJson(event.getString())
                     end if

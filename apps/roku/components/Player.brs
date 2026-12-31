@@ -12,6 +12,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.turn++
     m.capped = false
     m.decoders = capabilities(m.info)
+    m.decoders.drawn = hereSetting(m.here, "drawn_in_subtitles")
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     '@trial trialStarting()
@@ -90,11 +91,12 @@ sub beginVideo(answer as object)
     content.title = titleOf(m.playItem)
     content.url = m.plan.url
     content.streamFormat = m.plan.format
-    content.subtitleTracks = m.plan.tracks
     m.top.backgroundColor = m.c.clear
     m.video = m.page.createChild("Video")
     m.video.enableUI = false
     m.video.enableTrickPlay = false
+    ' The app draws its own, so those of the TV would be there twice.
+    m.video.suppressCaptions = true
     m.video.notificationInterval = .25
     useServer(m.video)
     countVideo(m.video)
@@ -107,7 +109,9 @@ sub beginVideo(answer as object)
     m.pulse.observeField("fire", "pausedProgress")
     m.playing = false
     m.lastSent = m.position
+    openCaptions()
     drawControls()
+    loadCaptions()
     startVideo()
     ask("segments", "/MediaSegments/" + m.plan.source)
     path = followingPath(m.playItem, m.user)
@@ -145,7 +149,6 @@ sub onVideoState()
     '@trial trialState(state)
     if state = "playing" and not m.playing
         m.playing = true
-        if m.plan.subtitle <> invalid then m.video.subtitleTrack = m.plan.subtitle
         startTracks()
         reportProgress("")
         ' Lists omit chapters and preview sheets. Fetch just those of the title in use.
@@ -213,6 +216,7 @@ sub endVideo()
     m.pulse.unobserveField("fire")
     m.video.unobserveField("state")
     m.video.unobserveField("position")
+    closeCaptions()
     closeControls()
     m.top.backgroundColor = m.c.background
     m.video.control = "stop"

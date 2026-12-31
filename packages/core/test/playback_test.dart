@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -3090,106 +3091,51 @@ void main() {
   });
 
   group('Subtitles', () {
-    SubtitleCue cue(int start, int end, String text) => SubtitleCue(
-      start: Duration(seconds: start),
-      end: Duration(seconds: end),
-      text: text,
-    );
-    Subtitles newSubtitles() => Subtitles([
-      cue(4, 8, 'Later'),
-      cue(1, 5, 'First'),
-      cue(1, 5, r'{\blur2}First'),
-      cue(2, 3, r'{\an8}SIGN'),
-      cue(20, 21, r'{\p1}m 0 0 l 100 0{\p0}'),
-      for (var i = 0; i < 6; i++) cue(30, 31, '{\\pos(${i * 20},40)}ka$i'),
-    ]);
+    final examples = jsonDecode(readFile('../../conformance/subtitles.json')) as Map<String, Object?>;
+    List<Map<String, Object?>> listed(Object? list) => (list! as List<Object?>).cast();
 
-    for (final (second, main, top) in [
-      (0, '', ''),
-      (1, 'First', ''),
-      (2, 'First', 'SIGN'),
-      (4, 'First\nLater', ''),
-      (5, 'Later', ''),
-      (20, '', ''),
-      (30, '', ''),
-    ]) {
-      test('shows the right lines after $second s', () {
-        final shown = newSubtitles().at(Duration(seconds: second));
-        expect((shown.main.text, shown.top.text), (main, top));
-      });
-    }
+    group('at a moment', () {
+      final timing = examples['timing']! as Map<String, Object?>;
+      final sut = Subtitles(listed(timing['events']).map(_readCue).toList());
+      for (final example in listed(timing['shown'])) {
+        test('are the right lines after ${example['at']} s', () {
+          final moment = Duration(seconds: example['at']! as int);
+          final lines = sut.at(moment);
 
-    // The older line is on from 10 s, and seen at the end of each time.
-    for (final (why, older, newer, end) in [
-      ('a short tail is cut', (10.0, 13.3, 'One'), (13.0, 16.0, 'Two'), 13.0),
-      ('two people talk', (10.0, 14.0, 'One'), (13.0, 16.0, 'Two'), 14.0),
-      ('the newer line is gone first', (10.0, 13.5, 'One'), (13.0, 13.4, 'Two'), 13.5),
-      ('a line would hardly be seen', (10.0, 10.8, 'One'), (10.2, 13.0, 'Two'), 10.8),
-      ('one of them is at the top', (10.0, 13.3, r'{\an8}One'), (13.0, 16.0, 'Two'), 13.3),
-      ('they only touch', (10.0, 13.0, 'One'), (13.0, 16.0, 'Two'), 13.0),
-    ]) {
-      test('show a line until $end s when $why', () {
-        SubtitleCue cue((double, double, String) times) => SubtitleCue(
-          start: Duration(milliseconds: (times.$1 * 1000).round()),
-          end: Duration(milliseconds: (times.$2 * 1000).round()),
-          text: times.$3,
-        );
-        final sut = Subtitles([cue(newer), cue(older)]);
+          expect((lines.main.text, lines.top.text), (example['main'], example['top']));
+          expect(sut.changeAfter(moment)?.inSeconds, example['next']);
+        });
+      }
+    });
+
+    // The older line is seen at the end of each time.
+    for (final example in listed(examples['tails'])) {
+      test('show a line until ${example['until']} s when ${example['why']}', () {
+        final sut = Subtitles([
+          for (final line in ['newer', 'older']) _readCue(example[line]! as Map<String, Object?>),
+        ]);
         bool isShown(Duration at) => '${sut.at(at).top}\n${sut.at(at).main}'.contains('One');
 
-        final last = Duration(milliseconds: (end * 1000).round());
+        final last = Duration(milliseconds: ((example['until']! as num) * 1000).round());
         expect(isShown(last - const Duration(milliseconds: 1)), isTrue);
         expect(isShown(last), isFalse);
       });
     }
 
-    for (final (second, next) in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 8), (8, 20), (31, null)]) {
-      test('know what comes after $second s', () {
-        expect(newSubtitles().changeAfter(Duration(seconds: second))?.inSeconds, next);
+    for (final example in listed(examples['texts'])) {
+      test('turn "${example['written']}" into "${example['plain']}"', () {
+        expect(SubtitleWords.read(example['written']! as String).text, example['plain']);
+      });
+    }
+
+    for (final example in listed(examples['voices'])) {
+      test('keep what "${example['written']}" says about its voices', () {
+        expect(SubtitleWords.read(example['written']! as String).runs.map(_describeRun), example['runs']);
       });
     }
   });
 
   group('SubtitleWords', () {
-    for (final (raw, plain) in [
-      ('Rock &amp; roll&nbsp;&lt;3', 'Rock & roll <3'),
-      ('&quot;It&#39;s&quot; caf&#xe9; &unknown;', '"It\'s" café &unknown;'),
-      ('Written out: &lt;i&gt;', 'Written out: <i>'),
-      (r'{\an7\p1}m 0 0 l 100 0 100 50{\p0}Shape', 'Shape'),
-      (r'One\hword', 'One word'),
-      ('<i>Hi</i> <font color="red">there</font>', 'Hi there'),
-      (r'{\an8}{\i1}Up here', 'Up here'),
-      (r'One\NTwo', 'One\nTwo'),
-      ('2 < 3 and 4 > 1', '2 < 3 and 4 > 1'),
-      ('<i> \n</i>\n Late <b>words \n</b>', 'Late words'),
-      ('<i> </i>', ''),
-    ]) {
-      test('turn "$raw" into "$plain"', () => expect(SubtitleWords.read(raw).text, plain));
-    }
-
-    String describe(SubtitleRun run) => [
-      run.text,
-      if (run.style.isItalic) 'italic',
-      if (run.style.isBold) 'bold',
-      if (run.style.color case final color?) color.toRadixString(16).padLeft(6, '0'),
-    ].join(' ');
-
-    for (final (raw, runs) in [
-      ('<i>Far</i> near', ['Far italic', ' near']),
-      ('<I>Far <b>and</b></I> near', ['Far  italic', 'and italic bold', ' near']),
-      ('<font color="#FFFF00">Ann</font>\n<font color=#00ffff>Bo</font>', ['Ann ffff00', '\n', 'Bo 00ffff']),
-      ('<font color="#ffff00">A <font face="Arial">B</font></font> C', ['A  ffff00', 'B ffff00', ' C']),
-      ('</font></i>Stray', ['Stray']),
-      (r'{\i1}Far{\i0} near', ['Far italic', ' near']),
-      (r'{\an8\i1\b700}Far{\r} near', ['Far italic bold', ' near']),
-      (r'{\blur2\bord1\iclip(0,0,1,1)}Plain', ['Plain']),
-      (r'{\c&H00FFFF&\fs20}Designed', ['Designed']),
-    ]) {
-      test('keep what "$raw" says about its voices', () {
-        expect(SubtitleWords.read(raw).runs.map(describe), runs);
-      });
-    }
-
     test('are the same when they look the same', () {
       expect(SubtitleWords.read('<i>Hi</i>'), SubtitleWords.read(r'{\i1}Hi'));
       expect(SubtitleWords.read('<i>Hi</i>'), isNot(SubtitleWords.read('Hi')));
@@ -3203,7 +3149,7 @@ void main() {
         SubtitleWords.read('<i>Two</i>'),
       ]);
 
-      expect(joined.runs.map(describe), ['One', '\nTwo italic']);
+      expect(joined.runs.map(_describeRun), ['One', '\nTwo italic']);
     });
   });
 
@@ -3688,3 +3634,16 @@ void main() {
     }
   });
 }
+
+SubtitleCue _readCue(Map<String, Object?> event) => SubtitleCue(
+  start: (event['StartPositionTicks']! as int).ticks,
+  end: (event['EndPositionTicks']! as int).ticks,
+  text: event['Text']! as String,
+);
+
+String _describeRun(SubtitleRun run) => [
+  run.text,
+  if (run.style.isItalic) 'italic',
+  if (run.style.isBold) 'bold',
+  if (run.style.color case final color?) color.toRadixString(16).padLeft(6, '0'),
+].join(' ');

@@ -15,33 +15,12 @@ function playbackRequest(facts as object, user as string, ticks as longinteger, 
     return request
 end function
 
-function textTracks(source as object, base as string, plan = invalid as dynamic) as object
-    tracks = []
-    if type(source.mediaStreams) <> "roArray" then return tracks
-    for each stream in source.mediaStreams
-        if stream.type = "Subtitle" and stream.isTextSubtitleStream = true and stream.index <> invalid
-            language = stream.language
-            if language = invalid then language = "und"
-            name = stream.displayTitle
-            if name = invalid then name = language
-            path = base + "/" + source.id + "/Subtitles/" + stream.index.toStr() + "/0/Stream.srt"
-            if plan <> invalid
-                plan.texts[stream.index.toStr()] = path
-                if plan.shown = stream.index then plan.subtitle = path
-            end if
-            tracks.push({Language: language, Description: name, TrackName: path})
-        end if
-    end for
-    return tracks
-end function
-
 function streamPlan(answer as dynamic, server as string, id as string, item = {} as object) as dynamic
     if not isMap(answer) or type(answer.mediaSources) <> "roArray" then return invalid
     base = server + "/Videos/" + id
     for each source in answer.mediaSources
         if source.id <> invalid and (item.sourceId = invalid or sameSource(source.id, item.sourceId))
-            plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source), texts: {}}
-            plan.tracks = textTracks(source,base,plan)
+            plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source)}
             if source.supportsDirectPlay = true
                 plan.method = "DirectPlay"
                 plan.format = "mp4"

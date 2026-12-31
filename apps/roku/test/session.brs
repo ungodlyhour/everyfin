@@ -94,6 +94,7 @@ sub main()
     cardMendChecks()
     playingChecks()
     introChecks()
+    captionChecks()
     playbackPageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -496,7 +497,7 @@ sub controlChecks()
     check(m.video.control = "resume", "Play during a jump is honoured even when the video lands paused")
     stateChanged("playing")
     check(bar.wanted = invalid, "the player stops asking once playback resumes")
-    m.plan = {source:"episode",file:{},texts:{}}
+    m.plan = {source:"episode",file:{},shown:-1}
     m.scale = 1
     m.s = clientLook().sizes
     m.s.playerPreview = 250
@@ -508,10 +509,6 @@ sub controlChecks()
     info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
     playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
     check(bar.sheet <> invalid and bar.line.edges.count() = 1, "a play from the season gains preview pictures and chapters after the stream starts")
-    showCaptions("captions")
-    check(m.video.subtitleTrack = "captions" and m.video.globalCaptionMode = "On", "the player receives the subtitles")
-    showCaptions(invalid)
-    check(m.video.globalCaptionMode = "Off", "Off turns the captions off")
 end sub
 
 sub identityChecks()
@@ -920,6 +917,10 @@ end sub
 sub layoutShelf(shelf as object,row as object,index as integer,y as integer,active as boolean)
     shelf.row = index
     shelf.active = active
+end sub
+
+sub drawSubtitles(parent as object, said as object, look as object, room as object)
+    m.drawn = {main:plainWords(said.main),top:plainWords(said.top),room:room}
 end sub
 
 sub write(node as object, words as string)
@@ -1988,11 +1989,11 @@ sub titleChoiceChecks()
     onReplyOf("stream",{playSessionId:"two",mediaSources:[sourceFixture("film")]})
     m.video.availableAudioTracks = [{track:"a"},{track:"b"}]
     startTracks()
-    check(m.video.audioTrack = "b" and m.video.subtitleTrack.endsWith("/3/0/Stream.srt") and m.video.globalCaptionMode = "On","the player starts with what was chosen")
+    check(m.video.audioTrack = "b" and m.captions.wanted = 3 and m.video.suppressCaptions and m.video.globalCaptionMode = invalid,"the player starts with what was chosen, and leaves the TV's own subtitles as they are")
     session = m.plan.session
     useChoice({pick:"audio",value:1,name:"English"})
     useChoice({pick:"subtitles",value:-1,name:"Off"})
-    check(m.pageName = "video" and m.video.audioTrack = "a" and m.video.globalCaptionMode = "Off" and m.plan.session = session,"what is in the file changes without a new stream")
+    check(m.pageName = "video" and m.video.audioTrack = "a" and m.captions.wanted = invalid and m.captions.cues = invalid and m.plan.session = session,"what is in the file changes without a new stream")
     m.playing = false
     stopFilm(false)
     check(m.pageName = "title" and choiceLabels() = "Version: film | Audio: English, stereo | Subtitles: Off","the page has what was chosen in the player")
@@ -3118,6 +3119,112 @@ sub plays(item as object, fromStart = true as boolean)
     m.film = invalid
     startFilm(fromStart)
 end sub
+
+' What is on the screen. Taking it away draws nothing.
+function captionText() as string
+    if m.captions.key = "" then return ""
+    return m.drawn.main
+end function
+
+sub captionChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.here = {}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    source = {id:"file",container:"mkv",supportsDirectPlay:true,defaultSubtitleStreamIndex:2,mediaStreams:[
+        {type:"Subtitle",index:2,codec:"subrip",isTextSubtitleStream:true,displayTitle:"English"}
+        {type:"Subtitle",index:3,codec:"ass",isTextSubtitleStream:true,displayTitle:"Signs"}
+    ]}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
+    m.video.duration = 7200
+    m.video.state = "playing"
+    m.playing = true
+    check(m.captions.wanted = 2 and m.top.request.kind <> "error","what the server puts on is asked for")
+    loadCaptions()
+    check(m.top.request.kind = "captions" and m.top.request.url.endsWith("/Videos/film/file/Subtitles/2/0/Stream.js"),"as lines with their times")
+    onReplyOf("captions",timedTexts({TrackEvents:[{Text:"One",StartPositionTicks:100000000,EndPositionTicks:120000000},{Text:"Two",StartPositionTicks:125000000,EndPositionTicks:140000000}]}),3)
+    check(m.captions.cues = invalid,"those of another track are not taken")
+    onReplyOf("captions",timedTexts({TrackEvents:[{Text:"One",StartPositionTicks:100000000,EndPositionTicks:120000000},{Text:"Two",StartPositionTicks:125000000,EndPositionTicks:140000000}]}),2)
+    reaches(8)
+    check(captionText() = "" and m.captions.timer.control = "stop","long before a line nothing is planned")
+    m.video.position = 9.5
+    onPosition()
+    check(captionText() = "" and m.captions.timer.control = "start" and abs(m.captions.timer.duration-.5) < .001,"shortly before it is")
+    turnCaption()
+    check(captionText() = "One" and m.captions.at = 10,"so it comes in time")
+    m.video.position = 9.75
+    onPosition()
+    check(captionText() = "One","and stays while the clock of the player is behind")
+    m.video.position = 11
+    onPosition()
+    check(m.drawn.room.bottom = 0 and not m.drawn.room.beside,"over the picture alone it is at the bottom")
+    showBar()
+    check(captionText() = "One" and m.drawn.room.bottom = m.s.controlsHeight,"above the controls when they are there")
+    playKeys("down OK")
+    check(m.menu <> invalid and m.drawn.room.beside,"and beside a menu")
+    playKeys("back")
+    check(not m.drawn.room.beside,"until that is gone")
+    stateChanged("paused")
+    m.video.state = "paused"
+    moveCaptions()
+    check(m.captions.timer.control = "stop" and captionText() = "One","a pause keeps the line and plans nothing")
+    m.video.state = "playing"
+    seekVideo(13)
+    check(captionText() = "Two","a jump shows at once what is said there")
+    m.video.position = 10.5
+    onPosition()
+    check(captionText() = "Two","also while the player is still at the old place")
+    m.video.position = 13.1
+    onPosition()
+    m.controls.line.place = 40
+    moveCaptions()
+    check(captionText() = "","nothing is in the way of the pictures of a search")
+    m.controls.line.place = invalid
+    moveCaptions()
+    check(captionText() = "Two","afterwards it is back")
+    useChoice({pick:"subtitles",value:-1,name:"Off"})
+    check(captionText() = "" and m.captions.wanted = invalid,"Off takes them away")
+    useChoice({pick:"subtitles",value:3,name:"Signs"})
+    check(m.pageName = "video" and m.captions.wanted = 3 and m.top.request.url.endsWith("/3/0/Stream.js"),"others come without a new stream")
+    m.captions.asked = {totalSeconds:tenSeconds}
+    m.captions.since = {totalSeconds:tenSeconds,totalMilliseconds:tenThousand}
+    m.video.position = 14
+    onPosition()
+    check(m.captions.long and m.captions.note.visible,"who waits long hears that they are on their way")
+    m.captions.asked = {totalSeconds:thirtySeconds}
+    m.top.request = {}
+    onReplyOf("captions",invalid,3)
+    check(m.captions.wanted = 3 and m.top.request.kind = "captions","a server that was busy for so long is asked again")
+    m.captions.asked = {totalSeconds:tenSeconds}
+    m.top.request = {}
+    onReplyOf("captions",invalid,3)
+    check(m.captions.wanted = invalid and not m.captions.note.visible and m.top.request.kind = invalid,"one that says no is not")
+    m.here = {drawn_in_subtitles:"styled"}
+    m.decoders.drawn = "styled"
+    m.plan.shown = -1
+    useChoice({pick:"subtitles",value:2,name:"English"})
+    check(m.pageName = "video","plain ones are still drawn here")
+    useChoice({pick:"subtitles",value:3,name:"Signs"})
+    check(m.pageName = "loading" and m.top.request.body.subtitleStreamIndex = 3 and m.top.request.body.deviceProfile.subtitleProfiles[1].method = "Encode","those with a look of their own come in the picture where somebody wants that")
+    onReplyOf("stream",{playSessionId:"two",mediaSources:[source]})
+    check(m.captions.wanted = invalid,"and are not asked for as well")
+    endVideo()
+    check(m.captions = invalid,"nothing goes on after the video")
+    m.here = {}
+end sub
+
+function tenSeconds() as integer
+    return 10
+end function
+
+function tenThousand() as integer
+    return 10000
+end function
+
+function thirtySeconds() as integer
+    return 30
+end function
 
 sub introChecks()
     m.current = {userId:"one",name:"One",serverId:"s"}

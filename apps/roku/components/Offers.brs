@@ -83,7 +83,9 @@ sub paintOffer()
     card = bar.card
     if card = invalid then return
     s = m.s
+    seen = card.root.visible
     card.root.visible = offerShown()
+    if seen <> card.root.visible then moveCaptions()
     foot = s.gutter
     if bar.root.visible then foot = s.controlsHeight
     card.root.translation = [int((s.canvas.w - s.gutter - card.width) * m.scale + .5), int((s.canvas.h - foot - card.height) * m.scale + .5)]

@@ -446,6 +446,26 @@ def read(client=CLIENT):
         announcedGap=measure(announced, r"spacing: compact \? \d+ : (\d+),", "lines of what comes next"),
         announcedFoot=measure(announced, r"SizedBox\(height: (\d+)\)\],", "space above the buttons of what comes next"),
     )
+    words, page = "screens/player/subtitle_view", "screens/settings/subtitle_settings"
+    sizes.update(
+        noteGap=measure(controls, r"_noteGap = (\d+)\.0;", "space below a note"),
+        subtitleMargin=measure(words, r"_margin = (\d+)\.0;", "subtitles from the edge"),
+        subtitleWidth=round(sizes["canvas"]["w"] * (1 - 2 * measure(words, r"_sides = 0\.(\d{3});", "sides of subtitles") / 1000), 2),
+        subtitleBeside=measure(words, r"_sidesBesideMenu = (\d+)\.0;", "subtitles beside a menu"),
+        subtitleSecond=measure(words, r"_secondSize = 0\.(\d\d);", "size of the second subtitles") / 100,
+        subtitleGap=measure(words, r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),", "space between two subtitles"),
+        subtitleInset=measure(words, r"padding: const EdgeInsets.symmetric\(horizontal: (\d+), vertical: \d+\)", "space beside subtitles"),
+        subtitlePad=measure(words, r"padding: const EdgeInsets.symmetric\(horizontal: \d+, vertical: (\d+)\)", "space above subtitles"),
+        subtitleRadius=measure(words, r"BorderRadius.circular\((\d+)\)", "corners of subtitles"),
+        lookList=measure(page, r"_listWidth = (\d+)\.0;", "settings of subtitles"),
+        lookTop=measure(page, r"copyWith\(top: (\d+)\)", "page of subtitles"),
+        lookGap=measure(page, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),", "space beside the example"),
+        exampleTop=measure(page, r"EdgeInsets.only\(top: (\d+)\), child: sample", "top of the example"),
+        lookInset=measure(page, r"EdgeInsets.only\(left: (\d+)\)", "title above the settings of subtitles"),
+        lookBelow=measure(page, r"const SizedBox\(height: (\d+)\),\s+Expanded", "space below that title"),
+    )
+    width = sizes["canvas"]["w"] - 2 * sizes["gutter"] - sizes["lookList"] - sizes["lookGap"]
+    sizes["example"] = dict(w=round(width), h=round(width * sizes["canvas"]["h"] / sizes["canvas"]["w"], 1))
     guide = "screens/live_tv/guide_painter"
     channels = "screens/live_tv/channel_list"
     rows = "screens/live_tv/programme_rows"
@@ -521,6 +541,12 @@ def read(client=CLIENT):
         albumSongs=dict(row, x=start, w=end - start),
         songRows=dict(row, x=sizes["gutter"] - sizes["songInset"], w=end - sizes["gutter"] + sizes["songInset"]),
     )
+    subtitles = {}
+    for kind, name, value in re.findall(r"Subtitle(Color|Background)\.(\w+): (Color\(0x\w+\))", (client / (words + ".dart")).read_text()):
+        (subtitles if kind == "Color" else palette)[name if kind == "Color" else "subtitle-" + name] = colour(value, palette)
+    if len(subtitles) != 4 or "subtitle-solid" not in palette:
+        raise ValueError("Cannot read the colours in subtitle_view.dart.")
+    durations["subtitlePatience"] = int(re.search(r"const subtitlePatience = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
     durations["offerTimeout"] = measure("constants", r"const offerTimeout = Duration\(seconds: (\d+)\);", "time of an offer") * 1000
@@ -574,7 +600,7 @@ def read(client=CLIENT):
     typefaces["playing"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.playing, size: (\d+)", "sign of what plays"), color=palette["accent"])
     typefaces["heart"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.favorite,\s+size: (\d+)", "heart in a row"), color=palette["textMuted"])
     typefaces["person"] = dict(typefaces["icon"], fontSize=38, color=palette["textMuted"])
-    return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons)
+    return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons, subtitles=subtitles)
 
 
 def brs(data):

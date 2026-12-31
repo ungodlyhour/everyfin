@@ -133,6 +133,22 @@ function sharedRow(name as string, icon as dynamic, caption as string, kept as o
     return row
 end function
 
+' What goes for everybody at this TV, as the client keeps it for a device.
+function hereDefaults() as object
+    return {drawn_in_subtitles:"pictures"}
+end function
+
+function hereSetting(kept as dynamic, key as string) as string
+    if isMap(kept) and usableText(kept[key]) then return kept[key]
+    return hereDefaults()[key]
+end function
+
+function hereRow(name as string, icon as dynamic, caption as string, kept as dynamic, choices as object) as object
+    row = choiceRow("here",icon,caption,hereSetting(kept,name),choices)
+    row.here = name
+    return row
+end function
+
 ' How far a press goes, in seconds. They are written in milliseconds.
 function skipLength(kept as dynamic, name as string, usual as integer) as integer
     if not isMap(kept) or not usableText(kept[name]) then return usual
@@ -220,6 +236,32 @@ function skipRows(kept as object, words as object) as object
         lengths.push({value:length+"000",name:words.seconds_other.replace("{count}",length)})
     end for
     return [sharedRow("skipBackLength","schedule",words.skip_back,kept,"10000",lengths),sharedRow("skipForwardLength","schedule",words.skip_forward,kept,"30000",lengths)]
+end function
+
+' How subtitles look, for the page of settings as well as during a video.
+function subtitleLookRows(who as object, words as object, flags as object) as object
+    sizes = []
+    for each size in ["60","80","100","120","140","170","200"]
+        sizes.push({value:size,name:size+" %"})
+    end for
+    colors = [{value:"original",name:words.color_original},{value:"white",name:words.color_white},{value:"grey",name:words.color_grey}
+        {value:"yellow",name:words.color_yellow},{value:"green",name:words.color_green},{value:"cyan",name:words.color_cyan}]
+    grounds = [{value:"none",name:words.background_none},{value:"shaded",name:words.background_shaded},{value:"solid",name:words.background_solid}]
+    edges = [{value:"shadow",name:words.edge_shadow},{value:"outline",name:words.edge_outline},{value:"raised",name:words.edge_raised}
+        {value:"depressed",name:words.edge_depressed},{value:"none",name:words.edge_none}]
+    heights = [{value:"0",name:words.position_bottom}]
+    for each height in ["5","10","15","20","30"]
+        heights.push({value:height,name:words.position_higher.replace("{percent}",height)})
+    end for
+    heights.append([{value:"50",name:words.position_middle},{value:"100",name:words.position_top}])
+    return [
+        choiceRow("subtitle_size","zoomIn",words.subtitle_size,setting(who,"subtitle_size"),sizes)
+        choiceRow("subtitle_color","edit",words.subtitle_color,setting(who,"subtitle_color"),colors)
+        choiceRow("subtitle_background","photo",words.subtitle_background,setting(who,"subtitle_background"),grounds)
+        choiceRow("subtitle_edge","filter",words.subtitle_edge,setting(who,"subtitle_edge"),edges)
+        choiceRow("subtitle_bold","edit",words.subtitle_bold,setting(who,"subtitle_bold"),flags)
+        choiceRow("subtitle_height","sort",words.subtitle_position,setting(who,"subtitle_height"),heights)
+    ]
 end function
 
 function skippingRows(who as object, words as object) as object
@@ -373,6 +415,11 @@ function settingsRows(o as object, who as object, libraries as object, words as 
             end if
             rows.append(otherLanguageRows(o.configuration.subtitleLanguagePreference,"subtitle",who,o.languages,words))
             if o.mayChange then rows.push(fieldRow("RememberSubtitleSelections","replay",words.remember_subtitles,o.configuration,flags))
+            rows.append(subtitleLookRows(who,words,flags))
+            if o.converts <> false
+                drawn = [{value:"pictures",name:words.drawn_in_pictures},{value:"styled",name:words.drawn_in_styled},{value:"all",name:words.drawn_in_all}]
+                rows.push(hereRow("drawn_in_subtitles","server",words.drawn_in_subtitles,o.here,drawn))
+            end if
         end if
     end if
     return rows

@@ -9,7 +9,8 @@ sub drawSettings()
     newPage("settings")
     o = m.options
     s = m.s
-    x = (s.canvas.w - s.optionWidth)/2
+    width = s.optionWidth
+    x = (s.canvas.w - width)/2
     if o.page = "main"
         drawNavigation()
         y = s.topBar
@@ -17,20 +18,40 @@ sub drawSettings()
         shape = "subject"
     else
         titleFace(m.page)
-        y = settingsHead(x)
         o.extent = s.optionHeight
         shape = "option"
+        if o.page = "subtitles"
+            shape = "lookList"
+            width = s.lookList
+            x = s.canvas.w - s.gutter - width
+            y = exampleBeside(x)
+        else
+            y = settingsHead(x)
+        end if
     end if
     if o.page = "about" then o.sharing = sharingWords()
     o.mayChange = m.mayChange = true
+    o.converts = m.converts <> false
+    o.here = m.here
     o.kept = m.memory.kept
     o.languages = m.languages
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
-    o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
+    o.list = newOptions(m.page,x,y,shape,width,o.extent)
     if o.rows.count() = 0 and o.page <> "privacy" then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
     paintSettings()
 end sub
+
+' What subtitles will look like, on a small screen beside the list. Says where the rows begin.
+function exampleBeside(x as float) as float
+    s = m.s
+    screen = picture(m.page,s.gutter,s.lookTop+s.exampleTop,s.example.w,s.example.h,"example-"+m.density)
+    drawn = screen.createChild("Group")
+    drawn.scale = [s.example.w/s.canvas.w,s.example.w/s.canvas.w]
+    drawSubtitles(drawn,{top:[],main:readWords(m.words.subtitle_example)},subtitleLook(m.current,m.look),{bottom:0,beside:false})
+    label(m.page,m.options.name,x+s.lookInset,s.lookTop,s.lookList-s.lookInset,m.t.title)
+    return s.lookTop+m.t.title.height*m.t.title.fontSize+s.lookBelow
+end function
 
 ' The title and what the page is about, as the head of SettingsPage in the client. Says where the rows begin.
 function settingsHead(x as float) as float
@@ -165,6 +186,8 @@ sub useSetting(row as object, value as string)
         movePinned(row.pin,value)
     else if row.key = "shared"
         keepShared(row.shared,value)
+    else if row.key = "here"
+        keepHere(row.here,value)
     else
         saveChoice(row.key,value)
     end if

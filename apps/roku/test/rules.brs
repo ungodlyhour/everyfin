@@ -28,6 +28,7 @@ sub main()
     neighbourChecks()
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     keptChecks(m.words)
+    subtitleChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -100,11 +101,8 @@ sub main()
     answer = {mediaSources: [source], playSessionId: "session"}
     plan = streamPlan(answer, "https://example.org/base", "f")
     check(plan.method = "DirectPlay" and plan.format = "mkv", "original file")
-    check(plan.tracks.count() = 1 and plan.tracks[0].trackName = "https://example.org/base/Videos/f/s/Subtitles/1/0/Stream.srt", "text tracks only")
     source.defaultSubtitleStreamIndex = 1
-    check(streamPlan(answer,"base","f").subtitle = "base/Videos/f/s/Subtitles/1/0/Stream.srt","Jellyfin's preferred text track reaches the player")
-    source.defaultSubtitleStreamIndex = 2
-    check(streamPlan(answer,"base","f").subtitle = invalid,"an unsupported default track does not select the first text track")
+    check(streamPlan(answer,"base","f").shown = 1,"Jellyfin's preferred track is the one that is shown")
     source.supportsDirectPlay = false
     check(streamPlan(answer, "", "f") = invalid, "no stream")
     source.transcodingUrl = "https://elsewhere.example.org"
@@ -452,11 +450,14 @@ sub choiceRules(words as object)
     check(playbackRequest(facts,"one",0,film).subtitleStreamIndex = -1 and playbackRequest(facts,"one",0,film).audioStreamIndex = 2,"no subtitles is a choice too")
     check(playbackRequest(facts,"one",0,{id:"b"}).audioStreamIndex = invalid,"without a choice the server decides")
     plan = streamPlan({mediaSources:[{id:"long",container:"mkv",supportsDirectPlay:true,defaultAudioStreamIndex:1,defaultSubtitleStreamIndex:3,mediaStreams:long.mediaStreams}]},"","film",film)
-    check(plan.heard = 2 and plan.shown = -1 and plan.subtitle = invalid and plan.texts["3"].endsWith("/3/0/Stream.srt") and plan.texts["4"] = invalid,"what was chosen goes before what the file starts with")
+    check(plan.heard = 2 and plan.shown = -1,"what was chosen goes before what the file starts with")
     check(playerSound(plan,[{track:"a"},{track:"b"}],2) = "b" and playerSound(plan,[{track:"a"}],2) = "","the player's own name for a sound goes by its place")
     plan.method = "Transcode"
     check(playerSound(plan,[{track:"a"},{track:"b"}],2) = "","in a stream of the server is one sound only")
     check(isDrawn(long,4) and not isDrawn(long,3) and not isDrawn(long,-1),"pictures of words are drawn by the server")
+    check(isDrawn(long,3,"all") and not isDrawn(long,3,"styled") and not isDrawn(long,-1,"all"),"and all others where somebody wants that")
+    styled = {mediaStreams:[{type:"Subtitle",index:5,codec:"ASS",isTextSubtitleStream:true}]}
+    check(isDrawn(styled,5,"styled") and not isDrawn(styled,5,"pictures"),"or only those with a look of their own")
     pickOption(film,titleChoices(film,words)[0].options[1])
     check(film.sourceId = "short" and film.picked = invalid and film.runTimeTicks = 600 and labelsOf(titleChoices(film,words)) = "Version: Short","another version has tracks of its own")
     twins = subtitleChoices({mediaStreams:[newTrack("Subtitle",english,1),newTrack("Subtitle",{language:"eng",localizedLanguage:"English",codec:"ass"},2)]},words)
@@ -2213,3 +2214,57 @@ sub neighbourChecks()
     check(serverProblem(200,{version:"10.11.0",startupWizardCompleted:true},words) = "" and serverProblem(200,{version:"12.4.0",startupWizardCompleted:true},words) = "","newer ones are fine")
     check(serverProblem(200,{version:"12.4.0"},words) = words.connect_error_not_set_up and serverProblem(503,invalid,words) = words.connect_error_not_ready and serverProblem(-6,invalid,words) = words.connect_error_unreachable,"the rest has its own words")
 end sub
+
+function describedRuns(runs as object) as string
+    names = []
+    for each piece in runs
+        text = piece.text
+        if piece.italic then text += " italic"
+        if piece.bold then text += " bold"
+        if piece.color <> invalid then text += " "+piece.color
+        names.push(text)
+    end for
+    return names.join("|")
+end function
+
+' The same examples as for the client: conformance/subtitles.json.
+sub subtitleChecks()
+    examples = parseJson(readAsciiFile("pkg:/conformance/subtitles.json"))
+    cues = timedTexts({TrackEvents:examples.timing.events})
+    for each example in examples.timing.shown
+        said = wordsAt(cues,linesAt(cues,example.at))
+        check(plainWords(said.main) = example.main and plainWords(said.top) = example.top,"the right lines after "+example.at.toStr()+" s")
+        after = changeAfter(cues,example.at)
+        if example.next = invalid then check(after = invalid,"nothing follows") else check(after = example.next,"what comes next after "+example.at.toStr()+" s")
+    end for
+    for each example in examples.tails
+        cues = timedTexts({TrackEvents:[example.newer,example.older]})
+        check(oneIsShown(cues,example.until-.001) and not oneIsShown(cues,example.until),"a line is there until "+example.until.toStr()+" s: "+example.why)
+    end for
+    for each example in examples.texts
+        check(plainWords(readWords(example.written)) = example.plain,example.written+" reads "+example.plain)
+    end for
+    for each example in examples.voices
+        check(describedRuns(readWords(example.written)) = example.runs.join("|"),example.written+" keeps its voices")
+    end for
+    check(timedTexts(invalid) = invalid and timedTexts({}).from.count() = 0 and timedTexts({TrackEvents:[{Text:4},7,{Text:"A"}]}).text.join("") = "A","an answer with nothing usable has no lines")
+    check(linesAt(timedTexts({}),5).count() = 0 and changeAfter(timedTexts({}),5) = invalid,"and shows none")
+    lines = wordLines(readWords("One <i>and"+chr(10)+"two</i>"+chr(10)+chr(10)+"three"))
+    check(lines.count() = 4 and describedRuns(lines[0]) = "One |and italic" and describedRuns(lines[1]) = "two italic" and lines[2].count() = 0,"every line of the file is one on the screen")
+    look = subtitleLook({},clientLook())
+    check(look.style.fontSize = 32 and look.style.fontWeight = 600 and look.style.color = "#FFFFFF" and look.colored and look.higher = 0,"they look as in the client from the start")
+    who = {settings:{subtitle_size:["140",1&],subtitle_bold:["off",1&],subtitle_color:["yellow",1&],subtitle_height:["20",1&],subtitle_edge:["none",1&]}}
+    look = subtitleLook(who,clientLook())
+    check(int(look.style.fontSize*10+.5) = 448 and look.style.fontWeight = 400 and look.style.color = "#FFE45C" and not look.colored and look.higher = .2,"or as somebody wants them")
+    check(subtitleEdges("none").count() = 0 and subtitleEdges("outline").count() = 8 and subtitleEdges("raised").count() = 3 and subtitleEdges("shadow").count() = 17,"their edges are copies behind them")
+    check(readableColor("ffff00") = "#ffff00" and readableColor("0000ff") = "#8080ff" and readableColor("000000") = "#808080","dark colours are made lighter")
+    profiles = subtitleProfiles("pictures")
+    check(profiles[0].Format = "vtt" and profiles[1].Method = "External" and profiles[3].Method = "Encode","the server draws pictures of words")
+    check(subtitleProfiles("styled")[0].Method = "External" and subtitleProfiles("styled")[1].Method = "Encode" and subtitleProfiles("all")[0].Method = "Encode","and whatever else somebody leaves to it")
+    check(hereSetting({},"drawn_in_subtitles") = "pictures" and hereSetting({drawn_in_subtitles:"all"},"drawn_in_subtitles") = "all" and hereSetting(invalid,"drawn_in_subtitles") = "pictures","what goes for the TV has a usual value as well")
+end sub
+
+function oneIsShown(cues as object, at as double) as boolean
+    said = wordsAt(cues,linesAt(cues,at))
+    return instr(1,plainWords(said.main)+plainWords(said.top),"One") > 0
+end function

@@ -12,7 +12,7 @@ points=$(python3 -c 'import re; print(",".join(re.findall(r"IconData\(0x([a-f0-9
 pyftsubset "$MATERIAL" --unicodes="$points" --no-hinting --desubroutinize --output-file=tool/fonts/icons.otf
 ```
 
-The TV tagline uses a slanted copy of the upright 400 face, retaining its advances.
+Slanted words, such as a tagline or a voice from afar in subtitles, use slanted copies of the upright 400 and 600 faces, retaining their advances.
 This matches the client's synthetic italic. The following uses fontTools 4.69.1 only
 when remaking the checked-in file. Packaging needs no font tools.
 
@@ -23,7 +23,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 
-font = TTFont('tool/fonts/figtree-400.ttf', recalcTimestamp=False)
+weight, output = 400, 'figtree-slanted.ttf'  # and 600, 'figtree-slanted-600.ttf'
+font = TTFont(f'tool/fonts/figtree-{weight}.ttf', recalcTimestamp=False)
 source = font.getGlyphSet()
 outlines = {}
 for name in font.getGlyphOrder():
@@ -38,6 +39,6 @@ font['glyf'].glyphs.update(outlines)
 for record in font['name'].names:
     if record.nameID in (1, 3, 4, 6, 16):
         record.string = 'EveryfinSlanted'.encode(record.getEncoding())
-font.save('tool/fonts/figtree-slanted.ttf')
+font.save('tool/fonts/' + output)
 PY
 ```

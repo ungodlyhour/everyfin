@@ -202,6 +202,7 @@ sub closeMenu()
     m.menu = invalid
     paintLit()
     if menu.overCards then layoutCards()
+    moveCaptions()
 end sub
 
 ' A panel at the side with one choice under the other. The one in force has a tick.
@@ -228,6 +229,7 @@ sub openMenu(title as string, choices as object, selected = -1 as integer)
     paintLit()
     if overCards then layoutCards()
     paintMenu()
+    moveCaptions()
 end sub
 
 sub paintMenu()

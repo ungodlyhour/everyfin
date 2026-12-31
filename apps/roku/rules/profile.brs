@@ -51,6 +51,27 @@ function deviceProfile(facts as object, converting = false as boolean) as object
     return {
         Name: "Everyfin Roku", MaxStreamingBitrate: maximum, MaxStaticBitrate: maximum
         DirectPlayProfiles: direct, CodecProfiles: limits, TranscodingProfiles: [hls]
-        SubtitleProfiles: [{Format: "srt", Method: "External"}]
+        SubtitleProfiles: subtitleProfiles(facts.drawn)
     }
+end function
+
+' What the server draws into the picture. The app writes the rest itself.
+function subtitleProfiles(drawn as dynamic) as object
+    written = ["vtt", "ass", "ssa"]
+    inPicture = ["dvdsub", "dvbsub", "xsub", "dvd_subtitle", "dvb_subtitle", "pgssub", "hdmv_pgs_subtitle"]
+    if drawn = "styled"
+        written = ["vtt"]
+        inPicture.append(["ass", "ssa"])
+    else if drawn = "all"
+        written = []
+        inPicture.append(["ass", "ssa", "subrip", "srt", "vtt", "webvtt", "mov_text", "text", "ttml"])
+    end if
+    profiles = []
+    for each codec in written
+        profiles.push({Format: codec, Method: "External"})
+    end for
+    for each codec in inPicture
+        profiles.push({Format: codec, Method: "Encode"})
+    end for
+    return profiles
 end function

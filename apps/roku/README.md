@@ -81,8 +81,10 @@ Only available episodes are shown. Soon on TV opens the programme page or tunes 
 The Everyfin bar sits over the [Video node](https://developer.roku.com/dev/docs/video).
 OK pauses or resumes. Tap or hold an arrow, then rest or press OK to jump. Down reaches
 the available buttons. Back cancels a pending jump, hides the controls and leaves the video.
-The sound panel uses the tracks Roku reports. Choosing subtitles changes the device's
-caption mode. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
+The sound panel uses the tracks Roku reports. Subtitles come from Jellyfin as lines with their times.
+`source/captions.brs` makes them ready on the network thread, `rules/subtitles.brs` reads them by the examples in
+`conformance/subtitles.json`, `components/Captions.brs` times them and `components/SubtitleView.brs` draws them. Pictures
+of words, and whatever else somebody leaves to the server, come in the picture. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
 The star and volume keys stay with Roku. When backing
 out of the app, allow up to 2.2 seconds to send the last stop. A forced exit can interrupt delivery.
 A temporary failure gets two retries, ahead of the next film. Returning to Home shows the
@@ -142,7 +144,8 @@ Only those choices are cached here. A failed sync can catch up at the next sign-
 
 With the plugin, Home also edits Jellyfin’s ten row slots, the libraries to leave
 out of new titles and whether to hide watched items. Subtitles uses the same Jellyfin
-configuration. Its default text track still depends on Roku’s caption mode. Music
+configuration, and says how they look. What goes for everybody at this TV, such as which of them the
+server draws, is in `m.here` and in the registry under `here`. Music
 sets the MP3 rate for the next song on this TV. Server shows the address and About
 shows the installed version. Roku handles its own screensaver.
 
@@ -274,9 +277,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Offers,Library,Lists,Shelves,Tiles,Favorites,Pin,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Debug}.brs \
-  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters}.brs apps/roku/test/session.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,Library,Lists,Shelves,Tiles,Favorites,Pin,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Debug}.brs \
+  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

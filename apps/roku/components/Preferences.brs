@@ -5,6 +5,13 @@ sub cacheChoices()
     end if
 end sub
 
+' What goes for everybody at this TV and for no other.
+sub keepHere(key as string, value as string)
+    m.here[key] = value
+    if value = hereDefaults()[key] then m.here.delete(key)
+    m.top.request = {kind:"here", settings:m.here}
+end sub
+
 sub requestDocument(kind as string,edit = invalid as dynamic)
     job = {kind:"document",document:kind,turn:m.turn,index:m.sync.serial,auth:authorization(),
         server:m.server,serverId:m.current.serverId,user:m.user,edit:edit}

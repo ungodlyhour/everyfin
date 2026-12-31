@@ -91,9 +91,11 @@ sub pickOption(item as object, option as object)
 end sub
 
 ' The server draws these into the picture.
-function isDrawn(source as object, index as integer) as boolean
+function isDrawn(source as object, index as integer, drawn = invalid as dynamic) as boolean
     for each track in itemsOf(source.mediaStreams)
-        if isMap(track) and track.type = "Subtitle" and track.index = index then return track.isTextSubtitleStream <> true
+        if not isMap(track) or track.type <> "Subtitle" or track.index <> index then continue for
+        if track.isTextSubtitleStream <> true or drawn = "all" then return true
+        return drawn = "styled" and usableText(track.codec) and (lcase(track.codec) = "ass" or lcase(track.codec) = "ssa")
     end for
     return false
 end function

@@ -23,6 +23,9 @@
   <script type="text/brightscript" uri="pkg:/components/Facts.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Player.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/subtitles.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Captions.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/SubtitleView.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/languages.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/tracks.brs"/>

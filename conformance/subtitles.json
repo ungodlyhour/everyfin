@@ -1,0 +1,62 @@
+{
+  "timing": {
+    "events": [
+      {"StartPositionTicks": 40000000, "EndPositionTicks": 80000000, "Text": "Later"},
+      {"StartPositionTicks": 10000000, "EndPositionTicks": 50000000, "Text": "First"},
+      {"StartPositionTicks": 10000000, "EndPositionTicks": 50000000, "Text": "{\\blur2}First"},
+      {"StartPositionTicks": 20000000, "EndPositionTicks": 30000000, "Text": "{\\an8}SIGN"},
+      {"StartPositionTicks": 200000000, "EndPositionTicks": 210000000, "Text": "{\\p1}m 0 0 l 100 0{\\p0}"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(0,40)}ka0"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(20,40)}ka1"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(40,40)}ka2"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(60,40)}ka3"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(80,40)}ka4"},
+      {"StartPositionTicks": 300000000, "EndPositionTicks": 310000000, "Text": "{\\pos(100,40)}ka5"}
+    ],
+    "shown": [
+      {"at": 0, "main": "", "top": "", "next": 1},
+      {"at": 1, "main": "First", "top": "", "next": 2},
+      {"at": 2, "main": "First", "top": "SIGN", "next": 3},
+      {"at": 3, "main": "First", "top": "", "next": 4},
+      {"at": 4, "main": "First\nLater", "top": "", "next": 5},
+      {"at": 5, "main": "Later", "top": "", "next": 8},
+      {"at": 8, "main": "", "top": "", "next": 20},
+      {"at": 20, "main": "", "top": "", "next": 21},
+      {"at": 30, "main": "", "top": "", "next": 31},
+      {"at": 31, "main": "", "top": "", "next": null}
+    ]
+  },
+  "tails": [
+    {"why": "a short tail is cut", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 133000000, "Text": "One"}, "newer": {"StartPositionTicks": 130000000, "EndPositionTicks": 160000000, "Text": "Two"}, "until": 13.0},
+    {"why": "two people talk", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 140000000, "Text": "One"}, "newer": {"StartPositionTicks": 130000000, "EndPositionTicks": 160000000, "Text": "Two"}, "until": 14.0},
+    {"why": "the newer line is gone first", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 135000000, "Text": "One"}, "newer": {"StartPositionTicks": 130000000, "EndPositionTicks": 134000000, "Text": "Two"}, "until": 13.5},
+    {"why": "a line would hardly be seen", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 108000000, "Text": "One"}, "newer": {"StartPositionTicks": 102000000, "EndPositionTicks": 130000000, "Text": "Two"}, "until": 10.8},
+    {"why": "one of them is at the top", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 133000000, "Text": "{\\an8}One"}, "newer": {"StartPositionTicks": 130000000, "EndPositionTicks": 160000000, "Text": "Two"}, "until": 13.3},
+    {"why": "they only touch", "older": {"StartPositionTicks": 100000000, "EndPositionTicks": 130000000, "Text": "One"}, "newer": {"StartPositionTicks": 130000000, "EndPositionTicks": 160000000, "Text": "Two"}, "until": 13.0}
+  ],
+  "texts": [
+    {"written": "Rock &amp; roll&nbsp;&lt;3", "plain": "Rock & roll <3"},
+    {"written": "&quot;It&#39;s&quot; caf&#xe9; &unknown;", "plain": "\"It's\" café &unknown;"},
+    {"written": "Written out: &lt;i&gt;", "plain": "Written out: <i>"},
+    {"written": "{\\an7\\p1}m 0 0 l 100 0 100 50{\\p0}Shape", "plain": "Shape"},
+    {"written": "One\\hword", "plain": "One word"},
+    {"written": "<i>Hi</i> <font color=\"red\">there</font>", "plain": "Hi there"},
+    {"written": "{\\an8}{\\i1}Up here", "plain": "Up here"},
+    {"written": "One\\NTwo", "plain": "One\nTwo"},
+    {"written": "2 < 3 and 4 > 1", "plain": "2 < 3 and 4 > 1"},
+    {"written": "<i> \n</i>\n Late <b>words \n</b>", "plain": "Late words"},
+    {"written": "<i> </i>", "plain": ""},
+    {"written": "A {note} stays", "plain": "A {note} stays"}
+  ],
+  "voices": [
+    {"written": "<i>Far</i> near", "runs": ["Far italic", " near"]},
+    {"written": "<I>Far <b>and</b></I> near", "runs": ["Far  italic", "and italic bold", " near"]},
+    {"written": "<font color=\"#FFFF00\">Ann</font>\n<font color=#00ffff>Bo</font>", "runs": ["Ann ffff00", "\n", "Bo 00ffff"]},
+    {"written": "<font color=\"#ffff00\">A <font face=\"Arial\">B</font></font> C", "runs": ["A  ffff00", "B ffff00", " C"]},
+    {"written": "</font></i>Stray", "runs": ["Stray"]},
+    {"written": "{\\i1}Far{\\i0} near", "runs": ["Far italic", " near"]},
+    {"written": "{\\an8\\i1\\b700}Far{\\r} near", "runs": ["Far italic bold", " near"]},
+    {"written": "{\\blur2\\bord1\\iclip(0,0,1,1)}Plain", "runs": ["Plain"]},
+    {"written": "{\\c&H00FFFF&\\fs20}Designed", "runs": ["Designed"]}
+  ]
+}

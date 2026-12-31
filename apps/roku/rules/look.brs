@@ -25,6 +25,8 @@ function clientLook() as object
             "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
             "ahead": "#FFFFFF99"
             "coverShade": "#5A5A5A"
+            "subtitle-shaded": "#00000099"
+            "subtitle-solid": "#000000"
             "track": "#FFFFFF33"
             "trackRange": "#FFFFFF4D"
             "target": "#6FE0CF73"
@@ -290,6 +292,22 @@ function clientLook() as object
             "announced": {"w": 368, "h": 207}
             "announcedGap": 14
             "announcedFoot": 10
+            "noteGap": 5
+            "subtitleMargin": 46
+            "subtitleWidth": 880.64
+            "subtitleBeside": 40
+            "subtitleSecond": 0.85
+            "subtitleGap": 4
+            "subtitleInset": 12
+            "subtitlePad": 2
+            "subtitleRadius": 4
+            "lookList": 560
+            "lookTop": 60
+            "lookGap": 40
+            "exampleTop": 62
+            "lookInset": 16
+            "lookBelow": 24
+            "example": {"w": 568, "h": 319.5}
             "guideRow": 56
             "guideHeader": 30
             "programmeBand": 118
@@ -401,6 +419,7 @@ function clientLook() as object
             "searchDelay": 400
             "finsRound": 1800
             "finsDelay": 400
+            "subtitlePatience": 2000
             "controlsTimeout": 4000
             "offerTimeout": 8000
             "upNextCountdown": 8000
@@ -552,6 +571,12 @@ function clientLook() as object
             "phone": 58822
             "addPicture": 57416
             "selectSeveral": 57691
+        }
+        subtitles: {
+            "grey": "#BFC4CC"
+            "yellow": "#FFE45C"
+            "green": "#7CF08A"
+            "cyan": "#7CE8F5"
         }
         advances: {
             "400": [247, 298, 320, 629, 563, 786, 644, 200, 352, 352, 481, 623, 226, 417, 208, 389, 641, 413, 559, 544, 621, 575, 566, 537, 614, 566, 253, 259, 623, 623, 623, 504, 989, 677, 611, 721, 688, 592, 543, 760, 751, 271, 515, 610, 520, 846, 774, 776, 579, 780, 626, 614, 552, 707, 693, 960, 614, 604, 641, 324, 389, 324, 551, 438, 221, 510, 586, 541, 586, 546, 369, 587, 558, 232, 269, 485, 220, 851, 558, 580, 591, 578, 338, 466, 378, 558, 520, 784, 475, 526, 491, 385, 257, 385, 567, 489, 613]

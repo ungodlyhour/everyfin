@@ -34,6 +34,7 @@ sub drawControls()
         above += h
     end if
     label(heading, name, 0, -above, s.titleWidth, m.t.title)
+    bar.top = y - s.playerLine / 2 - above
     bar.clock = label(heading, "", s.canvas.w - 2 * s.gutter - s.side, -s.playerGap - s.factHeight, s.side, m.t.label)
     bar.clock.horizAlign = "right"
     bar.sign = label(root, "", s.gutter, y - s.playerIcon / 2, s.playerIcon, m.t.playerIcon)
@@ -56,7 +57,6 @@ sub drawControls()
     bar.timeout.duration = m.look.durations.controlsTimeout / 1000
     bar.timeout.observeField("fire","hideBar")
     m.video.observeField("availableAudioTracks","refreshTracks")
-    m.video.observeField("availableSubtitleTracks","refreshTracks")
     refreshTracks()
     showBar()
 end sub
@@ -67,7 +67,6 @@ sub closeControls()
         timer.unobserveField("fire")
     end for
     m.video.unobserveField("availableAudioTracks")
-    m.video.unobserveField("availableSubtitleTracks")
     m.controls = invalid
 end sub
 
@@ -110,9 +109,14 @@ end sub
 sub hideBar()
     bar = m.controls
     if bar = invalid or bar.paused or bar.line.place <> invalid or m.menu <> invalid then return
-    bar.root.visible = false
-    bar.onOffer = false
+    putBarAway()
+end sub
+
+sub putBarAway()
+    m.controls.root.visible = false
+    m.controls.onOffer = false
     paintOffer()
+    moveCaptions()
 end sub
 
 sub showBar()
@@ -126,6 +130,7 @@ sub showBar()
     bar.timeout.control = "stop"
     bar.timeout.control = "start"
     paintLine()
+    moveCaptions()
 end sub
 
 sub paintLine()
@@ -180,6 +185,7 @@ sub stateChanged(state as string)
     end if
     if bar.paused or not m.playing or bar.root.visible then showBar()
     paintLine()
+    moveCaptions()
 end sub
 
 sub videoAdvanced()
@@ -189,6 +195,7 @@ sub videoAdvanced()
     if bar.jump <> invalid and (abs(m.position - bar.jump) < 2 or bar.watch.totalMilliseconds() - bar.seekTime > 10000) then bar.jump = invalid
     paintLine()
     followVideo()
+    if m.controls <> invalid and m.controls.jump = invalid then followCaptions(m.position)
 end sub
 
 ' What the chapters say about the parts of this video, next to what the server knows.
@@ -244,6 +251,7 @@ sub seekVideo(target as double)
     bar.jump = target
     bar.seekTime = bar.watch.totalMilliseconds()
     m.video.seek = target
+    if m.captions <> invalid then showCaptions(target)
 end sub
 
 sub togglePause()
@@ -295,9 +303,7 @@ function videoKey(key as string, press as boolean) as boolean
         if bar.line.place <> invalid
             settleMark(false)
         else if bar.root.visible
-            bar.root.visible = false
-            bar.onOffer = false
-            paintOffer()
+            putBarAway()
         else if offerKey(key)
             return true
         else
@@ -346,9 +352,7 @@ sub playerAction(key as string)
         if key = "audio"
             choice = newChoice(key, key, m.words.audio, bar.audio, m.plan.heard)
         else
-            shown = m.plan.shown
-            if not isDrawn(m.plan.file, shown) and m.video.globalCaptionMode = "Off" then shown = -1
-            choice = newChoice(key, key, m.words.subtitles, bar.subs, shown)
+            choice = newChoice(key, key, m.words.subtitles, bar.subs, m.plan.shown)
         end if
         openMenu(choice.name, choice.options, choice.index)
     else if key = "favorite" and bar.mark = invalid
@@ -393,16 +397,6 @@ sub startTracks()
         id = playerSound(m.plan, m.video.availableAudioTracks, picked.audio)
         if id <> "" then m.video.audioTrack = id
     end if
-    if picked.subtitle <> invalid then showCaptions(m.plan.subtitle)
-end sub
-
-sub showCaptions(path as dynamic)
-    if path = invalid
-        m.video.globalCaptionMode = "Off"
-        return
-    end if
-    m.video.subtitleTrack = path
-    m.video.globalCaptionMode = "On"
 end sub
 
 ' The player changes what is in the file itself. For anything else the server has to begin again.
@@ -420,13 +414,9 @@ sub switchTrack(option as object)
         if id = "" then reopenVideo()
         return
     end if
-    drawn = isDrawn(m.plan.file, m.plan.shown) or isDrawn(m.plan.file, option.value)
+    drawn = isDrawn(m.plan.file, m.plan.shown, m.decoders.drawn) or isDrawn(m.plan.file, option.value, m.decoders.drawn)
     m.plan.shown = option.value
-    if drawn
-        reopenVideo()
-    else
-        showCaptions(m.plan.texts[option.value.toStr()])
-    end if
+    if drawn then reopenVideo() else loadCaptions()
 end sub
 
 sub playerReply(kind as string, ok as boolean, data as dynamic)

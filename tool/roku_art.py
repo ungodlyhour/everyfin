@@ -171,7 +171,7 @@ def pictures():
                 dy = r - y - .5 if side == "top" else y + .5
                 return *rgb("surface"), round(255 * min(1, max(0, r + .5 - math.hypot(dx, dy))))
             art[f"images/question-{side}-{suffix}.png"] = png(w, r, edge)
-        for key, width, high in (("chapter", "panelRow", "chapterRow"), ("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
+        for key, width, high in (("chapter", "panelRow", "chapterRow"), ("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"), ("lookList", "lookList", "optionHeight"),
                                  *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow", "serverSide"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
@@ -266,6 +266,18 @@ def pictures():
             art[f"images/{name}-{suffix}.png"] = rounded(
                 round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
                 (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), rgb("accent") if name.endswith("-lifted") else white, filled=True)
+        example = (look.CLIENT / "screens/settings/subtitle_settings.dart").read_text()
+        tones = [bytes.fromhex(c) for c in re.findall(r"Color\(0xFF([0-9A-F]{6})\)", example)]
+        stops = [float(s) for s in re.search(r"stops: \[(0, [\d.]+, 1)\]", example)[1].split(", ")]
+        w, h = (round(scale * sizes["example"][k]) for k in ("w", "h"))
+        r = scale * sizes["radius"]
+        def screen(x, y):
+            at = (y + .5) / h
+            i = 0 if at < stops[1] else 1
+            share = (at - stops[i]) / (stops[i + 1] - stops[i])
+            out = math.hypot(max(0, r - min(x, w - 1 - x) - .5), max(0, r - min(y, h - 1 - y) - .5))
+            return *(round(a + (b - a) * share) for a, b in zip(tones[i], tones[i + 1])), round(255 * min(1, max(0, r + .5 - out)))
+        art[f"images/example-{suffix}.png"] = png(w, h, screen)
         for name, corner in (("offerPicture", sizes["radius"] / 2), ("chapterPicture", sizes["radius"] / 2), ("announced", sizes["radius"])):
             art[f"images/mask-{name}-{suffix}.png"] = rounded(
                 round(scale * sizes[name]["w"]), round(scale * sizes[name]["h"]), scale * corner, 0, white, None)

@@ -55,6 +55,8 @@ sub begin()
     m.bar = -1
     m.people = m.boot.people
     if type(m.people) <> "roArray" then m.people = []
+    m.here = m.boot.here
+    if not isMap(m.here) then m.here = {}
     m.people = savedFaces(m.people)
     '@trial if beginTrial() then return
     if m.people.count() > 1
