@@ -104,7 +104,6 @@ sub showPeople()
     if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
     m.guard = invalid
     m.door = invalid
-    m.secret = invalid
     m.turn++
     newPage("people")
     m.person = index

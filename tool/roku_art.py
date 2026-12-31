@@ -137,6 +137,8 @@ def pictures():
         for key in ("signInCode", "aboutCode", "entryCode"):
             w = round(scale * sizes[key])
             art[f"images/{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
+        w = round(scale * sizes["guestFace"])
+        art[f"images/mask-guestFace-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
         art[f"images/tmdb-{suffix}.png"] = tmdb_logo(round(scale * sizes["logoWide"]))
         w = round(scale * sizes["artistPhoto"])
         art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)

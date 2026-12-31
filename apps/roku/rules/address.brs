@@ -60,6 +60,22 @@ function serverRows(people as object, found as object, words as object) as objec
 end function
 
 ' What the QR code for signing in says, as DeviceRequest in packages/core. A phone opens the app with it.
-function deviceRequest(server as string, code as string, serverId as string) as string
-    return "https://everyfin.org/in#" + server + "?code=" + code + "&at=" + left(serverId, 8).encodeUriComponent() + "&on=Roku"
+function deviceRequest(server as string, numbers as object, serverId as string) as string
+    facts = "?code=" + numbers[0]
+    if numbers.count() > 1
+        more = []
+        more.append(numbers)
+        more.delete(0)
+        facts += "&more=" + more.join("")
+    end if
+    return "https://everyfin.org/in#" + server + facts + "&at=" + left(serverId, 8).encodeUriComponent() + "&on=Roku"
+end function
+
+' Those the server has given. The first is the one that people type.
+function saidNumbers(numbers as object) as object
+    said = []
+    for each number in numbers
+        if number.code <> invalid then said.push(number.code)
+    end for
+    return said
 end function

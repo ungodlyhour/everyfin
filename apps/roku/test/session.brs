@@ -78,6 +78,7 @@ sub main()
     debugChecks()
     connectChecks()
     entryChecks()
+    guestChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -525,19 +526,18 @@ sub identityChecks()
     m.door = {username:"Viewer",proof:true}
     submitLogin("")
     check(not m.door.proof, "a blank password cannot stand in for a PIN")
-    m.secret = invalid
     m.door = {username:"Viewer",code:""}
     submitLogin("temporary")
     m.turn++
     m.top.reply = {kind:"signIn",turn:m.turn-1,status:401}
     onReply()
     check(m.top.request.body = invalid, "cancelling a sign-in with Quick Connect off leaves no password for a late failure")
-    m.secret = "sample"
+    m.door.numbers = [{open:true,secret:"sample"}]
     old = m.turn
     m.turn++
     m.top.reply = {kind:"poll",turn:old,status:200,data:{authenticated:true}}
     onReply()
-    check(m.secret = "sample", "a late Quick Connect reply cannot replace a password sign-in")
+    check(m.door.numbers[0].open, "a late Quick Connect reply cannot replace a password sign-in")
 end sub
 
 sub searchSessionChecks()
@@ -2416,11 +2416,18 @@ sub doorChecks()
     m.token = ""
     m.paragraphs = invalid
     startDoor()
-    onReplyOf("code",{code:"123456",secret:"s"})
+    onReplyOf("code",{code:"123450",secret:"s0"})
     check(m.paragraphs = invalid,"the page for signing in waits for the people of the server")
     onReplyOf("public",[{id:"a",name:"A"}])
-    check(m.pageName = "code" and m.poll.control = "start" and m.paragraphs.count() = 2,"a phone can read the number")
-    check(instr(1,m.paragraphs[0],"Scan this") = 1 and instr(1,m.paragraphs[1],"Or open Jellyfin") = 1,"it promises nothing about several people at once")
+    check(m.pageName = "code" and m.poll.control = "start" and m.paragraphs.count() = 3,"a phone can read the number")
+    check(instr(1,m.paragraphs[1],"With Everyfin on your phone, choose “Sign in a TV”") = 1,"it says how several people come in at once")
+    onReplyOf("code",invalid,3)
+    for each i in [1,2,4]
+        onReplyOf("code",{code:"12345" + i.toStr(),secret:"s" + i.toStr()},i)
+    end for
+    check(m.door.unsaid = 1,"the code for a phone waits for all numbers")
+    onReplyOf("code",{code:"123455",secret:"s5"},5)
+    check(m.door.unsaid = 0 and saidNumbers(m.door.numbers).join(" ") = "123450 123451 123452 123454 123455","all that the server gave are in it")
     m.paragraphs = invalid
     startDoor()
     onReplyOf("code",invalid)
@@ -2599,6 +2606,147 @@ end function
 sub addressPage(message = "" as string)
     m.pageName = "address"
     m.said = message
+end sub
+
+sub approves(numbers as object, gone = [] as object)
+    turn = m.turn
+    for i = 0 to 5
+        if m.door.asked = 0 then exit for
+        if not m.door.numbers[i].open then continue for
+        status = 200
+        if i < gone.count() and gone[i] then status = 404
+        data = {authenticated:i < numbers.count() and numbers[i]}
+        if status = 404 then data = invalid
+        m.top.reply = {kind:"poll",turn:turn,status:status,index:i,data:data}
+        onReply()
+    end for
+end sub
+
+sub enters(index as integer, id as string)
+    m.top.reply = {kind:"guest",turn:m.turn,status:200,index:index,data:{accessToken:"t" + index.toStr(),user:{id:id,name:"Person " + id}}}
+    onReply()
+end sub
+
+sub openGuests()
+    m.pageName = ""
+    m.people = []
+    startDoor()
+    for i = 0 to 5
+        onReplyOf("code",{code:"12345" + i.toStr(),secret:"s" + i.toStr()},i)
+    end for
+    onReplyOf("public",[])
+end sub
+
+function namesOf(people as object) as string
+    names = []
+    for each person in people
+        names.push(person.userId + ":" + person.token)
+    end for
+    return names.join(" ")
+end function
+
+sub saves()
+    while m.change <> invalid
+        m.top.reply = {kind:"remember",turn:m.turn,status:204}
+        onReply()
+    end while
+end sub
+
+sub guestChecks()
+    people = m.people
+    persist = m.persist
+    m.persist = true
+    m.launched = true
+    m.dialogOpen = false
+    m.notice = invalid
+    m.server = "http://nas:8096"
+    m.serverId = "k"
+    m.serverName = "Home"
+    openGuests()
+    pollCode()
+    check(m.door.asked = 2 and m.top.request.kind = invalid,"two numbers are enough while nobody comes, and no secret stays behind")
+    pollCode()
+    check(m.door.asked = 2,"nobody is asked twice at the same time")
+    approves([false,true])
+    check(m.door.busy,"whoever is approved is let in")
+    m.poll.control = ""
+    enters(1,"b")
+    check(m.door.goOn <> invalid and m.door.asked = 5 and m.poll.control = "","once somebody comes all others are asked")
+    approves([false,false,true])
+    enters(2,"c")
+    approves([])
+    check(m.poll.control = "start" and m.door.leaving <> true,"without the first one others may still come")
+    pollCode()
+    approves([true])
+    enters(0,"a")
+    approves([])
+    check(m.door.leaving and m.pageName = "code","the first number ends it, with time to see who is there")
+    pollCode()
+    saves()
+    check(namesOf(m.people) = "a:t0 b:t1 c:t2" and m.current.userId = "a" and m.token = "t0","everybody is in, and the first one watches")
+
+    check(m.late.numbers.count() = 3,"the other numbers are still good")
+    askForLate()
+    m.top.reply = {kind:"latePoll",turn:m.late.serial,status:200,index:0,data:{authenticated:true}}
+    onReply()
+    m.top.reply = {kind:"latePoll",turn:m.late.serial,status:404,index:1}
+    onReply()
+    m.change = {}
+    m.top.reply = {kind:"lateIn",turn:m.late.serial,status:200,index:0,data:{accessToken:"late",user:{id:"d",name:"D"}}}
+    onReply()
+    check(m.people.count() = 3,"somebody who comes late waits while people are being saved")
+    m.change = invalid
+    askForLate()
+    check(namesOf(m.people) = "a:t0 b:t1 c:t2 d:late" and m.top.request.kind = invalid and m.notice <> invalid and m.current.userId = "a","then they join, and it says so")
+    endNotice()
+    m.late.unsaid = 0
+    m.late.arrived.push({userId:"a",name:"A",token:"again",server:"http://nas:8096",serverId:"k"})
+    addLate()
+    check(m.token = "again" and m.current.token = "again" and m.people.count() = 4,"whoever watches goes on with their newest sign-in")
+    for each number in m.late.numbers
+        number.open = false
+    end for
+    askForLate()
+    check(m.late = invalid,"it ends with the numbers")
+
+    openGuests()
+    pollCode()
+    approves([true])
+    enters(0,"a")
+    approves([])
+    check(m.change <> invalid,"one person alone goes in at once")
+    saves()
+    endLate()
+    openGuests()
+    pollCode()
+    approves([false,true])
+    enters(1,"b")
+    approves([])
+    signInKey("OK")
+    check(m.change <> invalid,"nobody has to wait for others")
+    saves()
+    endLate()
+    openGuests()
+    pollCode()
+    approves([true,true])
+    enters(0,"a")
+    enters(1,"a")
+    approves([])
+    saves()
+    check(namesOf(m.people) = "a:t1","whoever is let in twice is there once, with the last sign-in")
+    endLate()
+    openGuests()
+    pollCode()
+    approves([],[true])
+    check(m.door.unsaid = 6 and m.pageName = "code","numbers that are too old make way for new ones")
+    openGuests()
+    pollCode()
+    approves([true])
+    m.top.reply = {kind:"guest",turn:m.turn,status:403,index:0}
+    onReply()
+    check(m.pageName = "code" and m.door.code = "" and m.door.message = m.words.sign_in_error_refused,"a server that refuses them says so")
+    m.people = people
+    m.persist = persist
 end sub
 
 sub givesCode(address as string, canMeet = true as boolean)

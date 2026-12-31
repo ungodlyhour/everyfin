@@ -79,6 +79,12 @@ function clientLook() as object
             "serverRow": 620
             "signInLeft": 110
             "signInTop": 90
+            "guestFace": 88
+            "guestWidth": 124
+            "guestGap": 26
+            "guestSpace": 12
+            "guestRows": 16
+            "guestName": 8
             "codeWidth": 540
             "signInCode": 230
             "helpGap": 28

@@ -224,7 +224,7 @@ sub entryReply(reply as object, ok as boolean)
     if entry = invalid then return
     data = reply.data
     if reply.kind = "entryIn"
-        if ok then entry.people.push(newAccount(data))
+        if ok then entry.people.push(newAccount(data, m))
         if ok and reply.index = 0 then entry.watcher = entry.people[0]
         letNextIn()
         return

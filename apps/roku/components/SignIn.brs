@@ -1,45 +1,26 @@
 sub startDoor()
-    m.door = {index:0,proof:false,code:"",message:""}
+    m.door = {index:0,proof:false,message:""}
     ask("public","/Users/Public")
-    ask("code","/QuickConnect/Initiate",{})
+    askForNumbers()
 end sub
 
 sub doorReply(reply as object, ok as boolean)
     door = m.door
     if door = invalid then return
-    data = reply.data
-    if reply.kind = "poll"
-        if ok and isMap(data) and data.authenticated = true
-            m.turn++
-            waiting()
-            door.proof = true
-            ask("signIn", "/Users/AuthenticateWithQuickConnect", {Secret:m.secret})
-            m.secret = invalid
-        else if reply.status = 404 or reply.status = 410
-            ask("code","/QuickConnect/Initiate",{})
-        else
-            m.poll.control = "start"
-        end if
-        return
-    end if
-    if reply.kind = "public"
+    if reply.kind = "code"
+        numberReply(reply,ok)
+    else if reply.kind = "poll" or reply.kind = "guest"
+        guestReply(reply,ok)
+    else
         door.people = []
         if ok
-            for each person in itemsOf(data)
+            for each person in itemsOf(reply.data)
                 if validCard(person) then door.people.push(person)
             end for
         end if
         door.people.push({name:m.words.another_person})
-    else
-        door.ready = true
-        door.code = ""
-        m.secret = invalid
-        if ok and isMap(data) and data.code <> invalid and data.secret <> invalid
-            door.code = data.code
-            m.secret = data.secret
-        end if
+        if door.code <> invalid then showDoor()
     end if
-    if door.people <> invalid and door.ready = true then showDoor()
 end sub
 
 sub showDoor()
@@ -53,17 +34,21 @@ sub showDoor()
     y = s.signInTop + m.t.display.fontSize * m.t.display.height + s.faceGap
     width = (s.canvas.w - 2*x) * 5 / 9
     heading = m.words.sign_in_with_password
-    if door.code <> ""
+    guests = guestsIn(door)
+    door.goOn = invalid
+    if guests.count() > 0
+        door.goOn = drawGuests(guests,x,y)
+    else if door.code <> ""
         label(m.page,m.words.sign_in_code_title,x,y,s.codeWidth,m.t.heading)
         top = y + m.t.heading.fontSize * m.t.heading.height + s.codeGap
         drawCode(left(door.code,3) + " " + mid(door.code,4),x,top)
         top += m.t.code.fontSize + s.codeGap
-        drawQr(m.page,x,top,"signInCode",deviceRequest(m.server,door.code,m.serverId))
-        ' The words in the middle are about several people at once, which takes a number for each of them.
-        paragraphs = m.words.sign_in_code_help.split(chr(10)+chr(10))
-        paragraphs.delete(1)
-        drawParagraphs(m.page,paragraphs,x+s.signInCode+s.helpGap,top,s.codeWidth-s.signInCode-s.helpGap)
-        m.poll.control = "start"
+        if door.unsaid = 0 then drawQr(m.page,x,top,"signInCode",deviceRequest(m.server,saidNumbers(door.numbers),m.serverId))
+        help = m.words.sign_in_code_help.replace("{app}","Everyfin").replace("{action}",m.words.sign_in_tv)
+        drawParagraphs(m.page,help.split(chr(10)+chr(10)),x+s.signInCode+s.helpGap,top,s.codeWidth-s.signInCode-s.helpGap)
+        if door.busy <> true then m.poll.control = "start"
+    end if
+    if guests.count() > 0 or door.code <> ""
         heading = m.words.sign_in_choose_person
         x += s.codeWidth + s.doorGap
         width = s.canvas.w - s.signInLeft - x
@@ -90,6 +75,7 @@ sub showDoor()
         y += s.optionHeight
     end while
     refreshDoor()
+    if door.goOn <> invalid then focusAction(door.goOn,true)
 end sub
 
 ' Roku has no space between letters, so each stands for itself. A line lower than the font would not be in its middle.
@@ -97,7 +83,7 @@ sub drawCode(number as string, x as float, y as float)
     style = {}
     style.append(m.t.code)
     style.height = 1.2
-    y -= (style.height - m.t.code.height) * style.fontSize / 2
+    y -= (style.height - m.t.code.height) * style.fontSize / 2 + m.s.smallGap
     x += style.letterSpacing / 2
     for i = 1 to len(number)
         width = textWidth(mid(number,i,1),style) + style.letterSpacing
@@ -120,8 +106,9 @@ sub refreshDoor()
         b.initial.letter.visible = person.id <> invalid
         if person.id <> invalid then showInitial(b.initial, m.serverId, person.id, person.name)
         if b.face.visible then loadPicture(b.face, "/UserImage?userId=" + person.id + "&tag=" + person.primaryImageTag + "&",true)
-        focusAction(b,door.index = first + i)
-        if door.index <> first + i
+        isLit = door.goOn = invalid and door.index = first + i
+        focusAction(b,isLit)
+        if not isLit
             b.caption.color = m.c.text
             b.glyph.color = m.c.text
         end if
@@ -159,8 +146,7 @@ sub signInFailed(status as integer)
     m.door.message = m.words.page_failed
     if status = 401 then m.door.message = m.words.sign_in_error_password
     if status = 403 then m.door.message = m.words.sign_in_error_refused
-    if m.secret = invalid then m.door.code = ""
-    showDoor()
+    resumeDoor()
 end sub
 
 function signInKey(key as string) as boolean
@@ -170,7 +156,12 @@ function signInKey(key as string) as boolean
             signIn()
         else
             m.keyboard.text = ""
-            showDoor()
+            resumeDoor()
+        end if
+    else if m.pageName = "code" and door.goOn <> invalid
+        if key = "OK"
+            door.enough = true
+            if door.busy <> true then enterGuests()
         end if
     else if m.pageName = "code"
         if key = "up" and door.index > 0 then door.index--

@@ -174,6 +174,7 @@ def read(client=CLIENT):
     people = "screens/people_screen"
     door = "screens/sign_in_screen"
     connect = "screens/connect_screen"
+    guests = "screens/device_request_view"
     code_share = measure(connect, r"flex: (\d+),\s+child: StayAwake", "width of the code for a phone")
     list_share = measure(connect, r"Expanded\(flex: (\d+), child: _buildList", "width of the servers beside it")
     sizes.update(
@@ -201,6 +202,12 @@ def read(client=CLIENT):
         serverRow=measure(connect, r"PageColumn\(\s+width: (\d+),", "list of servers"),
         signInLeft=measure(door, r"const EdgeInsets.fromLTRB\((\d+),", "left inset"),
         signInTop=measure(door, r"const EdgeInsets.fromLTRB\(\d+, (\d+),", "top inset"),
+        guestFace=measure(guests, r"_faceSize = (\d+)\.0;", "face of a guest"),
+        guestWidth=measure(guests, r"static const _width = (\d+)\.0;", "place of a guest"),
+        guestGap=measure(guests, r"spacing: (\d+),\s+children: \[\s+Semantics", "space around the guests"),
+        guestSpace=measure(guests, r"spacing: (\d+),\s+runSpacing", "space between guests"),
+        guestRows=measure(guests, r"runSpacing: (\d+)", "space between rows of guests"),
+        guestName=measure(guests, r"spacing: (\d+),\s+children: \[\s+Avatar", "space above the name of a guest"),
         codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),
         signInCode=measure(door, r"RequestPicture\(server: widget.server, quickConnect: _quickConnect, size: (\d+)\)", "QR code"),
         helpGap=measure(door, r"spacing: (\d+),\s+children: \[\s+RequestPicture", "space beside the QR code"),

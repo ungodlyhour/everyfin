@@ -63,7 +63,6 @@ end sub
 
 sub signIn()
     m.turn++
-    m.secret = invalid
     m.door = invalid
     if not m.dialogOpen and not m.launched
         m.top.signalBeacon("AppDialogInitiate")

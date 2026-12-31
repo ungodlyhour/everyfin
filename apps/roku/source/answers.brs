@@ -165,7 +165,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "pin" then return usableText(data.id)
     if kind = "probe" or kind = "entryServer" then return usableText(data.id) and usableText(data.version)
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
-    if kind = "poll" or kind = "entryState" then return data.authenticated <> invalid
+    if kind = "poll" or kind = "latePoll" or kind = "entryState" then return data.authenticated <> invalid
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
@@ -176,7 +176,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
     if kind = "timerState" or kind = "timerOptions" or kind = "rule" then return usableText(data.id)
     if kind = "plan" then return completePlan(data)
-    if kind = "signIn" or kind = "entryIn" then return validCard(data.user) and usableText(data.accessToken)
+    if kind = "signIn" or kind = "guest" or kind = "lateIn" or kind = "entryIn" then return validCard(data.user) and usableText(data.accessToken)
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "entryRight" then return data.canEdit <> invalid
