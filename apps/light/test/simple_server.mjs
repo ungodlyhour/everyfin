@@ -45,6 +45,7 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
       if (!titles.onNow) {
         for (const person of server.people) server.library.change(titles('Spring'), person, { PlaybackPositionTicks: minutes(6) });
       }
+      state.answers = server;
       titles.onNow = name => server.guide.onNow(titles(name).Id, Date.now()).id;
       if (path === '/everyfin/api/about') {
         if (!state.isOffered) return send(404), true;

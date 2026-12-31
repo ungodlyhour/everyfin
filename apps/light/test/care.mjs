@@ -258,6 +258,29 @@ async function checkMore() {
   for (const person of [robin, kim]) it.helpers[person.Id] = [];
 }
 
+/** More on a channel in Live TV, for a helper whose own first page is the ordinary one. */
+async function checkLiveTv() {
+  it.on = false;
+  it.care.looksAfter = true;
+  await show(false);
+  await show(true);
+  await see('.home .card.selected');
+  await wait(async () => (await text('.bar')).includes('Live TV'));
+  await press('Up');
+  for (let i = 0; i < 6 && (await lit()) !== 'Live TV'; i++) await press('Right');
+  await press('Enter');
+  await see('.guide .live-cell.selected');
+  await press('Escape');
+  await see('.channels .live-row.selected');
+  await hold();
+  await see('.live-options .selected');
+  assert.deepEqual(await all('.live-options .option-label'), ['Watch', 'Add to favourites', "Put on somebody's home page"]);
+  await press('Down', 'Down', 'Enter');
+  await see('.care-cover');
+  await press('Escape');
+  await see('.channels .live-row.selected');
+}
+
 try {
   await checkNobody();
   await checkHelpers();
@@ -268,6 +291,7 @@ try {
   await checkAdministrator();
   await checkOver();
   await checkMore();
+  await checkLiveTv();
   console.log('A helper changes the page of somebody else, from Settings and from More');
 } catch (error) {
   if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/care-problem.png');

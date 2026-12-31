@@ -22,7 +22,8 @@ for (const name of ['Spring', 'Gran Dillama', 'Llamigos']) {
   titles(name).Source.MediaStreams.push({ Type: 'Subtitle', Index: 5, Language: 'eng', DisplayTitle: 'English', Codec: 'srt', IsExternal: true, IsTextSubtitleStream: true, SupportsExternalStream: true });
 }
 const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: '(' + television + ')(true);' + it.signIn(['Alex', 'Sam']) });
-const { see, gone, press, run, wait, text, all, says, rest } = handsOn(page);
+const { see, gone, press, run, wait, text, all, says, rest, down, up } = handsOn(page);
+const hold = async key => { await down(key); await rest(900); await up(key); };
 const names = () => all('.six-name');
 const buttons = () => run("Array.from(document.querySelectorAll('.simple-bar .large-button')).filter(one => one.offsetParent).map(one => one.innerText)");
 const state = expected => wait(`tv.state === '${expected}'`);
@@ -204,6 +205,75 @@ async function checkChannel() {
   assert.match(await text('.six .selected'), /^3/, 'Whoever comes back finds the six places');
 }
 
+/** The menu of a channel says what else there is to do with it. */
+async function checkChannelMenu() {
+  await press(0);
+  await see('.large-card');
+  await press('Right', 'Right', 'Enter');
+  await wait(async () => (await text('.large-title')) === 'Channels');
+  await see('.large-card .large-frame');
+  await press('Down');
+  const name = (await text('.large-card.selected')).split('\n')[0];
+  await hold('Enter');
+  await see('.item-menu .selected');
+  assert.deepEqual(await all('.item-menu .button'), ['Watch', 'Add to favourites', "Put on somebody's home page"]);
+  await press('Down', 'Enter');
+  await see('.large-card.selected');
+  assert.ok(it.answers.library.dataOf(titles(name), it.server.people[0]).IsFavorite);
+  await hold('Enter');
+  await see('.item-menu .selected');
+  await press('Enter');
+  await state('playing');
+  await press('Enter');
+  await wait(async () => (await text('.simple-name')) === name);
+  await press('Escape', 'Escape');
+  await see('.six');
+}
+
+/** What is on now starts at once. While it is being recorded, they are asked from where. */
+async function checkProgramme() {
+  const id = titles.onNow('Harbour One');
+  const { name } = it.answers.guide.find(id);
+  const word = name.toLowerCase().match(/[a-z]+/g).sort((a, b) => b.length - a.length)[0].slice(0, 5);
+  const open = async () => {
+    await press(0);
+    await see('.large-card');
+    await press(...Array(14).fill('Right'), 'Left', 'Enter');
+    await see('.keyboard .selected');
+    let column = 0, row = 0;
+    for (const letter of word) {
+      const at = letter.charCodeAt() - 97, across = at % 6 - column, down = Math.floor(at / 6) - row;
+      await press(...Array(Math.abs(down)).fill(down < 0 ? 'Up' : 'Down'), ...Array(Math.abs(across)).fill(across < 0 ? 'Left' : 'Right'), 'Enter');
+      column += across;
+      row += down;
+    }
+    await see('.search.ready .card');
+    await press(...Array(6 - column).fill('Right'));
+    await see('.card.selected');
+    for (let i = 0; i < 8 && !(await run("document.querySelector('.card.selected').closest('.row').innerText")).startsWith('Programmes'); i++) await press('Down');
+    await wait(async () => (await text('.card.selected')).includes(name));
+    await press('Enter');
+  };
+  const planned = it.answers.recordings.noteOf(id).TimerId;
+  if (planned) it.answers.recordings.drop(planned);
+  await open();
+  await state('playing');
+  await press('Enter');
+  await wait(async () => (await text('.simple-name')) === 'Harbour One');
+  await press('Escape', 'Escape');
+  await see('.six');
+  it.answers.recordings.add(id);
+  await open();
+  await see('.question .selected');
+  assert.deepEqual(await all('.question .button'), ['Live', 'From the start']);
+  const recording = it.answers.recordings.made.map(one => it.answers.recordings.describe(one)).find(one => one.Name === name);
+  await press('Right', 'Enter');
+  await wait(`tv.opens.slice(-1)[0].includes('${recording.Id}')`);
+  await see('.simple-watch');
+  await press('Escape');
+  await see('.six');
+}
+
 /** A film that a helper starts comes over whatever is on, and a new first page waits until it is over. */
 async function checkFromAfar() {
   assert.match((await all('.six-note')).join(), /New from Anna/);
@@ -264,6 +334,8 @@ try {
   await checkEpisodes();
   await checkSeries();
   await checkChannel();
+  await checkChannelMenu();
+  await checkProgramme();
   await checkFromAfar();
   await checkReturn();
   assert.deepEqual(await run('tv.invalid'), []);
