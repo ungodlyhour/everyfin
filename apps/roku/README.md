@@ -126,6 +126,8 @@ the songs already loaded and asks for the next part ten songs before the end. Ba
 A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
 Seeking starts a new response from that time in the same play session. The TV adds
 that offset to positions it sends for progress, pause, resume and stop.
+More on the page of a song is the menu of its card with `songWays` in front. Such a menu lies over all pages (`ofSong`) and
+stays while songs and pages change below it. What needs a page of its own puts the song away first (`leaveSong`).
 
 ## Server replies
 

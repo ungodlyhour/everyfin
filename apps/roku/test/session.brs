@@ -114,6 +114,7 @@ sub main()
     seasonPageChecks()
     screensaverChecks()
     songOverScreenChecks()
+    songMenuChecks()
     lostChangeChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -3086,6 +3087,7 @@ sub blankSession()
     m.changing = {}
     m.tv = invalid
     m.song = invalid
+    m.nowPlaying = invalid
     m.trail = []
     m.item = invalid
     m.details = invalid
@@ -6266,6 +6268,91 @@ end function
 
 sub rememberFront(node as object)
     m.front = node
+end sub
+
+sub playsSongs(count as integer, source = invalid as dynamic)
+    blankSession()
+    m.info = deviceFixture()
+    m.here = {}
+    m.naming = invalid
+    m.sleep = invalid
+    m.pageName = "home"
+    startQueue(musicCards(songsFixture(count),true),0,true,source)
+end sub
+
+sub opensSongMenu()
+    m.nowPlaying.button = 8
+    onKeyEvent("OK",true)
+end sub
+
+' What there is under More while a song plays, over whatever page is behind it.
+sub songMenuChecks()
+    playsSongs(3)
+    opensSongMenu()
+    check(m.menu.ofSong and menuNames().startsWith("Instant mix, Save the queue as a playlist, Clear the queue, Sleep timer, Sound and lyrics, Stop the music, Add to a playlist"),"More over a song has what is about it and about what plays")
+    onKeyEvent("down",true)
+    check(m.menu.index = 1 and m.nowPlaying.button = 8,"the keys belong to the menu")
+    playSong(1,true)
+    check(m.menu <> invalid and m.nowPlaying <> invalid and m.song.item.id = "s2","it stays when the next song begins")
+    picks("Clear the queue")
+    check(m.menu = invalid and queued() = "s2 @0","only what plays now is left")
+    opensSongMenu()
+    check(instr(1,menuNames(),"queue") = 0,"which is no queue any more")
+    picks("Stop the music")
+    check(m.song = invalid and m.nowPlaying = invalid and m.pageName = "home","the last of them ends the music")
+
+    playsSongs(2)
+    opensSongMenu()
+    stopSong()
+    check(m.menu = invalid,"the menu goes with the music")
+
+    playsSongs(3)
+    opensSongMenu()
+    picks("Save the queue as a playlist")
+    check(m.pageName = "typing" and m.nowPlaying = invalid and m.song <> invalid,"a name is asked for while it plays on")
+    listNamed("Rain")
+    check(asked() = m.server + "/Playlists" and m.top.request.body.ids.join(" ") = "s1 s2 s3" and m.top.request.body.name = "Rain","the playlist has all of the queue")
+    check(m.pageName = "home" and m.nowPlaying <> invalid,"and the song is in front again")
+
+    playsSongs(3,{path:"/Items?a=1",next:3,total:900})
+    opensSongMenu()
+    check(instr(1,menuNames(),"Save the queue") = 0 and instr(1,menuNames(),"Clear the queue") > 0,"a queue that is not all here cannot be saved")
+    askQueue(50)
+    picks("Clear the queue")
+    onReplyOf("queue",songsFixture(4),m.queueSerial)
+    check(queued() = "s1 @0","what comes late does not join it any more")
+
+    playsSongs(2)
+    opensSongMenu()
+    picks("Sleep timer")
+    check(menuNames() = "Off, 30 minutes, 60 minutes, 90 minutes, At the end of this song" and m.menu.index = 0,"there is a timer for whoever falls asleep")
+    picks("At the end of this song")
+    opensSongMenu()
+    check(instr(1,menuNames(),"Sleep timer  ·  At the end of this song") > 0,"it says when it ends")
+    closeMenu()
+    m.song.started = true
+    node = m.song.node
+    node.isSameNode = sameNode
+    node.state = "finished"
+    songState({getRoSGNode:eventNode,node:node})
+    check(m.song = invalid and m.sleep = invalid,"and the next one does not begin")
+
+    playsSongs(2)
+    m.sleep = {after:true}
+    startQueue(musicCards(songsFixture(1),true),0,false)
+    check(m.sleep = invalid,"whoever starts something else is awake")
+
+    playsSongs(1)
+    m.pageName = "library"
+    m.grid = {view:{name:"Films"},sections:[{}],section:0,pages:{}}
+    m.nowPlaying.side = "lyrics"
+    m.tv = {tick:anyNode()}
+    opensSongMenu()
+    m.menu.card.albumId = "record"
+    m.menu.choices = cardChoices(m.menu.card,m.menu.facts,m.words)
+    picks("Go to the album")
+    check(m.tv = invalid and m.nowPlaying = invalid and m.song <> invalid and m.pageName = "loading" and instr(1,asked(),"/Items/record") > 0,"its album is opened below it, and no guide stays behind that")
+    stopSong()
 end sub
 
 ' The screensaver while songs come and go.

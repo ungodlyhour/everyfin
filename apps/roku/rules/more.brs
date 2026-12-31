@@ -29,6 +29,22 @@ function queuePlace(way as object, words as object) as string
     return words.queue_position.replace("{number}", way.number.toStr()).replace("{count}", way.count.toStr())
 end function
 
+' What stands under More while a song plays, beside what any song has: _showMore in now_playing_screen.dart. Only a whole
+' queue can be saved.
+function songWays(queue as object, sleep as dynamic, words as object) as object
+    ways = [{act:"music", way:"mix", name:words.instant_mix, icon:"mix"}]
+    if queue.items.count() > 1
+        if queueIsWhole(queue) then ways.push({act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"})
+        ways.push({act:"music", way:"clear", name:words.queue_clear, icon:"delete"})
+    end if
+    timer = {act:"music", way:"sleep", name:words.sleep_timer, icon:"sleep"}
+    if sleep <> invalid then timer.name += "  ·  " + sleep
+    ways.push(timer)
+    ways.push({act:"music", way:"sound", name:words.music_settings, icon:"volume"})
+    ways.push({act:"music", way:"stop", name:words.music_stop, icon:"stop"})
+    return ways
+end function
+
 ' The place and the name of the one with this value.
 function placeIn(choices as object, value as dynamic) as integer
     for i = 0 to choices.count() - 1
@@ -57,6 +73,7 @@ function deliveryChoices(way as object, words as object) as object
 end function
 
 function sleepEnd(item as object, words as object) as string
+    if item.type = "Audio" then return words.sleep_end_song
     if item.type = "Episode" then return words.sleep_end_episode
     if item.type = "Movie" then return words.sleep_end_movie
     return words.sleep_end_other

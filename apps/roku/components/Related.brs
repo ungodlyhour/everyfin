@@ -199,7 +199,7 @@ end sub
 sub closeMenu()
     if m.menu = invalid then return
     menu = m.menu
-    m.page.removeChild(menu.root)
+    if menu.ofSong = true then m.top.removeChild(menu.root) else m.page.removeChild(menu.root)
     m.menu = invalid
     paintLit()
     if menu.overCards then layoutCards()
@@ -209,14 +209,18 @@ end sub
 ' A panel at the side with one choice under the other. The one in force has a tick.
 sub openMenu(title as string, choices as object, selected = -1 as integer)
     closeMenu()
-    overCards = cardHere() <> invalid
+    ' The page of a song lies over all others.
+    ofSong = m.nowPlaying <> invalid
+    ground = m.page
+    if ofSong then ground = m.top
+    overCards = not ofSong and cardHere() <> invalid
     s = m.s
     m.menuSerial++
-    root = place(m.page, "Group", 0, 0)
+    root = place(ground, "Group", 0, 0)
     drawer = panel(root, s.canvas.w - s.channelPanel, 0, s.channelPanel, s.canvas.h)
     label(drawer, title, s.panelInset + s.optionInset, s.panelTop, s.panelRow - 2 * s.optionInset, m.t.title)
     y = s.panelTop + m.t.title.fontSize * m.t.title.height + s.sectionGap
-    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y, overCards:overCards}
+    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y, overCards:overCards, ofSong:ofSong}
     if selected > 0 then menu.index = selected
     if choices.count() > 0 and choices[0].pick = "entry"
         menu.list = newOptions(drawer, s.panelInset, y - s.sectionGap + s.queueTop, "queueRow", s.panelRow, s.songRow)

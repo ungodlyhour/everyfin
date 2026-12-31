@@ -56,6 +56,7 @@ function choiceKey(key as string) as boolean
 end function
 
 sub useChoice(option as object)
+    if m.nowPlaying <> invalid and chosenInMore(option) then return
     if m.pageName = "video"
         switchTrack(option)
         return

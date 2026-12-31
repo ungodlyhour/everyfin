@@ -97,8 +97,7 @@ sub openMore(key as string)
     else if key = "sleep"
         lit = -1
         if m.sleep = invalid then lit = 0
-        item = m.playItem
-        if stationOn() then item = invalid
+        item = itemOn()
         rows = sleepChoices(item, m.words)
         if sleepsAfterThis() then lit = rows.count() - 1
         openMenu(m.words.sleep_timer, rows, lit)
@@ -332,6 +331,13 @@ sub closeTiming()
     m.top.request = {kind:"here", settings:m.here}
 end sub
 
+' What can end by itself.
+function itemOn() as dynamic
+    if stationOn() then return invalid
+    if m.song <> invalid then return m.song.item
+    return m.playItem
+end function
+
 ' For people who fall asleep over it: sleep_timer.dart. It ends at a time, or once what plays now is over.
 sub planSleep(chosen as string)
     if m.sleepTimer <> invalid then m.sleepTimer.control = "stop"
@@ -378,7 +384,7 @@ end function
 
 function sleepText() as dynamic
     if m.sleep = invalid then return invalid
-    if sleepsAfterThis() then return sleepEnd(m.playItem, m.words)
+    if sleepsAfterThis() then return sleepEnd(itemOn(), m.words)
     return m.words.sleep_ends.replace("{time}", durationText((sleepLeft() + 30000) * 10000&, m.words))
 end function
 

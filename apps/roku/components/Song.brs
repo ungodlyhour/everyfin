@@ -36,6 +36,7 @@ sub startMixed(songs as object)
     queue = songQueue(songs,rnd(songs.count())-1)
     shuffleSongs(queue)
     stopSong()
+    forgetPast()
     m.mix = queue
     playSong(0,true)
 end sub
@@ -54,6 +55,7 @@ end sub
 
 sub startQueue(items as object, index as integer, open = true as boolean, source = invalid as dynamic)
     stopSong()
+    forgetPast()
     m.mix = songQueue(items,index,source)
     playSong(index,open)
 end sub
@@ -116,6 +118,7 @@ sub playSong(index as integer, open as boolean)
     songSign()
     paintSongs()
     if open then showSong()
+    if m.menu <> invalid and m.menu.ofSong = true then m.top.appendChild(m.menu.root)
     keepRestInFront()
 end sub
 
@@ -154,6 +157,7 @@ end sub
 sub stopSong()
     m.mix = invalid
     m.gathering = invalid
+    if m.menu <> invalid and m.menu.ofSong = true then closeMenu()
     detachSong()
     paintSongs()
 end sub
@@ -196,7 +200,9 @@ sub songState(event as object)
         end if
     else if state = "finished" or state = "stopped" or state = "error"
         if state = "error" then jotFault("Song " + m.song.item.id + " cannot be played")
-        if m.mix <> invalid and state <> "stopped"
+        asleep = state = "finished" and sleepsAfterThis()
+        if asleep then m.sleep = invalid
+        if m.mix <> invalid and state <> "stopped" and not asleep
             if state = "error" then m.mix.failures++
             if m.mix.failures < 3
                 index = nextSongIndex(m.mix,1,state = "finished",state = "error")

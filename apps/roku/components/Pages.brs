@@ -179,7 +179,7 @@ sub newPage(name as string)
     m.summary = invalid
     m.selection = invalid
     m.counter = invalid
-    m.menu = invalid
+    if m.menu <> invalid and m.menu.ofSong <> true then m.menu = invalid
     dropHold()
     m.lit = invalid
     m.pageName = name

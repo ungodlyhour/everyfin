@@ -90,7 +90,10 @@ sub useCard(choice as object, card as object)
         useEntry(m.details,choice.entry)
     else if act = "play" or act = "restart" or act = "shuffle"
         playCard(card,act)
+    else if act = "music"
+        useSongWay(choice.way,card)
     else if act = "open" and choice.id <> invalid
+        if m.nowPlaying <> invalid then leaveSong()
         openTitle(choice.id,false)
     else if act = "open" and m.pageName = "title" and entryList(m.item)
         openTitle(card.id,false)
@@ -103,7 +106,7 @@ sub useCard(choice as object, card as object)
     else if act = "join"
         offerLists(card,choice.kind)
     else if act = "list"
-        if choice.id = invalid then askListName(choice,card) else joinList(choice,card)
+        if choice.id = invalid then askListName(choice.kind,[card.id]) else joinList(choice,card)
     else if act = "pin"
         togglePin(card)
     else if act = "drop"

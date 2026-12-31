@@ -43,24 +43,26 @@ sub joinList(choice as object, card as object)
     changeCard("cardJoin",path,invalid,{name:choice.name,list:choice.id},{method:"POST"})
 end sub
 
-sub askListName(choice as object, card as object)
+sub askListName(kind as string, ids as object)
     title = m.words.playlist_name
-    if choice.kind = "BoxSet" then title = m.words.collection_name
-    m.naming = {kind:choice.kind,card:card,page:m.pageName}
+    if kind = "BoxSet" then title = m.words.collection_name
+    naming = {kind:kind,ids:ids,page:m.pageName,ofSong:m.nowPlaying <> invalid}
+    if naming.ofSong then naming.page = leaveSong()
+    m.naming = naming
     askFor({key:"list",title:title,text:"",shortcuts:[]})
 end sub
 
 sub listNamed(text as string)
     naming = m.naming
     m.naming = invalid
-    showAgain(naming.page)
+    if naming.ofSong then backToSong(naming.page) else showAgain(naming.page)
     name = text.trim()
     if name = "" then return
     about = {name:name}
     if naming.kind = "BoxSet"
-        changeCard("cardJoin","/Collections?name=" + name.encodeUriComponent() + "&ids=" + naming.card.id,invalid,about,{method:"POST"})
+        changeCard("cardJoin","/Collections?name=" + name.encodeUriComponent() + "&ids=" + naming.ids[0],invalid,about,{method:"POST"})
     else
-        changeCard("cardJoin","/Playlists",{Name:name,Ids:[naming.card.id],UserId:m.user,IsPublic:false},about,{method:"POST"})
+        changeCard("cardJoin","/Playlists",{Name:name,Ids:naming.ids,UserId:m.user,IsPublic:false},about,{method:"POST"})
     end if
 end sub
 
@@ -70,9 +72,11 @@ sub showAgain(name as string)
         showTitle()
     else if name = "search"
         showSearch()
-    else if name = "home"
-        drawHome()
-    else
+    else if name = "library" or name = "favorites"
         showLibrary()
+    else if name = "settings"
+        drawSettings()
+    else
+        drawHome()
     end if
 end sub

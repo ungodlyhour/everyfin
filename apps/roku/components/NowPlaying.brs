@@ -166,8 +166,8 @@ sub paintSong()
     icons = m.icons
     words = m.words
     mix = m.mix
-    labels = [words.lyrics,words.queue,words.shuffle,words.previous_song,words.pause,words.next_song,words.repeat,words.favorite,words.music_stop]
-    glyphs = [icons.lyrics,icons.queue,icons.shuffle,icons.previous,icons.pause,icons.next,icons.repeat,icons.favoriteBorder,icons.stop]
+    labels = [words.lyrics,words.queue,words.shuffle,words.previous_song,words.pause,words.next_song,words.repeat,words.favorite,words.more]
+    glyphs = [icons.lyrics,icons.queue,icons.shuffle,icons.previous,icons.pause,icons.next,icons.repeat,icons.favoriteBorder,icons.more]
     if song.paused
         labels[4] = words.play
         glyphs[4] = icons.play
@@ -296,8 +296,43 @@ sub songButton(index as integer)
         song.mark = change.method <> "DELETE"
         ask("songMark",change.path+"?userId="+m.user,{},m.trackSerial,change)
     else if index = 8
+        openCardMenu(song.item,song.item.id,songWays(mix,sleepText(),m.words))
+    end if
+end sub
+
+sub useSongWay(way as string, song as object)
+    if way = "mix"
+        gather(mixPath(song,m.user),"")
+    else if way = "save"
+        ids = []
+        for each entry in m.mix.items
+            ids.push(entry.id)
+        end for
+        askListName("Playlist",ids)
+    else if way = "clear"
+        keepOnlyCurrent(m.mix)
+        if m.nowPlaying.side = "queue" then songSide("queue")
+        paintSong()
+    else if way = "sleep"
+        openMore("sleep")
+    else if way = "sound"
+        openMusicSettings(leaveSong())
+    else if way = "stop"
         stopSong()
     end if
+end sub
+
+' For what has a page of its own. Returns the one to go back to.
+function leaveSong() as string
+    hideSong()
+    if m.tv <> invalid then disposeLive()
+    if m.pageName = "loading" then m.turn++
+    return m.pageName
+end function
+
+sub backToSong(behind as string)
+    showAgain(behind)
+    if m.song <> invalid then showSong()
 end sub
 
 function songKey(key as string) as boolean

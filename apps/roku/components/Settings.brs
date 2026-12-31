@@ -6,6 +6,15 @@ sub enterSettings()
     drawSettings()
 end sub
 
+' Those about sound and lyrics, for whoever comes from a song and goes back to it.
+sub openMusicSettings(behind as string)
+    m.options = {plugin:m.plugin,trail:[{page:"song",behind:behind}],busy:false,failed:false,subjects:settingSubjects(m.words)}
+    for i = 0 to m.options.subjects.count() - 1
+        if m.options.subjects[i].key = "music" then openSubject(i)
+    end for
+    drawSettings()
+end sub
+
 function isBeside() as boolean
     return m.options.trail.count() = 0
 end function
@@ -425,7 +434,7 @@ function settingsKey(key as string) as boolean
             paintSettings()
         else
             settingsBack()
-            drawSettings()
+            if o.page = "song" then backToSong(o.behind) else drawSettings()
         end if
     else if key = "down" and o.index+1 < o.rows.count()
         o.index++
