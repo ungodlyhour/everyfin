@@ -19,7 +19,7 @@ html, body {
   overflow: hidden;
   transform: translate(-50%, -50%);
 }
-.splash, .loading .brand, .panel, .empty {
+.splash, .panel, .empty, .fins {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -27,6 +27,8 @@ html, body {
 }
 
 .brand, .actions, .bar, .faces, .dialog, .help, .navigation { display: flex; align-items: center; }
+.fins { width: var(--fins); height: var(--fins); background: var(--finsPicture) no-repeat; animation: due var(--finsDelay) step-end; }
+@keyframes due { from { visibility: hidden; } }
 .brand { position: absolute; left: var(--gutter); top: var(--barTop); font-size: var(--title-fontSize); font-weight: var(--title-fontWeight); }
 .icon { width: var(--corner); height: var(--corner); margin-right: var(--gap); border-radius: var(--radius); }
 .panel { width: var(--codeWidth); }

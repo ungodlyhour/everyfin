@@ -1264,6 +1264,32 @@ def tmdb_logo():
             f"<linearGradient id='g'>{colours}</linearGradient><path fill='url(%23g)' d='{path}'/></svg>")
 
 
+def fins_picture(data):
+    """The fins of the icon as its front wave leaves them, with the light going over them, as in spinner.dart."""
+    source = (CLIENT / "app_icon.dart").read_text().split("final appIconParts")[1]
+    paths, lines = [], []
+    for step, inside in re.findall(r"\.\.(moveTo|lineTo|cubicTo|close)\((.*)\)", source):
+        points = list(zip(*[(float(number) for number in re.findall(r"\d+(?:\.\d+)?", inside))] * 2))
+        if step == "moveTo":
+            paths.append("")
+            lines.append(points)
+        elif step == "cubicTo":
+            a, b, c, d = lines[-1][-1], *points
+            lines[-1] = lines[-1] + [tuple((1 - t) ** 3 * p + 3 * (1 - t) ** 2 * t * q + 3 * (1 - t) * t * t * r + t ** 3 * s for p, q, r, s in zip(a, b, c, d))
+                                     for t in (i / 48 for i in range(1, 49))]
+        paths[-1] += {"moveTo": "M", "lineTo": "L", "cubicTo": "C", "close": "Z"}[step] + " ".join(f"{x:g} {y:g}" for x, y in points)
+    *fronts, wave = paths[:4]
+    shore = lambda x: min(lines[3], key=lambda point: abs(point[0] - x))[1]
+    across, down = zip(*((x, y) for x, y in lines[0] if y < shore(x)))
+    side = max(max(across) - min(across), max(down) - min(down))
+    left, top = ((min(ends) + max(ends) - side) / 2 for ends in (across, down))
+    light = fins(data["palette"]["onFocus"])["colours"]
+    drawn = "".join(f"<path d='{path}'><animate attributeName='fill' dur='{data['durations']['finsRound']}ms' repeatCount='indefinite' "
+                    f"values='{';'.join(f'%23{tone[2:8]}' for tone in tones)}'/></path>" for path, tones in zip(fronts, light))
+    return (f"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='{left:.1f} {top:.1f} {side:.1f} {side:.1f}'>"
+            f"<mask id='m'><path fill='%23fff' d='M0 0H512V512H0Z'/><path d='{wave}'/></mask><g mask='url(%23m)'>{drawn}</g></svg>")
+
+
 def css(data):
     def flatten(name, value, unit):
         if isinstance(value, (dict, list)):
@@ -1287,7 +1313,7 @@ def css(data):
         painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
         for kind, index in re.findall(r"ProgrammeKind\.(\w+): Palette.people\[(\d+)\]", painter):
             yield f".live-cell.{kind} {{--genre: var(--people-{index})}}"
-        yield f":root {{--example: {example_sky()}; --tmdb: url(\"{tmdb_logo()}\")}}"
+        yield f":root {{--example: {example_sky()}; --tmdb: url(\"{tmdb_logo()}\"); --finsPicture: url(\"{fins_picture(data)}\")}}"
     for face in ("figtree", "atkinson"):
         for weight in (400, 500, 600, 700):
             yield f"@font-face {{font-family:{face};src:url({face}-{weight}.ttf);font-weight:{weight}}}"

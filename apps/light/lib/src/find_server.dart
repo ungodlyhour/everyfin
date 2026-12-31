@@ -17,7 +17,7 @@ extension FindServer on App {
     }
 
     final page = open('loading', back);
-    logo(page.root);
+    waiting(page.root);
     add(page.root, 'looking type-heading', t('server_looking', names));
     look().then((server) {
       if (!page.active) return;

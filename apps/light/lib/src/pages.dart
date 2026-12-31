@@ -93,6 +93,9 @@ void logo(web.Element parent) {
   add(brand, '', appName);
 }
 
+/// The fins of the icon light up one after the other, once it takes long enough to wonder: Spinner in the client.
+web.HTMLElement waiting(web.Element parent) => add(parent, 'fins');
+
 String problem(Object error) => switch (error) {
   ConnectException(:final failure) => switch (failure) {
     ConnectFailure.invalidAddress => t('connect_error_invalid_address'),
@@ -326,7 +329,7 @@ class App {
 
   Future<void> load<T>(Future<T> Function() ask, void Function(T) show, Action back) async {
     final page = open('loading', back);
-    logo(page.root);
+    waiting(page.root);
     try {
       final answer = await ask();
       if (page.active) show(answer);

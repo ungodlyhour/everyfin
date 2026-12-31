@@ -152,7 +152,7 @@ class _SimpleStart {
     } else if (shown == null) {
       if (_waiting != null) return;
       _clear();
-      logo(_waiting = add(_page.root, 'loading'));
+      _waiting = waiting(_page.root);
     } else {
       if (_six == null) _clear();
       (_six ??= _SixPlaces(_page, session, _spot, onSelect: _open)).draw(shown);

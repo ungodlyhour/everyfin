@@ -111,7 +111,7 @@ abstract class _LargeList {
     if (failure case final failure?) {
       _sign(area, failure);
     } else if (isWaiting) {
-      add(area, 'empty type-heading', '…');
+      waiting(area);
     } else if (_items case final items?) {
       _sheet = newSheet(area, items, _index);
       _sheet!
@@ -223,7 +223,7 @@ class _Sheet {
       if (items.failure case final failure?) {
         _sign(_note = add(area, ''), failure);
       } else {
-        _note = add(area, 'empty type-heading', items.total == 0 ? t('library_empty') : '…');
+        _note = items.total == 0 ? add(area, 'empty type-heading', t('library_empty')) : waiting(area);
       }
     }
     if (_rest?.isActive != true) _pictures();

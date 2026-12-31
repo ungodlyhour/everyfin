@@ -2,6 +2,8 @@
 import re
 import sys
 import unittest
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 sys.dont_write_bytecode = True
 import look
@@ -46,6 +48,11 @@ class Theme(unittest.TestCase):
             list(look.fields("abstract final class Palette { static Color get black => something; }", "Palette"))
         with self.assertRaisesRegex(ValueError, "colour"):
             look.colour("Color.fromARGB(1, 2, 3, 4)", {})
+
+    def test_the_three_fins_of_the_icon_light_up_on_a_page_too(self):
+        picture = unquote(look.fins_picture(look.read()).partition(",")[2])
+        fins = ElementTree.fromstring(picture).findall("{*}g/{*}path/{*}animate")
+        self.assertEqual([len(fin.get("values").split(";")) for fin in fins], [37] * 3)
 
     def test_both_outputs_follow_the_same_declarations(self):
         data = look.read()
