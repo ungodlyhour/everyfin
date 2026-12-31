@@ -271,7 +271,7 @@ sub bindRule(slot as object, rule as object)
     write(slot.detail, ruleLine(rule,ruleClock(rule),m.words))
     path = rulePicturePath(rule)
     slot.photo.visible = path <> ""
-    if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)
+    loadPicture(slot.photo,path)
 end sub
 
 function rulePicturePath(rule as object) as string

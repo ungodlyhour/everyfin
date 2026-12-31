@@ -541,7 +541,31 @@ sub collectionRules(words as object)
     check(holdsOthers({type:"Series"},false) and not holdsOthers({type:"Series"},true) and holdsOthers({type:"MusicAlbum"},true) and holdsOthers({type:"Playlist",mediaType:"Video"},false) and not holdsOthers({type:"Movie"},false),"what holds others is opened to play it")
     special = {id:"s",name:"S",type:"Episode",parentIndexNumber:0}
     check(insideCards([special],false).count() = 1 and insideCards([special,{id:"e",name:"E",type:"Episode",parentIndexNumber:1}],false)[0].id = "e","specials only play when there is nothing else")
-    check(hasBackdrop({backdropImageTags:["a"]}) and hasBackdrop({parentBackdropItemId:"p",parentBackdropImageTags:["a"]}) and not hasBackdrop({imageTags:{primary:"a"}}) and not hasBackdrop(invalid),"a poster does not stand behind a page")
+    pictureChecks()
+end sub
+
+' The same rules as ItemArtwork in packages/core/lib/src/library/artwork.dart.
+sub pictureChecks()
+    path = function(id,kind,tag) : return "/Items/" + id + "/Images/" + kind + "?tag=" + tag + "&" : end function
+    part = {id:"e",type:"Episode",imageTags:{primary:"own"},seriesId:"s",seriesPrimaryImageTag:"poster",parentThumbItemId:"s",parentThumbImageTag:"thumb",parentBackdropItemId:"s",parentBackdropImageTags:["wall"]}
+    check(pictureOf(part) = path("s","Primary","poster"),"an episode among posters has that of its series")
+    check(pictureOf(part,"wide") = path("e","Primary","own"),"on a wide card it has its own")
+    check(pictureOf(part,"series") = path("s","Thumb","thumb"),"where that could give something away it has a picture of the series")
+    check(pictureOf(part,"wall") = path("s","Backdrop","wall"),"behind the page stands that of the series")
+    part.delete("parentthumbimagetag")
+    check(pictureOf(part,"series") = path("s","Backdrop","wall"),"without a wide picture of the series its background will do")
+    part.parentBackdropImageTags = []
+    check(pictureOf(part,"series") = path("e","Primary","own") and pictureOf(part,"wall") = path("e","Primary","own"),"and with neither its own after all")
+    check(backdropOf(part) = "" and backdropOf({id:"m",imageTags:{primary:"a"}}) = "","a poster is no background")
+    card = {id:"e",type:"Episode",primary:"own",seriesId:"s",seriesPrimary:"poster",parentThumbItemId:"s",parentThumbImageTag:"thumb",backdrop:"wall",parentBackdropItemId:"s"}
+    check(pictureOf(card) = path("s","Primary","poster") and pictureOf(card,"series") = path("s","Thumb","thumb") and pictureOf(card,"wall") = path("s","Backdrop","wall"),"the cards of the plugin follow the same rules")
+    film = {id:"m",type:"Movie",imageTags:{primary:"poster",thumb:"thumb"},backdropImageTags:["wall"]}
+    check(pictureOf(film) = path("m","Primary","poster") and pictureOf(film,"wide") = path("m","Thumb","thumb") and pictureOf(film,"series") = path("m","Thumb","thumb") and pictureOf(film,"wall") = path("m","Backdrop","wall"),"a film has a picture for every shape")
+    check(pictureOf({id:"m",type:"Movie",imageTags:{},backdropImageTags:["wall"]}) = "","a background never stands in for a poster")
+    season = {id:"n",type:"Season",imageTags:{},seriesId:"s",seriesPrimaryImageTag:"poster"}
+    check(pictureOf(season) = path("s","Primary","poster"),"a season without one has the poster of its series")
+    check(pictureOf({id:"x",type:"Movie"}) = "" and pictureOf({id:"x",type:"Movie"},"wide") = "" and pictureOf({id:"x",type:"Movie"},"wall") = "","without any there is none to ask for")
+    check(showsEpisodes({useEpisodeImagesInNextUpAndResume:"true"}) and not showsEpisodes({useEpisodeImagesInNextUpAndResume:"false"}) and not showsEpisodes({}) and not showsEpisodes(invalid),"only somebody who asked for them sees pictures of episodes on Home")
 end sub
 
 sub seriesChecks()
@@ -1106,7 +1130,7 @@ sub searchChecks()
     song = {id:"a",type:"Audio",name:"Song",albumId:"album",albumPrimaryImageTag:"cover"}
     rows = resultRows([{kind:"Audio",items:[song]}],"song",words,0)
     check(rows.count() = 1 and rows[0].shape = "square" and rows[0].title = words.songs, "songs have a row with square covers")
-    check(pictureOf(song,false) = "/Items/album/Images/Primary?tag=cover&", "a song uses the cover of its own album")
+    check(pictureOf(song) = "/Items/album/Images/Primary?tag=cover&", "a song uses the cover of its own album")
     stream = songStream("https://test","a","device")
     check(instr(1,stream,"/Audio/a/stream.mp3?") > 0 and instr(1,stream,"api_key") = 0, "a song asks for an MP3 stream with credentials kept in the header")
     check(searchKinds({collection:"tvshows"},false).join(",") = "Series,Episode", "a series library keeps other places out until Everywhere")

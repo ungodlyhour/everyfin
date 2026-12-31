@@ -48,9 +48,9 @@ sub titleWall()
     s = m.s
     wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
     shown = m.item
-    if collectionPage(shown) and not hasBackdrop(shown) then shown = m.details.target
+    if collectionPage(shown) and backdropOf(shown) = "" then shown = m.details.target
     if personPage(shown) then shown = m.details.wall
-    if setting(m.current,"backdrops") = "on" and hasBackdrop(shown) then loadPicture(wall, pictureOf(shown, true, true))
+    if setting(m.current,"backdrops") = "on" and shown <> invalid then loadPicture(wall, pictureOf(shown, "wall"))
     backdropFades()
 end sub
 

@@ -64,8 +64,7 @@ sub bindLibrary(slot as object, view as object)
     o = m.options
     detail = libraryDetail(view,o.configuration,o.kept,m.words)
     if slot.carried = true then detail = m.words.move_help
-    path = ""
-    if isMap(view.imageTags) and (usableText(view.imageTags.primary) or usableText(view.imageTags.thumb)) then path = pictureOf(view,true)
+    path = pictureOf(view,"wide")
     showRow(slot,{name:view.name,detail:detail,length:""},path,s.libraryList.h)
     slot.glyph.text = ""
     if path = "" then slot.glyph.text = chr(m.icons[viewIcon(view)])

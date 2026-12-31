@@ -32,24 +32,28 @@ sub bindTile(tile as object, item as object, row as object)
     end for
     tile.fill.height = int(h * m.scale + 0.5)
     tile.poster.height = tile.fill.height
-    noFace = (item.type = "Person" or item.type = "MusicArtist") and item.primary = invalid
     tile.fill.color = m.c.surface
     if tile.spelled <> invalid
         tile.fill.removeChild(tile.spelled.root)
         tile.spelled = invalid
     end if
-    named = item.type = "All" or (item.type = "MusicGenre" and item.primary = invalid)
-    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "title") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and (row.shape <> "wide" or ((item.type = "Studio" or item.type = "Episode") and item.imageTags.thumb = invalid))
+    look = "poster"
+    if row.shape = "wide" then look = "wide"
+    if look = "wide" and m.pageName = "home" and not showsEpisodes(m.memory.kept) then look = "series"
+    path = ""
+    if item.type <> "Group" then path = pictureOf(item, look)
+    named = item.type = "All" or (item.type = "MusicGenre" and path = "")
+    missing = path = "" and not named and item.type <> "Group"
     if item.folder = true or item.type = "Folder" then missing = true
     if named
         tile.poster.uri = ""
         wordTile(tile,item,w,h)
-    else if noFace or missing
+    else if missing
         tile.fill.color = m.c.surfaceRaised
         tile.poster.uri = ""
         emptyPicture(tile,item,w,h,row.shape)
     else if item.type = "Group"
-        loadPicture(tile.poster, pictureOf(item.example, true))
+        loadPicture(tile.poster, pictureOf(item.example, "wide"))
         if tile.shade = invalid
             tile.shade = picture(tile.poster, 0, 0, w, h, "shared-" + m.density)
             tile.symbol = label(tile.shade, "", s.sharedInset, s.sharedInset, s.tick, m.t.watched)
@@ -63,12 +67,12 @@ sub bindTile(tile as object, item as object, row as object)
             tile.poster.loadWidth = tile.poster.width
             tile.poster.loadHeight = tile.poster.height
             tile.poster.loadDisplayMode = "scaleToFit"
-            tile.poster.uri = m.server + pictureOf(item,false) + "format=Png&maxWidth=" + int(tile.poster.width).toStr() + "&maxHeight=" + int(tile.poster.height).toStr()
+            tile.poster.uri = m.server + path + "format=Png&maxWidth=" + int(tile.poster.width).toStr() + "&maxHeight=" + int(tile.poster.height).toStr()
         else
-            loadPicture(tile.poster, pictureOf(item, row.shape = "wide"), item.type = "Person" or item.type = "MusicArtist")
+            loadPicture(tile.poster, path, item.type = "Person" or item.type = "MusicArtist")
         end if
     end if
-    if tile.placeholder <> invalid then tile.placeholder.visible = not named and (noFace or missing)
+    if tile.placeholder <> invalid then tile.placeholder.visible = missing
     write(tile.name, item.name)
     tile.name.translation = [0, (h + s.captionTop) * m.scale]
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]

@@ -136,7 +136,7 @@ sub showQueue()
         if usableText(entry.seriesName) then details.push(entry.seriesName)
         if details.count() = 0 then details = textsOf(cardFacts(entry, m.words))
         ' Counted from what plays, because one more can still come in front of it.
-        rows.push({pick:"entry", value:rows.count() - m.earlier.count(), name:entry.name, detail:details.join(" · "), picture:pictureOf(entry, true)})
+        rows.push({pick:"entry", value:rows.count() - m.earlier.count(), name:entry.name, detail:details.join(" · "), picture:pictureOf(entry, "wide")})
     end for
     rows[m.earlier.count()].playing = true
     openMenu(m.words.queue, rows)

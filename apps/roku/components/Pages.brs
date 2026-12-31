@@ -71,6 +71,10 @@ function picture(parent as object, x as float, y as float, w as float, h as floa
 end function
 
 sub loadPicture(poster as object, path as string, transparent = false as boolean)
+    if path = ""
+        poster.uri = ""
+        return
+    end if
     poster.loadWidth = poster.width
     poster.loadHeight = poster.height
     poster.loadDisplayMode = "scaleToZoom"

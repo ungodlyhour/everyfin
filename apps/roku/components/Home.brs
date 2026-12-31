@@ -149,7 +149,7 @@ sub describeCard(item as object)
     m.facts.root.translation = [m.s.gutter * m.scale, (y + m.s.factsTop) * m.scale]
     if item.lines = invalid then item.lines = storyLines(item.overview, m.s.summaryWidth, 2)
     putStory(m.summary, item.lines, y + m.s.overviewTop)
-    m.wanted = pictureOf(item, true, true)
+    m.wanted = pictureOf(item, "wall")
     m.delay.control = "stop"
     m.delay.control = "start"
 end sub

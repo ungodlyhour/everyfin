@@ -111,9 +111,7 @@ function splitHead(kicker as dynamic, size as object, shape as string, sign as i
     ground.color = m.c.surfaceRaised
     glyph = label(ground,chr(sign),0,(size.h-m.t.person.fontSize)/2,size.w,m.t.person)
     glyph.horizAlign = "center"
-    if not isMap(m.item.imageTags) or usableText(m.item.imageTags.primary)
-        loadPicture(picture(m.page,s.gutter,s.titleTop,size.w,size.h),pictureOf(m.item,false))
-    end if
+    loadPicture(picture(m.page,s.gutter,s.titleTop,size.w,size.h),pictureOf(m.item))
     picture(m.page,s.gutter,s.titleTop,size.w,size.h,shape+"-"+m.density)
     small = m.t.small.height*m.t.small.fontSize
     width = s.side-s.optionInset
@@ -405,8 +403,9 @@ sub bindEntry(slot as object, list as object, entry as object)
     if known
         line = entryWords(entry,slot.heard,m.words)
         if slot.story.count() > 0 then line = episodeWords(entry,m.words)
-        path = pictureOf(entry,not slot.heard)
-        if isMap(entry.imageTags) and entry.imageTags.primary = invalid and entry.albumPrimaryImageTag = invalid and (slot.heard or (entry.imageTags.thumb = invalid and itemsOf(entry.backdropImageTags).count() = 0)) then path = ""
+        shape = "wide"
+        if slot.heard then shape = "poster"
+        path = pictureOf(entry,shape)
     end if
     if slot.carried = true and m.details.placing <> true then line.detail = m.words.move_help
     showRow(slot,line,path,list.area.h)
@@ -455,7 +454,7 @@ sub showRow(slot as object, line as object, path as string, high as float)
         slot.story[i].translation = [slot.x*m.scale,(y+i*leading)*m.scale]
     end for
     slot.photo.visible = path <> ""
-    if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)
+    loadPicture(slot.photo,path)
 end sub
 
 ' What was watched since shows on the entries that are here.

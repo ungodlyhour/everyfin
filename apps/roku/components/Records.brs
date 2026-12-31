@@ -109,7 +109,7 @@ function recordPicture(parent as object, x as float, y as float, width as float,
     ground.color = m.c.surfaceRaised
     symbol = label(ground,chr(glyph),0,(width-style.fontSize)/2,width,style)
     symbol.horizAlign = "center"
-    if isMap(m.item.imageTags) and usableText(m.item.imageTags.primary) then loadPicture(picture(frame,0,0,width,width),pictureOf(m.item,false))
+    loadPicture(picture(frame,0,0,width,width),pictureOf(m.item))
     return frame
 end function
 

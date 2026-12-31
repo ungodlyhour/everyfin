@@ -20,7 +20,7 @@ sub workReply(reply as object, ok as boolean)
             page.rows.push(part.row)
             if page.wall = invalid
                 for each card in part.row.items
-                    if page.wall = invalid and hasBackdrop(card) then page.wall = card
+                    if page.wall = invalid and backdropOf(card) <> "" then page.wall = card
                 end for
             end if
         end if
@@ -96,7 +96,7 @@ sub portrait(parent as object, x as float, y as float)
     ground.color = m.c.surfaceRaised
     symbol = label(ground,chr(m.icons.person),0,(size.h - m.t.missing.fontSize) / 2,size.w,m.t.missing)
     symbol.horizAlign = "center"
-    if isMap(m.item.imageTags) and usableText(m.item.imageTags.primary) then loadPicture(picture(frame,0,0,size.w,size.h),pictureOf(m.item,false))
+    loadPicture(picture(frame,0,0,size.w,size.h),pictureOf(m.item))
 end sub
 
 function personActions() as object

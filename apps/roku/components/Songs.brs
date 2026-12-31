@@ -84,8 +84,9 @@ sub bindSong(slot as object, list as object, index as integer, song as object)
         if song.indexNumber <> invalid then number = song.indexNumber
         slot.number.text = number.toStr()
     else
-        slot.pictured = usableText(song.albumPrimaryImageTag) or (isMap(song.imageTags) and usableText(song.imageTags.primary))
-        if slot.pictured then loadPicture(slot.photo,pictureOf(song,false)) else slot.photo.uri = ""
+        path = pictureOf(song)
+        slot.pictured = path <> ""
+        loadPicture(slot.photo,path)
     end if
     if slot.heading <> invalid
         write(slot.heading, "")

@@ -41,7 +41,7 @@ sub drawOffer()
         card.width = s.offerWidth
         card.height = s.offerPicture.h + 2 * s.offerInset
         raisedBox(root, 0, 0, card.width, card.height, "surface")
-        framedPicture(root, s.offerInset, s.offerInset, "offerPicture", pictureOf(bar.following, true))
+        framedPicture(root, s.offerInset, s.offerInset, "offerPicture", pictureOf(bar.following, "wide"))
         x = s.offerInset + s.offerPicture.w + s.offerSpace
         width = card.width - x - s.offerInset
         lines = [m.t.small.height * m.t.small.fontSize, m.t.label.height * m.t.label.fontSize]
@@ -71,7 +71,7 @@ function framedPicture(parent as object, x as float, y as float, shape as string
     if size.w >= 300 then style = m.t.cover
     sign = label(frame, chr(m.icons.movie), 0, (size.h - style.fontSize) / 2, size.w, style)
     sign.horizAlign = "center"
-    if instr(1, path, "tag=") > 0 then loadPicture(picture(frame, 0, 0, size.w, size.h), path)
+    if path <> "" then loadPicture(picture(frame, 0, 0, size.w, size.h), path)
     return frame
 end function
 
@@ -239,7 +239,7 @@ sub announce(following as object)
     m.announced.line = centred("", y, m.t.heading)
     if not asks then m.announced.line.color = m.c.textMuted
     y += heading + s.announcedGap
-    framedPicture(m.page, (s.canvas.w - s.announced.w) / 2, y, "announced", pictureOf(following, true))
+    framedPicture(m.page, (s.canvas.w - s.announced.w) / 2, y, "announced", pictureOf(following, "wide"))
     y += s.announced.h + s.announcedGap
     for each line in named
         centred(line, y, m.t.display)

@@ -123,7 +123,7 @@ function sharedCards(groups as object, id as string, words as object) as object
         for each item in itemsOf(entry.answer)
             if validCard(item) and item.id <> id
                 if candidate = invalid then candidate = item
-                if item.thumb <> invalid or item.backdrop <> invalid or (isMap(item.imageTags) and item.imageTags.thumb <> invalid) or itemsOf(item.backdropImageTags).count() > 0
+                if pictureOf(item, "wide") <> ""
                     if image = invalid then image = item
                     if used[item.id] = invalid
                         image = item

@@ -4,7 +4,7 @@ sub songSign()
     m.song.sign = sign
     inset = (s.corner-s.songThumb)/2
     cover = picture(sign,inset,inset,s.songThumb,s.songThumb)
-    loadPicture(cover,pictureOf(m.song.item,false))
+    loadPicture(cover,pictureOf(m.song.item))
     leftEdge = s.corner+s.smallGap
     title = label(sign,m.song.item.name,leftEdge,inset,s.songSign-leftEdge-s.titleTop,m.t.small)
     title.color = m.c.text
@@ -24,12 +24,13 @@ end sub
 ' The colours of a cover behind a whole page. The server does the blurring.
 sub coverGlow(parent as object, item as object)
     s = m.s
-    if not m.smooth or setting(m.current,"backdrops") = "off" then return
+    path = pictureOf(item)
+    if path = "" or not m.smooth or setting(m.current,"backdrops") = "off" then return
     wall = picture(parent,0,0,s.canvas.w,s.canvas.h)
     wall.loadDisplayMode = "scaleToZoom"
     wall.loadWidth = s.glowWidth
     wall.loadHeight = s.glowWidth
-    wall.uri = m.server+pictureOf(item,false)+"format=Jpg&maxWidth="+s.glowWidth.toStr()+"&blur="+s.glowBlur.toStr()
+    wall.uri = m.server+path+"format=Jpg&maxWidth="+s.glowWidth.toStr()+"&blur="+s.glowBlur.toStr()
     wall.opacity = val(mid(m.c.coverShade,2,2),16)/255
 end sub
 
@@ -146,7 +147,7 @@ sub songSide(side as string)
     end if
     v.cover.width = w*m.scale
     v.cover.height = w*m.scale
-    loadPicture(v.cover,pictureOf(m.song.item,false))
+    loadPicture(v.cover,pictureOf(m.song.item))
     paintSong()
 end sub
 

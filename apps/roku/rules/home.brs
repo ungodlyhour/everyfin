@@ -94,40 +94,55 @@ function hasRoom(model as string) as boolean
     return instr(1, " 3810 3820 3821 3830 3920 3921 3940 3941 3942 4620 4630 4640 4660 4662 4670 4800 4850 6000 7000 9100 9102 9104 A000 C000 G000 J000 L000 M000 P000 ", " " + left(model, 4) + " ") > 0
 end function
 
-function pictureOf(item as object, wide as boolean, large = false as boolean) as string
-    id = item.id
-    if item.type = "Audio" and item.albumId <> invalid and item.albumPrimaryImageTag <> invalid then return "/Items/" + item.albumId + "/Images/Primary?tag=" + item.albumPrimaryImageTag + "&"
-    kind = "Primary"
-    tag = item.primary
-    if isMap(item.imageTags)
-        tag = item.imageTags.primary
-        item.thumb = item.imageTags.thumb
-        if type(item.backdropImageTags) = "roArray" and item.backdropImageTags.count() > 0 then item.backdrop = item.backdropImageTags[0]
+' Which picture of a title stands for it, as ItemArtwork in the client. "series" gives nothing away about an episode, and
+' "wall" is what fills the page behind. The cards that the plugin sends say the same in fewer words. Without a picture it is "".
+function pictureOf(item as object, shape = "poster" as string) as string
+    own = item.imageTags
+    if not isMap(own) then own = item
+    mine = picturePath(item.id,"Primary",own.primary)
+    if shape = "poster"
+        if item.type = "Audio" then return firstText([picturePath(item.albumId,"Primary",item.albumPrimaryImageTag),mine])
+        tag = item.seriesPrimaryImageTag
+        if tag = invalid then tag = item.seriesPrimary
+        series = picturePath(item.seriesId,"Primary",tag)
+        if item.type = "Episode" then return firstText([series,mine])
+        if item.type = "Season" then return firstText([mine,series])
+        return mine
     end if
-    if not wide and not large and item.seriesPrimary <> invalid and item.seriesId <> invalid
-        id = item.seriesId
-        tag = item.seriesPrimary
-    end if
-    if large and item.backdrop = invalid and itemsOf(item.parentBackdropImageTags).count() > 0 then item.backdrop = item.parentBackdropImageTags[0]
-    if wide or large
-        if item.thumb <> invalid and not large
-            kind = "Thumb"
-            tag = item.thumb
-        else if item.backdrop <> invalid and (large or item.type <> "Episode")
-            if item.parentBackdropItemId <> invalid then id = item.parentBackdropItemId
-            kind = "Backdrop"
-            tag = item.backdrop
-        end if
-    end if
-    path = "/Items/" + id + "/Images/" + kind + "?"
-    if tag <> invalid then path += "tag=" + tag + "&"
-    return path
+    behind = backdropOf(item)
+    if shape = "wall" and behind <> "" then return behind
+    thumb = picturePath(item.id,"Thumb",own.thumb)
+    inherited = picturePath(item.parentThumbItemId,"Thumb",item.parentThumbImageTag)
+    if item.type = "Episode" and shape = "series" then return firstText([inherited,behind,mine,thumb])
+    if item.type = "Episode" or item.type = "Video" or left(item.type,5) = "Photo" then return firstText([mine,thumb,inherited,behind])
+    return firstText([thumb,inherited,behind,mine])
 end function
 
-' Of its own, or of what it belongs to. Without one there is nothing behind a page.
-function hasBackdrop(item as dynamic) as boolean
-    if item = invalid then return false
-    return itemsOf(item.backdropImageTags).count() > 0 or (usableText(item.parentBackdropItemId) and itemsOf(item.parentBackdropImageTags).count() > 0)
+' Whether an episode under Continue watching and Next up has its own picture, which can give away what happens.
+function showsEpisodes(kept as dynamic) as boolean
+    return isMap(kept) and usableText(kept.useEpisodeImagesInNextUpAndResume) and kept.useEpisodeImagesInNextUpAndResume = "true"
+end function
+
+' Of its own, or of what it belongs to.
+function backdropOf(item as object) as string
+    if usableText(item.backdrop)
+        if usableText(item.parentBackdropItemId) then return picturePath(item.parentBackdropItemId,"Backdrop",item.backdrop)
+        return picturePath(item.id,"Backdrop",item.backdrop)
+    end if
+    own = picturePath(item.id,"Backdrop",itemsOf(item.backdropImageTags)[0])
+    return firstText([own,picturePath(item.parentBackdropItemId,"Backdrop",itemsOf(item.parentBackdropImageTags)[0])])
+end function
+
+function picturePath(id as dynamic, kind as string, tag as dynamic) as string
+    if not usableText(id) or not usableText(tag) then return ""
+    return "/Items/" + id + "/Images/" + kind + "?tag=" + tag + "&"
+end function
+
+function firstText(texts as object) as string
+    for each text in texts
+        if text <> "" then return text
+    end for
+    return ""
 end function
 
 function durationText(ticks as longinteger, words as object) as string

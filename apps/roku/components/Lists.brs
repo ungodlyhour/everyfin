@@ -135,6 +135,7 @@ end sub
 sub keepShared(name as string, value as string)
     if not isMap(m.memory.kept) then return
     m.memory.kept[name] = value
+    if name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
     requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value})
 end sub
 
@@ -142,6 +143,10 @@ sub keptReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
     m.memory.kept = reply.data.customPrefs
     m.memory.keptId = reply.data.id
+    if showsEpisodes(m.memory.kept) and m.pageName = "home" and m.shelves <> invalid
+        bindAgain(m.shelves)
+        refreshHome()
+    end if
 end sub
 
 function listMenuKey(key as string) as boolean
