@@ -142,6 +142,7 @@ sub notify(words as string)
     picture(root,s.canvas.w-s.gutter-s.radius,s.noticeTop,s.radius,height,"notice-right-"+m.density)
     label(root,words,s.canvas.w-s.gutter-width+s.actionInset,s.noticeTop+s.noticeInset,width-s.actionInset,m.t.label)
     m.notice = root
+    keepRestInFront()
     ending = root.createChild("Timer")
     ending.duration = m.look.durations.noticeDuration/1000
     ending.observeField("fire","endNotice")

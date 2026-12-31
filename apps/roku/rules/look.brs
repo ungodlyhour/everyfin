@@ -352,6 +352,13 @@ function clientLook() as object
             "subtitlePad": 2
             "subtitleRadius": 4
             "exampleBelow": 14
+            "restCaption": 460
+            "restName": 18
+            "restCover": 180
+            "restSong": 620
+            "restGap": 26
+            "restLines": 6
+            "restVerse": 80
             "example": {"w": 320, "h": 180}
             "guideRow": 56
             "guideHeader": 30
@@ -473,6 +480,11 @@ function clientLook() as object
             "focusDuration": 130
             "scrollDuration": 220
             "searchDelay": 400
+            "screensaverFade": 1500
+            "screensaverRetry": 600000
+            "musicRestDelay": 300000
+            "restStep": 30000
+            "readingLimit": 600000
             "finsRound": 1800
             "finsDelay": 400
             "infoRefresh": 3000

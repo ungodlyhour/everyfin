@@ -290,6 +290,8 @@ sub chooseSetting(row as object)
         declineDebug()
     else if row.key = "report"
         ask("software","/System/Info/Public")
+    else if row.key = "rest"
+        beginRest()
     else if row.key = "licence"
         tellInPanel(row.name,readAsciiFile("pkg:/fonts/"+row.file+".txt").split(chr(10)+chr(10)))
     else if row.key = "retry"

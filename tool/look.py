@@ -149,6 +149,11 @@ def read(client=CLIENT):
         if not m:
             raise ValueError(f"Cannot read {name} as milliseconds in constants.dart.")
         durations[name] = int(m[1])
+    for name in ("screensaverFade", "screensaverRetry", "musicRestDelay", "restStep", "readingLimit"):
+        m = re.search(r"^const " + name + r" = Duration\((milliseconds|seconds|minutes): (\d+)\);$", constants, re.M)
+        if not m:
+            raise ValueError(f"Cannot read {name} in constants.dart.")
+        durations[name] = int(m[2]) * {"milliseconds": 1, "seconds": 1000, "minutes": 60000}[m[1]]
     for name, expr in fields((client / "icons.dart").read_text(), "AppIcons"):
         if (name, expr) != ("_family", "'MaterialIcons'"):
             icons[name] = int(require(r"IconData\(0x([a-f0-9]+), fontFamily: _family(?:, matchTextDirection: true)?\)", expr, name)[1], 16)
@@ -510,6 +515,13 @@ def read(client=CLIENT):
         subtitlePad=measure(words, r"padding: const EdgeInsets.symmetric\(horizontal: \d+, vertical: (\d+)\)", "space above subtitles"),
         subtitleRadius=measure(words, r"BorderRadius.circular\((\d+)\)", "corners of subtitles"),
         exampleBelow=measure("screens/settings/settings_page", r"only\(bottom: (\d+)\),\s+child: ConstrainedBox", "space below the example"),
+        restCaption=measure("screens/screensaver", r"BoxConstraints\(maxWidth: (\d+)\)", "caption of the screensaver"),
+        restName=measure("screens/screensaver", r"overPicture.copyWith\(fontSize: (\d+)\)", "name on the screensaver"),
+        restCover=measure("screens/music/music_rest", r"_coverSize = (\d+)\.0", "cover on the screensaver"),
+        restSong=measure("screens/music/music_rest", r"width: (\d+),\s+child: Column", "song on the screensaver"),
+        restGap=measure("screens/music/music_rest", r"spacing: (\d+),\s+children: \[\s+Row", "space around that cover"),
+        restLines=measure("screens/music/music_rest", r"spacing: (\d+),\s+children: \[\s+Text\(song", "space between its lines"),
+        restVerse=measure("screens/music/music_rest", r"_height = (\d+)\.0", "line of the song on the screensaver"),
     )
     share = measure("screens/settings/settings_page", r"_mostBeside = 0\.(\d\d);", "height of the example") / 100
     sizes["example"] = dict((side, round(sizes["canvas"][side] * share)) for side in ("w", "h"))

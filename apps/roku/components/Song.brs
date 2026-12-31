@@ -116,6 +116,7 @@ sub playSong(index as integer, open as boolean)
     songSign()
     paintSongs()
     if open then showSong()
+    keepRestInFront()
 end sub
 
 ' A converted MP3 has no reliable byte range. Keep one play session and ask

@@ -135,8 +135,10 @@ the rest of a numbered page. The network thread checks number matches before fil
 
 ## Settings
 
-Move to the gear after the libraries, then press Down or OK. Back returns to the
-previous list and then to the bar. Profile opens the choice of people.
+Move to the gear after the libraries, then press Down or OK. The names of the pages are at the left, and the page of the
+one with the highlight is beside them (`components/Settings.brs`). Its rows come from `rules/settings.brs`: what is chosen,
+whether a switch is on, what opens, and which heading they stand under. `components/Cards.brs` draws them. Back returns to
+the names and then to the bar. A page that is opened from another stands alone.
 Display, the combined Home row and playback choices follow each person, apart from missing episodes and the pictures of episodes, which Jellyfin keeps for all apps. The app
 reads Jellyfin display preferences for `settings` with client `everyfin` at sign-in
 and before writes. The newer timestamp wins per choice, including resets to a default.
@@ -148,7 +150,7 @@ out of new titles and whether to hide watched items. Subtitles uses the same Jel
 configuration, and says how they look. What goes for everybody at this TV, such as which of them the
 server draws, is in `m.here` and in the registry under `here`. Music
 sets the MP3 rate for the next song on this TV. Server shows the address and About
-shows the installed version. Roku handles its own screensaver.
+shows the installed version. `components/Rest.brs` is the screensaver, by the rules in `rules/rest.brs`. Roku's own comes over it when its time is up.
 
 Jellyfin accepts whole settings documents. The network thread in
 `source/documents.brs` queues reads and edits across pages. Each edit starts
@@ -279,7 +281,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Arrangement,Debug}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Arrangement,Debug}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

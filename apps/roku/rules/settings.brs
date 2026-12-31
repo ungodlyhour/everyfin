@@ -59,6 +59,7 @@ function settingSubjects(words as object) as object
         {key:"profile",icon:"person",name:words.profile}
         {key:"home",icon:"home",name:words.home,begins:""}
         {key:"display",icon:"display",name:words.display}
+        {key:"screensaver",icon:"screensaver",name:words.screensaver}
         {key:"playback",icon:"play",name:words.playback,begins:""}
         {key:"subtitles",icon:"subtitles",name:words.subtitles}
         {key:"music",icon:"music",name:words.music}
@@ -156,7 +157,8 @@ end function
 ' What goes for everybody at this TV, as the client keeps it for a device.
 function hereDefaults() as object
     return {drawn_in_subtitles:"pictures", max_bitrate:"none", max_bitrate_away:"automatic", max_music_bitrate:"none", max_converted_width:"", max_width_for_all:"off",
-        max_audio_channels:"", max_audio_channels_for_all:"off", converted_video_codec:"", converted_audio_codec:"", ask_who:"on", last_person:""}
+        max_audio_channels:"", max_audio_channels_for_all:"off", converted_video_codec:"", converted_audio_codec:"", ask_who:"on", last_person:"",
+        screensaver:"pictures", screensaver_minutes:"5", screensaver_seconds:"30", screensaver_brightness:"100", screensaver_all_ages:"on"}
 end function
 
 function hereSetting(kept as dynamic, key as string) as string
@@ -273,6 +275,47 @@ function displayRows(o as object, who as object, words as object, flags as objec
     if isMap(o.kept) then episodes.push(sharedRow("useEpisodeImagesInNextUpAndResume",words.episode_pictures,o.kept,"false",[{name:words.on,value:"true"},{name:words.off,value:"false"}],words.episode_pictures_about))
     addGroup(rows,words.episodes,episodes)
     return rows
+end function
+
+function restRows(here as dynamic, words as object, flags as object) as object
+    rows = []
+    kind = hereSetting(here,"screensaver")
+    kinds = [{value:"pictures",name:words.screensaver_pictures},{value:"clock",name:words.screensaver_clock},{value:"black",name:words.screensaver_black},{value:"off",name:onThisTv(words.screensaver_off,words)}]
+    first = [hereRow("screensaver",words.screensaver_kind,here,kinds)]
+    if kind <> "off" then first.push(hereRow("screensaver_minutes",words.screensaver_after,here,spansOf([1,2,5,10,20,30],60,words)))
+    if kind = "pictures" or kind = "clock"
+        levels = []
+        for each level in ["100","60","30"]
+            levels.push({value:level,name:level+" %"})
+        end for
+        first.push(hereRow("screensaver_brightness",words.brightness,here,levels))
+    end if
+    addGroup(rows,"",first)
+    if kind = "pictures"
+        addGroup(rows,words.pictures,[
+            hereRow("screensaver_seconds",words.screensaver_every,here,spansOf([10,30,60,300],1,words))
+            hereRow("screensaver_all_ages",words.screensaver_all_ages,here,flags,words.screensaver_all_ages_about)
+        ])
+    end if
+    if kind <> "off" then addGroup(rows,"",[{key:"rest",name:words.screensaver_now}])
+    return rows
+end function
+
+' Choices of so many minutes or seconds. Each is worth its own number.
+function spansOf(counts as object, unit as integer, words as object) as object
+    choices = []
+    for each count in counts
+        seconds = count*unit
+        if seconds < 60
+            name = words.seconds_other.replace("{count}",seconds.toStr())
+        else if seconds = 60
+            name = words.minutes_one.replace("{count}","1")
+        else
+            name = words.minutes_other.replace("{count}",int(seconds/60).toStr())
+        end if
+        choices.push({value:count.toStr(),name:name})
+    end for
+    return choices
 end function
 
 function skipRows(kept as object, words as object) as object
@@ -532,8 +575,13 @@ function settingsRows(o as object, who as object, words as object) as object
     else if page = "converting"
         rows = convertingRows(o.facts,o.here,words,flags)
     else if page = "music"
+        sound = []
         ' Songs come as MP3, which has no more than this.
-        addGroup(rows,"",[hereRow("max_music_bitrate",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000))])
+        if o.converts <> false then sound.push(hereRow("max_music_bitrate",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000)))
+        sound.push(choiceRow("lyrics",words.lyrics_shown,setting(who,"lyrics"),flags))
+        addGroup(rows,"",sound)
+    else if page = "screensaver"
+        rows = restRows(o.here,words,flags)
     else if page = "licences"
         files = []
         for each licence in licences()

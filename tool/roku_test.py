@@ -35,7 +35,7 @@ class Packages(unittest.TestCase):
             words = json.loads(app.read("words.json"))
             self.assertIn("sign_in_code_title", words)
             self.assertIn("about", words)
-            self.assertNotIn("screensaver_clock", words)
+            self.assertNotIn("connect_in_car", words)
             self.assertEqual(set(words), set(re.findall(r"(?<!/)\bwords\.(\w+)", files.decode())))
 
     def test_only_a_trial_can_take_a_sign_in_and_it_never_enters_the_next_build(self):

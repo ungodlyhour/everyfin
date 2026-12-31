@@ -96,8 +96,14 @@ sub showSong()
         icon.horizAlign = "center"
         view.buttons.push({ring:ring,icon:icon})
     end for
-    songSide("")
+    songSide(openSide())
 end sub
+
+' The lyrics are there from the start for whoever wants them.
+function openSide() as string
+    if m.song.lines.count() > 0 and setting(m.current,"lyrics") = "on" then return "lyrics"
+    return ""
+end function
 
 sub songSide(side as string)
     v = m.nowPlaying
@@ -242,6 +248,7 @@ sub songReply(reply as object, ok as boolean)
         song.mark = invalid
     else if ok
         song.lines = songLines(reply.data)
+        if m.nowPlaying <> invalid and m.nowPlaying.side = "" and openSide() <> "" then songSide("lyrics")
     end if
     paintSong()
 end sub
@@ -266,6 +273,13 @@ sub songButton(index as integer)
             side = "lyrics"
         end if
         if v.side = side then side = ""
+        if index = 0
+            shown = "off"
+            if side = "lyrics" then shown = "on"
+            saveChoice("lyrics",shown)
+        else if side = ""
+            side = openSide()
+        end if
         songSide(side)
     else if index = 2
         mixSongs()
@@ -301,13 +315,8 @@ function songKey(key as string) as boolean
         return true
     end if
     if key = "back"
-        if v.browsing
-            v.browsing = false
-        else if v.side <> ""
-            songSide("")
-        else
-            hideSong()
-        end if
+        hideSong()
+        return true
     else if v.browsing
         v.watch.mark()
         count = m.mix.items.count()

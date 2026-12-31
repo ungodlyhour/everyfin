@@ -1584,6 +1584,7 @@ sub settingsChecks()
     o.page = "libraries"
     check(settingsRows(o,who,words)[0].key = "retry","Libraries itself can recover from a failed read")
     arrangementChecks(words)
+    restChecks(words)
     check(resumeTicks(25000000&,"10") = 10000000& and resumeTicks(500000000&,"10") = 400000000& and resumeTicks(0&,"10") = 0,"resuming earlier never leads to the very beginning, where trailers come first")
 end sub
 
@@ -2521,6 +2522,8 @@ sub qualityChecks()
     end for
     check(names.join(" ") = "As in the file 4K 1080p 720p 480p 360p" and codesOf(rows[2].choices) = " h264 hevc" and codesOf(rows[5].choices) = " aac ac3 eac3","what the server makes can be chosen among what plays")
     o.page = "music"
+    check(settingsRows(o,{},words).count() = 1 and settingsRows(o,{},words)[0].isOn,"the lyrics can be left out")
+    o.converts = true
     check(codesOf(settingsRows(o,{},words)[0].choices) = "none automatic 256000 192000 128000 96000 64000" and songRate("none") = "320000" and songRate("96000") = "96000","a song has no more than its MP3")
     formats = deviceFormats(facts,words)
     check(formats.videos.count() = 2 and formats.videos[1].text = "Up to 3840 × 2160  ·  10 bits  ·  HDR" and formats.sounds = "AAC  ·  AC3  ·  EAC3  ·  MP3","what the TV can play stands in words")
@@ -2703,6 +2706,40 @@ sub insightChecks()
     check(graphTop(19,30) = 30 and graphTop(15,30) = 20 and graphTop(31,30) = 50,"and does not jump for a little")
     check(waitText(14.23) = "14.2 s" and waitText(125) = "2:05" and oneDecimal(3) = "3.0","the numbers keep their width")
 end sub
+
+sub restChecks(words as object)
+    check(restLeft({},299000,false,300000) = 1000 and restLeft({},400000,false,300000) = 0,"the screensaver comes after five minutes without a press")
+    check(restLeft({screensaver:"off"},9000000,false,300000) = -1,"unless somebody wants none")
+    check(restLeft({screensaver:"off"},300000,true,300000) = 0 and restLeft({screensaver_minutes:"30"},1000,true,300000) = 299000 and restLeft({screensaver_minutes:"1"},1000,true,300000) = 59000,"a song that stands on the screen does not wait longer than that")
+    check(restLeft({screensaver_minutes:"1"},60000,false,300000,600000) = 540000 and restLeft({screensaver_minutes:"30"},600000,false,300000,600000) = 1200000,"what takes a while to read stays longer, and never shorter")
+    check(restLeft({screensaver:"off"},0,false,300000,600000) = -1 and restLeft({screensaver_minutes:"1"},0,true,300000,600000) = 300000,"but not than a song may stand there")
+    check(has(showPath("u",true),"maxOfficialRating=PG-13") and not has(showPath("u",false),"maxOfficialRating"),"the server knows what is for all ages")
+    wall = ["tag"]
+    titles = [{id:"a",type:"Movie",officialRating:"PG",backdropImageTags:wall},{id:"b",type:"Movie",backdropImageTags:wall},{id:"c",type:"Series",officialRating:" NR ",backdropImageTags:wall},{id:"d",type:"MusicArtist",backdropImageTags:wall},{id:"e",type:"Movie",officialRating:"G"}]
+    check(shownOrderOf(shownTitles(titles,true)) = "ad" and shownOrderOf(shownTitles(titles,false)) = "abcd","what has no rating is not for all ages, and what has no picture is of no use")
+    check(captionCorner(1).right and not captionCorner(1).foot and not captionCorner(4).right and captionCorner(4).foot,"the caption goes from corner to corner")
+    check(placeAnywhere(1280,280,0) = 75 and placeAnywhere(1280,280,.5) = 500 and placeAnywhere(1280,280,1) = 925,"the clock is never at the very edge")
+    durations = clientLook().durations
+    check(untilNextPicture({},0,durations) = 30000 and untilNextPicture({},2,durations) = 1500 and untilNextPicture({},3,durations) = 600000,"what cannot be shown is passed over quickly, but not without end")
+    o = {page:"screensaver",here:{}}
+    rows = settingsRows(o,{},words)
+    check(rows.count() = 6 and headingsOf(rows) = "-|Pictures|-" and rows[1].chosen = "5 minutes" and rows[3].chosen = "30 seconds" and rows[4].isOn and rows.peek().key = "rest","its page has what the client has there")
+    o.here = {screensaver:"clock",screensaver_minutes:"1"}
+    rows = settingsRows(o,{},words)
+    check(rows.count() = 4 and rows[1].chosen = "1 minute" and rows[2].chosen = "100 %","a clock needs no pictures")
+    o.here = {screensaver:"black"}
+    check(settingsRows(o,{},words).count() = 3,"a black screen has no brightness")
+    o.here = {screensaver:"off"}
+    check(settingsRows(o,{},words).count() = 1 and not has(settingsRows(o,{},words)[0].chosen,"{"),"and nothing has nothing to choose")
+end sub
+
+function shownOrderOf(items as object) as string
+    ids = ""
+    for each item in items
+        ids += item.id
+    end for
+    return ids
+end function
 
 sub arrangementChecks(words as object)
     films = {id:"f",name:"Films",type:"CollectionFolder",collectionType:"movies"}

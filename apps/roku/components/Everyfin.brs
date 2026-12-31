@@ -59,6 +59,7 @@ sub begin()
     if type(m.people) <> "roArray" then m.people = []
     m.here = m.boot.here
     if not isMap(m.here) then m.here = {}
+    watchRest()
     m.people = savedFaces(m.people)
     '@trial if beginTrial() then return
     last = lastPerson(m.people,hereSetting(m.here,"last_person"))
@@ -176,6 +177,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     touch()
+    if wakes(key,press) then return true
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return letGo(key)
     dropHold()

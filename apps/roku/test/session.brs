@@ -29,6 +29,8 @@ sub main()
     m.wishes = trackWishes()
     m.earlier = []
     m.alone = false
+    m.seen = CreateObject("roTimespan")
+    m.idle = anyNode()
     retryChecks()
     homeChecks()
     discoveryChecks()
@@ -109,6 +111,8 @@ sub main()
     menuMendChecks()
     profilePageChecks()
     seasonPageChecks()
+    screensaverChecks()
+    songOverScreenChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -5978,6 +5982,192 @@ sub opensSeason(episodes as object)
     openTitle("b",false)
     onReplyOf("title",{id:"b",type:"Season",name:"Season 2",seriesName:"Show",seriesId:"show",productionYear:2019,userData:{}})
     onReplyOf("seasonEpisodes",{items:episodes},0)
+end sub
+
+sub seenNow()
+    m.ms = 0
+end sub
+
+' As if nobody had touched the remote for so long.
+sub nobodyFor(minutes as integer)
+    m.seen = {ms:minutes*60000,totalMilliseconds:sinceMark,mark:seenNow}
+    checkRest()
+end sub
+
+sub screensaverChecks()
+    blankSession()
+    m.pageName = "home"
+    m.here = {}
+    nobodyFor(4)
+    check(m.rest = invalid and m.idle.duration > 29,"the screen stays for five minutes")
+    nobodyFor(5)
+    check(m.rest <> invalid and m.top.request.kind = "show" and asked().instr("sortBy=Random") > 0,"then pictures of the library come")
+    first = {id:"a",name:"First",type:"Movie",productionYear:2001,officialRating:"PG",backdropImageTags:["t"]}
+    second = {id:"b",name:"Second",type:"Movie",officialRating:"G",backdropImageTags:["t"]}
+    onReplyOf("show",{items:[first,second]},m.rest.serial)
+    check(m.rest.coming.item.id = "b" and m.rest.titles.count() = 1,"one after the other")
+    m.rest.coming.wall.loadStatus = "ready"
+    restLoaded()
+    check(m.rest.coming = invalid and m.rest.shown <> invalid and m.rest.time.text = clockTime(),"with its name and the time")
+    restTick()
+    check(m.rest.coming = invalid,"it stays for a while")
+    m.rest.since = {ms:40000,totalMilliseconds:sinceMark}
+    restTick()
+    check(m.rest.coming.item.id = "a","before the next one")
+    m.rest.coming.wall.loadStatus = "failed"
+    restLoaded()
+    check(m.rest.failures = 1 and m.rest.next = 41500 and m.rest.shown <> invalid,"one that does not load is passed over")
+
+    m.top.request = {}
+    onKeyEvent("OK",true)
+    check(m.rest = invalid and m.hold = invalid and m.pageName = "home","a press ends it and does nothing else")
+    onKeyEvent("OK",false)
+    check(m.top.request.kind = invalid,"nor does letting go")
+    checkRest()
+    check(m.rest = invalid,"and the time begins anew")
+
+    ' Without anything to show there is the clock.
+    nobodyFor(5)
+    for i = 1 to 3
+        m.rest.since = {ms:i*700000,totalMilliseconds:sinceMark}
+        m.rest.asks = false
+        restTick()
+        onReplyOf("show",invalid,m.rest.serial)
+    end for
+    restTick()
+    check(m.rest.failures = 3 and m.rest.item = "clock" and m.rest.time <> invalid,"a server without pictures leaves the clock")
+    endRest()
+
+    ' What plays is seen, and what stands still is not.
+    m.pageName = "video"
+    m.video = {state:"playing"}
+    nobodyFor(60)
+    check(m.rest = invalid,"nothing comes over a film")
+    m.video.state = "paused"
+    nobodyFor(5)
+    check(m.rest <> invalid,"but over one that is paused")
+    m.video.state = "playing"
+    restTick()
+    check(m.rest = invalid,"until it goes on")
+    m.video = invalid
+    m.pageName = "home"
+
+    ' Music, also for those who want no screensaver.
+    m.here = {screensaver:"off"}
+    nobodyFor(60)
+    check(m.rest = invalid,"whoever wants none gets none")
+    m.song = ariaOn("s")
+    nobodyFor(5)
+    check(m.rest <> invalid and m.rest.verse.text = "One","a song that plays goes from place to place, with the words that are sung")
+    m.song.node.position = 10
+    restTick()
+    check(m.rest.verse.text = "Two","as they come")
+    check(not wakes("play",true) and m.rest = invalid,"the keys for what plays need no look")
+    m.song = invalid
+    m.here = {}
+    m.seen = CreateObject("roTimespan")
+    m.waking = invalid
+    blankSession()
+end sub
+
+function ariaOn(id as string) as object
+    return {item:{id:id,name:"Aria",artists:["Bach"],type:"Audio"},node:{position:5},offset:0,started:true,paused:false,lines:[{at:1,text:"One"},{at:9,text:"Two"}]}
+end function
+
+sub rememberFront(node as object)
+    m.front = node
+end sub
+
+' The screensaver while songs come and go.
+sub songOverScreenChecks()
+    blankSession()
+    m.info = deviceFixture()
+    m.pageName = "home"
+    m.here = {}
+    m.trackSerial = 1
+    m.song = ariaOn("s")
+    nobodyFor(5)
+    r = m.rest
+    r.root.mark = "rest"
+    m.song = ariaOn("s")
+    m.song.lines = []
+    m.song.started = invalid
+    m.trackSerial = 2
+    m.top.request = {}
+    restTick()
+    check(r.isSong and m.top.request.kind = invalid and r.verse.text = "","the same song once more, which has no words yet and is still loading")
+    m.song.lines = [{at:1,text:"One"}]
+    restTick()
+    check(r.verse.text = "One","they come as soon as they are there")
+    m.top.appendChild = rememberFront
+    notify("Something")
+    check(m.top.front <> invalid and m.top.front.mark = "rest","a message stays behind the screensaver")
+    m.top.front = invalid
+    m.nowPlaying = invalid
+    m.song.node = anyNode()
+    m.mix = {items:[{id:"s",name:"Aria",type:"Audio"},{id:"t",name:"Next",type:"Audio"}],index:0,loop:0,failures:0,source:{next:2,total:2}}
+    playSong(1,false)
+    check(m.top.front <> invalid and m.top.front.mark = "rest","and so does the next song")
+    m.mix = invalid
+    endRest()
+
+    m.here = {screensaver:"black"}
+    m.song = ariaOn("s")
+    nobodyFor(5)
+    check(m.rest <> invalid and m.rest.shown = invalid,"a black screen shows nothing, not even what is playing")
+    endRest()
+    m.here = {screensaver:"off"}
+    nobodyFor(5)
+    m.song = invalid
+    restTick()
+    check(m.rest.item = "clock","once the music is over there is the clock for those who want no screensaver")
+    endRest()
+
+    ' What is read needs longer.
+    m.here = {screensaver_minutes:"1"}
+    m.pageName = "code"
+    nobodyFor(9)
+    check(m.rest = invalid,"the number for signing in stays for ten minutes")
+    nobodyFor(10)
+    check(m.rest <> invalid,"and not without end")
+    endRest()
+    m.pageName = "servers"
+    m.choose = {code:"https://everyfin.org/in#a"}
+    nobodyFor(9)
+    check(m.rest = invalid,"and so does the code for a phone")
+    m.choose.code = ""
+    nobodyFor(1)
+    check(m.rest <> invalid,"where there is one")
+    endRest()
+    m.pageName = "home"
+    m.menu = {lines:["Long"]}
+    nobodyFor(9)
+    check(m.rest = invalid,"so does a long text")
+    m.menu = invalid
+    m.song = ariaOn("s")
+    m.song.sign = anyNode()
+    m.nowPlaying = {side:"lyrics",browsing:false,root:anyNode()}
+    check(songKey("back") and m.nowPlaying = invalid and m.song <> invalid,"Back leaves the page of a song at once, also from its words")
+    m.song = invalid
+    m.nowPlaying = {side:"lyrics"}
+    nobodyFor(4)
+    check(m.rest = invalid,"words of a song stay for five")
+    nobodyFor(5)
+    check(m.rest <> invalid,"and no longer")
+    endRest()
+    m.nowPlaying = invalid
+
+    ' A channel is a video as well.
+    m.here = {}
+    p = channelOn()
+    m.pageName = "live"
+    p.paused = true
+    nobodyFor(5)
+    check(m.rest <> invalid and not wakes("play",true),"Play goes on with a channel at the first press")
+    m.tv = invalid
+    m.waking = invalid
+    m.seen = CreateObject("roTimespan")
+    blankSession()
 end sub
 
 sub seasonPageChecks()

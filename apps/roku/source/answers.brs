@@ -160,7 +160,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "ownPeople" then return type(data) = "roArray"
     if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
-    if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "conversion" or kind = "folders"
+    if kind = "queue" or kind = "show" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "conversion" or kind = "folders"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if

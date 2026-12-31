@@ -30,6 +30,8 @@
   <script type="text/brightscript" uri="pkg:/components/Captions.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SubtitleView.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/rest.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Rest.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/languages.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/tracks.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/choices.brs"/>

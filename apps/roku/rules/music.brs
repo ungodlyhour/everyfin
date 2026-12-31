@@ -145,6 +145,11 @@ function songLines(answer as dynamic) as object
     return lines
 end function
 
+' Whether they can follow the song.
+function isTimed(lines as object) as boolean
+    return lines.count() > 0 and lines[0].at <> invalid
+end function
+
 function sungLine(lines as object, seconds as double) as integer
     current = 0
     for i = 0 to lines.count()-1

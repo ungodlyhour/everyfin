@@ -249,6 +249,10 @@ sub onReply()
         placeReply(reply,ok)
         return
     end if
+    if kind = "show"
+        showReplied(reply,ok)
+        return
+    end if
     if kind = "speed"
         speedReply(reply,ok)
         return
