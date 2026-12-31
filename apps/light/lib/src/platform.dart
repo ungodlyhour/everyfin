@@ -40,6 +40,10 @@ class LightPlatform {
     BaseItemKind.boxSet,
     BaseItemKind.playlist,
     BaseItemKind.studio,
+    BaseItemKind.folder,
+    BaseItemKind.photo,
+    BaseItemKind.photoAlbum,
+    BaseItemKind.musicVideo,
   };
 
   /// What has a page to look at or read, and nothing to play.
@@ -53,10 +57,7 @@ class LightPlatform {
     ShelfKind.onNow ||
     ShelfKind.recordings ||
     ShelfKind.continueListening => true,
-    ShelfKind.latest => switch (row.view?.collectionType) {
-      CollectionType.books || CollectionType.photos || CollectionType.musicvideos => false,
-      _ => true,
-    },
+    ShelfKind.latest => row.view?.collectionType != CollectionType.books,
     _ => false,
   };
 

@@ -9,6 +9,7 @@ bool canBrowse(BaseItemDto view) =>
       CollectionType.playlists ||
       CollectionType.music ||
       CollectionType.homevideos ||
+      CollectionType.musicvideos ||
       CollectionType.unknown ||
       null => true,
       _ => false,
@@ -44,6 +45,12 @@ extension Libraries on App {
       nested: query != null,
     ).open();
   }
+
+  /// Everything of a row that holds only the first of it, in the same shape.
+  void wholeRow(Session session, Titles row, Action back) {
+    final named = BaseItemDto.of(name: row.name);
+    _LibraryList(this, session, named, back, row.shelf!.all!, nested: true, shape: row.shape).open();
+  }
 }
 
 class _LibraryList {
@@ -57,6 +64,7 @@ class _LibraryList {
     this.artist,
     this.kind,
     this.nested = false,
+    this.shape = 'poster',
   });
 
   final App app;
@@ -68,6 +76,9 @@ class _LibraryList {
   MusicKind? kind;
   bool get music => kind != null;
   final bool nested;
+
+  /// Of the cards, unless somebody wants them wide.
+  final String shape;
   final ItemQuery base;
   late final section = sections?.section ?? LibrarySection.mixed;
   late final settings = music || nested
@@ -75,7 +86,7 @@ class _LibraryList {
       : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
   late ItemQuery query = settings?.restore(base) ?? base;
   late final filters = session.library.filterOptions(base);
-  late bool wide = settings?.isWide ?? (section == LibrarySection.episodes || section == LibrarySection.studios);
+  late bool wide = settings?.isWide ?? _isWideAtFirst;
   late bool titles = settings?.hasTitles.value ?? true;
   late PagedList<BaseItemDto> list;
   late Future<int> Function(String) findLetter;
@@ -84,7 +95,13 @@ class _LibraryList {
   static const musicTabs = [MusicKind.albums, MusicKind.artists, MusicKind.playlists];
   late LibraryGrid grid = layout()..tool = music ? musicTabs.indexOf(kind!) : 0;
 
-  bool get square => music || !wide && query.kinds.singleOrNull == BaseItemKind.playlist;
+  bool get _isWideAtFirst => switch (section) {
+    LibrarySection.episodes || LibrarySection.studios || LibrarySection.musicVideos => true,
+    LibrarySection.folders || LibrarySection.favorites => view.collectionType == CollectionType.musicvideos,
+    _ => shape == 'wide',
+  };
+
+  bool get square => music || !wide && (shape == 'square' || query.kinds.singleOrNull == BaseItemKind.playlist);
   Titles get format => Titles('', [], wide: wide, square: square);
   LibraryGrid layout() =>
       LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: square || wide || !titles ? 3 : 2);

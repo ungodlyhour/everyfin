@@ -99,7 +99,7 @@ class _LibraryShelves {
       final remote = previous!;
       final row = rows[remote.row - 1];
       if (remote.column == row.showAll) {
-        app.libraryPage(session, BaseItemDto.of(name: row.name), show, query: row.shelf!.all!);
+        app.wholeRow(session, row, show);
       } else if (hold) {
         app.itemMenu(session, item, show);
       } else {

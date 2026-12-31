@@ -31,6 +31,8 @@ class Titles {
         BaseItemKind.musicAlbum,
         BaseItemKind.audio,
         BaseItemKind.liveTvChannel,
+        BaseItemKind.photoAlbum,
+        BaseItemKind.photo,
       }.contains(kind),
     };
     final wide =
@@ -42,9 +44,11 @@ class Titles {
           ShelfKind.recorded ||
           ShelfKind.recordingFolders ||
           ShelfKind.day => true,
+          ShelfKind.latest => shelf.view?.collectionType == CollectionType.musicvideos,
           _ => const {
             BaseItemKind.episode,
             BaseItemKind.video,
+            BaseItemKind.musicVideo,
             BaseItemKind.studio,
             BaseItemKind.liveTvProgram,
           }.contains(kind),
@@ -94,10 +98,13 @@ typedef DetailPlace = ({int row, int column, String? id});
 extension Catalogue on App {
   void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
-    if (item.type == BaseItemKind.boxSet || item.type == BaseItemKind.playlist) return playList(session, item, back);
+    if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder) {
+      return playList(session, item, back);
+    }
     if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);
-    if (!session.profile.canPlayMedia || !item.canPlay) return title(session, item, back);
+    if (!item.canPlay) return;
+    if (!session.profile.canPlayMedia) return title(session, item, back);
     load(() => session.details.load(item), (details) {
       final target = item.isHolder ? details.nextUp : details.version;
       if (target == null) return title(session, item, back);
@@ -400,6 +407,7 @@ class _Card {
             BaseItemKind.playlist => 'queue',
             BaseItemKind.folder => 'folder',
             BaseItemKind.studio => 'movie',
+            BaseItemKind.photo || BaseItemKind.photoAlbum => 'photo',
             _ => null,
           };
     if (icon != null && item.poster == null) {

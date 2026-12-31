@@ -57,3 +57,19 @@ export function photoLibrary(recorded, { count = 200 } = {}) {
     });
   });
 }
+
+/** What the sample server does not know: new photos and videos, and what is in a folder at any depth. */
+export function answerPhotos({ path, search, json, server }) {
+  const asked = new URLSearchParams(search);
+  const isLatest = path === '/Items/Latest' && Object.values(libraries).includes(asked.get('parentId'));
+  const isPlayed = path === '/Items' && asked.get('filters') === 'IsNotFolder';
+  if (!isLatest && !isPlayed) return false;
+  if (isLatest) for (const [name, value] of [['sortBy', 'DateCreated'], ['sortOrder', 'Descending'], ['limit', '12']]) asked.set(name, value);
+  asked.delete('filters');
+  asked.delete('includeItemTypes');
+  for (const kind of ['Photo', 'Video', 'MusicVideo']) asked.append('includeItemTypes', kind);
+  asked.set('recursive', 'true');
+  const headers = new Headers({ Authorization: `MediaBrowser Token="${server.people[0].token}"` });
+  server.answer({ method: 'GET', path: '/Items', search: '?' + asked, headers }).then(answer => json(isLatest ? answer.json.Items : answer.json));
+  return true;
+}

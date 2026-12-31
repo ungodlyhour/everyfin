@@ -1,20 +1,24 @@
 // Run like pages.mjs.
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { albumPhotoId, photoId, photoLibrary } from './photo_server.mjs';
+import { albumPhotoId, answerPhotos, clipId, folders, photoId, photoLibrary } from './photo_server.mjs';
 import { serve } from './server.mjs';
 import { television } from './watch_tv.mjs';
 
-let account;
+let account, library, person;
 const broken = new Set();
 const server = await serve(process.env.LIGHT_BUILD, 0, {
   sample: true,
   prepare(recorded) {
     recorded.views = [];
     photoLibrary(recorded);
+    for (let i = 0; i < 7; i++) recorded.display.CustomPrefs['homesection' + i] = i ? 'none' : 'latestmedia';
     account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
   },
-  reply({ path, send }) {
+  reply(data) {
+    const { path, send } = data;
+    if (answerPhotos(data)) return true;
+    ({ library, people: [person] } = data.server);
     if (![...broken].some(id => path.startsWith('/Items/' + id + '/Images/'))) return false;
     send(404);
     return true;
@@ -73,14 +77,39 @@ function asked() {
   read = page.asked.length;
   return urls;
 }
-/** Those of the fixture have ids that begin like this, others belong to Home. */
-const pictures = urls => urls.filter(url => /^\/Items\/0{8}.*\/Images\//.test(url.pathname));
+const pictures = urls => urls.filter(url => url.pathname.includes('/Images/'));
 const large = urls => urls.filter(url => url.searchParams.get('maxWidth') === '1920');
 /** One picture at most is on the page, and it is that of the photo with this id. */
 const shows = id => wait(`(() => {
   const all = document.querySelectorAll('.stage img');
   return all.length === 1 && all[0].src.includes('/Items/${id}/') && all[0].src.includes('maxWidth=1920');
 })()`);
+
+async function checkHome() {
+  await see('.home .card.selected');
+  assert.equal(await text('.spotlight .heading'), 'Photo 200');
+  await wait(async () => {
+    await advance(500);
+    return await run("[...document.querySelectorAll('.row-title')].map(title => title.innerText).join()") === 'New in Photos,New in Music videos';
+  });
+  const shape = () => run("(({ clientWidth, clientHeight }) => clientWidth / clientHeight)(document.querySelector('.selected .frame'))");
+  assert.equal(await shape(), 1);
+  await press('Right', 'Enter');
+  await shows(photoId(199));
+  await says('.photo-line .type-label', '199 of 200');
+  await press('Escape');
+  await wait("(document.querySelector('.home .card.selected .caption') || {}).innerText === 'Photo 199'");
+  await hold('Enter');
+  await wait("(document.querySelector('.item-menu') || document.body).innerText.includes('Details')");
+  await press('Enter');
+  await wait("(document.querySelector('.photo-info') || document.body).innerText.includes('Northlight N5')");
+  await press('Escape');
+  await see('.home .card.selected');
+  await press('Down');
+  assert.ok(await shape() > 1.5);
+  await press('Up', 'Left');
+  console.log('Passed photos and music videos on Home');
+}
 
 async function toTools() {
   for (let i = 0; i < 60 && !await count('.tools .selected'); i++) await press('Up');
@@ -89,6 +118,8 @@ async function toTools() {
 
 async function checkList() {
   await press('Up', 'Right');
+  await wait("[...document.images].every(image => image.complete)");
+  asked();
   await advance(300);
   await see('.photos .navigation .selected');
   assert.deepEqual(await run("[...document.querySelectorAll('.sub-bar .button')].map(tab => tab.innerText)"), ['Folders', 'Photos', 'Albums', 'Videos']);
@@ -344,6 +375,96 @@ async function checkTrouble() {
   console.log('Passed a broken picture and a server that was away');
 }
 
+const names = () => run("[...document.querySelectorAll('.grid .card .caption')].map(name => name.innerText)");
+const opened = () => run("tv.opens.map(url => url.split('/')[url.split('/').indexOf('Videos') + 1])");
+
+async function checkClips() {
+  await press('Escape');
+  await see('.home .card.selected');
+  await press('Up', 'Right', 'Right', 'Enter');
+  await see('.grid .card.selected');
+  await advance(200);
+  assert.deepEqual(await run("[...document.querySelectorAll('.sub-bar .button')].map(tab => tab.innerText)"), ['Music videos', 'Suggestions', 'Folders', 'Playlists']);
+  assert.equal((await names())[0], 'Air for Six');
+  assert.ok(await run("document.querySelector('.selected .frame').clientWidth > document.querySelector('.selected .frame').clientHeight"));
+
+  await press('Enter');
+  await see('.detail .play.selected');
+  assert.match(await text('.detail .copy'), /Air for Six\s+Johann Sebastian Bach/);
+  await press('Escape');
+  await see('.grid .card.selected');
+
+  // All of them play one after another.
+  const before = (await opened()).length;
+  await press('Up', 'Right', 'Right', 'Right', 'Enter');
+  await wait(playing);
+  await run('tv.move(3000); tv.end()');
+  await wait(`tv.opens.length === ${before + 2}`);
+  assert.deepEqual((await opened()).slice(before), [clipId(9), clipId(4)]);
+  await press('Escape');
+  await see('.library .tools .selected');
+
+  // A folder plays what is in it, and has a page of its own.
+  await press('Up', 'Right', 'Right');
+  await advance(500);
+  await wait("(document.querySelector('.grid .caption') || {}).innerText === 'Live at Home'");
+  await press('Down');
+  await see('.grid .card.selected');
+  await hold('Enter');
+  await wait("(document.querySelector('.item-menu .selected') || {}).innerText === 'Play'");
+  await press('Enter');
+  await wait(`tv.opens.length === ${before + 3}`);
+  assert.equal((await opened()).pop(), clipId(9));
+  await press('Escape');
+  await see('.grid .card.selected');
+  await press('Enter');
+  await see('.alone .grid .card.selected');
+  assert.equal(await text('.tools .type-title'), 'Live at Home');
+  assert.deepEqual(await names(), ['Air for Six', 'Raindrops']);
+  await press('Escape', 'Escape');
+  await see('.home .card.selected');
+  console.log('Passed music videos, one after another and in folders');
+}
+
+/** Goes down to the row with this name, and says what its first card is called. */
+async function under(title) {
+  await wait(`!!document.querySelector('.row .card.selected')`);
+  for (let i = 0; i < 8; i++) {
+    const [name, first] = await run("(row => [row.querySelector('.row-title').innerText, row.querySelector('.card .caption').innerText])(document.querySelector('.card.selected').closest('.row'))");
+    if (name === title) return first;
+    await press('Down');
+  }
+  assert.fail('No row ' + title);
+}
+
+async function checkFinding() {
+  for (const id of [photoId(2), folders.lake, clipId(3)]) library.change(library.items.get(id), person, { IsFavorite: true });
+  await press('Up', 'Right', 'Right', 'Right', 'Right', 'Enter');
+  await see('.favorites .card.selected');
+  assert.equal(await under('Music videos'), 'Aria on the Quay');
+  assert.equal(await under('Photo albums'), 'By the Lake');
+  assert.equal(await under('Photos'), 'Photo 002');
+  await press('Enter');
+  await shows(photoId(2));
+  await press('Escape');
+  await see('.favorites .card.selected');
+  await press('Escape');
+  await see('.home .card.selected');
+
+  await press('Up', 'Left', 'Enter');
+  await see('.search .selected');
+  await press('Enter');
+  await advance(2000);
+  await see('.search.ready .card');
+  await press(...Array(6).fill('Right'));
+  assert.equal(await under('Photo albums'), 'By the Lake');
+  await press('Enter');
+  await see('.photos.alone .photo-tile.selected');
+  await press('Escape');
+  await see('.search .card.selected');
+  console.log('Passed photos, albums and music videos among the favourites and in the search');
+}
+
 try {
   await see('.address input.selected');
   await type(server.origin);
@@ -354,12 +475,15 @@ try {
   await type('films');
   await press('Enter', 'Enter');
   await see('.home .card.selected, .home .navigation .selected');
+  await checkHome();
   await checkList();
   await checkFolder();
   await checkPhoto();
   await checkButtons();
   await checkShow();
   await checkTrouble();
+  await checkClips();
+  await checkFinding();
   assert.deepEqual(page.problems, []);
 } catch (error) {
   console.error(await run('document.body.innerText.slice(0, 650)'), page.problems, page.logged.slice(-4), server.requests.slice(-8));

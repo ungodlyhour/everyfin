@@ -323,6 +323,9 @@ void _heading(web.Element parent, Session session, BaseItemDto item, BaseItemDto
     image.onload = ((web.Event _) => title.classList.add('pictured')).toJS;
   }
   if (item.type == BaseItemKind.episode) add(parent, 'type-heading', item.name);
+  if (item.type == BaseItemKind.musicVideo && item.artists.isNotEmpty) {
+    add(parent, 'type-heading', item.artists.join(', '));
+  }
   if (item.taglines.firstOrNull case final tagline? when tagline.isNotEmpty) add(parent, 'tagline', tagline);
   final badges = session.preferences.hasFileBadges.value && item.hasFile && source != null;
   factsLine(parent, describeFacts(item, version: version, now: session.platform.clock.now(), hasPicture: !badges));

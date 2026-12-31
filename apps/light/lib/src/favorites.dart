@@ -22,9 +22,7 @@ extension Favorites on App {
         if (item.isTvChannel) {
           _LivePage(open('live-tv', resume), session, fromCard: true).tune(item);
         } else if (item.id == null) {
-          final row = rows[remote.row - 1];
-          final query = row.shelf!.all!;
-          libraryPage(session, BaseItemDto.of(name: row.name), resume, query: query);
+          wholeRow(session, rows[remote.row - 1], resume);
         } else {
           title(session, item, resume);
         }
