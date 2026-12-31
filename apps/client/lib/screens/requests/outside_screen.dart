@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -30,7 +31,6 @@ import '../shelves_view.dart';
 import 'coming_episodes.dart';
 import 'missing_around.dart';
 import 'request_actions.dart';
-import 'request_texts.dart';
 
 /// The page of whatever is not in our library. Makes way for our own page when it is there after all.
 class OutsideScreen extends StatefulWidget {

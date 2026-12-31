@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
@@ -16,7 +17,6 @@ import '../../theme.dart';
 import '../attempt.dart';
 import '../find_server.dart';
 import '../requests/request_list_screen.dart';
-import '../requests/request_texts.dart';
 import '../text_entry_screen.dart';
 import 'settings_page.dart';
 

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:core/library_words.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -33,7 +34,6 @@ import 'play_item.dart';
 import 'requests/outside_list.dart';
 import 'requests/request_actions.dart';
 import 'requests/request_list_screen.dart';
-import 'requests/request_texts.dart';
 import 'settings/requests_page.dart';
 
 export 'package:core/library_words.dart' show describeKind, describeShelf;

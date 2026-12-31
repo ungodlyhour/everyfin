@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:core/arrival_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -9,7 +10,6 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../screens/live_tv/live_tv_texts.dart';
-import '../screens/requests/arrival_texts.dart';
 import '../screens/requests/coming_episodes.dart';
 import '../theme.dart';
 import 'artwork_image.dart';

@@ -1,10 +1,10 @@
-import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../../components/item_card.dart';
-import '../../format.dart';
-import '../../i18n.dart';
-import 'arrival_texts.dart';
+import 'arrival_words.dart';
+import 'captions.dart';
+import 'core.dart';
+import 'format.dart';
+import 'words.dart';
 
 /// So much later or earlier the same day and month can only be one, so that the year goes without saying.
 const _nearDays = 150;
@@ -157,7 +157,7 @@ String describeStanding(
     Standing.free when usedUp != null => usedUp,
     Standing.free => _join([
       // Only the version in 4K can be there by now.
-      t(title.isKept ? 'request_not_shared_4k' : 'not_in_library'),
+      title.isKept ? t('request_not_shared_4k') : t('not_in_library'),
       if (canAsk) ?describeAllowance(allowance, isSeries: isSeries),
       if (comesOut != null) t('comes_out_on', comesOut),
       ?in4k,
@@ -270,10 +270,10 @@ String describeAmount(Requests requests, TitleRequest request) => [
 String _nameAsker(TitleRequest request) => request.askerName.isEmpty ? t('someone') : request.askerName;
 
 /// Who asked, and when. As [isShort] it leaves out what they did, where that stands above it.
-String describeAsker(TitleRequest request, {required DateTime today, bool isShort = false}) => t(
-  isShort ? 'request_by_short' : 'request_by',
-  {'name': _nameAsker(request), 'when': describeWhen(request.askedAt, today: today)},
-);
+String describeAsker(TitleRequest request, {required DateTime today, bool isShort = false}) {
+  final values = {'name': _nameAsker(request), 'when': describeWhen(request.askedAt, today: today)};
+  return isShort ? t('request_by_short', values) : t('request_by', values);
+}
 
 /// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download,
 /// and it comes out on the [nextDay]. [standing] is null as long as nobody knows.
@@ -295,6 +295,34 @@ String describeRequest(
   Standing.failed => t('not_passed_on'),
   Standing.free || Standing.blocked || null => '',
 };
+
+/// The message about what has arrived, and where to find it: among the requests [isOnHome], or on Discover.
+({String title, String text}) describeNews(
+  List<RequestArrival> arrivals, {
+  required bool isOnHome,
+  required DateTime today,
+}) {
+  if (arrivals.length > 1) {
+    return (
+      title: plural('requests_arrived', arrivals.length),
+      text: isOnHome ? t('arrivals_where_home') : t('arrivals_where_discover'),
+    );
+  }
+
+  final (:request, :item) = arrivals.single;
+  final day = request.askedAt.toLocal();
+  final when = switch (daysBetween(today, day)) {
+    >= -6 && <= -2 => t('when_on', {'date': t('weekday_${day.weekday}')}),
+    _ => describeWhen(day, today: today),
+  };
+  return (
+    title: t('arrival_of_request', {'name': item.name ?? ''}),
+    text: [
+      t('arrival_requested', {'when': when}),
+      isOnHome ? t('arrival_where_home') : t('arrival_where_discover'),
+    ].join('\n'),
+  );
+}
 
 /// Such as `today`, `yesterday` or `on 12 December`, within a sentence.
 String describeWhen(DateTime day, {required DateTime today}) {

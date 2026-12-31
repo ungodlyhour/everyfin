@@ -1,6 +1,6 @@
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
-import 'package:client/screens/requests/arrival_texts.dart';
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

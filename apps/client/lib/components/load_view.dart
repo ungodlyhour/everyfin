@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -9,7 +10,6 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
-import '../screens/requests/request_texts.dart';
 import '../screens/downloads/here_view.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';

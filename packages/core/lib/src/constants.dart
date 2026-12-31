@@ -1197,6 +1197,14 @@ const importTime = Duration(minutes: 2);
 const nearArrival = Duration(minutes: 10);
 const arrivalMargin = Duration(minutes: 5);
 
+/// From an hour away the time of day gets rougher, always rounded up.
+const arrivalSteps = [
+  (within: Duration(hours: 1), step: Duration(minutes: 5)),
+  (within: Duration(hours: 4), step: Duration(minutes: 15)),
+  (within: Duration(hours: 12), step: Duration(minutes: 30)),
+];
+const roughArrivalStep = Duration(hours: 1);
+
 /// After how long something seems to keep it from getting there.
 const importLimit = Duration(minutes: 30);
 

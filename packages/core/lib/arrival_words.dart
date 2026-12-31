@@ -1,15 +1,13 @@
 import 'dart:math';
 
-import 'package:core/core.dart';
-
-import '../../constants.dart';
-import '../../format.dart';
-import '../../i18n.dart';
+import 'core.dart';
+import 'format.dart';
+import 'words.dart';
 
 /// What happens to it, in a word or two.
 String nameStage(Download? download) => switch (download?.stage) {
   DownloadStage.loading || null => t('on_its_way'),
-  DownloadStage.importing => t(download!.isLate ? 'coming_late' : 'coming_importing'),
+  DownloadStage.importing => download!.isLate ? t('coming_late') : t('coming_importing'),
   DownloadStage.waiting => t('download_waits_turn'),
   DownloadStage.delayed => t('coming_delayed'),
   DownloadStage.stalled => t('coming_stalled'),

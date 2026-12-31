@@ -1,4 +1,6 @@
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -12,9 +14,7 @@ import '../../components/toasts.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import 'arrival_texts.dart';
 import 'quiet_load.dart';
-import 'request_texts.dart';
 
 /// Around the episodes of a series of ours: which of them are on their way.
 class ComingScope extends InheritedWidget {

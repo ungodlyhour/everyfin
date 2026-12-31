@@ -1,16 +1,14 @@
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/item_card.dart';
 import '../../components/sight_listener.dart';
 import '../../components/toasts.dart';
-import '../../format.dart';
-import '../../i18n.dart';
 import '../../scope.dart';
 import '../open_item.dart';
 import 'request_list_screen.dart';
-import 'request_texts.dart';
 
 /// Lives with the ordinary home page, even when a film or another page is in front.
 class ArrivalMessages {
@@ -96,23 +94,15 @@ class ArrivalMessages {
   }
 
   Toast _message(List<RequestArrival> arrivals) {
-    final (:request, :item) = arrivals.first;
-    final single = arrivals.length == 1;
-    final day = request.askedAt.toLocal();
-    final today = _services.now().toLocal();
-    final when = switch (daysBetween(today, day)) {
-      >= -6 && <= -2 => t('when_on', {'date': t('weekday_${day.weekday}')}),
-      _ => describeWhen(day, today: today),
-    };
-    final home = _session.preferences.hasHomeRequests.value;
+    final item = arrivals.first.item;
+    final (:title, :text) = describeNews(
+      arrivals,
+      isOnHome: _session.preferences.hasHomeRequests.value,
+      today: _services.now().toLocal(),
+    );
     return Toast(
-      single
-          ? [
-              t('arrival_requested', {'when': when}),
-              t(home ? 'arrival_where_home' : 'arrival_where_discover'),
-            ].join('\n')
-          : t(home ? 'arrivals_where_home' : 'arrivals_where_discover'),
-      title: single ? t('arrival_of_request', {'name': item.name ?? ''}) : plural('requests_arrived', arrivals.length),
+      text,
+      title: title,
       subject: 'request arrivals',
       duration: const Duration(seconds: 8),
       picture: SessionScope(
@@ -131,7 +121,7 @@ class ArrivalMessages {
           return;
         }
 
-        if (single) {
+        if (arrivals.length == 1) {
           openItem(context, item);
         } else {
           openRequests(context, filter: RequestFilter.own);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -14,7 +15,6 @@ import '../../i18n.dart';
 import '../../scope.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
-import '../requests/arrival_texts.dart';
 import '../requests/coming_episodes.dart';
 
 /// The episodes of one season in a row, starting at the one to watch.

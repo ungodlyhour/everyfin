@@ -110,14 +110,6 @@ const calmTurn = Duration(seconds: 15);
 /// How long nobody may have pressed anything for that, so that no press meant for the page answers a question.
 const calmDelay = Duration(seconds: 4);
 
-/// From an hour away the time of day gets rougher, always rounded up.
-const arrivalSteps = [
-  (within: Duration(hours: 1), step: Duration(minutes: 5)),
-  (within: Duration(hours: 4), step: Duration(minutes: 15)),
-  (within: Duration(hours: 12), step: Duration(minutes: 30)),
-];
-const roughArrivalStep = Duration(hours: 1);
-
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 

@@ -1,3 +1,4 @@
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -8,7 +9,6 @@ import '../../i18n.dart';
 import '../../scope.dart';
 import '../details/related_sections.dart';
 import 'quiet_load.dart';
-import 'request_texts.dart';
 
 /// Hands [builder] what is not in the library around [item], once [isReady] and someone goes down the page. Until that
 /// is known, and when it cannot be had, it is an empty list.

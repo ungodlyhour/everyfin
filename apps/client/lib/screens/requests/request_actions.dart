@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -19,7 +20,6 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import 'request_screen.dart';
-import 'request_texts.dart';
 import 'season_choice.dart';
 
 const _openStandings = {Standing.free, Standing.declined};

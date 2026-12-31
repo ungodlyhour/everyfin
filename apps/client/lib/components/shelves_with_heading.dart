@@ -1,11 +1,11 @@
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../input/hands.dart';
-import '../screens/requests/request_texts.dart';
 import '../screens/shelves_view.dart';
 import '../scope.dart';
 import 'backdrop.dart';

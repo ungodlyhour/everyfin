@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -21,7 +22,6 @@ import '../../components/whole_words.dart';
 import '../../file_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../requests/request_texts.dart';
 import 'about_page.dart';
 import 'story.dart';
 import 'under_sky.dart';

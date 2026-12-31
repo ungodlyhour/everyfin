@@ -1,6 +1,6 @@
 import 'package:client/i18n.dart';
-import 'package:client/screens/requests/request_texts.dart';
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';

@@ -1,3 +1,4 @@
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -5,7 +6,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
-import '../screens/requests/arrival_texts.dart';
 import '../theme.dart';
 import 'item_card.dart';
 import 'observe.dart';
@@ -47,24 +47,17 @@ class RequestMark extends StatelessWidget {
         final entry = AskedFor.find(context, item);
         final download = entry == null ? requests.reportOf(item).download : entry.download;
         final standing = entry?.standing ?? requests.reportOf(item).standing;
-        final isKept = entry == null ? requests.isKept(item) : requests.isRequestKept(entry);
-        final sign = switch (isKept) {
-          null => null,
-          true => signOf(standing, isKept: true),
-          false when entry == null && requests.canRequest(item) => (icon: AppIcons.add, color: Palette.onFocus),
-          false when entry == null && requests.reportOf(item).isThere => null,
-          false => signOf(standing),
-        };
+        final sign = requests.signOn(item, entry: entry);
         return Stack(
           children: [
             if (sign != null)
               RequestSign(
-                sign,
-                label: sign.icon == AppIcons.add
-                    ? t('not_in_library')
-                    : isKept == true
-                    ? null
-                    : _describeSign(standing, download, now: requests.now()),
+                _lookOf(sign),
+                label: switch (sign) {
+                  TitleSign.missing => t('not_in_library'),
+                  TitleSign.kept => null,
+                  _ => _describeSign(standing, download, now: requests.now()),
+                },
               ),
             if (download?.progress case final double progress when standing == Standing.loading)
               Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
@@ -98,13 +91,18 @@ class RequestSign extends StatelessWidget {
   );
 }
 
-/// The sign for how it stands with a title or a season. Null where there is nothing to say. One that [isKept] is on our
-/// server, but not for this person.
-({IconData icon, Color color})? signOf(Standing standing, {bool isKept = false}) => switch (standing) {
-  _ when isKept => (icon: AppIcons.lock, color: Palette.text),
-  Standing.waiting || Standing.approved => (icon: AppIcons.schedule, color: Palette.text),
-  Standing.loading => (icon: AppIcons.onItsWay, color: Palette.accent),
-  Standing.partlyThere => (icon: AppIcons.partlyThere, color: Palette.text),
-  Standing.there => (icon: AppIcons.play, color: Palette.text),
-  _ => null,
+/// See [signFor].
+({IconData icon, Color color})? signOf(Standing standing, {bool isKept = false}) =>
+    switch (signFor(standing, isKept: isKept)) {
+      final sign? => _lookOf(sign),
+      null => null,
+    };
+
+({IconData icon, Color color}) _lookOf(TitleSign sign) => switch (sign) {
+  TitleSign.missing => (icon: AppIcons.add, color: Palette.onFocus),
+  TitleSign.kept => (icon: AppIcons.lock, color: Palette.text),
+  TitleSign.asked => (icon: AppIcons.schedule, color: Palette.text),
+  TitleSign.onItsWay => (icon: AppIcons.onItsWay, color: Palette.accent),
+  TitleSign.partlyThere => (icon: AppIcons.partlyThere, color: Palette.text),
+  TitleSign.there => (icon: AppIcons.play, color: Palette.text),
 };

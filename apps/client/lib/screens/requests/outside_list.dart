@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -17,7 +18,6 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import '../under_title.dart';
-import 'request_texts.dart';
 
 /// Opens a long list of titles that are not from our library.
 void openOutsideList(

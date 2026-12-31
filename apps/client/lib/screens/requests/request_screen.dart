@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -21,7 +22,6 @@ import '../open_item.dart';
 import '../shelves_view.dart';
 import 'quiet_load.dart';
 import 'request_actions.dart';
-import 'request_texts.dart';
 
 /// What somebody asked for, for whoever decides: who it was, how much would come, and what it is about. All that matters
 /// for a yes is known before it opens, so that nobody waits for the buttons.

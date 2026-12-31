@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -28,9 +30,7 @@ import '../open_item.dart';
 import '../play_item.dart';
 import '../settings/requests_page.dart';
 import '../under_title.dart';
-import 'arrival_texts.dart';
 import 'request_actions.dart';
-import 'request_texts.dart';
 
 /// Opens what this person asked for, and what others did for whoever may see that. It starts with those of [filter].
 void openRequests(BuildContext context, {required RequestFilter filter}) =>
