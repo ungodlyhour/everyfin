@@ -95,6 +95,7 @@ sub main()
     playingChecks()
     introChecks()
     refusalChecks()
+    qualityLineChecks()
     captionChecks()
     playbackPageChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -364,9 +365,9 @@ end sub
 
 sub peopleChecks()
     ' A real Roku finds the keys of parsed JSON only as they are written.
-    known = [parseJson("{""server"":""here"",""userid"":""a"",""serverid"":""one"",""servername"":""Home"",""musicrate"":""128000""}")]
+    known = [parseJson("{""server"":""here"",""userid"":""a"",""serverid"":""one"",""servername"":""Home""}")]
     again = identityFor(known,{server:"here",userId:"a"})
-    check(again.serverId = "one" and again.serverName = "Home" and again.musicRate = "128000","signing in again keeps what is known about the server")
+    check(again.serverId = "one" and again.serverName = "Home","signing in again keeps what is known about the server")
     film = parseJson("{""Id"":""f"",""Name"":""Film"",""Type"":""Movie"",""People"":[{""Name"":""Ada""},{""Role"":""Nobody""}],""Genres"":[""Drama"",3]}")
     check(acceptAnswer("title",film) and film.people.count() = 1 and film.genres.count() = 1,"a broken entry in an answer from Jellyfin is left out")
     m.current = invalid
@@ -4278,4 +4279,136 @@ sub connectChecks()
     showServers()
     serversKey("back")
     check(m.top.request.kind = "exit","and out of the app where there are none")
+end sub
+
+sub qualityLineChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.look = clientLook()
+    m.here = {}
+    m.refused = {}
+    m.droughts = []
+    m.line = invalid
+    m.testing = invalid
+    m.sync = {serial:4}
+    onReplyOf("place",{isInNetwork:false},3)
+    check(m.away = invalid,"an answer for somebody else says nothing")
+    onReplyOf("place",{isInNetwork:true},4)
+    check(m.away = false,"the server says that this TV is at home")
+    film = {id:"film",name:"Film",type:"Movie",userData:{playbackPositionTicks:600000000&},runTimeTicks:72000000000&}
+    source = {id:"file",container:"mkv",bitrate:9000000,supportsDirectPlay:true,mediaStreams:[{type:"Video",codec:"h264",bitRate:8000000,width:1920,height:1080}]}
+    plays(film,false)
+    check(m.top.request.kind = "stream" and m.top.request.body.maxStreamingBitrate > 9000000,"where nothing is measured")
+    onReplyOf("place",invalid,4)
+    check(m.away = false,"a server that does not say where the TV is has it at home")
+    onReplyOf("place",{isInNetwork:false},4)
+
+    plays(film,false)
+    check(m.top.request.kind = "speed" and m.top.request.url = "http://nas:8096/Playback/BitrateTest?size=","away from home the line is measured first")
+    asked = m.top.request.index
+    onReplyOf("speed",{bits:1000000},asked - 1)
+    check(m.line = invalid and m.top.request.kind = "speed","an answer to an earlier question is none")
+    onReplyOf("speed",{bits:10000000},asked)
+    check(m.top.request.kind = "stream" and m.top.request.body.maxStreamingBitrate = 7000000 and m.top.request.body.startTimeTicks = 600000000,"and the video leaves some of it free")
+    m.top.request = {}
+    plays(film,false)
+    check(m.top.request.kind = "stream","the next one knows the line")
+    m.here = {max_bitrate_away:"3000000"}
+    plays(film,false)
+    check(m.top.request.body.maxStreamingBitrate = 3000000,"a choice of somebody needs no measuring")
+    m.here = {}
+    m.line = invalid
+    plays(film,false)
+    m.turn++
+    m.top.request = {}
+    m.top.reply = {kind:"speed",turn:m.turn-1,status:200,index:m.testing,data:{bits:8000000}}
+    onReply()
+    check(m.top.request.kind = invalid and m.line.bits = 5600000,"whoever has left gets no video, but the line is known")
+    m.line = invalid
+    plays(film,false)
+    onReplyOf("speed",invalid,m.testing)
+    check(m.top.request.kind = "stream" and m.top.request.body.maxStreamingBitrate > 9000000 and lineKnown(m.line,m.look.durations),"without an answer the film comes as it is")
+
+    ' A line that turns out to be too slow.
+    streams("one",source)
+    m.video.position = 100
+    m.video.state = "buffering"
+    onVideoState()
+    check(m.controls.dry = invalid,"the beginning takes as long as it takes")
+    m.video.state = "playing"
+    onVideoState()
+    m.video.state = "buffering"
+    onVideoState()
+    check(m.drought.duration = 15 and m.drought.control = "start","a picture that stands still is watched")
+    m.video.state = "playing"
+    onVideoState()
+    check(m.drought.control = "stop" and m.droughts.count() = 0,"a moment is nothing")
+    m.controls.watch = {totalMilliseconds:tenThousand}
+    m.video.state = "buffering"
+    onVideoState()
+    m.controls.dry.at = 0
+    m.video.state = "playing"
+    onVideoState()
+    check(m.droughts.count() = 1,"some seconds are remembered")
+    m.controls.jump = 90
+    m.controls.seekTime = 9000
+    m.video.state = "buffering"
+    onVideoState()
+    m.controls.dry.at = 0
+    m.video.state = "playing"
+    onVideoState()
+    check(m.droughts.count() = 1,"not those after a jump")
+    m.controls.jump = invalid
+    m.droughts.push(CreateObject("roTimespan"))
+    m.video.state = "buffering"
+    onVideoState()
+    check(m.drought.duration = 3,"the third time comes sooner")
+    m.notice = invalid
+    lineTooSlow()
+    check(m.pageName = "loading" and m.top.request.body.maxStreamingBitrate = 6000000 and m.top.request.body.startTimeTicks = 1000000000 and m.droughts.count() = 0,"then less of it comes, from the same place on")
+    check(m.line.bits = 6000000 and m.line.tooMuch and m.notice = invalid,"which is what this quality is for")
+
+    m.here = {max_bitrate_away:"none"}
+    plays(film,false)
+    streams("two",source)
+    m.video.state = "playing"
+    onVideoState()
+    m.video.state = "buffering"
+    onVideoState()
+    lineTooSlow()
+    check(m.top.request.body.maxStreamingBitrate = 6000000 and m.notice <> invalid,"whoever wanted the best is told")
+    endNotice()
+    plays(film,false)
+    check(m.top.request.body.maxStreamingBitrate > 9000000,"the next film is not to blame")
+    streams("three",source)
+    m.video.state = "playing"
+    onVideoState()
+    m.video.state = "buffering"
+    onVideoState()
+    m.converts = false
+    m.top.request = {}
+    lineTooSlow()
+    check(m.top.request.kind = invalid,"a server that converts nothing has nothing less")
+    m.converts = true
+    m.video.state = "playing"
+    onVideoState()
+    lineTooSlow()
+    check(m.pageName = "video","what goes on is left alone")
+    stopFilm(false)
+
+    ' Channels wait for the line as well.
+    m.here = {}
+    m.line = invalid
+    p = {station:{id:"bbc"},pending:false,retry:5,attempt:0,played:false}
+    m.tv = {player:p}
+    m.top.request = {}
+    tuneStation()
+    check(p.pending and m.top.request.kind = "speed","a channel asks for the line first")
+    m.top.request = {}
+    tuneStation()
+    check(p.pending and m.top.request.kind = invalid,"once")
+    m.tv = invalid
+    forgetAccount()
+    check(m.away = invalid and m.testing = invalid,"another server is somewhere else")
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.user = "one"
 end sub

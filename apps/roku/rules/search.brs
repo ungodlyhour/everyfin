@@ -176,6 +176,13 @@ function nextLetters(rows as object, term as string) as string
     return letters
 end function
 
+' No MP3 has more bits than this.
+function songRate(wish as string) as string
+    bits = qualityBits(wish)
+    if bits = invalid or bits > 320000 then return "320000"
+    return bits.toStr()
+end function
+
 function songStream(server as string, id as string, device as string, rate = "320000" as string) as string
     return server + "/Audio/" + id + "/stream.mp3?deviceId=" + device + "&audioCodec=mp3&maxAudioChannels=2&audioBitRate=" + rate
 end function

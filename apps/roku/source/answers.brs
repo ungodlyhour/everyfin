@@ -167,6 +167,8 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "mark" or kind = "videoMark" or kind = "recordMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
     if kind = "offered" or kind = "pinSections" or kind = "redeem" then return true
+    if kind = "place" then return true
+    if kind = "speed" then return data.bits <> invalid
     if kind = "captions" then return type(data.from) = "roArray"
     if kind = "forgot" then return usableText(data.action)
     if kind = "about" then return isMap(data.features)

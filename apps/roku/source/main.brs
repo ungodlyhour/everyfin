@@ -25,7 +25,7 @@ sub main()
     closing = invalid
     while true
         timeout = 0
-        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid then timeout = 100
+        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid or delivery.speed <> invalid then timeout = 100
         event = wait(timeout, port)
         if type(event) = "roSGScreenEvent" and event.isScreenClosed()
             closing = CreateObject("roTimespan")
@@ -43,6 +43,8 @@ sub main()
                 rememberPlayback(delivery, request)
             else if request.kind = "document"
                 delivery.documents.push(request)
+            else if request.kind = "speed"
+                beginSpeed(delivery, request, port)
             else if request.kind = "look"
                 lookAround(delivery, request, port)
             else if request.kind = "lookEnd"
@@ -82,6 +84,7 @@ sub main()
             end if
         else if type(event) = "roUrlEvent"
             key = event.getSourceIdentity().toStr()
+            if delivery.speed <> invalid and delivery.speed.transfer.getIdentity().toStr() = key then bringSpeed(scene, delivery, speedPart(delivery.speed, event.getResponseCode()))
             call = pending[key]
             if call <> invalid
                 pending.delete(key)
@@ -106,11 +109,13 @@ sub main()
                 if scene <> invalid then scene.reply = heard
             end if
         end if
+        if delivery.speed <> invalid then bringSpeed(scene, delivery, speedLate(delivery.speed))
         endParting(delivery)
         if delivery.post <> invalid then bringLetter(scene, delivery, tendLetters(delivery.post, delivery.post.clock.totalMilliseconds()))
         if closing <> invalid
             endLook(delivery)
             endLetters(delivery)
+            endSpeed(delivery)
             closePlayback(delivery)
             closeTuner(delivery)
         end if
@@ -147,4 +152,10 @@ sub main()
         if report <> invalid then sendRequest(report, port, pending, scene, delivery)
         if closing <> invalid and delivery.tuner = invalid and not waitingForChanges(pending) and mayLeave(delivery, closing.totalMilliseconds()) then return
     end while
+end sub
+
+sub bringSpeed(scene as dynamic, delivery as object, answer as dynamic)
+    if answer = invalid then return
+    endSpeed(delivery)
+    if scene <> invalid then scene.reply = answer
 end sub

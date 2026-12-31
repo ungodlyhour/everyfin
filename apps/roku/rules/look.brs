@@ -127,6 +127,10 @@ function clientLook() as object
             "aboutCode": 180
             "logoWide": 100
             "logoSpace": 6
+            "readingWidth": 860
+            "readingTop": 60
+            "readingGap": 24
+            "formatName": 200
             "optionWidth": 680
             "subjectHeight": 60
             "optionIcon": 24
@@ -419,6 +423,11 @@ function clientLook() as object
             "searchDelay": 400
             "finsRound": 1800
             "finsDelay": 400
+            "stallLimit": 15000
+            "droughtLimit": 3000
+            "droughtMemory": 300000
+            "speedTestLifetime": 3600000
+            "tooMuchRest": 300000
             "provenAfter": 20000
             "subtitlePatience": 2000
             "controlsTimeout": 4000
@@ -588,6 +597,13 @@ function clientLook() as object
         fins: {
             "moments": [0.0, 0.0278, 0.0556, 0.0833, 0.1111, 0.1389, 0.1667, 0.1944, 0.2222, 0.25, 0.2778, 0.3056, 0.3333, 0.3611, 0.3889, 0.4167, 0.4444, 0.4722, 0.5, 0.5278, 0.5556, 0.5833, 0.6111, 0.6389, 0.6667, 0.6944, 0.7222, 0.75, 0.7778, 0.8056, 0.8333, 0.8611, 0.8889, 0.9167, 0.9444, 0.9722, 1.0]
             "colours": [["0xA254CDFF", "0x9E51C9FF", "0x9A4FC5FF", "0x974DC2FF", "0x934BBEFF", "0x9049BCFF", "0x8E48B9FF", "0x8C46B7FF", "0x8B46B6FF", "0x8A45B5FF", "0x8A45B5FF", "0x8744B1FF", "0x7E41A5FF", "0x6E3C8FFF", "0x593673FF", "0x442F56FF", "0x332A40FF", "0x292732FF", "0x26262EFF", "0x292732FF", "0x332B3FFF", "0x443254FF", "0x5B3B71FF", "0x754691FF", "0x8E50B0FF", "0xA158C9FF", "0xAE5DD8FF", "0xB45FDFFF", "0xB45FE0FF", "0xB35FDFFF", "0xB25EDEFF", "0xB15DDDFF", "0xAF5CDBFF", "0xAC5AD8FF", "0xA958D5FF", "0xA656D1FF", "0xA254CDFF"], ["0xDE5072FF", "0xDC4D6FFF", "0xDA4B6DFF", "0xD9496CFF", "0xD8486BFF", "0xD8486BFF", "0xD34769FF", "0xC14463FF", "0xA43E59FF", "0x7F374DFF", "0x5A3040FF", "0x3D2A36FF", "0x2B2730FF", "0x26262EFF", "0x2B2831FF", "0x3B2E38FF", "0x563845FF", "0x794657FF", "0xA1566AFF", "0xC6647CFF", "0xE36F8BFF", "0xF67794FF", "0xFF7A98FF", "0xFF7A98FF", "0xFE7997FF", "0xFD7896FF", "0xFC7694FF", "0xFA7492FF", "0xF8708FFF", "0xF56D8CFF", "0xF16988FF", "0xEE6484FF", "0xEA6080FF", "0xE75B7CFF", "0xE35778FF", "0xE05375FF", "0xDE5072FF"], ["0xFFE0A0FF", "0xF8DA9CFF", "0xE2C791FF", "0xBEA87EFF", "0x918166FF", "0x635B4EFF", "0x403D3CFF", "0x2C2B31FF", "0x26262EFF", "0x2C2B32FF", "0x3C3B3FFF", "0x575454FF", "0x7B7670FF", "0xA29C8EFF", "0xC7BEABFF", "0xE4DAC1FF", "0xF7EBD0FF", "0xFFF3D6FF", "0xFFF3D6FF", "0xFFF3D5FF", "0xFFF2D4FF", "0xFFF1D2FF", "0xFFF1CFFF", "0xFFEFCBFF", "0xFFEEC7FF", "0xFFECC3FF", "0xFFEBBEFF", "0xFFE9B9FF", "0xFFE7B4FF", "0xFFE6B0FF", "0xFFE4ACFF", "0xFFE3A8FF", "0xFFE2A5FF", "0xFFE1A3FF", "0xFFE0A1FF", "0xFFE0A0FF", "0xFFE0A0FF"]]
+        }
+        limits: {
+            "qualitySteps": [120000000, 80000000, 60000000, 40000000, 20000000, 15000000, 10000000, 8000000, 6000000, 4000000, 3000000, 1500000, 720000, 420000]
+            "musicQualitySteps": [2000000, 1500000, 1000000, 320000, 256000, 192000, 128000, 96000, 64000]
+            "qualityDrop": 0.75
+            "usableSpeed": 0.7
+            "mostDroughts": 2
         }
     }
 end function

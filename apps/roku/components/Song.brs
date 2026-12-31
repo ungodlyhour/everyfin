@@ -106,8 +106,7 @@ sub playSong(index as integer, open as boolean)
     item = m.mix.items[index]
     m.trackSerial = nextSerial(m.trackSerial)
     session = m.info.getRandomUUID().replace("-","")
-    rate = "320000"
-    if isMap(m.current) and m.current.musicRate <> invalid then rate = m.current.musicRate
+    rate = songRate(hereSetting(m.here,"max_music_bitrate"))
     m.song = {item:item,server:m.server,auth:authorization(),plan:{source:item.id,session:session,method:"Transcode"},
         rate:rate,lines:[],offset:0,position:0,length:0,paused:false}
     if item.runTimeTicks <> invalid then m.song.length = int(item.runTimeTicks/10000000#)

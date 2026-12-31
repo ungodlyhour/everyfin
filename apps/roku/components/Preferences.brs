@@ -54,15 +54,11 @@ sub choicesReply(reply as object, ok as boolean)
 end sub
 
 sub saveChoice(key as string,value as string)
-    if key = "musicRate"
-        m.current.musicRate = value
-    else
-        stamp = CreateObject("roDateTime")
-        setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
-        if key = "merged_next_up" then m.refresh = true
-        renewWishes()
-        readChoices()
-    end if
+    stamp = CreateObject("roDateTime")
+    setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
+    if key = "merged_next_up" then m.refresh = true
+    renewWishes()
+    readChoices()
     cacheChoices()
 end sub
 

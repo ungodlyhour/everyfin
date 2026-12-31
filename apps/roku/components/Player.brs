@@ -12,9 +12,11 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.turn++
     m.decoders = capabilities(m.info)
     m.decoders.drawn = hereSetting(m.here, "drawn_in_subtitles")
+    m.decoders.choices = conversionChoices(m.here)
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     m.way = invalid
+    m.found = invalid
     m.delivery = "original"
     if m.refused = invalid then m.refused = {}
     '@trial trialStarting()
@@ -24,7 +26,27 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
         m.opening = {}
         ask("intros", "/Items/" + m.playItem.id + "/Intros?userId=" + m.user)
     end if
-    askStream()
+    if waitsForLine() then m.awaiting = m.turn else askStream()
+end sub
+
+' What the line to a server elsewhere carries has to be known before it is asked for a video.
+function waitsForLine() as boolean
+    if m.away <> true or hereSetting(m.here, "max_bitrate_away") <> "automatic" or lineKnown(m.line, m.look.durations) then return false
+    if m.testing <> invalid then return true
+    m.tested = nextSerial(m.tested)
+    m.testing = m.tested
+    m.top.request = {kind:"speed", turn:m.turn, index:m.testing, url:m.server + "/Playback/BitrateTest?size=", auth:authorization()}
+    return true
+end function
+
+' Without an answer the video comes as it is, and the next question waits for a while.
+sub speedReply(reply as object, ok as boolean)
+    if m.testing = invalid or reply.index <> m.testing then return
+    m.testing = invalid
+    m.line = {tooMuch:not ok, since:CreateObject("roTimespan")}
+    if ok then m.line.bits = int(reply.data.bits * m.look.limits.usableSpeed)
+    if m.awaiting = m.turn then askStream()
+    m.awaiting = invalid
 end sub
 
 ' What the server plays before a film. Those that cannot be played are passed over.
@@ -62,6 +84,8 @@ end sub
 sub askStream(made = false as boolean)
     file = fileOf(m.playItem)
     sound = streamOf(file, "Audio", heardTrack(m.playItem, file))
+    m.decoders.most = bitsAllowed(hereSetting(m.here, qualityKey(m.away)), m.away, m.line)
+    if m.found <> invalid and (m.decoders.most = invalid or m.found < m.decoders.most) then m.decoders.most = m.found
     m.decoders.isStereo = sound <> invalid and sound.channels <> invalid and sound.channels <= 2
     if m.way <> invalid
         m.delivery = m.way
@@ -96,6 +120,7 @@ sub beginVideo(answer as object)
             askStream(true)
             return
         end if
+        if not m.plan.kept then m.plan.url = withinWidth(m.plan.url, m.plan.file, m.decoders.choices)
     end if
     m.retry = invalid
     jot(m.plan.method + ": " + describeFile(m.plan))
@@ -120,6 +145,8 @@ sub beginVideo(answer as object)
     m.pulse.duration = 25
     m.pulse.repeat = true
     m.pulse.observeField("fire", "pausedProgress")
+    m.drought = m.page.createChild("Timer")
+    m.drought.observeField("fire", "lineTooSlow")
     m.playing = false
     m.lastSent = m.position
     openCaptions()
@@ -157,6 +184,7 @@ sub onVideoState()
     state = m.video.state
     jotVideo(m.video, m.position)
     stateChanged(state)
+    watchLine(state)
     m.pulse.control = "stop"
     if keepPaused(m.plan.method, state) then m.pulse.control = "start"
     '@trial trialState(state)
@@ -181,6 +209,45 @@ sub onVideoState()
     else if state = "stopped" or state = "error"
         stopFilm(false)
         if state = "error" then trouble(m.words.player_error_unplayable)
+    end if
+end sub
+
+' A picture that stands still. After a jump it has to, for a moment.
+sub watchLine(state as string)
+    bar = m.controls
+    now = bar.watch.totalMilliseconds()
+    if m.droughts = invalid then m.droughts = []
+    if state = "buffering" and m.playing
+        if bar.dry <> invalid then return
+        bar.dry = {at:now, jumped:bar.jump <> invalid}
+        m.drought.duration = patienceOf(m.droughts, bar.dry.jumped, m.look) / 1000
+        m.drought.control = "stop"
+        m.drought.control = "start"
+    else if bar.dry <> invalid
+        m.drought.control = "stop"
+        if not bar.dry.jumped and now - bar.dry.at >= m.look.durations.droughtLimit then m.droughts.push(CreateObject("roTimespan"))
+        bar.dry = invalid
+    end if
+end sub
+
+' Nothing gets better by waiting, so what comes next needs less of the line.
+sub lineTooSlow()
+    if m.video = invalid or m.controls.dry = invalid or m.converts = false or m.way = "original" then return
+    most = m.decoders.most
+    if most = invalid then most = m.look.limits.qualitySteps[0]
+    file = m.plan.file.bitrate
+    if file <> invalid and file > 0 and file < most then most = file
+    lower = lowerQuality(most, m.look.limits)
+    if lower >= most then return
+    jot("Stood still, now up to " + rateText(lower))
+    m.found = lower
+    m.droughts = []
+    reopenVideo()
+    if hereSetting(m.here, qualityKey(m.away)) = "automatic"
+        ' Whoever follows the line asked for just that.
+        if m.away = true then m.line = {bits:lower, tooMuch:true, since:CreateObject("roTimespan")}
+    else
+        notify(m.words.player_notice_quality)
     end if
 end sub
 
@@ -246,6 +313,8 @@ end sub
 sub endVideo()
     m.pulse.control = "stop"
     m.pulse.unobserveField("fire")
+    m.drought.control = "stop"
+    m.drought.unobserveField("fire")
     m.video.unobserveField("state")
     m.video.unobserveField("position")
     closeCaptions()

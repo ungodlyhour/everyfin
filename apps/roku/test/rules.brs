@@ -134,6 +134,8 @@ sub main()
         end if
     end for
     deliveryChecks()
+    qualityChecks()
+    speedChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -2313,4 +2315,142 @@ sub deliveryChecks()
     check(streamOf(file,"Audio",1).codec = "dts" and streamOf(file,"Audio",7) = invalid and streamOf({},"Video") = invalid,"a track by its number")
     channel = channelRequest(facts,"one",false)
     check(channel.deviceProfile.transcodingProfiles[0].container = "ts" and channel.deviceProfile.transcodingProfiles[0].audioCodec = "aac" and facts.isStereo = false,"channels come as before")
+end sub
+
+function codesOf(choices as object) as string
+    codes = []
+    for each entry in choices
+        codes.push(entry.value)
+    end for
+    return codes.join(" ")
+end function
+
+sub qualityChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    look = clientLook()
+    steps = look.limits.qualitySteps
+    check(steps.count() = 14 and look.limits.musicQualitySteps.peek() = 64000,"the steps are those of the client")
+    check(qualityName("none",words) = "Best for this TV" and qualityName("automatic",words) = words.quality_automatic and qualityName("4000000",words) = "Up to 4 Mbps","every quality has its name")
+    check(qualityChoices(words,steps,"none").count() = 16,"without a file there are all of them")
+    check(codesOf(qualityChoices(words,steps,"none",5000000)) = "none automatic 4000000 3000000 1500000 720000 420000","of a file only what is less than it")
+    check(codesOf(qualityChoices(words,steps,"8000000",1600000)) = "none automatic 8000000 1500000 720000 420000","and the one in force")
+
+    check(qualityKey(true) = "max_bitrate_away" and qualityKey(invalid) = "max_bitrate","a server that says nothing is at home")
+    line = {bits:3000000,since:{ms:0,totalMilliseconds:timeOf}}
+    check(bitsAllowed("automatic",true,line) = 3000000 and bitsAllowed("automatic",false,line) = invalid and bitsAllowed("automatic",true,invalid) = invalid,"what the line carries only counts away from home")
+    check(bitsAllowed("8000000",true,line) = 8000000 and bitsAllowed("none",true,line) = invalid,"a choice of somebody goes before it")
+    check(lineKnown(line,look.durations) and not lineKnown(invalid,look.durations),"a line is known once it was measured")
+    line.since.ms = 3599999
+    check(lineKnown(line,look.durations),"for an hour")
+    line.tooMuch = true
+    check(not lineKnown(line,look.durations),"and what was too much for it for a few minutes")
+    line.since.ms = 299999
+    check(lineKnown(line,look.durations),"but no less")
+
+    check(lowerQuality(10000000,look.limits) = 6000000 and lowerQuality(6100000,look.limits) = 4000000 and lowerQuality(420000,look.limits) = 420000,"the next one down leaves room")
+    late = {ms:0,totalMilliseconds:timeOf}
+    old = {ms:300000,totalMilliseconds:timeOf}
+    check(patienceOf([late],false,look) = 15000 and patienceOf([late,old],false,look) = 15000,"the picture may stand still now and then")
+    check(patienceOf([late,late],false,look) = 3000 and patienceOf([late,late],true,look) = 15000,"not again and again, but after a jump it has to")
+
+    facts = {video:{h264:true,hevc:true},audio:{aac:2,ac3:6,eac3:6,mp3:2},main10:true,uhd:true,hdr10:true,hlg:false,dolbyVision:false}
+    kept = {max_converted_width:"1280",max_audio_channels:"2",converted_video_codec:"hevc",converted_audio_codec:"eac3"}
+    facts.choices = conversionChoices(kept)
+    check(facts.choices.width = 1280 and facts.choices.widthForAll = false and facts.choices.channels = 2,"numbers are written as words")
+    pieces = deviceProfile(facts,true).transcodingProfiles[0]
+    check(pieces.videoCodec = "hevc,h264" and pieces.container = "mp4" and pieces.audioCodec = "eac3,ac3,aac" and pieces.maxAudioChannels = "2","the server makes what somebody wants")
+    check(boundOf(deviceProfile(facts),"Width") = "3840" and boundOf(deviceProfile(facts),"AudioChannels") = "6","what needs no conversion stays")
+    kept.max_width_for_all = "on"
+    kept.max_audio_channels_for_all = "on"
+    kept.max_audio_channels = "1"
+    facts.choices = conversionChoices(kept)
+    check(boundOf(deviceProfile(facts),"Width") = "1280" and boundOf(deviceProfile(facts),"AudioChannels") = "1","unless the limit is for everything")
+    file = {mediaStreams:[{type:"Video",codec:"h264",bitRate:5000000,width:1920,height:1080,bitDepth:8,videoRangeType:"SDR"}]}
+    check(not keepsPicture("/a?VideoCodec=h264&VideoBitrate=9000000",file,facts),"then a larger picture is a new one")
+    facts.choices = conversionChoices({})
+    check(deviceProfile(facts,true).transcodingProfiles[0].videoCodec = "h264" and keepsPicture("/a?VideoCodec=h264&VideoBitrate=9000000",file,facts),"without a wish all is as before")
+
+    check(withinWidth("/a?b=1&maxHeight=2160&MaxWidth=1000",file,{width:1280}) = "/a?b=1&MaxWidth=1000&MaxHeight=720","the smaller of two limits counts")
+    check(withinWidth("/a?b=1",file,{width:invalid}) = "/a?b=1" and withinWidth("/a?b=1",file,invalid) = "/a?b=1","no limit changes nothing")
+    file.mediaStreams[0].width = 1080
+    file.mediaStreams[0].height = 1920
+    check(withinWidth("/a",file,{width:1280}) = "/a?MaxWidth=720&MaxHeight=1280","a film from a phone stands upright")
+
+    o = {page:"playback",here:{max_bitrate_away:"3000000"},bounds:look.limits,facts:facts,mayChange:false}
+    rows = settingsRows(o,{},[],words)
+    check(rows[0].name = "Quality at home" and rows[0].detail = "Best for this TV" and rows[1].detail = "Up to 3 Mbps" and rows[2].key = "converting" and rows.peek().key = "formats","the page for playback begins with the quality")
+    o.converts = false
+    check(settingsRows(o,{},[],words)[0].here = invalid,"not where the server converts nothing")
+    o.page = "converting"
+    rows = settingsRows(o,{},[],words)
+    names = []
+    for each entry in rows[0].choices
+        names.push(entry.name)
+    end for
+    check(names.join(" ") = "As in the file 4K 1080p 720p 480p 360p" and codesOf(rows[4].choices) = " h264 hevc" and codesOf(rows[5].choices) = " aac ac3 eac3","what the server makes can be chosen among what plays")
+    o.page = "music"
+    check(codesOf(settingsRows(o,{},[],words)[0].choices) = "none automatic 256000 192000 128000 96000 64000" and songRate("none") = "320000" and songRate("96000") = "96000","a song has no more than its MP3")
+    formats = deviceFormats(facts,words)
+    check(formats.videos.count() = 2 and formats.videos[1].text = "Up to 3840 × 2160  ·  10 bits  ·  HDR" and formats.sounds = "AAC  ·  AC3  ·  EAC3  ·  MP3","what the TV can play stands in words")
+end sub
+
+function timeOf() as integer
+    return m.ms
+end function
+
+function boundOf(profile as object, name as string) as string
+    for each limit in profile.codecProfiles
+        for each entry in limit.conditions
+            if entry.property = name and limit.codec <> "h264" and limit.codec <> "aac" then return entry.value
+        end for
+    end for
+    return ""
+end function
+
+sub noteAddress(address as string)
+    m.url = address
+end sub
+
+function noteFile(path as string) as boolean
+    return m.refuses <> true
+end function
+
+sub noteCancel()
+    m.cancelled = true
+end sub
+
+function partTook(test as object, took as integer) as dynamic
+    test.part = {ms:took,totalMilliseconds:timeOf}
+    return speedPart(test,200)
+end function
+
+function newSpeedTest() as object
+    test = {request:{url:"/test?size=",turn:4,index:9},sizes:[262144,1048576,4194304],best:0,clock:{ms:0,totalMilliseconds:timeOf}}
+    test.transfer = {setUrl:noteAddress,asyncGetToFile:noteFile,asyncCancel:noteCancel}
+    nextSpeedPart(test)
+    return test
+end function
+
+sub speedChecks()
+    test = newSpeedTest()
+    check(test.transfer.url = "/test?size=262144","the first part is small")
+    check(partTook(test,100) = invalid and test.transfer.url = "/test?size=1048576","one that is over at once is followed by a larger one")
+    answer = partTook(test,1000)
+    check(answer.status = 200 and answer.turn = 4 and answer.index = 9 and answer.data.bits > 20900000 and answer.data.bits < 21000000,"the fastest of them is what the line carries")
+    test = newSpeedTest()
+    partTook(test,1)
+    partTook(test,1)
+    check(partTook(test,1).status = 200,"after the last there is nothing to wait for")
+    check(speedPart(newSpeedTest(),0).status = 0,"without a part there is no answer")
+    test = newSpeedTest()
+    partTook(test,100)
+    check(speedPart(test,500).data.bits > 20900000,"what is known when a part fails stays")
+    test = newSpeedTest()
+    check(speedLate(test) = invalid,"a slow line gets time")
+    test.clock.ms = 2500
+    check(speedLate(test).status = 0 and test.transfer.cancelled = true,"but nobody waits for it for long")
+    test = newSpeedTest()
+    test.started = false
+    check(speedLate(test).status = 0,"a test that never began is over")
+    check(acceptAnswer("speed",{bits:1}) and not acceptAnswer("speed",{}) and acceptAnswer("place",{isInNetwork:true}),"both answers are let in")
 end sub

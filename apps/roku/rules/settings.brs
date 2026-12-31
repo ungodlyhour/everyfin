@@ -135,7 +135,8 @@ end function
 
 ' What goes for everybody at this TV, as the client keeps it for a device.
 function hereDefaults() as object
-    return {drawn_in_subtitles:"pictures"}
+    return {drawn_in_subtitles:"pictures", max_bitrate:"none", max_bitrate_away:"automatic", max_music_bitrate:"none", max_converted_width:"", max_width_for_all:"off",
+        max_audio_channels:"", max_audio_channels_for_all:"off", converted_video_codec:"", converted_audio_codec:""}
 end function
 
 function hereSetting(kept as dynamic, key as string) as string
@@ -277,6 +278,12 @@ end function
 
 function playbackRows(o as object, who as object, words as object, flags as object) as object
     rows = []
+    if o.converts <> false
+        for each line in [{key:"max_bitrate", name:words.quality_home}, {key:"max_bitrate_away", name:words.quality_away}]
+            rows.push(hereRow(line.key, "quality", line.name, o.here, qualityChoices(words, o.bounds.qualitySteps, hereSetting(o.here, line.key))))
+        end for
+        rows.push({key:"converting", icon:"settings", name:words.converting})
+    end if
     if o.mayChange and o.configuration <> invalid then rows.push(fieldRow("EnableNextEpisodeAutoPlay","play",words.autoplay,o.configuration,flags))
     rows.push(choiceRow("offer_next","next",words.offer_next,setting(who,"offer_next"),flags))
     limits = [{value:"never",name:words.never}]
@@ -307,6 +314,7 @@ function playbackRows(o as object, who as object, words as object, flags as obje
         steps.push({value:delay,name:words.seconds_other.replace("{count}",delay)})
     end for
     rows.push(choiceRow("resume_step_back","replay",words.resume_step_back,setting(who,"resume_step_back"),steps))
+    rows.push({key:"formats", icon:"display", name:words.device_formats.replace("{device}", "TV")})
     return rows
 end function
 
@@ -345,16 +353,13 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         ]
     end if
     if o.page = "playback" then return playbackRows(o,who,words,flags)
+    if o.page = "converting" then return convertingRows(o.facts,o.here,words,flags)
+    if o.page = "formats" then return []
     if o.page = "skipping" then return skippingRows(who,words)
     if o.page = "audio_languages" or o.page = "subtitle_languages" then return otherLanguagePage(o.page.split("_")[0],who,o.languages,words)
     if o.page = "music"
-        rates = []
-        for each rate in ["128","192","320"]
-            rates.push({value:rate+"000",name:words.roku_rate.replace("{rate}",rate)})
-        end for
-        selected = who.musicRate
-        if selected = invalid then selected = "320000"
-        return [choiceRow("musicRate","music",words.music_quality,selected,rates)]
+        ' Songs come as MP3, which has no more than this.
+        return [hereRow("max_music_bitrate","quality",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000))]
     end if
     rows = []
     if o.page = "home"
@@ -404,9 +409,9 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         else if o.page = "subtitles"
             modes = [
                 {value:"Default",name:words.subtitle_mode_default}
-                {value:"Always",name:words.subtitle_mode_always}
                 {value:"Smart",name:words.subtitle_mode_smart}
                 {value:"OnlyForced",name:words.subtitle_mode_forced}
+                {value:"Always",name:words.subtitle_mode_always}
                 {value:"None",name:words.subtitle_mode_none}
             ]
             if o.mayChange

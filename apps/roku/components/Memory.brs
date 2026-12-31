@@ -3,12 +3,19 @@ sub askWishes()
     if m.sync = invalid or m.wishes.askedFor = m.sync.serial then return
     m.wishes.askedFor = m.sync.serial
     ask("wishes","/Users/Me",invalid,m.sync.serial)
+    ask("place","/System/Endpoint",invalid,m.sync.serial)
     ask("kept","/DisplayPreferences/usersettings?userId=" + m.user + "&client=emby",invalid,m.sync.serial)
 end sub
 
 sub wishesReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
     knowPerson(reply.data)
+end sub
+
+' Where this TV is, seen from the server.
+sub placeReply(reply as object, ok as boolean)
+    if m.sync = invalid or reply.index <> m.sync.serial then return
+    m.away = ok and isMap(reply.data) and reply.data.isInNetwork = false
 end sub
 
 sub knowPerson(data as object)

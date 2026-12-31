@@ -16,6 +16,7 @@
   <script type="text/brightscript" uri="pkg:/source/playlists.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/home.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/profile.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/quality.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Device.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pages.brs"/>

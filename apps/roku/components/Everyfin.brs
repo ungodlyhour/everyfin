@@ -96,6 +96,9 @@ sub forgetAccount()
     m.memory = {}
     m.gathering = invalid
     m.features = invalid
+    m.away = invalid
+    m.line = invalid
+    m.testing = invalid
     m.changing = {}
     m.joining = invalid
     m.naming = invalid

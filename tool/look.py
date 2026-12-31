@@ -266,6 +266,10 @@ def read(client=CLIENT):
         aboutCode=measure("screens/settings/about_page", r"const _codeSize = (\d+)\.0;", "QR code"),
         logoWide=measure("screens/settings/about_page", r"TmdbLogo\(width: (\d+)\)", "TMDB logo"),
         logoSpace=measure("screens/settings/about_page", r"spacing: (\d+),\s+children: \[\s+const TmdbLogo", "space below the TMDB logo"),
+        readingWidth=measure("components/reading_page", r"static const _width = (\d+)\.0;", "reading width"),
+        readingTop=measure("components/reading_page", r"static const _around = (\d+)\.0;", "space above a text"),
+        readingGap=measure("components/reading_page", r"this\.spacing = (\d+)", "space between paragraphs"),
+        formatName=measure("screens/settings/device_formats", r"SizedBox\(width: (\d+), child: name\)", "name of a format"),
         optionWidth=measure("screens/settings/settings_page", r"static const width = (\d+)\.0;", "settings width"),
         subjectHeight=measure("screens/settings/settings_view", r"static const _rowHeight = (\d+)\.0;", "settings step"),
         optionIcon=measure("components/option_menu", r"static const iconSize = (\d+)\.0;", "option icon"),
@@ -546,6 +550,11 @@ def read(client=CLIENT):
         (subtitles if kind == "Color" else palette)[name if kind == "Color" else "subtitle-" + name] = colour(value, palette)
     if len(subtitles) != 4 or "subtitle-solid" not in palette:
         raise ValueError("Cannot read the colours in subtitle_view.dart.")
+    for name, unit in (("stallLimit", "seconds"), ("droughtLimit", "seconds"), ("droughtMemory", "minutes")):
+        found = int(re.search(r"const " + name + r" = Duration\(" + unit + r": (\d+)\);", CONSTANTS.read_text())[1])
+        durations[name] = found * (1000 if unit == "seconds" else 60000)
+    durations["speedTestLifetime"] = int(re.search(r"const speedTestLifetime = Duration\(hours: (\d+)\);", CONSTANTS.read_text())[1]) * 3600000
+    durations["tooMuchRest"] = int(re.search(r"const tooMuchRest = Duration\(minutes: (\d+)\);", CONSTANTS.read_text())[1]) * 60000
     durations["provenAfter"] = int(re.search(r"const provenAfter = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     durations["subtitlePatience"] = int(re.search(r"const subtitlePatience = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
@@ -604,10 +613,22 @@ def read(client=CLIENT):
     return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons, subtitles=subtitles)
 
 
+def limits():
+    """What the client decides about the line to the server, in bits a second."""
+    text = CONSTANTS.read_text()
+    found = {}
+    for name in ("qualitySteps", "musicQualitySteps"):
+        found[name] = [int(step) for step in re.search(r"const " + name + r" = \[([\d,\s]+)\];", text)[1].split(",") if step.strip()]
+    for name in ("qualityDrop", "usableSpeed"):
+        found[name] = float(re.search(r"const " + name + r" = ([\d.]+);", text)[1])
+    found["mostDroughts"] = int(re.search(r"const mostDroughts = (\d+);", text)[1])
+    return found
+
+
 def brs(data):
     lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
     weights = {style["fontWeight"] for style in data["styles"].values()} - {0}
-    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)}, fins=fins())
+    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)}, fins=fins(), limits=limits())
     for name, values in data.items():
         lines.append(f"        {name}: {{")
         for key, value in values.items():

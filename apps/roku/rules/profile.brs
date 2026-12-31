@@ -7,6 +7,8 @@ end function
 function deviceProfile(facts as object, made = false as boolean) as object
     maximum = mostBits(facts, made)
     if facts.most <> invalid and facts.most < maximum then maximum = facts.most
+    wish = facts.choices
+    if wish = invalid then wish = {}
     audio = []
     video = []
     limits = []
@@ -14,6 +16,7 @@ function deviceProfile(facts as object, made = false as boolean) as object
         channels = facts.audio[codec]
         if channels > 0
             audio.push(codec)
+            if wish.channelsForAll = true and wish.channels <> invalid and wish.channels < channels then channels = wish.channels
             limits.push({Type: "VideoAudio", Codec: codec, Conditions: [condition("AudioChannels", channels.toStr())]})
         end if
     end for
@@ -21,6 +24,7 @@ function deviceProfile(facts as object, made = false as boolean) as object
         if facts.video[codec]
             video.push(codec)
             size = largestPicture(facts, codec)
+            if wish.widthForAll = true and wish.width <> invalid and wish.width < size.w then size = {w:wish.width, h:size.h}
             checks = [condition("Width", size.w.toStr()), condition("Height", size.h.toStr()), condition("VideoBitDepth", deepest(facts, codec).toStr())]
             checks.push(condition("VideoRangeType", shownRanges(facts, codec).join("|"), "EqualsAny"))
             if codec = "h264" then checks.push(condition("VideoLevel", "41"))
@@ -35,25 +39,82 @@ function deviceProfile(facts as object, made = false as boolean) as object
         direct.push({Type: "Video", Container: "none"})
     end if
     ' The baseline on Roku is H.264 with stereo AAC in TS segments.
+    pictures = ["h264"]
+    if facts.video.hevc and (not made or wish.video = "hevc") then pictures = ["h264", "hevc"]
+    sounds = madeSounds(facts)
+    surround = sounds.count() > 1 and facts.isStereo <> true
+    if surround
+        sounds.push(sounds.shift())
+    else
+        sounds = ["aac"]
+    end if
+    channels = 2
+    if surround then channels = 6
+    if wish.channels <> invalid and wish.channels < channels then channels = wish.channels
     hls = {
         Type: "Video", Context: "Streaming", Protocol: "hls", Container: "ts"
-        VideoCodec: "h264", AudioCodec: "aac", MaxAudioChannels: "2", BreakOnNonKeyFrames: false
+        VideoCodec: preferred(pictures, wish.video).join(","), AudioCodec: preferred(sounds, wish.audio).join(",")
+        MaxAudioChannels: channels.toStr(), BreakOnNonKeyFrames: false
     }
-    if facts.video.hevc and not made
-        hls.container = "mp4"
-        hls.videoCodec = "h264,hevc"
-    end if
-    ' A receiver gets all of its channels only as Dolby. The first of them is what the server makes of anything else.
-    if facts.audio.ac3 <> invalid and facts.audio.ac3 > 2 and facts.isStereo <> true
-        hls.audioCodec = "ac3,aac"
-        if facts.audio.eac3 <> invalid and facts.audio.eac3 > 2 then hls.audioCodec = "ac3,eac3,aac"
-        hls.maxAudioChannels = "6"
-    end if
+    if pictures.count() > 1 then hls.container = "mp4"
     return {
         Name: "Everyfin Roku", MaxStreamingBitrate: maximum, MaxStaticBitrate: maximum
         DirectPlayProfiles: direct, CodecProfiles: limits, TranscodingProfiles: [hls]
         SubtitleProfiles: subtitleProfiles(facts.drawn)
     }
+end function
+
+' What the server may make of a picture and of a sound for this TV. A receiver gets all of its channels only as Dolby.
+function madePictures(facts as object) as object
+    if facts.video.hevc then return ["h264", "hevc"]
+    return ["h264"]
+end function
+
+function madeSounds(facts as object) as object
+    sounds = ["aac"]
+    for each codec in ["ac3", "eac3"]
+        if facts.audio[codec] <> invalid and facts.audio[codec] > 2 then sounds.push(codec)
+    end for
+    return sounds
+end function
+
+' The server makes the first of them, and leaves the others as they are.
+function preferred(codecs as object, wish as dynamic) as object
+    sorted = []
+    for each codec in codecs
+        if codec = wish then sorted.unshift(codec) else sorted.push(codec)
+    end for
+    return sorted
+end function
+
+' How large a new picture may get, for the server to read in the address. It does not put there what the profile says about that.
+function withinWidth(address as string, file as object, wish as dynamic) as string
+    video = streamOf(file, "Video")
+    if wish = invalid or wish.width = invalid or video = invalid then return address
+    width = wish.width
+    height = int(width * 9 / 16)
+    if video.width <> invalid and video.height <> invalid and video.height > video.width
+        height = width
+        width = int(height * 9 / 16)
+    end if
+    parts = address.split("?")
+    kept = []
+    if parts.count() > 1
+        for each pair in parts[1].split("&")
+            sides = pair.split("=")
+            name = lcase(sides[0])
+            if name <> "maxwidth" and name <> "maxheight"
+                kept.push(pair)
+            else if sides.count() > 1
+                bound = val(sides[1], 10)
+                if name = "maxwidth" and bound > 0 and bound < width then width = bound
+                if name = "maxheight" and bound > 0 and bound < height then height = bound
+            end if
+        end for
+    end if
+    kept.push("MaxWidth=" + width.toStr())
+    kept.push("MaxHeight=" + height.toStr())
+    return parts[0] + "?" + kept.join("&")
 end function
 
 ' How many bits a second at the most, as Roku says about its players: the first of H.264.
@@ -111,6 +172,7 @@ function keepsPicture(address as string, file as object, facts as object) as boo
     size = largestPicture(facts, codec)
     if (video.width <> invalid and video.width > size.w) or (video.height <> invalid and video.height > size.h) then return false
     if video.bitDepth <> invalid and video.bitDepth > deepest(facts, codec) then return false
+    if facts.choices <> invalid and facts.choices.widthForAll and facts.choices.width <> invalid and video.width <> invalid and video.width > facts.choices.width then return false
     if not usableText(video.videoRangeType) then return true
     for each shown in shownRanges(facts, codec)
         if shown = video.videoRangeType then return true

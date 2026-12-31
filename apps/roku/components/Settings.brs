@@ -11,6 +11,13 @@ sub drawSettings()
     s = m.s
     width = s.optionWidth
     x = (s.canvas.w - width)/2
+    if o.page = "formats"
+        titleFace(m.page)
+        drawFormats()
+        o.rows = []
+        o.list = invalid
+        return
+    end if
     if o.page = "main"
         drawNavigation()
         y = s.topBar
@@ -33,6 +40,8 @@ sub drawSettings()
     o.mayChange = m.mayChange = true
     o.converts = m.converts <> false
     o.here = m.here
+    o.bounds = m.look.limits
+    o.facts = capabilities(m.info)
     o.kept = m.memory.kept
     o.languages = m.languages
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
@@ -41,6 +50,33 @@ sub drawSettings()
     if o.rows.count() = 0 and o.page <> "privacy" then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
     paintSettings()
 end sub
+
+' What the TV said that it plays: device_formats.dart on the page for reading.
+sub drawFormats()
+    s = m.s
+    formats = deviceFormats(capabilities(m.info),m.words)
+    x = (s.canvas.w-s.readingWidth)/2
+    y = s.readingTop
+    label(m.page,m.options.name,x,y,s.readingWidth,m.t.title)
+    y += m.t.title.height*m.t.title.fontSize+s.readingGap
+    for each line in storyLines(formats.intro,s.readingWidth,9,m.t.body)
+        label(m.page,line,x,y,s.readingWidth+s.gap,m.t.body)
+        y += m.t.body.height*m.t.body.fontSize
+    end for
+    y = formatHeading(m.words.video,x,y+s.readingGap)
+    for each video in formats.videos
+        label(m.page,video.name,x,y,s.formatName,m.t.body)
+        label(m.page,video.text,x+s.formatName,y,s.readingWidth-s.formatName,m.t.body).color = m.c.textMuted
+        y += m.t.body.height*m.t.body.fontSize+s.readingGap
+    end for
+    y = formatHeading(m.words.audio,x,y)
+    label(m.page,formats.sounds,x,y,s.readingWidth,m.t.body).color = m.c.textMuted
+end sub
+
+function formatHeading(name as string, x as float, y as float) as float
+    label(m.page,name,x,y,m.s.readingWidth,m.t.heading)
+    return y+m.t.heading.height*m.t.heading.fontSize+m.s.readingGap
+end function
 
 ' What subtitles will look like, on a small screen beside the list. Says where the rows begin.
 function exampleBeside(x as float) as float
@@ -85,11 +121,12 @@ function settingsHead(x as float) as float
             y += drawParagraphs(m.page,[about.notice],x,y,s.optionWidth,m.t.small)
         end if
     end if
-    return y+s.settingsGap-s.overlap
+    return y+s.settingsGap-s.overlap/2
 end function
 
 sub paintSettings()
     o = m.options
+    if o.list = invalid then return
     if o.page = "main"
         active = -1
         if o.index < 0 then active = m.nav.places.count()

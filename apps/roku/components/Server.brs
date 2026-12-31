@@ -229,6 +229,14 @@ sub onReply()
         wishesReply(reply,ok)
         return
     end if
+    if kind = "place"
+        placeReply(reply,ok)
+        return
+    end if
+    if kind = "speed"
+        speedReply(reply,ok)
+        return
+    end if
     if kind = "latePoll" or kind = "lateIn"
         lateReply(reply,ok)
         return

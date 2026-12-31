@@ -106,6 +106,10 @@ sub tuneStation()
         updateStrip()
         return
     end if
+    if waitsForLine()
+        p.pending = true
+        return
+    end if
     detachStation()
     p.pending = false
     p.retry = invalid
@@ -116,6 +120,8 @@ sub tuneStation()
     m.tuneNumber++
     p.ticket = m.tuneNumber
     if tv.codecs = invalid then tv.codecs = capabilities(m.info)
+    tv.codecs.most = bitsAllowed(hereSetting(m.here,qualityKey(m.away)),m.away,m.line)
+    tv.codecs.choices = conversionChoices(m.here)
     id = p.station.id
     body = channelRequest(tv.codecs,m.user,p.attempt >= 3)
     if p.recording <> invalid
