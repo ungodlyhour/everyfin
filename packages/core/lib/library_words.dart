@@ -88,6 +88,16 @@ String describeKind(BaseItemKind kind) => switch (kind) {
 };
 
 String describeSort(ItemSort sort) => t('sort_${keyOf(sort)}');
+
+/// Orders that music shares with films have the same names there, unless films call them watched.
+String describeMusicSort(MusicSort sort) => switch (sort) {
+  MusicSort.albumArtist => t('album_artist'),
+  MusicSort.length => t('sort_runtime'),
+  MusicSort.played => t('sort_heard'),
+  MusicSort.plays => t('sort_most_heard'),
+  _ => t('sort_${sort.name}'),
+};
+
 String sortLabel(ItemSort sort) => "${t('sort')}: ${describeSort(sort)}";
 String filterLabel(int count) => count == 0 ? t('filter') : t('filter_count', {'count': count});
 String describeGroup(FilterGroup group) => t('filter_${keyOf(group)}');
