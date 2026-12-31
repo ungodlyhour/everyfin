@@ -1450,24 +1450,27 @@ sub dateChecks()
     check(dateOrder("yearFirst","en_US") = "yearFirst" and dateOrder("something new","en_US") = "monthFirst","what another version has chosen is no order here")
     check(not acceptAnswer("ownApprove",{}) and acceptAnswer("ownApproval",false),"an answer of yes or no is one of the two")
 
-    o = {page:"display",here:{},kept:{},mayChange:true,configuration:{displayMissingEpisodes:false},today:"2026-12-31T08:00:00Z"}
+    o = {page:"display",here:{},bounds:m.look.limits,kept:{},mayChange:true,configuration:{displayMissingEpisodes:false},today:"2026-12-31T08:00:00Z"}
     who = {settings:{}}
     rows = settingsRows(o,who,words)
     names = []
     for each row in rows
         names.push(row.name)
     end for
-    check(names.join("|") = [words.typeface,words.clock_format,words.date_format,words.clock_shown,words.backdrops,words.file_badges,words.missing_episodes,words.episode_pictures].join("|"),"the page has what the client has there")
-    check(rows[2].choices[2].name = "December 31, 2026" and rows[1].chosen = words.as_on_device.replace("{device}",words.device_on_tv),"the orders are shown with today")
-    check(not rows[6].isOn and not rows[7].isOn and rows[7].turns,"neither missing episodes nor their pictures are there unasked")
+    check(names.join("|") = [words.display_size,words.typeface,words.clock_format,words.date_format,words.clock_shown,words.backdrops,words.file_badges,words.missing_episodes,words.episode_pictures].join("|"),"the page has what the client has there")
+    check(rows[3].choices[2].name = "December 31, 2026" and rows[2].chosen = words.as_on_device.replace("{device}",words.device_on_tv),"the orders are shown with today")
+    check(not rows[7].isOn and not rows[8].isOn and rows[8].turns,"neither missing episodes nor their pictures are there unasked")
     o.kept = {useEpisodeImagesInNextUpAndResume:"true"}
     o.failed = true
     o.configuration = invalid
     rows = settingsRows(o,who,words)
-    check(rows.count() = 8 and rows[6].isOn and rows[7].key = "retry","without an answer of the server it can be asked again")
+    check(rows.count() = 9 and rows[7].isOn and rows[8].key = "retry","without an answer of the server it can be asked again")
     o.kept = invalid
     o.failed = false
-    check(settingsRows(o,who,words).count() = 6,"what is unknown cannot be changed")
+    check(settingsRows(o,who,words).count() = 7,"what is unknown cannot be changed")
+    who = {settings:{display_size:["largest",1&]}}
+    rows = settingsRows(o,who,words)
+    check(rows[0].chosen = "125%" and rows[0].choices.count() = 5 and rows[0].choices[2].name = "100%","how large everything is comes first")
 end sub
 
 sub agendaChecks()
@@ -1475,7 +1478,6 @@ sub agendaChecks()
     check(agendaOffset(10,20,84,8,571) = 10.5*84-571/2,"the highlighted row is in the middle in between")
     check(agendaOffset(2,3,84,8,571) = 0,"a short list stays where it is")
     check(firstOption(0,20,10) = 0 and firstOption(9,20,10) = 4 and firstOption(19,20,10) = 10 and firstOption(2,3,3) = 0,"a menu moves by whole rows")
-    check(shelfOffset(1,6,255,571) = 255 and shelfOffset(5,6,255,571) = 6*255-571 and shelfOffset(1,2,255,571) = 0,"the highlighted row of cards is at the top until the end")
     words = {day_day_first:"{weekday} {day} {month}",weekday_7:"Sunday",weekday_5:"Friday",month_1:"January",month_12:"December"}
     check(dayText(5,1,1,words) = "Friday 1 January" and dayText(0,27,12,words) = "Sunday 27 December","a day further away is written out")
 end sub
@@ -2532,6 +2534,26 @@ sub qualityChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     look = clientLook()
     steps = look.limits.qualitySteps
+    levels = look.limits.displayLevels
+    check(levels.count() = 5 and levels[0][1] = 80 and levels[4][0] = "largest" and levels[4][1] = 125,"a TV has the sizes of the client that fit on it")
+    check(displayPercent("larger",levels) = 110 and displayPercent("90",levels) = 90 and displayPercent("100",levels) = 100,"by the names under which the devices tell each other")
+    check(displayPercent("300",levels) = 125 and displayPercent("60",levels) = 80 and displayPercent("huge",levels) = 100 and displayPercent("",levels) = 100,"and the nearest one for what is unknown here")
+    large = sizesAt(look.sizes,125)
+    small = sizesAt(look.sizes,80)
+    check(large.canvas.w = 1024 and large.canvas.h = 576 and large.backdrop.w = 960 and large.albumCover = 228 and large.albumHeight = 576 and small.albumHeight = 640,"larger, the big pictures give way")
+    check(large.rowsTop = 249 and large.rowsTop + large.poster.h + large.rowExtra = large.canvas.h,"and the first row of Home still fits")
+    check(small.canvas.w = 1600 and small.backdrop.w = 1200 and small.backdrop.h = 675 and small.rowsTop = 340 and small.keyHeight = 52,"smaller, only what fills the screen grows")
+    check(large.songCover = 286 and large.songSide = 206 and large.songBeside = 350 and large.songTimeline = 912,"the cover of a song leaves room for its words")
+    check(small.songCover = 610 and small.songSide = 530 and small.songBeside = 530 and small.songTimeline = 1040,"or takes what there is")
+    check(abs(small.subtitleWidth - 1100.8) < .1 and small.subtitleMargin = 57.5 and abs(large.subtitleWidth - 704.512) < .1 and large.subtitleMargin = 46,"subtitles are as wide as before, and never smaller than usual")
+    same = sizesAt(look.sizes,100)
+    changed = ""
+    for each key in look.sizes
+        if formatJson(same[key]) <> formatJson(look.sizes[key]) then changed += " " + key
+    end for
+    check(changed = "","the usual size changes nothing:" + changed)
+    check(large.songList.w = 522 and large.songList.x + large.songList.w = 968 and large.libraryList.x = 172 and small.songList.w = 1098 and small.scheduleList.w = 1280,"lists go to the right edge")
+    check(look.sizes.canvas.w = 1280 and look.sizes.backdrop.w = 960,"the usual ones stay as they are")
     check(steps.count() = 14 and look.limits.musicQualitySteps.peek() = 64000,"the steps are those of the client")
     check(qualityName("none",words) = "Best for this TV" and qualityName("automatic",words) = words.quality_automatic and qualityName("4000000",words) = "Up to 4 Mbps","every quality has its name")
     check(qualityChoices(words,steps,"none").count() = 16,"without a file there are all of them")

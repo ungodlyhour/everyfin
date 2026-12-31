@@ -87,11 +87,7 @@ end sub
 sub portrait(parent as object, x as float, y as float)
     s = m.s
     size = s.poster
-    frame = place(parent,"Group",x,y)
-    if m.smooth
-        frame = place(parent,"MaskGroup",x,y)
-        frame.maskUri = "pkg:/images/mask-poster-" + m.density + ".png"
-    end if
+    frame = cutOut(parent,x,y,size.w,size.h,"poster")
     ground = panel(frame,0,0,size.w,size.h)
     ground.color = m.c.surfaceRaised
     symbol = label(ground,chr(m.icons.person),0,(size.h - m.t.missing.fontSize) / 2,size.w,m.t.missing)

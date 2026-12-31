@@ -249,16 +249,10 @@ function ruleSlot(root as object, area as object) as object
     line = m.t.label.height*m.t.label.fontSize
     small = m.t.small.height*m.t.small.fontSize
     slot = {root:root}
-    frame = root
-    y = (area.h-s.ruleHeight)/2
-    if m.smooth
-        frame = place(root,"MaskGroup",0,y)
-        frame.maskUri = "pkg:/images/mask-rulePicture-"+m.density+".png"
-        y = 0
-    end if
-    slot.ground = panel(frame,0,y,s.rulePicture,s.ruleHeight)
+    frame = cutOut(root,0,(area.h-s.ruleHeight)/2,s.rulePicture,s.ruleHeight,"rulePicture")
+    slot.ground = panel(frame,0,0,s.rulePicture,s.ruleHeight)
     slot.glyph = label(slot.ground,chr(m.icons.recordSeries),(s.rulePicture-m.t.missing.fontSize)/2,(s.ruleHeight-m.t.missing.fontSize)/2,s.icon*2,m.t.missing)
-    slot.photo = picture(frame,0,y,s.rulePicture,s.ruleHeight)
+    slot.photo = picture(frame,0,0,s.rulePicture,s.ruleHeight)
     x = s.rulePicture+s.cardGap
     y = (area.h-line-small-s.border)/2
     slot.name = label(root,"",x,y,area.w-x,m.t.label)

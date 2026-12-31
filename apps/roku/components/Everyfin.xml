@@ -44,6 +44,7 @@
   <script type="text/brightscript" uri="pkg:/rules/wishes.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Memory.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/text.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/sizes.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/actions.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Actions.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Joining.brs"/>

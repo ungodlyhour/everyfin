@@ -115,7 +115,8 @@ sub paintRows()
     count = 0
     if g.rows <> invalid then count = g.rows.count()
     y = shelf.y
-    first = intAtLeast(g.row-1,0)
+    ' The highlighted one is at the top, also the last.
+    first = g.row
     for i = 0 to shelf.shelves.count()-1
         view = shelf.shelves[i]
         index = first+i

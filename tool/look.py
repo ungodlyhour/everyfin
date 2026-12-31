@@ -393,6 +393,7 @@ def read(client=CLIENT):
         lyricGap=measure("screens/music/lyrics_panel", r"vertical: Hands.canTouch\(context\) \? \d+ : (\d+)", "lyrics gap"),
         songSpace=measure(music, r"spacing: (\d+),", "cover spacing"),
         songSide=measure(music, r"_sideWidth = (\d+)\.0;", "small cover"),
+        songBeside=measure(music, r"_sideWidth = (\d+)\.0;", "words below the small cover"),
         songWidth=measure(music, r"_titleWidth = (\d+)\.0;", "song title"),
         songTimeline=measure(music, r"_timelineWidth = (\d+)\.0;", "song timeline"),
         songTop=measure(music, r"sidesOf\(context, top: (\d+),", "song top"),
@@ -693,7 +694,21 @@ def limits():
     for name in ("qualityDrop", "usableSpeed"):
         found[name] = float(re.search(r"const " + name + r" = ([\d.]+);", text)[1])
     found["mostDroughts"] = int(re.search(r"const mostDroughts = (\d+);", text)[1])
+    found["displayLevels"] = display_levels()
     return found
+
+
+def display_levels():
+    """How large everything can be on a TV, in percent, by the names under which the devices of a person tell each other."""
+    zoom = (CONSTANTS.parent / "display_zoom.dart").read_text()
+    names = {int(level): name for name, level in re.findall(r"'(\w+)': (\d+)", re.search(r"_oldNames = \{([^}]+)\}", zoom)[1])}
+    usual = int(re.search(r"usual = (\d+);", zoom)[1])
+    levels = [usual if level == "usual" else int(level) for level in re.search(r"levels = \[([^\]]+)\]", zoom)[1].split(", ")]
+    names = {min(levels, key=lambda level: abs(level - percent)): name for percent, name in names.items()}
+    sizes = read()["sizes"]
+    largest = 100 * sizes["canvas"]["h"] / sizes["smallestCanvas"]["h"]
+    smallest = measurement(CLIENT, "components/tv_canvas", r"_smallestZoom = (\d+);", "smallest size")
+    return [[names.get(level, str(level)), level] for level in levels if smallest <= level <= largest]
 
 
 def brs(data):

@@ -121,7 +121,7 @@ sub bindTile(tile as object, item as object, row as object)
     tile.bar.width = (w - 2 * s.lineInset) * m.scale
     tile.progress.width = tile.bar.width * pct
     if tile.clipped.subtype() = "MaskGroup" and tile.shape <> row.shape
-        tile.clipped.maskUri = "pkg:/images/mask-" + row.shape + "-" + m.density + ".png"
+        cutAs(tile.clipped, w, h, row.shape)
     end if
     tile.id = item.id
     tile.active = invalid

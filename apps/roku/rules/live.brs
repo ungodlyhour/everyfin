@@ -29,15 +29,6 @@ function programmeShelves(user as string, now as integer) as object
     return paths
 end function
 
-' The whole height of the rows can be more than is in sight. The highlighted one is at the top until the end.
-function shelfOffset(index as integer, count as integer, extent as float, height as float) as float
-    offset = index*extent
-    most = count*extent-height
-    if offset > most then offset = most
-    if offset < 0 then return 0
-    return offset
-end function
-
 function tuneReady(millis as integer) as boolean
     return millis >= 400
 end function

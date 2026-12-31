@@ -1,6 +1,6 @@
 ' Same string values and per-setting UTC milliseconds as FollowingSettings.
 function settingDefaults() as object
-    return {lyrics:"on", audio_language_2:"", audio_language_3:"", audio_language_4:"", subtitle_language_2:"", subtitle_language_3:"", subtitle_language_4:"", backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", dates:"automatic", file_badges:"on", home_suggestions:"off", merged_next_up:"off", next_up_days:"365", rewatching:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
+    return {lyrics:"on", audio_language_2:"", audio_language_3:"", audio_language_4:"", subtitle_language_2:"", subtitle_language_3:"", subtitle_language_4:"", backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", dates:"automatic", display_size:"100", file_badges:"on", home_suggestions:"off", merged_next_up:"off", next_up_days:"365", rewatching:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
         segment_commercial:"none", segment_intro:"ask", segment_outro:"ask", segment_preview:"none", segment_recap:"none", still_watching:"long",
         subtitle_background:"none", subtitle_bold:"on", subtitle_color:"original", subtitle_edge:"shadow", subtitle_height:"0", subtitle_size:"100", typeface:"ordinary"}
 end function

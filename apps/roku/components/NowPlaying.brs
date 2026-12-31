@@ -49,19 +49,19 @@ sub showSong()
     view.frame = root.createChild(frame)
     view.cover = picture(view.frame,0,0,s.songCover,s.songCover)
     view.title = label(root,song.item.name,0,0,s.songWidth,m.t.display)
-    view.small = label(root,song.item.name,0,0,s.songSide,m.t.songTitle)
+    view.small = label(root,song.item.name,0,0,s.songBeside,m.t.songTitle)
     view.artist = label(root,itemsOf(song.item.artists).join(", "),0,0,s.songWidth,m.t.title)
-    view.byline = label(root,view.artist.text,0,0,s.songSide,m.t.heading)
+    view.byline = label(root,view.artist.text,0,0,s.songBeside,m.t.heading)
     album = song.item.album
     if not usableText(album) then album = ""
     if song.item.productionYear <> invalid then album += " · "+song.item.productionYear.toStr()
     view.album = label(root,album,0,0,s.songWidth,m.t.heading)
     view.album.color = m.c.textMuted
-    view.record = label(root,album,0,0,s.songSide,m.t.label)
+    view.record = label(root,album,0,0,s.songBeside,m.t.label)
     view.record.color = m.c.textMuted
     sound = "MP3   "+m.words.roku_rate.replace("{rate}",int(val(song.rate)/1000).toStr())+"   "+m.words.music_converted
     view.sound = label(root,sound,0,0,s.songWidth,m.t.small)
-    x = s.gutter+s.songSide+s.lyricSpace+s.lyricInset
+    x = s.gutter+s.songBeside+s.lyricSpace+s.lyricInset
     for i = 0 to 9
         view.lines.push(label(root,"",x,0,s.canvas.w-s.gutter-x,m.t.verse,2))
     end for
@@ -123,7 +123,8 @@ sub songSide(side as string)
     if wide
         w = s.songCover
         x = (s.canvas.w-s.songWidth-w-s.songSpace)/2
-        y = s.songTop+s.songMain/2
+        usual = m.look.sizes
+        y = s.songTop+s.songMain/2+(s.canvas.h-usual.canvas.h+usual.songCover-w)/2
         leftEdge = x+w+s.songSpace
         base = y+w/2-s.icon
         v.title.translation = [leftEdge*m.scale,(base-s.menuRow-s.gap)*m.scale]
@@ -141,7 +142,7 @@ sub songSide(side as string)
         v.byline.translation = [x*m.scale,(base+s.titleTop)*m.scale]
         v.record.translation = [x*m.scale,(base+s.songMain-s.smallGap)*m.scale]
         v.sound.translation = [x*m.scale,(base+s.songMain+s.factHeight-s.smallGap)*m.scale]
-        v.sound.width = v.album.width
+        v.sound.width = s.songBeside*m.scale
         v.line = m.mix.index
         if side = "lyrics" then v.line = sungLine(m.song.lines,m.song.position)
     end if
@@ -149,7 +150,7 @@ sub songSide(side as string)
     if m.smooth
         mask = "songCover"
         if not wide then mask = "songSide"
-        v.frame.maskUri = "pkg:/images/mask-"+mask+"-"+m.density+".png"
+        cutAs(v.frame,w,w,mask)
     end if
     v.cover.width = w*m.scale
     v.cover.height = w*m.scale
@@ -220,7 +221,7 @@ sub paintSong()
         else
             if index < mix.items.count() then write(line, mix.items[index].name)
         end if
-        line.visible = line.text <> "" and y+height < s.canvas.h-s.songSide/2
+        line.visible = line.text <> "" and y+height < s.canvas.h-m.look.sizes.songSide/2
         if not line.visible then continue for
         line.translation = [line.translation[0],y*m.scale]
         line.height = height*m.scale

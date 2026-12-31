@@ -44,7 +44,8 @@ sub drawHome(initial = false as boolean)
     m.stack = place(window, "Group", 0, 0)
     m.stack.id = "stack"
     m.scroll = motion("stack")
-    for i = 0 to 2
+    ' As many as there is room for, and one that slides out.
+    for i = 0 to int((s.canvas.h - s.rowsTop) / (s.wide.h + s.rowExtra)) + 1
         m.shelves.push(newShelf(m.stack, i))
     end for
     refreshHome()
@@ -147,9 +148,13 @@ sub describeCard(item as object)
     tellFacts(m.facts, facts)
     y = m.s.topBar + m.s.headGap + extra
     m.facts.root.translation = [m.s.gutter * m.scale, (y + m.s.factsTop) * m.scale]
-    if item.lines = invalid or item.readable <> m.readable
+    ' The rows begin higher with everything larger.
+    count = lesser(int((m.s.rowsTop - m.s.gap - y - m.s.overviewTop) / m.s.summaryLeading), 2)
+    if item.lines = invalid or item.readable <> m.readable or item.most <> count
         item.readable = m.readable
-        item.lines = storyLines(item.overview, m.s.summaryWidth, 2)
+        item.most = count
+        item.lines = []
+        if count > 0 then item.lines = storyLines(item.overview, m.s.summaryWidth, count)
     end if
     putStory(m.summary, item.lines, y + m.s.overviewTop)
     m.wanted = pictureOf(item, "wall")
@@ -235,10 +240,11 @@ sub refreshHome(change = 0 as integer)
         dy = -(s[m.rows[m.row].shape].h + s.rowExtra)
     end if
     focusNavigation(m.bar)
-    for i = 0 to 2
+    last = m.shelves.count() - 1
+    for i = 0 to last
         shelf = m.shelves[i]
         index = m.row + i
-        if i = 2
+        if i = last
             ' Keep the row that is sliding out, with at most one above or below.
             shelf.area.visible = m.smooth and change <> 0 and shelf.index <> invalid
             if change = 1 then shelf.area.translation = [0, -dy * m.scale]

@@ -132,12 +132,11 @@ sub paintLiveRows(view as object)
     s = m.s
     extent = s.wide.h+s.rowExtra
     height = s.canvas.h-view.y
-    offset = shelfOffset(view.index,view.rows.count(),extent,height)
+    offset = view.index*extent
     while view.shelves.count() < 4
         view.shelves.push(newShelf(view.stack,view.shelves.count()))
     end while
-    first = int(offset/extent)
-    for i = first to first+3
+    for i = view.index to view.index+3
         shelf = view.shelves[i mod 4]
         shelf.area.visible = i < view.rows.count() and i*extent-offset < height
         if shelf.area.visible

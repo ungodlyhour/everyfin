@@ -45,9 +45,11 @@ sub drawSettings()
     o.stale = false
     o.names = invalid
     o.calm = invalid
+    o.width = m.s.optionWidth
     if isBeside()
         drawNavigation()
         drawNames()
+        o.width = lesser(o.width,m.s.canvas.w-2*m.s.gutter+m.s.optionInset-m.s.namesWidth-m.s.namesGap)
         o.pane = place(m.page,"Group",0,0)
     else
         titleFace(m.page)
@@ -59,7 +61,9 @@ end sub
 sub drawNames()
     o = m.options
     s = m.s
-    list = {names:true,root:place(m.page,"Group",s.gutter-s.optionInset,s.topBar),slots:[]}
+    window = place(m.page,"Group",s.gutter-s.optionInset,s.topBar)
+    window.clippingRect = [0,0,s.namesWidth*m.scale,(s.canvas.h-s.topBar)*m.scale]
+    list = {names:true,root:place(window,"Group",0,0),slots:[]}
     list.open = raisedBox(list.root,0,0,s.namesWidth,s.nameRow-s.smallGap,"surfaceRaised")
     list.edges = raisedBox(list.root,0,0,s.namesWidth,s.nameRow-s.smallGap,"focus")
     y = 0
@@ -72,6 +76,7 @@ sub drawNames()
         list.slots.push(slot)
         y += s.nameRow
     end for
+    list.height = y
     o.names = list
     o.calm = m.page.createChild("Timer")
     o.calm.duration = s.namesCalm/1000
@@ -122,27 +127,27 @@ sub drawPane()
             ' The example stays while the settings go on below it.
             y = settingsHead(o.pane,x,s.topBar)
             y += subtitleExample(o.pane,x,y)
-            o.list = newCards(o.pane,x,y,s.optionWidth)
+            o.list = newCards(o.pane,x,y,o.width)
         else
-            o.list = newCards(o.pane,x,s.topBar,s.optionWidth)
+            o.list = newCards(o.pane,x,s.topBar,o.width)
             o.list.head = settingsHead(o.list.sheet,0,0)
         end if
     else
-        x = (s.canvas.w-s.optionWidth)/2
+        x = (s.canvas.w-o.width)/2
         y = settingsHead(o.pane,x,s.settingsAlone)
         if librariesThere(o)
             drawLibraries(x,y+s.overlap/2)
             return
         end if
-        o.list = newCards(o.pane,x,y,s.optionWidth)
+        o.list = newCards(o.pane,x,y,o.width)
     end if
     o.rows = settingsRows(o,m.current,m.words)
     if held <> invalid then o.index = placeOfRow(o.rows,held,o.index)
     if o.index >= o.rows.count() then o.index = 0
     if o.page = "combine" and o.folders <> invalid and o.folders.count() = 0
-        label(o.list.sheet,m.words.libraries_combine_none,0,o.list.head,s.optionWidth,m.t.heading)
+        label(o.list.sheet,m.words.libraries_combine_none,0,o.list.head,o.width,m.t.heading)
     else if o.rows.count() = 0 and o.page <> "privacy"
-        label(o.list.sheet,m.words.connecting+"…",0,o.list.head,s.optionWidth,m.t.label)
+        label(o.list.sheet,m.words.connecting+"…",0,o.list.head,o.width,m.t.label)
     end if
     fillCards(o.list,o.rows)
     paintSettings()
@@ -195,21 +200,21 @@ function settingsHead(parent as object, x as float, y as float) as float
     name = o.name
     if o.page = "about" then name = "Everyfin"
     if o.page = "server" then name = serverHere()
-    label(parent,name,x,y,s.optionWidth,m.t.title)
+    label(parent,name,x,y,o.width,m.t.title)
     y += m.t.title.height*m.t.title.fontSize
     if o.text <> invalid
         y += gap
-        y += drawParagraphs(parent,[o.text],x,y,s.optionWidth)
+        y += drawParagraphs(parent,[o.text],x,y,o.width)
     end if
     about = aboutWords(o.page,m.words,m.boot.version,capabilities(m.info))
     if about <> invalid
         for each detail in about.details
-            label(parent,detail,x,y,s.optionWidth,m.t.small)
+            label(parent,detail,x,y,o.width,m.t.small)
             y += m.t.small.height*m.t.small.fontSize
         end for
         y += gap
-        high = drawParagraphs(parent,[about.text],x,y,s.optionWidth-s.asideGap-s.aboutCode)
-        drawQr(parent,x+s.optionWidth-s.aboutCode,y,"aboutCode","https://"+about.address)
+        high = drawParagraphs(parent,[about.text],x,y,o.width-s.asideGap-s.aboutCode)
+        drawQr(parent,x+o.width-s.aboutCode,y,"aboutCode","https://"+about.address)
         if high < s.aboutCode then high = s.aboutCode
         y += high
         if about.notice <> invalid
@@ -217,7 +222,7 @@ function settingsHead(parent as object, x as float, y as float) as float
             high = s.logoWide*13/100
             picture(parent,x,y,s.logoWide,high,"tmdb-"+m.density)
             y += high+s.logoSpace
-            y += drawParagraphs(parent,[about.notice],x,y,s.optionWidth,m.t.small)
+            y += drawParagraphs(parent,[about.notice],x,y,o.width,m.t.small)
         end if
     end if
     return y+gap
@@ -247,6 +252,10 @@ sub paintNames()
     list.edges.translation = [0,list.slots[o.place].y*m.scale]
     list.open.visible = not (lit and o.open = o.place)
     list.open.translation = [0,list.slots[o.open].y*m.scale]
+    ' With everything larger they are more than there is room for. The next one can always be seen.
+    room = m.s.canvas.h-m.s.topBar-m.s.cardsFoot
+    low = lesser(list.slots[o.place].y+2*m.s.nameRow+m.s.cardSpace,list.height)
+    list.root.translation = [0,-intAtLeast(low-room,0)*m.scale]
     for i = 0 to list.slots.count()-1
         ink = m.c.text
         if lit and i = o.place then ink = m.c.onFocus

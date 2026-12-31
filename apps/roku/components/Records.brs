@@ -100,11 +100,7 @@ sub drawRecord()
 end sub
 
 function recordPicture(parent as object, x as float, y as float, width as float, mask as string, glyph as integer, style as object) as object
-    frame = place(parent,"Group",x,y)
-    if m.smooth
-        frame = place(parent,"MaskGroup",x,y)
-        frame.maskUri = "pkg:/images/mask-"+mask+"-"+m.density+".png"
-    end if
+    frame = cutOut(parent,x,y,width,width,mask)
     ground = panel(frame,0,0,width,width)
     ground.color = m.c.surfaceRaised
     symbol = label(ground,chr(glyph),0,(width-style.fontSize)/2,width,style)

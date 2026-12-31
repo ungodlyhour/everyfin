@@ -364,11 +364,7 @@ function entrySlot(root as object, list as object) as object
         name = "episode"
     end if
     slot = {root:root,size:size,heard:name = "songEntry"}
-    frame = place(root,"Group",inset,inset)
-    if m.smooth
-        frame = place(root,"MaskGroup",inset,inset)
-        frame.maskUri = "pkg:/images/mask-"+name+"-"+m.density+".png"
-    end if
+    frame = cutOut(root,inset,inset,size.w,size.h,name)
     slot.ground = panel(frame,0,0,size.w,size.h)
     slot.ground.color = m.c.surfaceRaised
     style = m.t.missing

@@ -49,7 +49,13 @@ sub showListing()
     end for
     view.y = y + s.buttonHeight + s.listTop
     if tv.tab = "guide"
-        tray.translation = [(s.canvas.w-s.gutter-x+s.toolGap)*m.scale, y*m.scale]
+        begins = s.canvas.w-s.gutter-x+s.toolGap
+        tray.translation = [begins*m.scale, y*m.scale]
+        ' With everything larger the tools come closer.
+        if begins-s.toolGap < s.gutter+s.summaryWidth
+            view.name.width = (begins-s.toolGap-s.gutter)*m.scale
+            view.facts.width = view.name.width
+        end if
         y += s.programmeBand
         view.y = y + s.guideHeader
         view.x = s.gutter - s.guideLeft + s.station
@@ -107,12 +113,20 @@ function dayName(stamp as integer) as string
     return dayText(day.getDayOfWeek(),day.getDayOfMonth(),day.getMonth(),m.words)
 end function
 
+' As many whole rows as there is room for.
+function listingRows() as integer
+    tv = m.tv
+    s = m.s
+    if tv.side <> invalid then return channelRows(tv.side)
+    if tv.tab = "guide" then return intAtLeast(int((s.canvas.h-tv.list.y+s.guideGap)/s.guideRow),1)
+    return channelRows(tv.list)
+end function
+
 sub drawListing()
     tv = m.tv
     view = tv.list
     if view = invalid and tv.side = invalid then return
-    rows = 6
-    if tv.side <> invalid or tv.tab = "guide" then rows = 7
+    rows = listingRows()
     if tv.top > tv.row then tv.top = tv.row
     if tv.top+rows <= tv.row then tv.top = tv.row-rows+1
     if tv.top+rows > tv.channels.count() then tv.top = intAtLeast(tv.channels.count()-rows,0)
@@ -158,7 +172,8 @@ sub drawListing()
     x = view.x + (tv.now-tv.start)*view.width/guideSpan()
     view.hand.translation = [x*m.scale,view.y*m.scale]
     view.dot.translation = [(x-s.smallGap)*m.scale,(view.y-s.lineInset)*m.scale]
-    for i = 0 to 7
+    ' One more, as far as it can be seen.
+    for i = 0 to listingRows()
         if i = view.rows.count()
             root = place(view.layer,"Group",0,view.y+i*s.guideRow)
             num = label(root,"",s.gutter,s.guideLeft,s.channelWidth,m.t.guideName)

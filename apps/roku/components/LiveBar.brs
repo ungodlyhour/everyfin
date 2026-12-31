@@ -177,6 +177,7 @@ sub updateStrip()
         for each choice in choices
             if choice.key = key then p.button = bar.buttons.count()
             b = actionButton(bar.row,choice,x,bar.y,true)
+            b.x = x
             bar.buttons.push(b)
             x += b.width+s.quietGap
         end for
@@ -184,6 +185,7 @@ sub updateStrip()
     for i = 0 to bar.buttons.count()-1
         focusAction(bar.buttons[i],i = p.button)
     end for
+    bringAlong(bar.row,bar.buttons[intAtLeast(p.button,0)])
     paintOffer()
 end sub
 

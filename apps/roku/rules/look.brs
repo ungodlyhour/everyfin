@@ -249,6 +249,7 @@ function clientLook() as object
             "lyricGap": 9
             "songSpace": 60
             "songSide": 350
+            "songBeside": 350
             "songWidth": 560
             "songTimeline": 1040
             "songTop": 44
@@ -674,6 +675,7 @@ function clientLook() as object
             "qualityDrop": 0.75
             "usableSpeed": 0.7
             "mostDroughts": 2
+            "displayLevels": [["80", 80], ["90", 90], ["100", 100], ["larger", 110], ["largest", 125]]
         }
     }
 end function

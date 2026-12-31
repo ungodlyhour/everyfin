@@ -58,9 +58,7 @@ sub titleFace(content as object)
     s = m.s
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
-    mask = place(content, "MaskGroup", x, y)
-    mask.maskUri = "pkg:/images/mask-avatar-" + m.density + ".png"
-    ownFace(mask, 0, 0)
+    ownFace(cutOut(content, x, y, s.avatar, s.avatar, "avatar"), 0, 0)
 end sub
 
 sub drawHeading(content as object)
@@ -207,6 +205,7 @@ sub drawActions(selected = "" as string)
     for each action in actions
         if action.key = selected then m.details.action = view.buttons.count()
         control = actionButton(view.actions, action, x, 0)
+        control.x = x
         view.buttons.push(control)
         x += control.width + m.s.actionSpace
     end for
@@ -214,11 +213,19 @@ sub drawActions(selected = "" as string)
     highlightTitle()
 end sub
 
+' The remote brings along the buttons that there is no room for, as in button_row.dart.
+sub bringAlong(row as object, control as dynamic)
+    beyond = 0
+    if control <> invalid and control.x <> invalid then beyond = intAtLeast(control.x + control.width - m.s.canvas.w + m.s.gutter, 0)
+    row.translation = [-beyond * m.scale, row.translation[1]]
+end sub
+
 sub highlightTitle()
     view = m.detailsView
     for i = 0 to view.buttons.count() - 1
         focusAction(view.buttons[i], m.details.section = 0 and m.details.inSongs <> true and m.details.inChoices <> true and i = m.details.action)
     end for
+    if view.actions <> invalid then bringAlong(view.actions, view.buttons[m.details.action])
     lightChoices()
     if view.highlight <> invalid then view.highlight.visible = m.details.section < 0
     paintSongs()

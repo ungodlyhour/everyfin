@@ -231,7 +231,7 @@ sub channelKeyChecks()
         check(dial.text = "1","after reading unknown the next digit starts over")
     end if
     tv.player = {station:stations[0],behind:0}
-    tv.side = {rows:[]}
+    tv.side = {y:102,rows:[]}
     for i = 0 to 6
         tv.side.rows.push({root:{},number:{},outer:{},name:{},title:{},back:{},played:{},logo:{}})
     end for
@@ -463,6 +463,8 @@ sub waiting()
 end sub
 
 sub drawHome(initial = false as boolean)
+    if m.homes = invalid then m.homes = 0
+    m.homes++
     m.pageName = "home"
 end sub
 
@@ -895,6 +897,13 @@ end function
 
 sub selectButton(index as integer)
     m.selected = index
+end sub
+
+function cutOut(parent as object,x as float,y as float,w as float,h as float,shape as string) as object
+    return anyNode()
+end function
+
+sub cutAs(frame as object,w as float,h as float,shape as string)
 end sub
 
 function picture(parent as object,x as float,y as float,w as float,h as float,path = "" as string) as object
@@ -2430,7 +2439,7 @@ sub rowPageChecks()
     pressAll("down")
     check(g.focus = "cards" and g.row = 0,"there are no tools between")
     pressAll("down right")
-    check(g.row = 1 and g.rows[1].column = 1 and m.catalog.shelves[0].row = 0 and m.catalog.shelves[1].active,"the row above stays in sight")
+    check(g.row = 1 and g.rows[1].column = 1 and m.catalog.shelves[0].row = 1 and m.catalog.shelves[0].active,"the row moves to the top")
     libraryKey("OK")
     check(m.top.request.kind = "title" and instr(1,asked(),"/Items/b?") > 0,"OK opens it")
     m.lastStop = 77
@@ -3624,7 +3633,7 @@ sub displayPageChecks()
     readAs()
     check(m.words["dateOrder"] = "dayFirst","dates are as the TV has them")
     m.options.busy = false
-    m.options.index = 2
+    m.options.index = 3
     settingsKey("OK")
     m.menu.index = 2
     settingsKey("OK")
@@ -3632,7 +3641,44 @@ sub displayPageChecks()
     m.fonts = {old:true}
     sets("Typeface","Easier to read")
     check(m.readable and m.fonts.count() = 0,"another typeface makes all letters anew")
+    fitSize()
+    m.fonts = {old:true}
+    fitSize()
+    m.tv = {tab:"guide",list:{y:297}}
+    check(listingRows() = 7,"seven rows of the guide fit")
+    m.tv = {tab:"channels",list:{y:192}}
+    check(listingRows() = 6,"and six channels")
+    m.tv = {tab:"channels",list:{y:192},side:{y:102}}
+    check(listingRows() = 7,"or seven beside the picture")
+    m.tv = invalid
+    check(m.scale = 1 and m.s.canvas.h = 720 and m.fonts.count() = 1,"everything has its usual size")
+    sets("Text and picture size","125%")
+    check(setting(m.current,"display_size") = "largest" and m.s.canvas.h = 720,"another size has the name that older apps know, and the page keeps its own")
+    fitSize()
+    m.tv = {tab:"guide",list:{y:297}}
+    check(listingRows() = 5,"the guide goes on before a row is below the edge")
+    m.tv = {tab:"channels",list:{y:192}}
+    check(listingRows() = 4,"so do the channels")
+    m.tv = invalid
+    row = {translation:[0,30]}
+    bringAlong(row,{x:900,width:140})
+    check(row.translation[0] = -90 and row.translation[1] = 30,"buttons that have no room come along with the remote")
+    bringAlong(row,{x:56,width:140})
+    check(row.translation[0] = 0,"and go back with it")
+    check(m.scale = 1.25 and m.s.canvas.w = 1024 and m.density = "fhd" and m.fonts.count() = 0,"the next page is drawn anew, in letters of its size")
+    m.top.currentDesignResolution = {width:1920,height:1080}
+    sets("Text and picture size","80%")
+    fitSize()
+    m.tv = {tab:"guide",list:{y:297}}
+    check(listingRows() = 10,"where there is more room, more rows are there")
+    m.tv = invalid
+    check(m.scale = 1.2 and m.s.canvas.w = 1600 and m.s.backdrop.w = 1200,"smaller, there is more room and a larger picture behind it")
     m.current = {userId:"b",name:"Two",serverId:"s"}
+    fitSize()
+    check(m.scale = 1.5 and m.s.canvas.w = 1280 and m.look.sizes.backdrop.w = 960,"and somebody else has their own size")
+    m.top.delete("currentDesignResolution")
+    m.percent = invalid
+    fitSize()
     m.fonts = {old:true}
     readAs()
     check(not m.readable and m.fonts.count() = 0 and m.words["dateOrder"] = "dayFirst","and somebody else has their own")

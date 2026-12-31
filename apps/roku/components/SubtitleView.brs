@@ -4,6 +4,15 @@
 ' All of it over a picture as large as the canvas.
 sub drawSubtitles(parent as object, said as object, look as object, room as object)
     s = m.s
+    growth = s.canvas.w / m.look.sizes.canvas.w
+    if growth > 1
+        grown = {}
+        grown.append(look)
+        grown.style = {}
+        grown.style.append(look.style)
+        grown.style.fontSize = look.style.fontSize * growth
+        look = grown
+    end if
     width = s.subtitleWidth
     middle = s.canvas.w / 2
     if room.beside

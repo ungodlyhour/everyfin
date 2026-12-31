@@ -198,8 +198,7 @@ function drawGuests(people as object, x as float, y as float) as object
         end if
         person = people[i]
         start = x + (i mod columns) * (s.guestWidth + s.guestSpace)
-        mask = place(m.page,"MaskGroup",start + (s.guestWidth - s.guestFace) / 2,y)
-        mask.maskUri = "pkg:/images/mask-guestFace-" + m.density + ".png"
+        mask = cutOut(m.page,start + (s.guestWidth - s.guestFace) / 2,y,s.guestFace,s.guestFace,"guestFace")
         showInitial(drawInitial(mask,0,0,s.guestFace),person.serverId,person.userId,person.name)
         if person.face <> invalid then loadPicture(picture(mask,0,0,s.guestFace,s.guestFace),"/UserImage?userId=" + person.userId + "&tag=" + person.face + "&",true)
         top = y + s.guestFace + s.guestName

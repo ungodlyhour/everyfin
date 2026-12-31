@@ -1,3 +1,8 @@
+function channelRows(view as dynamic) as integer
+    if view = invalid or view.y = invalid then return 1
+    return intAtLeast(int((m.s.canvas.h-view.y+m.s.channelGap)/m.s.channelRow),1)
+end function
+
 sub drawChannels(view as object, side as boolean)
     tv = m.tv
     s = m.s
@@ -7,7 +12,7 @@ sub drawChannels(view as object, side as boolean)
         leftEdge = s.titleTop
         width = s.channelPanel-2*leftEdge
     end if
-    for i = 0 to 6
+    for i = 0 to channelRows(view)
         index = tv.top+i
         if view.rows.count() = i
             root = place(view.root,"Group",leftEdge,view.y+i*s.channelRow)

@@ -62,9 +62,7 @@ end sub
 ' The picture of a title with its corners cut, or a sign where it has none.
 function framedPicture(parent as object, x as float, y as float, shape as string, path as string) as object
     size = m.s[shape]
-    frame = place(parent, "Group", x, y)
-    if m.smooth then frame = place(parent, "MaskGroup", x, y)
-    if m.smooth then frame.maskUri = "pkg:/images/mask-" + shape + "-" + m.density + ".png"
+    frame = cutOut(parent, x, y, size.w, size.h, shape)
     fill = panel(frame, 0, 0, size.w, size.h)
     fill.color = m.c.surfaceRaised
     style = m.t.missing

@@ -1,12 +1,14 @@
 function place(parent as object, kind as string, x as float, y as float) as object
     node = parent.createChild(kind)
-    node.translation = [x * m.scale, y * m.scale]
+    ' Between two pixels the parts of a box would show their seams.
+    node.translation = [int(x * m.scale + 0.5), int(y * m.scale + 0.5)]
     return node
 end function
 
 function label(parent as object, words as string, x as float, y as float, width as float, style as object, lines = 1 as integer, slanted = false as boolean) as object
     node = place(parent, "Label", x, y)
-    node.width = width * m.scale
+    ' A sign as wide as its letters would become dots with half a pixel less.
+    node.width = int(width * m.scale + 0.99)
     node.height = int(style.fontSize * style.height * lines * m.scale + 1)
     node.vertAlign = "center"
     node.wrap = lines > 1
@@ -100,6 +102,20 @@ sub loadPicture(poster as object, path as string, transparent = false as boolean
     if poster.uri <> url then poster.uri = url
 end sub
 
+' For what has the corners of a shape. Where the Roku knows no masks they stay square.
+function cutOut(parent as object, x as float, y as float, w as float, h as float, shape as string) as object
+    if not m.smooth then return place(parent, "Group", x, y)
+    frame = place(parent, "MaskGroup", x, y)
+    cutAs(frame, w, h, shape)
+    return frame
+end function
+
+' Unlike a poster, a mask keeps the size of its picture unless it is given another.
+sub cutAs(frame as object, w as float, h as float, shape as string)
+    frame.maskSize = [int(w * m.scale + 0.5), int(h * m.scale + 0.5)]
+    frame.maskUri = "pkg:/images/mask-" + shape + "-" + m.density + ".png"
+end sub
+
 function panel(parent as object, x as float, y as float, w as integer, h as integer) as object
     node = place(parent, "Rectangle", x, y)
     node.width = w * m.scale
@@ -128,6 +144,7 @@ end sub
 
 sub newPage(name as string)
     jot("Page " + name)
+    fitSize()
     if m.pageName = "servers" and name <> "servers" then m.top.request = {kind:"lookEnd"}
     m.top.setFocus(true)
     if m.keyboardView <> invalid

@@ -419,7 +419,11 @@ function paintPosters(shelf as object, g as object, style as object) as dynamic
     shelf.first = scroll
     row = int(scroll / stepY)
     lit = invalid
-    cells = g.columns * 4
+    ' One row above what is in sight, and what comes in below while it scrolls.
+    cells = g.columns * intAtLeast(int(shelf.height / stepY) + 3,4)
+    for slot = cells to shelf.tiles.count() - 1
+        if shelf.tiles[slot] <> invalid then shelf.tiles[slot].root.visible = false
+    end for
     for offset = -g.columns to cells - g.columns - 1
         index = row * g.columns + offset
         if index < 0

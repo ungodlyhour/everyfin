@@ -259,8 +259,17 @@ function displayRows(o as object, who as object, words as object, flags as objec
     for each order in ["dayFirst","monthFirst","yearFirst"]
         orders.push({value:order,name:releaseDate(o.today,words,order)})
     end for
+    size = displayPercent(setting(who,"display_size"),o.bounds.displayLevels)
+    sizes = []
+    for each level in o.bounds.displayLevels
+        sizes.push({value:level[0],name:words.percent.replace("{number}",level[1].toStr())})
+        if level[1] = size then chosen = level[0]
+    end for
     rows = []
-    addGroup(rows,words.display_text,[choiceRow("typeface",words.typeface,setting(who,"typeface"),[{value:"ordinary",name:words.typeface_ordinary},{value:"readable",name:words.typeface_readable}])])
+    addGroup(rows,words.display_text,[
+        choiceRow("display_size",words.display_size,chosen,sizes)
+        choiceRow("typeface",words.typeface,setting(who,"typeface"),[{value:"ordinary",name:words.typeface_ordinary},{value:"readable",name:words.typeface_readable}])
+    ])
     addGroup(rows,words.display_time,[
         choiceRow("clock",words.clock_format,setting(who,"clock"),clocks)
         choiceRow("dates",words.date_format,setting(who,"dates"),orders)

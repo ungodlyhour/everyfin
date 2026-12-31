@@ -49,10 +49,7 @@ end sub
 
 sub begin()
     m.boot = m.top.boot
-    m.scale = 1
-    if m.top.currentDesignResolution <> invalid then m.scale = m.top.currentDesignResolution.width / m.s.canvas.w
-    m.density = "hd"
-    if m.scale > 1 then m.density = "fhd"
+    fitSize()
     m.smooth = hasRoom(m.info.getModel())
     m.bar = -1
     m.people = m.boot.people

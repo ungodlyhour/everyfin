@@ -8,8 +8,8 @@ function profileHead(parent as object, x as float, y as float) as float
     x += s.profileFace + s.profileSpace
     name = m.t.title.height * m.t.title.fontSize
     down = y + (s.profileFace - name - m.t.small.height * m.t.small.fontSize) / 2
-    label(parent,m.current.name,x,down,s.optionWidth - s.profileFace - s.profileSpace,m.t.title)
-    label(parent,serverHere(),x,down + name,s.optionWidth - s.profileFace - s.profileSpace,m.t.small)
+    label(parent,m.current.name,x,down,m.options.width - s.profileFace - s.profileSpace,m.t.title)
+    label(parent,serverHere(),x,down + name,m.options.width - s.profileFace - s.profileSpace,m.t.small)
     return y + s.profileFace
 end function
 

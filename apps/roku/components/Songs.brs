@@ -27,8 +27,7 @@ function songSlot(root as object, list as object) as object
         y = (s.songRow-s.songPicture)/2
         slot.cover = root
         if m.smooth
-            slot.cover = place(root,"MaskGroup",x,y)
-            slot.cover.maskUri = "pkg:/images/mask-songPicture-"+m.density+".png"
+            slot.cover = cutOut(root,x,y,s.songPicture,s.songPicture,"songPicture")
             slot.ground = panel(slot.cover,0,0,s.songPicture,s.songPicture)
             slot.photo = picture(slot.cover,0,0,s.songPicture,s.songPicture)
         else

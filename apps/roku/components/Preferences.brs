@@ -29,6 +29,7 @@ sub choicesReply(reply as object, ok as boolean)
     merged = setting(m.current,"merged_next_up")
     pins = setting(m.current,"pinned_rows")
     suggests = setting(m.current,"home_suggestions")
+    size = setting(m.current,"display_size")
     exchangeChoices(m.current,reply.data)
     renewWishes()
     readable = m.readable
@@ -44,7 +45,7 @@ sub choicesReply(reply as object, ok as boolean)
             m.time.text = clockTime()
             m.time.visible = setting(m.current,"clock_shown") = "on"
         end if
-        if m.pageName = "home" and readable <> m.readable then drawHome()
+        if m.pageName = "home" and (readable <> m.readable or size <> setting(m.current,"display_size")) then drawHome()
         if m.pageName = "settings" and m.menu = invalid then drawSettings()
         if pins <> setting(m.current,"pinned_rows") and m.rows.count() > 0
             fetchPinned()
@@ -77,6 +78,24 @@ sub readAs()
     readable = setting(m.current,"typeface") = "readable"
     if m.readable = readable then return
     m.readable = readable
+    renewLetters()
+end sub
+
+' How large the person has everything. A page has one size for as long as it is there.
+sub fitSize()
+    percent = displayPercent(setting(m.current,"display_size"),m.look.limits.displayLevels)
+    if m.percent = percent then return
+    m.percent = percent
+    m.s = sizesAt(m.look.sizes,percent)
+    m.scale = percent / 100
+    if m.top.currentDesignResolution <> invalid then m.scale = m.top.currentDesignResolution.width / m.s.canvas.w
+    m.density = "hd"
+    if m.scale > 1 then m.density = "fhd"
+    renewLetters()
+end sub
+
+' Another shape or size for all of them. The sign of a song stays while pages come and go.
+sub renewLetters()
     m.fonts = {}
     if m.song <> invalid and m.song.sign <> invalid
         earlier = {visible:m.song.sign.visible, text:m.song.indicator.text}

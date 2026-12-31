@@ -292,7 +292,8 @@ sub planGuide()
         start = tv.now
         if tv.list <> invalid and tv.tab = "guide" then start = tv.start
         last = start + guideSpan() - 1
-        for each index in [tv.row,tv.top,tv.top+7,tv.top-1,tv.top+8]
+        rows = listingRows()
+        for each index in [tv.row,tv.top,tv.top+rows,tv.top-1,tv.top+rows+1]
             needGuide(tv,keep,index,start)
             if guideBlock(last) <> guideBlock(start) then needGuide(tv,keep,index,last)
         end for

@@ -98,6 +98,7 @@ sub refreshTracks()
     way = {chapters:itemsOf(bar.chapters).count(), before:stepsBack() <> 0 and m.film = invalid, following:bar.following}
     for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, way)
         b = actionButton(bar.row, action, x, bar.y, true)
+        b.x = x
         if b.key = selected then bar.index = bar.buttons.count()
         bar.buttons.push(b)
         x += b.width + m.s.quietGap
@@ -112,6 +113,7 @@ sub focusLine(index as integer)
     for i = 0 to bar.buttons.count() - 1
         focusAction(bar.buttons[i], i = index)
     end for
+    if bar.row <> invalid then bringAlong(bar.row, bar.buttons[intAtLeast(index, 0)])
     thick = m.s.playerThin
     if index < 0 and bar.onOffer <> true then thick = m.s.playerThickness
     for each layer in bar.layers
