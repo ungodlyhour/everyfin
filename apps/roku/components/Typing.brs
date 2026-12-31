@@ -168,6 +168,8 @@ sub textTyped(key as string, text as string)
         showServers()
         m.choose.typed = text
         if text.trim() <> "" then connectTo(text)
+    else if key = "list"
+        listNamed(text)
     else
         credentialTyped(key,text)
     end if
@@ -176,6 +178,8 @@ end sub
 sub typingLeft(key as string)
     if key = "address"
         showServers()
+    else if key = "list"
+        listNamed("")
     else
         resumeDoor()
     end if

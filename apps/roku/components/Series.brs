@@ -124,7 +124,11 @@ sub acceptSeason(items as object, index as integer)
 end sub
 
 sub displayShow()
-    if m.autoPlay and m.details.target <> invalid
+    if m.autoPlay and m.playWay = "shuffle"
+        m.autoPlay = false
+        showTitle()
+        shuffleEpisodes()
+    else if m.autoPlay and m.details.target <> invalid
         startFilm(false, m.details.target)
     else
         showTitle()

@@ -101,20 +101,6 @@ function queueChoices(playing as boolean, words as object) as object
     return [{entry:"next",name:words.play_after_this,icon:"next"},{entry:"queue",name:words.queue_add,icon:"queue"}]
 end function
 
-function songChoices(song as object, playing as boolean, page as string, words as object) as object
-    choices = [{entry:"play",name:words.play,icon:"play"}]
-    choices.append(queueChoices(playing,words))
-    choices.push({entry:"mix",name:words.instant_mix,icon:"mix"})
-    if isMap(song.userData) and song.userData.isFavorite = true
-        choices.push({entry:"favorite",name:words.favorite_remove,icon:"favorite"})
-    else
-        choices.push({entry:"favorite",name:words.favorite_add,icon:"favoriteBorder"})
-    end if
-    if usableText(song.albumId) and song.albumId <> page then choices.push({entry:"open",name:words.go_to_album,icon:"album",id:song.albumId})
-    choices.append(artistChoices(song,page,words))
-    return choices
-end function
-
 function artistChoices(item as object, page as string, words as object) as object
     choices = []
     seen = {}
@@ -123,7 +109,7 @@ function artistChoices(item as object, page as string, words as object) as objec
         for each artist in itemsOf(list)
             if not validCard(artist) or seen.doesExist(artist.id) or choices.count() = 3 then continue for
             seen[artist.id] = true
-            choices.push({entry:"open",name:words.go_to_artist.replace("{name}",artist.name),icon:"person",id:artist.id})
+            choices.push({act:"open",name:words.go_to_artist.replace("{name}",artist.name),icon:"person",id:artist.id})
         end for
     end for
     return choices

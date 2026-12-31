@@ -81,13 +81,12 @@ function carriedFrom(spot as integer, carried as dynamic) as integer
 end function
 
 ' In a list longer than ten, one of its ends is too many presses away.
-function entryChoices(index as integer, total as integer, canPlay as boolean, canEdit as boolean, words as object) as object
-    choices = []
-    if canPlay then choices.push({entry:"play",name:words.play_from_here,icon:"playlist"})
+function entryChoices(index as integer, total as integer, canEdit as boolean, words as object) as object
+    choices = [{act:"entry",entry:"play",name:words.play_from_here,icon:"playlist"}]
     if not canEdit then return choices
-    if total > 1 then choices.push({entry:"carry",name:words.move,icon:"move"})
-    if total > 10 and index > 0 then choices.push({entry:"first",name:words.move_to_top,icon:"moveToTop"})
-    if total > 10 and index < total-1 then choices.push({entry:"last",name:words.move_to_end,icon:"moveToEnd"})
-    choices.push({entry:"remove",name:words.remove_from_playlist,icon:"playlistRemove"})
+    if total > 1 then choices.push({act:"entry",entry:"carry",name:words.move,icon:"move"})
+    if total > 10 and index > 0 then choices.push({act:"entry",entry:"first",name:words.move_to_top,icon:"moveToTop"})
+    if total > 10 and index < total-1 then choices.push({act:"entry",entry:"last",name:words.move_to_end,icon:"moveToEnd"})
+    choices.push({act:"entry",entry:"remove",name:words.remove_from_playlist,icon:"playlistRemove"})
     return choices
 end function

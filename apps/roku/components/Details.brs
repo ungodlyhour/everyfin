@@ -195,7 +195,7 @@ sub drawActions(selected = "" as string)
     x = m.s.gutter
     if recordPage(m.item)
         actions = recordActions(m.item, m.details.songs.count() > 0, m.words)
-        if recordChoices().count() > 0 then actions.push({key:"more", icon:"more", label:""})
+        actions.push({key:"more", icon:"more", label:""})
     else
         actions = titleActions(m.item, m.words, m.details.target)
     end if
@@ -290,7 +290,7 @@ function titleKey(key as string) as boolean
         else if key = "play"
             if not seriesTitle(m.item) or page.target <> invalid then startFilm(false, page.target)
         else if page.section < 0
-            showAbout(false)
+            tellInPanel(m.words.about_title, aboutLines(m.item, m.words))
         else
             runAction(view.buttons[page.action].key)
         end if
@@ -332,11 +332,7 @@ sub runAction(key as string)
     else if key = "shuffle"
         shuffleEpisodes()
     else if key = "more"
-        choices = []
-        if m.detailsView.hasStory then choices.push({name:m.words.about_title, key:"about"})
-        if fileBadges(m.item, m.words).count() > 0 then choices.push({name:m.words.media_info, key:"file"})
-        if canPin(m.item) then choices.push(pinChoice(m.item))
-        openMenu(m.item.name, choices)
+        openCardMenu(m.item,m.item.id)
     else
         markTitle(m.item, key)
     end if

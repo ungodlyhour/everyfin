@@ -8,6 +8,8 @@ end sub
 sub wishesReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
     useWishes(reply.data.configuration)
+    policy = reply.data.policy
+    m.collects = isMap(policy) and (policy.isAdministrator = true or policy.enableCollectionManagement = true)
 end sub
 
 sub useWishes(configuration as object)

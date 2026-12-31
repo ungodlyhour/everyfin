@@ -80,7 +80,7 @@ sub refreshSeason()
     for i = 0 to view.slots.count() - 1
         slot = view.slots[i]
         slot.focus.color = m.c.clear
-        if page.inList and row.column = first + i then slot.focus.color = m.c.focus
+        if page.inList and row.column = first + i and m.menu = invalid then slot.focus.color = m.c.focus
         item = row.items[first + i]
         slot.tick.visible = isMap(item.userData) and item.userData.played = true
         if slot.id <> item.id

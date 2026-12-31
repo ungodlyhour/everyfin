@@ -118,6 +118,7 @@ sub newPage(name as string)
     m.selection = invalid
     m.counter = invalid
     m.menu = invalid
+    dropHold()
     m.lit = invalid
     m.pageName = name
     m.detailsView = invalid

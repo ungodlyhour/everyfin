@@ -77,6 +77,14 @@ function subtitleBadge(count as integer, track as dynamic, words as object) as o
     return newBadge(text, 5)
 end function
 
+function fileLines(item as object, words as object) as object
+    lines = [textsOf(fileBadges(item,words)).join("   ·   ")]
+    for each track in itemsOf(fileOf(item).mediaStreams)
+        if track.displayTitle <> invalid then lines.push(track.displayTitle)
+    end for
+    return lines
+end function
+
 function fileBadges(item as object, words as object) as object
     file = fileOf(item)
     badges = []

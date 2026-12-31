@@ -155,7 +155,7 @@ function completePlan(data as object) as boolean
 end function
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "songMark" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
+    if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
     if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
@@ -174,6 +174,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "software" then return usableText(data.version)
     if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
+    if kind = "cardFacts" then return validCard(data) and usableText(data.type)
     if kind = "probe" or kind = "entryServer"
         keepUsable(data,"serverName")
         if not isYesOrNo(data.startupWizardCompleted) then replaceField(data,"startupWizardCompleted",false)
@@ -184,7 +185,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
-    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" then return type(data.items) = "roArray"
+    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "joinLists" then return type(data.items) = "roArray"
     if kind = "recordedVersion" then return usableText(data.id) and usableText(data.timerId)
     if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid
@@ -198,7 +199,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     end if
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
-    if kind = "entryRight" then return data.canEdit <> invalid
+    if kind = "entryRight" or kind = "joinRight" then return data.canEdit <> invalid
     if kind = "library" or kind = "entries" or kind = "contents" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
     if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
     if kind = "lineup" or kind = "inside" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example" or kind = "pinned"

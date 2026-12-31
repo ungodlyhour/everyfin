@@ -63,12 +63,6 @@ sub savePinned(rows as object)
     saveChoice("pinned_rows", formatJson(rows))
 end sub
 
-function pinChoice(item as object) as object
-    name = m.words.home_pin
-    if pinAt(pinnedRows(m.current), item.id) >= 0 then name = m.words.home_unpin
-    return {pinning:true, name:name, icon:"home"}
-end function
-
 sub togglePin(item as object)
     rows = pinnedRows(m.current)
     if pinAt(rows, item.id) >= 0

@@ -83,6 +83,7 @@ sub main()
     typingChecks()
     resetChecks()
     finsChecks()
+    cardMenuChecks()
     leavingChecks()
     memoryChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -1399,16 +1400,15 @@ sub entryPageChecks()
     check(page.facts.text = "4 "+m.words.items_other.replace("{count} ","")+" · "+durationText(1800000000#,m.words),"it says how many there are and how long they are")
     entriesKey("down")
     entryHeld()
-    check(m.menu.choices.count() = 2 and m.menu.choices[0].entry = "play","someone who may not change it is offered no change")
+    check(menuNames() = "Play, Play from here, Details, Mark as watched, Add to favourites, Add to a playlist","someone who may not change it is offered no change")
     entriesKey("back")
     m.top.reply = {kind:"entryRight",turn:m.turn,index:0,status:404}
     onReply()
     check(m.pageName = "title" and not page.canEdit,"a list of someone else stays open")
     entriesReply({kind:"entryRight",index:0,data:{canEdit:true}},true)
     entryHeld()
-    check(m.menu.choices.count() = 4 and not list.edges.visible,"with the right to it, an entry can be moved and taken out")
-    entriesKey("down")
-    entriesKey("OK")
+    check(menuNames() = "Play, Play from here, Move, Remove from this playlist, Details, Mark as watched, Add to favourites, Add to a playlist" and not list.edges.visible,"with the right to it, an entry can be moved and taken out")
+    picks("Move")
     check(m.menu = invalid and list.carried <> invalid and list.edges.visible,"Move takes the entry up")
     entriesKey("down")
     entriesKey("down")
@@ -1531,10 +1531,9 @@ sub recordPageChecks()
     titleKey("up")
     check(page.inSongs and page.at = 2 and view.list.lit,"up leads back to the same song")
     titleKey("options")
-    check(m.menu <> invalid and m.menu.choices.count() = 4 and m.menu.about.id = "s3","a song has a menu")
-    m.menu.index = 2
+    check(menuNames() = "Play, Instant mix, Add to favourites, Add to a playlist, Go to Ann" and m.menu.card.id = "s3","a song has a menu")
     m.top.request = {}
-    menuKey("OK")
+    picks("Add to favourites")
     check(m.top.request.url = m.server+"/UserFavoriteItems/s3?userId=one" and m.top.request.method = "POST","the heart of a song goes to the server")
     before = page.songs[2].serial
     onReplyOf("mark",{})
@@ -1543,14 +1542,13 @@ sub recordPageChecks()
     letGo("OK")
     check(queued() = "s1 s2 s3 @2" and m.song.item.id = "s3","OK plays the album from there")
     songHeld()
-    check(m.menu.choices.count() = 6,"while it plays, more songs can join")
-    m.menu.index = 1
-    menuKey("OK")
+    check(menuNames() = "Play, Play next, Add to the queue, Instant mix, Remove from favourites, Add to a playlist, Go to Ann","while it plays, more songs can join")
+    picks("Play next")
     check(queued() = "s1 s2 s3 s3 @2" and m.notice <> invalid,"one of them does")
     titleKey("left")
     check(not page.inSongs and m.details.action = 4,"left leads back to the buttons")
     titleKey("OK")
-    check(m.menu.choices.count() = 3 and m.menu.choices[2].id = "a","More has the artist and the queue")
+    check(menuNames() = "Play next, Add to the queue, Add to a playlist, Go to Ann","More has the queue, the lists and the artist")
     menuKey("down")
     menuKey("OK")
     onReplyOf("gather",songsFixture(2),m.gatherSerial)
@@ -1585,7 +1583,7 @@ sub recordPageChecks()
     onReplyOf("songs",songsFixture(9))
     page = m.details
     view = m.detailsView
-    check(page.rows[0].kind = "songs" and page.rows[0].items.count() = 5 and view.buttons.count() = 5,"an artist shows five songs")
+    check(page.rows[0].kind = "songs" and page.rows[0].items.count() = 5 and view.buttons.count() = 6,"an artist shows five songs")
     titleKey("down")
     check(page.section = 1 and view.list.lit,"they are below the buttons")
     titleKey("left")
@@ -1606,7 +1604,7 @@ sub recordPageChecks()
     check(m.pageName = "title" and m.item.id = "x","Back leads to the artist")
     openAlbum("MusicArtist")
     onReplyOf("songs",invalid)
-    check(m.pageName = "title" and m.detailsView.buttons.count() = 1,"an artist without songs still has a page")
+    check(m.pageName = "title" and m.detailsView.buttons.count() = 2,"an artist without songs still has a page")
     openAlbum("MusicAlbum")
     m.autoPlay = true
     onReplyOf("songs",songsFixture(2))
@@ -2335,9 +2333,9 @@ sub songListChecks()
     check(m.mix.index = 3 and m.mix.items.count() = 50 and m.mix.source.next = 50 and m.mix.source.total = 120,"it plays from there, and the rest comes later")
     m.menu = invalid
     libraryKey("options")
-    check(m.menu.about.id = "s4","a song has its menu here too")
+    check(m.menu.card.id = "s4","a song has its menu here too")
     for i = 0 to m.menu.choices.count()-1
-        if m.menu.choices[i].entry = "favorite" then m.menu.index = i
+        if m.menu.choices[i].act = "favorite" then m.menu.index = i
     end for
     libraryKey("OK")
     check(m.top.request.kind = "mark" and instr(1,asked(),"/UserFavoriteItems/s4") > 0,"its heart goes to the server")
@@ -2902,6 +2900,182 @@ sub memoryChecks()
     m.wishes = trackWishes()
     m.chosen = invalid
     m.current = current
+end sub
+
+function menuNames() as string
+    if m.menu = invalid then return ""
+    return choiceNames(m.menu.choices)
+end function
+
+function choiceNames(choices as object) as string
+    names = []
+    for each choice in choices
+        names.push(choice.name)
+    end for
+    return names.join(", ")
+end function
+
+sub holds()
+    onKeyEvent("OK",true)
+    heldOK()
+    onKeyEvent("OK",false)
+end sub
+
+' OK on an entry of the menu there is.
+sub picks(name as string)
+    for i = 0 to m.menu.choices.count() - 1
+        if m.menu.choices[i].name = name then m.menu.index = i
+    end for
+    menuKey("OK")
+end sub
+
+sub hears(kind as string, status = 204 as integer)
+    m.top.reply = {kind:kind,turn:m.turn,status:status,index:m.changeSerial}
+    onReply()
+end sub
+
+sub cardMenuChecks()
+    m.libraries = []
+    m.shelves = []
+    m.menu = invalid
+    m.changing = {}
+    m.changeSerial = 0
+    m.tv = invalid
+    m.song = invalid
+    m.trail = []
+    m.item = invalid
+    m.details = invalid
+    m.grid = invalid
+    m.find = invalid
+    m.features = {watching:{v:[1]}}
+    m.current = {userId:"one",name:"One"}
+    m.sync = invalid
+    m.user = "one"
+    m.server = "http://nas:8096"
+    film = {id:"film",type:"Movie",name:"Film",runTimeTicks:72000000000#,userData:{playbackPositionTicks:6000000000#}}
+    episode = {id:"e2",type:"Episode",name:"Second",seriesId:"show",seriesName:"Show",seasonId:"s1",userData:{}}
+    several = {id:"e9",type:"Episode",name:"Ninth",seriesId:"other",seriesName:"Other",count:3}
+    m.rows = [
+        {kind:"continue_watching",title:"Continue",shape:"wide",column:0,first:0,items:[film]}
+        {kind:"next_up",title:"Next up",shape:"wide",column:0,first:0,items:[episode]}
+        {kind:"latest_in",title:"New",shape:"poster",column:0,first:0,items:[several]}
+    ]
+    m.row = 0
+    m.bar = -1
+    drawHome()
+    onKeyEvent("OK",true)
+    check(m.pageName = "home" and m.menu = invalid and m.hold <> invalid,"OK on a card waits for what comes")
+    onKeyEvent("OK",false)
+    check(m.top.request.kind = "title" and m.menu = invalid,"let go at once it opens the title")
+    drawHome()
+    holds()
+    check(menuNames() = "Resume, Play from the start, Details, Mark as watched, Add to favourites, Remove from Continue watching, Add to a playlist","held it opens what can be done with it")
+    check(m.top.request.kind = "cardFacts" and asked() = "http://nas:8096/Items/film?userId=one","and asks for the rest")
+    m.menu.index = 3
+    full = {id:"film",type:"Movie",name:"Film",runTimeTicks:72000000000#,userData:{},mediaSources:[{id:"film",mediaStreams:[{type:"Video",displayTitle:"4K HEVC"}]}]}
+    m.top.reply = {kind:"cardFacts",turn:m.turn,status:200,index:m.menu.serial,data:full}
+    onReply()
+    check(menuNames() = "Play, Details, Mark as watched, Add to favourites, Remove from Continue watching, Add to a playlist, About the file" and m.menu.index = 2,"the highlight stays on what it is on")
+    picks("About the file")
+    check(m.menu.lines.count() > 0 and m.menu.card = invalid,"it says what is in the file")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.pageName = "home","Back leads to the same card")
+    holds()
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.pageName = "home" and m.row = 0,"so it does out of the menu")
+
+    holds()
+    picks("Mark as watched")
+    check(m.top.request.kind = "cardMark" and m.top.request.method = "POST" and asked() = "http://nas:8096/UserPlayedItems/film?userId=one","the server hears of a mark")
+    hears("cardMark",503)
+    check(m.rows[0].items[0].id = "film" and m.notice <> invalid,"nothing changes when it did not")
+    holds()
+    picks("Mark as watched")
+    hears("cardMark")
+    check(m.rows[0].kind = "next_up" and m.top.request.kind = "home","what was watched goes, and the server says what comes next")
+
+    holds()
+    check(menuNames() = "Play, Details, Mark as watched, Add to favourites, Remove from Continue watching, Remove the whole series, Add to a playlist, Go to the series, Go to the season","an episode leads to what it is part of")
+    picks("Add to favourites")
+    hears("cardMark")
+    check(m.rows[0].items[0].userData.isFavorite = true,"a favourite stays where it is")
+    holds()
+    picks("Remove the whole series")
+    check(m.top.request.method = "PUT" and asked() = "http://nas:8096/everyfin/api/watching/1/removed/show","the plugin keeps the place")
+    m.top.reply = {kind:"cardDrop",turn:m.turn,status:200,index:m.changeSerial,data:{state:"removed"}}
+    onReply()
+    check(m.rows.count() = 1 and m.rows[0].kind = "latest_in" and m.notice <> invalid,"then it is gone from the rows")
+
+    holds()
+    check(m.menu.title = "Other" and m.menu.card.id = "other" and menuNames() = "Play, Shuffle, Details, Mark as watched, Add to favourites, Add to a playlist","one card for several episodes is about their series")
+    picks("Shuffle")
+    check(asked() = "http://nas:8096/Items/other?userId=one" and m.autoPlay and m.playWay = "shuffle","it plays them mixed")
+
+    drawHome()
+    m.user = "one"
+    m.item = invalid
+    holds()
+    picks("Add to a playlist")
+    check(m.menu.title = m.words.add_to_playlist and menuNames() = "New playlist","a new list can be had at once")
+    m.top.reply = {kind:"joinLists",turn:m.turn,status:200,index:m.menu.serial,data:{items:[{id:"p0",name:"Mine"},{id:"p1",name:"Theirs"},{id:"p2",name:"Ours"}]}}
+    onReply()
+    check(m.top.request.kind = "joinRight" and menuNames() = "New playlist","the server is asked about each of the others")
+    for each answer in [[2,200,{canEdit:true}],[1,403,invalid],[0,200,{canEdit:true}]]
+        m.top.reply = {kind:"joinRight",turn:m.turn,status:answer[1],index:m.menu.serial * 1000 + answer[0],data:answer[2]}
+        onReply()
+    end for
+    check(menuNames() = "New playlist, Mine, Ours","those that somebody may change are there")
+    picks("Ours")
+    check(m.top.request.method = "POST" and asked() = "http://nas:8096/Playlists/p2/Items?userId=one&ids=other","it goes into the one that was chosen")
+    endNotice()
+    hears("cardJoin")
+    check(m.notice <> invalid and m.menu = invalid,"and it says so")
+    holds()
+    picks("Add to a playlist")
+    picks("New playlist")
+    check(m.pageName = "typing" and m.typing.key = "list","a new one needs a name")
+    m.typing.text = " Rainy days "
+    onKeyEvent("play",true)
+    check(m.pageName = "home" and asked() = "http://nas:8096/Playlists" and m.top.request.body.name = "Rainy days" and m.top.request.body.ids[0] = "other" and m.top.request.body.isPublic = false,"it is made with the title in it, and only for this person")
+    holds()
+    picks("Add to a playlist")
+    picks("New playlist")
+    m.top.request = {}
+    onKeyEvent("back",true)
+    check(m.pageName = "home" and m.top.request.kind = invalid,"without a name nothing is made")
+    m.collects = true
+    holds()
+    picks("Add to a collection")
+    m.top.reply = {kind:"joinLists",turn:m.turn,status:200,index:m.menu.serial,data:{items:[{id:"c0",name:"Best"}]}}
+    onReply()
+    check(menuNames() = "New collection, Best","collections need no more questions")
+    picks("Best")
+    check(asked() = "http://nas:8096/Collections/c0/Items?ids=other","the same goes for them")
+    m.collects = false
+
+    drawHome()
+    onKeyEvent("options",true)
+    check(m.pageName = "people","the star on Home still changes people")
+    onKeyEvent("OK",true)
+    newPage("home")
+    m.shelves = []
+    check(m.hold = invalid,"another page forgets what was held")
+
+    m.features = invalid
+    choices = cardChoices(film,{page:"",playing:false,pinned:false,keepsPlaces:false,isWatching:true,collects:true},m.words)
+    check(choices[5].act = "forget","without the plugin only the place can be forgotten")
+    check(choiceNames(cardChoices(film,{page:"film",playing:false,pinned:false,keepsPlaces:true,isWatching:true,collects:true},m.words)) = "Remove from Continue watching, Add to a playlist, Add to a collection","its own page has buttons for the rest")
+    check(choiceNames(cardChoices({id:"r",type:"MusicAlbum",name:"Record",albumArtists:[{id:"a",name:"Artist"}]},{page:"",playing:true,pinned:false,keepsPlaces:true,isWatching:false,collects:true},m.words)) = "Play, Shuffle, Play next, Add to the queue, Instant mix, Details, Add to favourites, Add to a playlist, Add to a collection, Go to Artist","an album joins what plays")
+    check(choiceNames(cardChoices({id:"b",type:"BoxSet",name:"Set"},{page:"",playing:false,pinned:true,keepsPlaces:true,isWatching:false,collects:true},m.words)) = "Play, Shuffle, Details, Mark as watched, Add to favourites, Remove from the home screen, Add to a playlist, Add to a collection","a collection can be on Home")
+    check(not hasCardMenu({id:"p",type:"Program",name:"News"}) and not hasCardMenu({id:"f",type:"Folder",name:"F",folder:true}) and not hasCardMenu(invalid),"others have none")
+    m.user = "one"
+    m.item = {id:"film",type:"Movie",name:"Film"}
+    playCard(film,"restart")
+    check(m.autoPlay and m.playWay = "restart","from the start")
+    m.item = invalid
+    m.rows = []
+    m.trail = []
+    endNotice()
 end sub
 
 sub leavingChecks()

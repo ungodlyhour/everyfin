@@ -189,46 +189,35 @@ end sub
 
 sub closeMenu()
     if m.menu = invalid then return
-    m.page.removeChild(m.menu.root)
+    menu = m.menu
+    m.page.removeChild(menu.root)
     m.menu = invalid
     paintLit()
+    if menu.overCards then layoutCards()
 end sub
 
 ' A panel at the side with one choice under the other. The one in force has a tick.
 sub openMenu(title as string, choices as object, selected = -1 as integer)
     closeMenu()
+    overCards = cardHere() <> invalid
     s = m.s
     m.menuSerial++
     root = place(m.page, "Group", 0, 0)
     drawer = panel(root, s.canvas.w - s.channelPanel, 0, s.channelPanel, s.canvas.h)
     label(drawer, title, s.panelInset + s.optionInset, s.panelTop, s.panelRow - 2 * s.optionInset, m.t.title)
     y = s.panelTop + m.t.title.fontSize * m.t.title.height + s.sectionGap
-    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y}
+    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y, overCards:overCards}
     if selected > 0 then menu.index = selected
     menu.list = newOptions(drawer, s.panelInset, y, "panelRow", s.panelRow, s.optionHeight)
     menu.list.above = true
     m.menu = menu
     paintLit()
+    if overCards then layoutCards()
     paintMenu()
 end sub
 
 sub paintMenu()
     paintOptions(m.menu.list, m.menu.choices, m.menu.index, m.menu.selected)
-end sub
-
-sub showAbout(file as boolean)
-    title = m.words.about_title
-    item = m.item
-    if m.pageName = "video" then item = m.playItem
-    paragraphs = aboutLines(item, m.words)
-    if file
-        title = m.words.media_info
-        paragraphs = [textsOf(fileBadges(item, m.words)).join("   ·   ")]
-        for each track in itemsOf(fileOf(item).mediaStreams)
-            if track.displayTitle <> invalid then paragraphs.push(track.displayTitle)
-        end for
-    end if
-    tellInPanel(title, paragraphs)
 end sub
 
 ' Words to read in the panel of the menus. It scrolls where they are more than it has room for.
@@ -251,6 +240,7 @@ end sub
 
 function menuKey(key as string) as boolean
     menu = m.menu
+    if menu.card <> invalid and (key = "OK" or key = "play") then return cardMenuKey(key)
     if key = "back"
         closeMenu()
     else if menu.lines <> invalid
@@ -276,12 +266,6 @@ function menuKey(key as string) as boolean
         if selected <> invalid
             if selected.pick <> invalid
                 useChoice(selected)
-            else if selected.pinning = true
-                togglePin(m.item)
-            else if selected.entry <> invalid
-                useSong(selected,menu.about)
-            else if selected.key <> invalid
-                showAbout(selected.key = "file")
             end if
         end if
     else

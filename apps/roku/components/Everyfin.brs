@@ -20,6 +20,8 @@ sub init()
     m.turn = 0
     m.menuSerial = 0
     m.tileSerial = 0
+    m.changeSerial = 0
+    m.changing = {}
     m.systemTwelve = m.info.getClockFormat() = "12h"
     m.trail = []
     m.details = invalid
@@ -88,6 +90,8 @@ sub forgetAccount()
     m.options = invalid
     m.memory = {}
     m.gathering = invalid
+    m.features = invalid
+    m.changing = {}
     m.token = ""
     m.user = invalid
     m.trail = []
@@ -101,8 +105,9 @@ sub forgetAccount()
 end sub
 
 ' A list entry waits for OK to be let go, as holding it opens the menu.
-sub holdOK()
+sub holdOK(card = invalid as dynamic)
     dropHold()
+    m.heldCard = card
     m.hold = m.top.createChild("Timer")
     m.hold.duration = m.look.durations.holdDelay/1000
     m.hold.observeField("fire","heldOK")
@@ -119,12 +124,13 @@ end sub
 sub heldOK()
     if m.hold = invalid then return
     dropHold()
-    entryHeld()
+    if m.heldCard <> invalid then openCardMenu(m.heldCard,aboutHere()) else entryHeld()
 end sub
 
 function letGo(key as string) as boolean
     if key <> "OK" or m.hold = invalid then return false
     dropHold()
+    if m.heldCard <> invalid then return pressKey(key)
     entryChosen()
     return true
 end function
@@ -175,6 +181,19 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
+    if m.menu <> invalid and (m.menu.card <> invalid or m.pageName = "home") then return cardMenuKey(key)
+    ' On Home the star changes people.
+    if key = "OK" or (key = "options" and m.pageName <> "home")
+        card = litCard()
+        if card <> invalid
+            if key = "OK" then holdOK(card) else openCardMenu(card,aboutHere())
+            return true
+        end if
+    end if
+    return pressKey(key)
+end function
+
+function pressKey(key as string) as boolean
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)
     if m.pageName = "typing" then return typingKey(key)

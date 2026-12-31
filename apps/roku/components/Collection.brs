@@ -46,7 +46,7 @@ sub takeContents(page as object, data as object)
         play = m.autoPlay
         m.autoPlay = false
         showTitle()
-        if play then playContents(false)
+        if play then playContents(m.playWay = "shuffle")
     else if sameRows(rows,before)
         bindAgain(m.detailsView.shelves)
         layoutTitle()

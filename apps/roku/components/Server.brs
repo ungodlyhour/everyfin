@@ -2,7 +2,7 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
     request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
     if extra <> invalid
-        if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" then libraryChanging(m.grid,extra.key,kind,m.turn)
+        if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" then libraryChanging(m.grid,extra.key,kind,m.turn)
         request.method = extra.method
         request.tag = extra.tag
         request.dial = extra.dial
@@ -40,6 +40,10 @@ sub signedIn(account as object)
     m.grid = invalid
     m.memory = {}
     m.gathering = invalid
+    m.features = invalid
+    m.collects = false
+    m.joining = invalid
+    m.changing = {}
     m.face = account.face
     m.current = account
     m.sync = {serial:m.turn}
@@ -161,6 +165,7 @@ sub openTitle(id as string, play as boolean, replaceEpisode = false as boolean)
     m.playItem = invalid
     m.details = order
     m.autoPlay = play
+    m.playWay = ""
     m.turn++
     waiting()
     ask("title", "/Items/" + id + "?userId=" + m.user)
@@ -187,6 +192,18 @@ sub onReply()
         origin = m.leaving
         m.leaving = invalid
         if ok then leaveGuests([newAccount(data,origin)],false)
+        return
+    end if
+    if kind = "joinLists" or kind = "joinRight"
+        joinReply(reply,ok)
+        return
+    end if
+    if kind = "cardFacts"
+        cardFactsReply(reply,ok)
+        return
+    end if
+    if kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin"
+        cardChanged(reply,ok)
         return
     end if
     if kind = "wishes"
@@ -448,7 +465,7 @@ sub finishTitle()
     if seriesTitle(m.item) or (not m.autoPlay and m.item.type = "Episode" and m.item.seriesId <> invalid)
         prepareShow()
     else if m.autoPlay
-        startFilm(false)
+        startFilm(m.playWay = "restart")
     else
         showTitle()
     end if

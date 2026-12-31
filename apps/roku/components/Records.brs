@@ -248,21 +248,13 @@ sub songHeld()
         page = m.item.id
     end if
     if song = invalid then return
-    openMenu(song.name,songChoices(song,m.song <> invalid,page,m.words))
-    m.menu.about = song
+    openCardMenu(song,page)
 end sub
-
-function recordChoices() as object
-    choices = queueChoices(m.song <> invalid,m.words)
-    if m.item.type = "MusicAlbum" then choices.append(artistChoices(m.item,m.item.id,m.words))
-    return choices
-end function
 
 sub recordAction(key as string)
     songs = m.details.songs
     if key = "more"
-        openMenu(m.item.name,recordChoices())
-        m.menu.about = m.item
+        openCardMenu(m.item,m.item.id,queueChoices(m.song <> invalid,m.words))
     else if songs.count() = 0
         return
     else if key = "mix"
@@ -284,14 +276,10 @@ end sub
 
 ' What was chosen in the menu of a song, an album or an artist.
 sub useSong(choice as object, item as object)
-    if choice.entry = "open"
-        openTitle(choice.id,false)
-    else if choice.entry = "play"
+    if choice.entry = "play"
         startQueue([item],0,true)
     else if choice.entry = "mix"
         gather(mixPath(item,m.user),"")
-    else if choice.entry = "favorite"
-        markTitle(item,"favorite")
     else if item.type = "Audio"
         joinSongs([item],choice.entry)
     else

@@ -2,6 +2,7 @@
 ' action.
 sub askQuestion(title as string, detail as string, answers as object, action = "" as string, cell = invalid as dynamic)
     closeMenu()
+    overCards = cardHere() <> invalid
     s = m.s
     width = s.questionWidth - 2 * s.questionInset
     titles = storyLines(title,width,2,m.t.title)
@@ -27,8 +28,9 @@ sub askQuestion(title as string, detail as string, answers as object, action = "
         x += choice.width + s.actionSpace
         buttons.push(choice)
     end for
-    m.menu = {root:root,action:action,cell:cell,index:0,answers:buttons}
+    m.menu = {root:root,action:action,cell:cell,index:0,answers:buttons,overCards:overCards}
     paintLit()
+    if overCards then layoutCards()
     paintAnswers()
 end sub
 

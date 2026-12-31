@@ -71,7 +71,7 @@ function titleActions(item as object, words as object, target = invalid as dynam
     end if
     if not empty then actions.push({key:"watched", icon:tick, label:words.watched})
     actions.push({key:"favorite", icon:heart, label:words.favorite})
-    if canPin(item) or aboutLines(item, words).count() > 0 or fileBadges(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
+    actions.push({key:"more", icon:"more", label:words.more})
     return actions
 end function
 
@@ -234,7 +234,7 @@ sub updateCards(rows as object, item as object)
     for each row in rows
         for i = 0 to row.items.count() - 1
             card = row.items[i]
-            if card.id = item.id and (playable(card) or seriesTitle(card) or collectionPage(card))
+            if card.id = item.id and hasCardMenu(card)
                 card = editableTitle(card)
                 card.userData = item.userData
                 if item.runTimeTicks <> invalid then card.runTimeTicks = item.runTimeTicks

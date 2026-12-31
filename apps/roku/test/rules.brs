@@ -257,7 +257,7 @@ sub detailsChecks()
     check(rows[0].items[0].userData.played and resumeAt(rows[0].items[0]) = 0, "returning shows the change on the same card")
     check(aboutLines(item, words).join("|") = "Directed by|D|Genres|A, B, C, D|Studios|C", "About the title includes every genre and studio")
     check(aboutLines({}, words).count() = 0, "there is no empty description to open")
-    check(titleActions(dto, words).peek().key <> "more", "there is no More button for a title with no further information")
+    check(titleActions(dto, words).peek().key = "more", "a title without further information can still join a list")
     item.tags = ["Art & craft"]
     groups = sharedQueries(item)
     check(groups.peek().tag = "Art & craft", "the complete tag reaches the URL encoder")
@@ -1741,8 +1741,12 @@ sub recordRules()
     song = songs[0]
     song.albumId = "x"
     song.userData = {isFavorite:true}
-    check(songChoices(song,false,"x",words).count() = 4 and songChoices(song,true,"q",words).count() = 7,"the menu of a song leads anywhere but to its own page")
-    check(songChoices(song,true,"a",words)[4].name = "unlike" and songChoices(song,true,"a",words)[5].id = "x","on the page of its artist only the album is left")
+    facts = {page:"x",playing:false,pinned:false,keepsPlaces:true,isWatching:false,collects:true}
+    check(cardChoices(song,facts,words).count() = 5,"the menu of a song leads anywhere but to its own page")
+    facts.page = "a"
+    facts.playing = true
+    choices = cardChoices(song,facts,words)
+    check(choices.count() = 7 and choices[4].name = "unlike" and choices[6].id = "x","on the page of its artist only the album is left")
     check(artistChoices({albumArtists:[artist,{id:"b",name:"B"}],artistItems:[artist,{id:"c",name:"C"},{id:"d",name:"D"}]},"",words).count() = 3,"no menu has more than three artists")
     q = songQueue([1,2,3],1,{path:"/x",next:3,total:9})
     joinQueue(q,[8,9],true)

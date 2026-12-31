@@ -46,6 +46,7 @@ end sub
 
 sub aboutReply(reply as object, ok as boolean)
     if m.debug = invalid or m.sync = invalid or reply.index <> m.sync.serial then return
+    if ok then m.features = reply.data.features
     if not ok
         if refuses(reply.status) then stopSharing()
         return

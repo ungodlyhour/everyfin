@@ -191,6 +191,8 @@ sub layoutShelf(shelf as object, row as object, index as integer, y as integer, 
     s = m.s
     size = s[row.shape]
     stepX = size.w + s.cardGap
+    ' While a panel is open, nothing on the page behind it is lit.
+    active = active and m.menu = invalid
     shelf.area.translation = [0, y * m.scale]
     shelf.heading.text = row.title
     shelf.heading.color = m.c.textMuted

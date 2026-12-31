@@ -75,7 +75,7 @@ sub entriesArrived(page as object, reply as object, ok as boolean)
     else if m.autoPlay
         m.autoPlay = false
         showTitle()
-        playEntries(0)
+        if m.playWay = "shuffle" then playEntries(-1) else playEntries(0)
     else
         page.side = book.total = 0
         showTitle()
@@ -151,15 +151,7 @@ end sub
 function entriesKey(key as string) as boolean
     page = m.details
     list = page.agenda
-    if m.menu <> invalid
-        choice = m.menu.choices[m.menu.index]
-        if (key = "OK" or key = "play") and choice <> invalid and choice.entry <> invalid
-            closeMenu()
-            useEntry(page,choice.entry)
-            return true
-        end if
-        return menuKey(key)
-    end if
+    if m.menu <> invalid then return menuKey(key)
     if list.carried <> invalid and page.placing <> true
         if key = "back"
             list.index = list.carried.first
@@ -240,9 +232,7 @@ sub entryHeld()
     if m.pageName <> "title" or page = invalid or page.book = invalid or page.side or page.placing = true then return
     entry = gridCard(page.book,page.agenda.index)
     if entry = invalid then return
-    choices = entryChoices(page.agenda.index,page.book.total,true,page.canEdit,m.words)
-    if playable(entry) then choices.push({entry:"open",name:m.words.open_details,icon:"info"})
-    openMenu(entry.name,choices)
+    openCardMenu(entry,"",entryChoices(page.agenda.index,page.book.total,page.canEdit,m.words))
 end sub
 
 sub useEntry(page as object, action as string)
@@ -252,15 +242,9 @@ sub useEntry(page as object, action as string)
     else if action = "shuffle"
         playEntries(-1)
     else if action = "more"
-        heart = {entry:"favorite",name:m.words.favorite_add,icon:"favoriteBorder"}
-        if m.item.userData.isFavorite = true then heart = {entry:"favorite",name:m.words.favorite_remove,icon:"favorite"}
-        openMenu(m.item.name,[heart,pinChoice(m.item)])
-    else if action = "favorite"
-        markTitle(m.item,"favorite")
+        openCardMenu(m.item,m.item.id,[likedChoice(m.item,m.words)])
     else if action = "play"
         playEntries(index)
-    else if action = "open"
-        openTitle(gridCard(page.book,index).id,false)
     else if action = "carry"
         page.agenda.carried = {first:index,last:index}
         paintEntries()

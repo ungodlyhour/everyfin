@@ -449,7 +449,7 @@ function paintPosters(shelf as object, g as object, style as object) as dynamic
         tile.root.translation = [(s.gutter + (index mod g.columns) * stepX) * m.scale,(s.gridTop + int(index / g.columns) * stepY - scroll) * m.scale]
         tile.name.visible = style.names and item.type <> "MusicGenre"
         tile.detail.visible = style.names
-        zoomTile(tile,index = g.index and style.active)
+        zoomTile(tile,index = g.index and style.active and m.menu = invalid)
         if index = g.index then lit = tile
     end for
     if move <> 0 and abs(move) <= stepY then glide(shelf.stack,shelf.scroll,0,move)
