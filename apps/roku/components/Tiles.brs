@@ -4,7 +4,8 @@ function makeTile(parent as object) as object
     root = place(parent, "Group", 0, s.cardTop)
     art = place(root, "Group", 0, 0)
     clipped = art
-    if m.smooth and m.pageName = "title" then clipped = place(art, "MaskGroup", 0, 0)
+    ' There is a picture behind these.
+    if m.smooth and (m.pageName = "title" or topPage() <> invalid) then clipped = place(art, "MaskGroup", 0, 0)
     fill = panel(clipped, 0, 0, s.wide.w, s.wide.h)
     poster = picture(clipped, 0, 0, s.wide.w, s.wide.h)
     bar = panel(art, s.lineInset, 0, s.wide.w, s.barHeight)

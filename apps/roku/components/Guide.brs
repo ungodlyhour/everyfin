@@ -1,3 +1,8 @@
+' Over a channel the guide has no bar. One that was opened there has none either when the channel is gone.
+function hasBar() as boolean
+    return m.tv.player = invalid and m.tv.place > 0
+end function
+
 sub showListing()
     tv = m.tv
     if tv.list <> invalid then m.page.removeChild(tv.list.root)
@@ -6,7 +11,7 @@ sub showListing()
     root.color = m.c.background
     view = {root:root,tabs:[],tools:[],rows:[],times:[]}
     tv.list = view
-    if tv.player = invalid
+    if hasBar()
         if tv.navigation = invalid
             tv.navigation = m.page.createChild("Group")
             drawNavigation(tv.navigation)
@@ -135,7 +140,7 @@ sub drawListing()
         drawChannels(tv.side,true)
         return
     end if
-    if tv.player = invalid
+    if hasBar()
         active = -1
         if tv.focus = "bar" then active = tv.place
         focusNavigation(active)

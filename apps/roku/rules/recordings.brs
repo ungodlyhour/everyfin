@@ -4,6 +4,10 @@ function onRecorder(cell as dynamic,now as integer) as boolean
     return cell.recording = true or (cell.first <= now and cell.last > now)
 end function
 
+function isOff(cell as dynamic,now as integer) as boolean
+    return cell <> invalid and not onRecorder(cell,now) and (cell.first > now or cell.last <= now)
+end function
+
 ' As a card: isRecordingNow in the client. What live TV found has not always a status.
 function isGrowing(card as object) as boolean
     return card.growing = true or (card.type = "Recording" and card.status <> "Completed")

@@ -132,10 +132,10 @@ function isRows(g as object) as boolean
 end function
 
 sub showLibrary()
-    if m.grid.returnToRecordings = true
-        placeIndex = m.grid.place
+    if m.grid.behind <> invalid
+        behind = m.grid.behind
         m.grid = invalid
-        enterLive(placeIndex,invalid,false,"recordings")
+        showAgain(behind)
         return
     end if
     if m.grid.heart = true

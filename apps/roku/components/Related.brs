@@ -206,6 +206,9 @@ end sub
 sub syncCard(item as object, played = true as boolean)
     updateCards(m.rows, item)
     if m.find <> invalid then updateCards(m.find.rows, item)
+    for each rows in rowsInLive()
+        updateCards(rows, item)
+    end for
     if m.grid <> invalid
         if played and m.lastStop <> invalid then libraryChanging(m.grid,"watched","progress",m.lastStop)
         grid = m.grid

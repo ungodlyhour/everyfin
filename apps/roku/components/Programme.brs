@@ -94,8 +94,11 @@ function pageOf(serial as integer) as dynamic
     return invalid
 end function
 
-sub programmePage(cell as object)
-    page = {kind:"programme",cell:cell,index:0,story:"",genres:""}
+' With what was left of the page, it is as it was.
+sub programmePage(cell as object, left = {} as object)
+    page = {kind:"programme",cell:cell,section:0,action:0,rows:[],about:[],story:"",genres:""}
+    page.append(left)
+    page.section = lesser(page.section,page.rows.count())
     pushPage(page)
     if setting(m.current,"backdrops") = "on"
         s = m.s
@@ -104,9 +107,18 @@ sub programmePage(cell as object)
         picture(page.root,s.canvas.w-s.backdrop.w,0,s.backdrop.w,s.backdrop.h,"fade-w-"+m.density)
         picture(page.root,s.canvas.w-s.backdrop.w,0,s.backdrop.w,s.backdrop.h,"fade-h-"+m.density)
     end if
-    titleFace(page.root)
+    stack = place(page.root,"Group",0,0)
+    stack.id = "programme"+page.serial.toStr()
+    page.view = {stack:stack,content:place(stack,"Group",0,0),scroll:motion(stack.id),shelves:[],head:m.s.headingHeight+m.s.actionHeight+m.s.sectionGap,peek:m.s.peek}
+    titleFace(page.view.content)
     drawProgramme(page)
+    layoutProgramme(page)
     askProgramme(page)
+end sub
+
+sub layoutProgramme(page as object)
+    layoutSections(page.view,page,100*page.serial)
+    lightProgramme(page)
 end sub
 
 sub askProgramme(page as object)
@@ -115,6 +127,8 @@ end sub
 
 sub programmeReply(page as object, reply as object, ok as boolean)
     data = reply.data
+    ' What was there once stays: LoadView in the client.
+    if not ok and page.cast = true then return
     wasAway = page.isAway = true
     page.isAway = not ok and isAway(reply.status)
     if page.isAway then tryLater(reply.status)
@@ -139,7 +153,24 @@ sub programmeReply(page as object, reply as object, ok as boolean)
     end for
     if names.count() > 0 then facts.push(names.join(", "))
     page.genres = facts.join("   ")
+    page.about = programmeLines(data,m.words)
     drawProgramme(page)
+    if page.cast <> true
+        page.cast = true
+        cast = castCards(data.people,m.words)
+        if cast.count() > 0 then page.rows.push(titleRow("cast",m.words.cast_and_crew,"portrait",cast))
+        layoutProgramme(page)
+    end if
+    if page.related <> true then ask("similar","/Items/"+cell.id+"/Similar?userId="+m.user+"&limit=20",invalid,page.serial)
+end sub
+
+sub likeProgramme(page as object, data as dynamic)
+    if page.related = true then return
+    page.related = true
+    cards = similarCards(data,page.cell.id)
+    if cards.count() = 0 then return
+    page.rows.push(titleRow("similar",m.words.more_like_this,"poster",cards))
+    layoutProgramme(page)
 end sub
 
 ' From the buttons up, as the heading of a film.
@@ -147,11 +178,13 @@ sub drawProgramme(page as object)
     s = m.s
     tv = m.tv
     cell = page.cell
-    if page.body <> invalid then page.root.removeChild(page.body)
-    page.body = page.root.createChild("Group")
-    width = s.widestText-2*s.storyInset
+    if page.body <> invalid then page.view.content.removeChild(page.body)
+    page.body = page.view.content.createChild("Group")
+    width = s.canvas.w-2*s.gutter
     lines = storyLines(page.story,width,3)
     y = s.headingHeight-s.gap-s.storySpace-lines.count()*s.summaryLeading
+    page.mark = raisedBox(page.body,s.gutter-s.storyInset,y-s.storySpace,width+2*s.storyInset,lines.count()*s.summaryLeading+2*s.storySpace)
+    page.mark.visible = page.section < 0
     putStory(storyLabels(page.body,width,3),lines,y)
     y -= s.storySpace+s.badgeGap+m.t.fact.fontSize*m.t.fact.height
     x = s.gutter
@@ -196,7 +229,8 @@ sub drawProgrammeActions(page as object)
         if page.isAway then note = m.words.error_server_unreachable
         room = {x:s.gutter,y:s.headingHeight,w:s.canvas.w-2*s.gutter,h:s.canvas.h-s.headingHeight}
         page.buttons = drawMessage(page.body,room,note,"error",[{key:"again",label:m.words.try_again}]).buttons
-        page.index = 0
+        page.section = 0
+        page.action = 0
         lightProgramme(page)
         return
     end if
@@ -215,15 +249,15 @@ sub drawProgrammeActions(page as object)
         page.buttons.push(control)
         x += control.width+s.actionSpace
     end for
-    if page.index >= page.buttons.count() then page.index = page.buttons.count()-1
-    if page.index < 0 then page.index = 0
+    page.action = intAtLeast(lesser(page.action,page.buttons.count()-1),0)
     lightProgramme(page)
 end sub
 
 sub lightProgramme(page as object)
     for i = 0 to page.buttons.count()-1
-        focusAction(page.buttons[i],i = page.index)
+        focusAction(page.buttons[i],page.section = 0 and i = page.action)
     end for
+    page.mark.visible = page.section < 0
 end sub
 
 function overKey(key as string) as boolean
@@ -239,19 +273,31 @@ function overKey(key as string) as boolean
 end function
 
 sub programmeKey(page as object, key as string)
-    if key = "left" and page.index > 0
-        page.index--
-    else if key = "right" and page.index+1 < page.buttons.count()
-        page.index++
-    else if key = "OK" and page.buttons.count() > 0
-        key = page.buttons[page.index].key
-        if key = "again" then askProgrammeAgain(page) else useShowing(key,page.cell)
-        return
-    else if key = "play" and page.buttons.count() > 0 and page.buttons[0].key = "watch"
-        useShowing("watch",page.cell)
+    if key = "OK" or key = "play"
+        if page.section > 0
+            row = page.rows[page.section-1]
+            openFromLive(row.items[row.column],key = "play")
+        else if key = "play"
+            if page.buttons.count() > 0 and page.buttons[0].key = "watch" then useShowing("watch",page.cell)
+        else if page.section < 0
+            tellInPanel(page.cell.name,page.about)
+        else if page.buttons.count() > 0
+            key = page.buttons[page.action].key
+            if key = "again" then askProgrammeAgain(page) else useShowing(key,page.cell)
+        end if
         return
     end if
-    lightProgramme(page)
+    before = page.section
+    column = 0
+    if before > 0 then column = page.rows[before-1].column
+    moveInTitle(page,key,page.buttons.count(),page.story <> "")
+    if page.section <> before
+        layoutProgramme(page)
+    else if before > 0
+        along(page.rows[before-1],column,page.view.shelves[before-1])
+    else
+        lightProgramme(page)
+    end if
 end sub
 
 sub askProgrammeAgain(page as object)

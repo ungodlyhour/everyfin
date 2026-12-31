@@ -408,10 +408,8 @@ function leaveSong() as object
     behind = {page:m.pageName}
     view = m.nowPlaying
     hideSong()
-    tv = m.tv
-    if tv <> invalid
-        behind.live = {place:tv.place,card:tv.card,tab:tv.tab,origin:tv.origin}
-        disposeLive()
+    if m.tv <> invalid
+        behind.append(leaveLive())
     else if m.pageName = "settings"
         behind.options = m.options
     else if m.pageName = "approve"
@@ -446,7 +444,7 @@ end function
 
 sub backToSong(behind as object)
     showAgain(behind)
-    if m.song = invalid then return
+    if m.song = invalid or behind.view = invalid then return
     showSong()
     resumeSong(behind.view)
 end sub

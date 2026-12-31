@@ -12,7 +12,12 @@ function liveCard() as dynamic
     if tv.cursor = invalid or tv.error = true or tv.dial <> invalid or tv.arrival <> invalid then return invalid
     page = topPage()
     if page <> invalid
-        if page.kind = "programme" or page.side or page.list.entries.count() = 0 then return invalid
+        if page.kind = "programme"
+            if page.section < 1 then return invalid
+            row = page.rows[page.section-1]
+            return row.items[row.column]
+        end if
+        if page.side or page.list.entries.count() = 0 then return invalid
         return showingCard(page.list.entries[page.list.index])
     end if
     if tv.side <> invalid then return stationCard(tv.channels[tv.row])
@@ -21,9 +26,7 @@ function liveCard() as dynamic
     if view.shelves <> invalid
         row = view.rows[view.index]
         if row = invalid then return invalid
-        card = row.items[row.column]
-        if card.type = "Program" or card.growing = true then return card
-        return invalid
+        return row.items[row.column]
     else if view.agenda <> invalid
         entry = view.agenda.entries[view.agenda.index]
         if entry = invalid then return invalid

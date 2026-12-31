@@ -49,6 +49,7 @@ sub askListName(kind as string, ids as object, queue = invalid as dynamic)
     if kind = "BoxSet" then title = m.words.collection_name
     naming = {kind:kind,ids:ids,queue:queue,behind:{page:m.pageName},ofSong:m.nowPlaying <> invalid}
     if naming.ofSong then naming.behind = leaveSong()
+    if m.tv <> invalid then naming.behind = leaveLive()
     m.naming = naming
     askFor({key:"list",title:title,text:"",shortcuts:[]})
 end sub
@@ -79,6 +80,7 @@ sub showAgain(behind as object)
     if behind.live <> invalid
         enterLive(behind.live.place,behind.live.card,false,behind.live.tab)
         m.tv.origin = behind.live.origin
+        if behind.live.hasList or behind.live.pages.count() > 0 then m.tv.left = behind.live
     else if name = "title"
         showTitle()
     else if name = "search"

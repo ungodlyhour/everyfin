@@ -107,7 +107,7 @@ sub listingKey(key as string)
             if tv.row < 0 then clearChannelFilter()
             showStrip()
             return
-        else if tv.focus = "bar"
+        else if tv.focus = "bar" or not hasBar()
             exitLive()
             return
         end if
@@ -127,7 +127,7 @@ sub listingKey(key as string)
             showListing()
             return
         end if
-        if key = "up" and tv.player = invalid then tv.focus = "bar"
+        if key = "up" and hasBar() then tv.focus = "bar"
         if key = "down" or key = "OK"
             tv.focus = "tools"
             if tv.tab <> "channels" or key = "OK" then tv.focus = "cells"
@@ -174,6 +174,15 @@ sub listingKey(key as string)
     end if
     if tv.channels.count() = 0 and tv.focus = "cells" then tv.focus = "tools"
     drawListing()
+end sub
+
+' All of them, or those somebody likes.
+sub filterChannels()
+    tv = m.tv
+    tv.channels = []
+    for each station in tv.all
+        if not tv.filter or station.favorite then tv.channels.push(station)
+    end for
 end sub
 
 sub clearChannelFilter()
@@ -234,10 +243,10 @@ sub listingMenuKey(key as string)
         return
     end if
     if recordingMenuKey(key) then return
-    ' What stands under More over a channel.
-    if menu.action = invalid and menu.answers = invalid and stationAlone()
+    ' What stands under More over a channel, and what the menu of a card leads to.
+    if menu.action = invalid and menu.answers = invalid
         menuKey(key)
-        if m.menu = invalid and stationOn() then showStrip()
+        if m.menu = invalid and stationAlone() then showStrip()
         return
     end if
     if menu.action = "watchRecording" and key = "back"
@@ -263,10 +272,7 @@ sub listingMenuKey(key as string)
         end while
     else if menu.action = "filter"
         tv.filter = menu.index = 1
-        tv.channels = []
-        for each station in tv.all
-            if not tv.filter or station.favorite then tv.channels.push(station)
-        end for
+        filterChannels()
         tv.row = 0
         tv.top = 0
         tv.blocks = {}

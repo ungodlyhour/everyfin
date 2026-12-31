@@ -145,6 +145,7 @@ sub renewShelves()
 end sub
 
 sub paintLiveRows(view as object)
+    view.stack.visible = view.rows.count() > 0
     if view.rows.count() = 0
         if view.remaining > 0 and view.renewing <> true
             quietMessage(view,m.words.connecting,"")
@@ -209,19 +210,15 @@ sub liveRowKey(key as string)
 end sub
 
 sub openLiveCard(item as object, play as boolean)
-    tv = m.tv
-    if item.growing = true or item.type = "Program"
+    if item.growing = true
         launchStation(item,play)
-        return
-    end if
-    disposeLive()
-    m.grid = libraryList({},[{key:"recordings",contents:"Recordings",shape:"wide"}],{})
-    m.grid.place = tv.place
-    m.grid.returnToRecordings = true
-    if item.folder = true
+    else if item.folder = true
+        m.grid = libraryList({},[{key:"recordings",contents:"Recordings",shape:"wide"}],{})
+        m.grid.place = m.tv.place
+        m.grid.behind = leaveLive()
         openLibraryCard(item,false)
     else
-        openRelated(item,play)
+        openFromLive(item,play)
     end if
 end sub
 

@@ -72,6 +72,8 @@ sub main()
     livePageChecks()
     liveRowChecks()
     broadcastChecks()
+    programmeRowChecks()
+    wayBackChecks()
     entryPageChecks()
     longQueueChecks()
     recordPageChecks()
@@ -1355,7 +1357,7 @@ sub openLiveFixture(allowed as boolean)
     m.changeSerial = 0
     m.planning = invalid
     m.song = invalid
-    m.rows = [{}]
+    m.rows = [{items:[],column:0}]
     m.menu = invalid
     m.current = {}
     m.page = anyNode()
@@ -1367,7 +1369,7 @@ sub openLiveFixture(allowed as boolean)
     m.top.removeChild = removeSound
     stations = [{id:"one",name:"One",number:"1",favorite:false},{id:"two",name:"Two",number:"2",favorite:false}]
     m.tv = {words:m.words,place:2,tab:"guide",focus:"cells",pages:[],changes:0,places:{},filled:{},blocks:{},requests:{},serial:0,version:0,tool:0,
-        channels:stations,all:stations,row:0,top:0,now:1767100000,canRecord:allowed,showNew:true,showLive:true,summaries:{},origin:"home",
+        channels:stations,all:stations,filter:false,row:0,top:0,now:1767100000,canRecord:allowed,showNew:true,showLive:true,summaries:{},origin:"home",
         watch:{now:0,totalMilliseconds:keyTime},tick:{unobserveField:ignoreField}}
 end sub
 
@@ -1406,7 +1408,7 @@ sub livePageChecks()
     check(m.menu = invalid and m.top.request.method = "DELETE","a planned one is called off at once")
     timerReply({kind:"timerChange",index:0,status:500},false)
     check(m.planning = invalid and tv.changes = 2 and m.top.request.kind = "showing","after a failure the page looks how things are")
-    page.index = page.buttons.count()-1
+    page.action = page.buttons.count()-1
     overKey("OK")
     channel = topPage()
     check(channel.kind = "channel" and channel.station.id = "two" and not page.root.visible,"the page of its own channel opens over it")
@@ -2977,10 +2979,30 @@ sub broadcastChecks()
     tv.tab = "schedule"
     onReplyOf("timerState",timer,m.changeSerial)
     check(m.menu = invalid,"nor over another tab")
-    tv.tab = "guide"
+    tv.tab = "recordings"
     m.menu = invalid
-    tv.list.rows[0].items = [{id:"r",type:"Recording",name:"Done",growing:false}]
-    check(liveCard() = invalid,"what is finished opens at once")
+    tv.list.rows[0].items = [{id:"r",type:"Recording",name:"Done",userData:{}}]
+    openCardMenu(liveCard())
+    check(menuNames() = "Play, Details, Mark as watched, Add to favourites, Add to a playlist","what is finished has the menu of a film")
+    picks("Mark as watched")
+    hears("cardMark")
+    check(tv.list.rows[0].items[0].userData.played = true,"and its card has the mark")
+    openCardMenu(liveCard())
+    picks("Play")
+    check(m.tv = invalid and m.top.request.kind = "title" and m.autoPlay and m.trail.count() = 1,"it plays without live TV")
+    onKeyEvent("back",true)
+    check(m.tv <> invalid and m.tv.left.station = "one" and m.trail.count() = 0,"Back leads to where it was")
+    m.tv.now = tv.now
+    m.tv.all = tv.all
+    m.tv.channels = tv.all
+    m.tv.cursor = tv.now
+    m.tv.start = tv.now
+    m.tv.limit = tv.now+90000
+    m.tv.canRecord = true
+    tv = m.tv
+    reopenLive(tv.left)
+    check(tv.list <> invalid and tv.focus = "cells" and tv.left = invalid,"with the list there was")
+    tv.list.remaining = 0
     tv.list.shelves = invalid
     tv.tab = "schedule"
     byHand = plannedCell({id:"t2",name:"By hand",channelId:"one",startDate:guideIso(tv.now+60),endDate:guideIso(tv.now+3600)})
@@ -3079,6 +3101,248 @@ sub broadcastChecks()
     check(m.top.request.kind = "cardMark" and instr(1,m.top.request.url,"/UserFavoriteItems/two") > 0 and m.pageName = "search","a favourite needs no other page")
     m.find = invalid
     endNotice()
+end sub
+
+' What belongs to a programme stands below it, and leads out of live TV and back.
+sub programmeRowChecks()
+    m.top = anyNode()
+    openLiveFixture(true)
+    m.trail = []
+    m.item = invalid
+    m.details = invalid
+    m.find = invalid
+    m.grid = invalid
+    m.changing = {}
+    tv = m.tv
+    tv.cursor = tv.now
+    later = tv.now+7200
+    programmePage(programmeCell(showingFixture(later,{})))
+    page = topPage()
+    overKey("up")
+    check(page.section = 0,"without a story nothing is above the buttons")
+    overKey("down")
+    check(page.section = 0,"and nothing below them")
+    data = showingFixture(later,{overview:"On the sea",genres:["Drama","Crime","More"],officialRating:"12",productionYear:2024,people:[{id:"a",name:"Ann",type:"Actor",role:"Skipper"}]})
+    liveReply({kind:"showing",index:page.serial,data:data},true)
+    check(m.top.request.kind = "similar" and instr(1,m.top.request.url,"/Items/p/Similar?") > 0,"what is like it is asked for")
+    liveReply({kind:"similar",index:page.serial,data:{items:[{id:"p",name:"Boats",type:"Program"},{id:"f",name:"Film",type:"Movie",userData:{}},{id:"s",name:"Show",type:"Series"},showingFixture(later+60,{id:"p2"}),{id:"x",name:"Song",type:"Audio"}]}},true)
+    check(page.rows.count() = 2 and page.rows[0].title = m.words.cast_and_crew and page.rows[1].title = m.words.more_like_this and page.rows[1].items.count() = 3,"cast and crew come first, then what is like it, without itself")
+    overKey("up")
+    check(page.section = -1 and page.mark.visible and not page.buttons[0].lit,"up leads to the story")
+    overKey("OK")
+    check(m.menu.title = "Boats" and m.menu.lines.join("|") = "On the sea|Genres|Drama, Crime, More|Age rating|12|Year|2024","which can be read with the facts")
+    listingMenuKey("back")
+    overKey("down")
+    overKey("down")
+    overKey("down")
+    check(page.section = 2 and not page.buttons[0].lit and page.view.shelves[1].active and page.view.offset > 0,"down leads through the rows")
+    overKey("down")
+    check(page.section = 2,"to the last one")
+    liveReply({kind:"showing",index:page.serial,data:data},true)
+    check(page.rows.count() = 2 and page.section = 2,"looking again changes nothing below")
+    check(liveCard().id = "f","a card there has its menu")
+    m.top.request = {}
+    overKey("OK")
+    check(m.tv = invalid and m.top.request.kind = "title" and m.trail.count() = 1,"a film has a page outside live TV")
+    syncCard({id:"f",name:"Film",type:"Movie",userData:{played:true}},false)
+    onKeyEvent("back",true)
+    check(m.tv <> invalid and m.tv.left.pages.count() = 1 and m.pageName = "live","Back leads to live TV")
+    m.tv.now = tv.now
+    m.tv.all = tv.all
+    m.tv.channels = tv.all
+    m.tv.cursor = tv.now
+    m.tv.canRecord = true
+    reopenLive(m.tv.left)
+    page = topPage()
+    check(page.section = 2 and page.rows[1].items[0].userData.played and m.top.request.kind = "showing","to the same card, with the mark it has now")
+    dropCards(rowsInLive()[0],"f")
+    layoutLive()
+    check(page.story = "On the sea" and page.genres = "12   Drama, Crime" and page.about.count() = 7,"and with its story before there is an answer")
+    for each status in [503,404]
+        m.top.reply = {kind:"showing",turn:m.turn,status:status,index:page.serial}
+        onReply()
+        check(page.gone <> true and page.isAway <> true and page.buttons[0].key <> "again" and page.section = 2,"a page that was there stays as it is, whatever comes later: "+status.toStr())
+    end for
+    check(page.rows[1].items.count() = 2,"what is deleted goes from there")
+    page.rows[1].column = 1
+    overKey("OK")
+    check(m.tv.pages.count() = 2 and topPage().cell.id = "p2","another showing opens over it")
+    overKey("back")
+    openCardMenu(page.rows[0].items[0])
+    picks("Play")
+    check(m.top.request.kind = "subject" and m.pageName = "loading","everything of somebody can be played from there")
+    m.top.reply = {kind:"subject",turn:m.turn,status:503,index:0}
+    onReply()
+    check(m.pageName = "live" and m.tv.left <> invalid,"and when that is nothing, the page is there again")
+    m.tv = invalid
+    m.trail = []
+    endNotice()
+end sub
+
+' Live TV opens again after a title: the time and the channels are there.
+sub liveIsBack(before as object)
+    onReplyOf("tvClock",{responseTransmissionTime:guideIso(before.now)})
+    items = []
+    for each station in before.all
+        items.push({id:station.id,name:station.name,channelNumber:station.number,userData:{isFavorite:station.favorite}})
+    end for
+    onReplyOf("stations",{items:items,totalRecordCount:items.count()})
+    m.tv.canRecord = true
+end sub
+
+' A page about something at that time, with the film [f] below it and the highlight there.
+sub aboveFilm(first as integer)
+    programmePage(programmeCell(showingFixture(first,{})))
+    likeProgramme(topPage(),{items:[{id:"f",name:"Film",type:"Movie",userData:{}}]})
+    overKey("down")
+end sub
+
+function filmsFixture(count as integer) as object
+    films = []
+    for i = 0 to count-1
+        films.push({id:"r"+i.toStr(),type:"Movie",name:"R"+i.toStr(),userData:{}})
+    end for
+    return {items:films}
+end function
+
+' What was open in live TV is there again as it was, whatever led out of it.
+sub wayBackChecks()
+    blankSession()
+    openLiveFixture(true)
+    m.pageName = "live"
+    tv = m.tv
+    tv.limit = tv.now+90000
+    tv.all[1].favorite = true
+    liveNow(tv)
+    showListing()
+    tv.filter = true
+    tv.channels = [tv.all[1]]
+    tv.showLive = false
+    tv.cursor = tv.now+86400
+    tv.start = tv.cursor-tv.cursor mod 1800
+    aboveFilm(tv.cursor)
+    presses("OK")
+    check(m.tv = invalid and m.top.request.kind = "title","a film takes the place of live TV")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    onKeyEvent("back",true)
+    check(m.tv.pages.count() = 0 and m.tv.cursor = tv.cursor and m.tv.start = tv.start,"below its programme the guide is still at tomorrow")
+    check(m.tv.filter and m.tv.channels.count() = 1 and m.tv.channels[0].id = "two" and m.tv.focus = "cells","with the favourite channels")
+    check(not m.tv.showLive and m.tv.showNew,"and its settings")
+    onReplyOf("tvClock",{responseTransmissionTime:guideIso(tv.now+5)})
+    check(m.tv.cursor = tv.cursor,"also when the clock comes last")
+    liveNow(m.tv)
+    m.tv.moved = false
+    aboveFilm(tv.now+7200)
+    presses("OK")
+    onKeyEvent("back",true)
+    tv.now += 3600
+    liveIsBack(tv)
+    check(m.tv.cursor = tv.now,"what stood at now goes on with the time")
+
+    tv = m.tv
+    closePages()
+    tv.tab = "recordings"
+    showListing()
+    view = tv.list
+    m.finding = invalid
+    finishLiveRow(view.serial,filmsFixture(1).items,false)
+    onReplyOf("onShelf",filmsFixture(9),view.serial+1)
+    onReplyOf("onShelf",{items:[]},view.serial+2)
+    view.index = 1
+    view.rows[1].column = 6
+    openCardMenu(liveCard())
+    picks("Play")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    check(liveCard().id = "r6" and m.tv.focus = "cells","a card far down in the rows is lit again at once")
+    view = m.tv.list
+    m.finding = invalid
+    onReplyOf("onShelf",filmsFixture(8),view.serial+1)
+    check(view.rows[1].items.count() = 9,"what comes in meanwhile")
+    finishLiveRow(view.serial,filmsFixture(1).items,false)
+    onReplyOf("onShelf",{items:[]},view.serial+2)
+    check(view.rows[1].items.count() = 8 and liveCard().id = "r6","does not move the highlight")
+    onKeyEvent("OK",true)
+    onKeyEvent("OK",false)
+    check(m.tv = invalid and m.top.request.kind = "title","OK opens it")
+    onReplyOf("title",{id:"r6",name:"R6",type:"Movie",userData:{},canDelete:true})
+    titleGone(m.item,"r6")
+    liveIsBack(tv)
+    check(m.pageName = "live" and m.tv.tab = "recordings" and liveCard().id = "r7","and once it is deleted, the next one is lit")
+
+    view = m.tv.list
+    m.finding = invalid
+    view.rows = [view.rows[1]]
+    view.rows[0].items = [{id:"last",type:"Movie",name:"Last",canDelete:true,userData:{}}]
+    view.rows[0].column = 0
+    view.index = 0
+    view.remaining = 0
+    drawListing()
+    check(view.stack.visible,"the last recording of all")
+    deletesHere(liveCard())
+    check(view.quiet.message = m.words.recordings_empty and not view.stack.visible,"leaves nothing but the words that there are none")
+
+    tv = m.tv
+    tv.tab = "guide"
+    showListing()
+    aboveFilm(tv.now+7200)
+    page = topPage()
+    page.related = invalid
+    page.rows = []
+    page.section = 0
+    data = showingFixture(tv.now+7200,{people:[{id:"a",name:"Ann",type:"Actor",role:"Skipper"}]})
+    onReplyOf("showing",data,page.serial)
+    check(m.top.request.kind = "similar" and page.rows.count() = 1,"the cast is there before what is like it")
+    overKey("down")
+    presses("OK")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    page = topPage()
+    onReplyOf("showing",data,page.serial)
+    check(page.rows.count() = 1 and page.section = 1 and m.top.request.kind = "similar","whoever went on before it came finds it asked for again")
+    onReplyOf("similar",{items:[{id:"f",name:"Film",type:"Movie"},showingFixture(tv.now+9000,{id:"q",channelId:"hidden"}),showingFixture(tv.now-60,{id:"on",channelId:"hidden"})]},page.serial)
+    m.top.request = {}
+    onReplyOf("showing",data,page.serial)
+    check(page.rows.count() = 2 and m.top.request.kind = invalid,"once")
+    overKey("down")
+    page.rows[1].column = 1
+    presses("OK")
+    check(topPage().cell.id = "q" and m.tv.error <> true,"what is on later on a channel that is not in the list has its page")
+    onKeyEvent("back",true)
+    page.rows[1].column = 2
+    m.notice = invalid
+    presses("OK")
+    check(m.tv.error <> true and m.notice <> invalid and topPage().cell.id = "p","what is on there now is told to be gone")
+    onKeyEvent("up",true)
+    check(page.section = 1,"and the page goes on")
+
+    openLiveFixture(true)
+    m.pageName = "live"
+    tv = m.tv
+    tv.place = 0
+    tv.limit = tv.now+90000
+    liveNow(tv)
+    showListing()
+    aboveFilm(tv.now+7200)
+    presses("OK")
+    onKeyEvent("back",true)
+    liveIsBack(tv)
+    onKeyEvent("back",true)
+    check(m.tv <> invalid and m.tv.list <> invalid and m.tv.pages.count() = 0,"the guide that lay over a channel from Home is there again too")
+    m.tv.focus = "tabs"
+    onKeyEvent("up",true)
+    check(m.tv.focus = "tabs","without the bar, which it never had")
+    onKeyEvent("back",true)
+    check(m.tv = invalid and m.pageName = "home","and Back from it leads to Home")
+    blankSession()
+end sub
+
+sub deletesHere(card as object)
+    askToDelete(card)
+    listingMenuKey("right")
+    listingMenuKey("OK")
+    hears("cardGone")
 end sub
 
 sub doorChecks()
@@ -9427,10 +9691,10 @@ sub menuOverChangeChecks()
     m.token = "test"
     programmePage(programmeCell(showingFixture(m.tv.now,{})))
     page = topPage()
-    page.index = 1
+    page.action = 1
     m.tv.cursor = m.tv.now
     lose("showing",page.serial)
-    check(page.buttons.count() = 1 and page.buttons[0].key = "again" and page.index = 0,"a programme that did not come has a button to try again")
+    check(page.buttons.count() = 1 and page.buttons[0].key = "again" and page.action = 0,"a programme that did not come has a button to try again")
     m.top.request = {}
     liveKey("OK")
     check(m.top.request.kind = "showing" and page.buttons[0].key <> "again","and nothing else does until there is an answer")

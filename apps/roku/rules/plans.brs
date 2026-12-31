@@ -101,6 +101,25 @@ function stationCard(station as object) as object
     return {type:"TvChannel",id:station.id,name:station.name,userData:{isFavorite:station.favorite}}
 end function
 
+' What there is to read about a programme.
+function programmeLines(item as object, words as object) as object
+    lines = []
+    if usableText(item.overview) then lines.push(item.overview)
+    addFact(lines,words.filter_genres,itemsOf(item.genres).join(", "))
+    addFact(lines,words.filter_ratings,item.officialRating)
+    if item.productionYear <> invalid then addFact(lines,words.year,item.productionYear.toStr())
+    return lines
+end function
+
+function similarCards(data as dynamic, id as string) as object
+    cards = []
+    for each item in itemsOf(data)
+        if not validCard(item) or item.id = id then continue for
+        if playable(item) or seriesTitle(item) or (item.type = "Program" and programmeCell(item) <> invalid) then cards.push(item)
+    end for
+    return cards
+end function
+
 ' How many of the first names have room. The buttons after them have just their icons.
 function namesThatFit(named as object, iconOnly as integer, gap as integer, room as integer) as integer
     used = (named.count()-1)*gap

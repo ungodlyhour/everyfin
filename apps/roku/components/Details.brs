@@ -241,10 +241,15 @@ sub highlightTitle()
 end sub
 
 sub layoutTitle()
-    view = m.detailsView
+    layoutSections(m.detailsView, m.details)
+    highlightTitle()
+end sub
+
+' The rows below the buttons, on the page of a title and of a programme. Pages over each other number their shelves apart.
+sub layoutSections(view as object, page as object, first = 0 as integer)
     s = m.s
     heights = []
-    for each row in m.details.rows
+    for each row in page.rows
         if row.kind = "seasons"
             heights.push(s.seasonHeight)
         else if row.book <> invalid
@@ -255,14 +260,14 @@ sub layoutTitle()
             heights.push(s[row.shape].h + s.rowExtra)
         end if
     end for
-    offset = sectionOffset(heights, m.details.section, view.head, view.peek)
+    offset = sectionOffset(heights, page.section, view.head, view.peek)
     view.content.translation = [0, -offset * m.scale]
     if view.offset <> invalid and offset <> view.offset then glide(view.stack, view.scroll, 0, offset - view.offset)
     view.offset = offset
     y = view.head
     below = false
     for i = 0 to heights.count() - 1
-        row = m.details.rows[i]
+        row = page.rows[i]
         if row.kind = "seasons" or row.kind = "songs"
             if row.kind = "seasons" then drawTabs()
             if view.shelves.count() = i then view.shelves.push(invalid)
@@ -270,22 +275,21 @@ sub layoutTitle()
             continue for
         end if
         if row.book <> invalid
-            layoutPosters(row, i, y, m.details.section = i + 1)
+            layoutPosters(row, i, y, page.section = i + 1)
             y += heights[i]
             continue for
         end if
-        if view.shelves.count() <= i then view.shelves.push(newShelf(view.content, i))
+        if view.shelves.count() <= i then view.shelves.push(newShelf(view.content, first + i))
         shelf = view.shelves[i]
-        shelf.area.visible = not below and i + 2 >= m.details.section
+        shelf.area.visible = not below and i + 2 >= page.section
         if y - offset >= s.canvas.h then below = true
         if shelf.area.visible
-            layoutShelf(shelf, row, i, y, m.details.section = i + 1)
+            layoutShelf(shelf, row, i, y, page.section = i + 1)
         else
             clearShelf(shelf)
         end if
         y += heights[i]
     end for
-    highlightTitle()
 end sub
 
 function titleKey(key as string) as boolean

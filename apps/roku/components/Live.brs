@@ -123,7 +123,7 @@ sub liveReply(reply as object, ok as boolean)
             tv.filled[["recordings","schedule","schedule","series"][reply.index]] = true
             renewTabs()
         end if
-    else if reply.kind = "showing" or reply.kind = "rule" or reply.kind = "rulePlans" or reply.kind = "coming"
+    else if reply.kind = "showing" or reply.kind = "rule" or reply.kind = "rulePlans" or reply.kind = "coming" or reply.kind = "similar"
         pageReply(reply,ok)
     else if reply.kind = "tvAccess"
         tv.canRecord = ok and mayRecord(data.policy)
@@ -177,7 +177,9 @@ sub liveReply(reply as object, ok as boolean)
         tv.channels = tv.all
         tv.hold.visible = false
         liveNow(tv)
-        if tv.card <> invalid
+        if tv.left <> invalid
+            reopenLive(tv.left)
+        else if tv.card <> invalid
             launchStation(tv.card,tv.play)
         else
             showListing()
@@ -247,6 +249,8 @@ sub pageReply(reply as object, ok as boolean)
     if page = invalid then return
     if reply.kind = "showing"
         programmeReply(page,reply,ok)
+    else if reply.kind = "similar"
+        likeProgramme(page,reply.data)
     else if reply.kind = "rule" or reply.kind = "rulePlans"
         ruleReply(page,reply,ok)
     else
@@ -279,8 +283,17 @@ sub launchStation(card as object, play as boolean)
         return
     end if
     tv.lookup = false
+    cell = programmeCell(card)
+    ' What is not on tells about itself, also on a channel that is not in the list.
+    if card.growing <> true and not play and tv.way = invalid and isOff(cell,tv.now)
+        programmePage(cell)
+        return
+    end if
     index = stationIndex(tv.all,id)
-    if index < 0
+    if index < 0 and (tv.list <> invalid or tv.pages.count() > 0)
+        notify(m.words.programme_gone)
+        return
+    else if index < 0
         tv.hold.visible = true
         tv.hold.text = m.words.programme_gone
         tv.error = true
@@ -292,13 +305,10 @@ sub launchStation(card as object, play as boolean)
         useBroadcast(way,card)
         return
     end if
-    cell = programmeCell(card)
     if card.growing = true
         chooseStation(tv.all[index],false,false,card)
     else if onRecorder(cell,tv.now)
         watchProgramme(cell)
-    else if not play and cell <> invalid and (cell.first > tv.now or cell.last <= tv.now)
-        programmePage(cell)
     else
         chooseStation(tv.all[index],false)
     end if
@@ -392,8 +402,7 @@ function liveKey(key as string) as boolean
             origin = tv.origin
             enterLive(tv.place,tv.card,tv.play,tv.tab)
             m.tv.origin = origin
-            m.tv.outage = tv.outage
-            m.tv.way = tv.way
+            m.tv.append({way:tv.way,left:tv.left,outage:tv.outage})
         else if key = "back"
             exitLive()
         else if tv.sorry <> invalid and tv.place > 0 and (key = "up" or key = "down")

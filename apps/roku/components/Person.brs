@@ -166,11 +166,13 @@ sub subjectReply(reply as object, ok as boolean)
     m.subject = invalid
     if not ok
         sayRefused(reply.status)
+        leaveWaiting()
         return
     end if
     if subject.heard
         songs = musicCards(reply.data,true)
         if songs.count() = 0 then notify(m.words.nothing_to_play) else startQueue(songs,0,true)
+        leaveWaiting()
         return
     end if
     cards = insideCards(itemsOf(reply.data),false)

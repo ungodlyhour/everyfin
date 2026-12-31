@@ -23,6 +23,9 @@ sub titleGone(card as object, page as string)
     dropCards(m.rows,card.id)
     m.row = lesser(m.row,intAtLeast(m.rows.count() - 1,0))
     foundWithout(m.find,card)
+    for each rows in rowsInLive()
+        dropCards(rows,card.id)
+    end for
     m.trail = trailWithout(m.trail,card)
     grid = m.grid
     while grid <> invalid
@@ -34,7 +37,9 @@ sub titleGone(card as object, page as string)
         if grid.over <> invalid then grid.over = trailWithout(grid.over,card)
         grid = grid.parent
     end while
-    if m.pageName = "home"
+    if m.tv <> invalid
+        layoutLive()
+    else if m.pageName = "home"
         drawHome()
     else if m.pageName = "search"
         showSearch()

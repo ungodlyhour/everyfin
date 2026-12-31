@@ -118,6 +118,7 @@ sub useCard(choice as object, card as object)
         behind = invalid
         if m.nowPlaying <> invalid then behind = leaveSong()
         if behind <> invalid and m.pageName <> "title" then m.trail.push({item:m.item,details:m.details})
+        leaveForTitle()
         openTitle(choice.id,false)
         ' The page of a song lies over another one, and Back leads to both.
         if behind <> invalid then m.trail.peek().behind = behind
@@ -157,6 +158,7 @@ sub useCard(choice as object, card as object)
 end sub
 
 sub playCard(card as object, act as string)
+    leaveForTitle()
     if isMusical(card)
         way = ""
         if act = "shuffle" then way = "mixed"
@@ -275,6 +277,7 @@ sub repaintCards()
         return
     end if
     shelves = invalid
+    if m.tv <> invalid then shelves = shelvesInLive()
     if m.pageName = "home" then shelves = m.shelves
     if m.pageName = "search" then shelves = m.keyboardView.shelves
     if m.pageName = "favorites" then shelves = m.catalog.shelves
@@ -289,7 +292,12 @@ end sub
 
 sub layoutCards()
     if m.tv <> invalid
-        if topPage() = invalid then drawListing()
+        page = topPage()
+        if page = invalid
+            drawListing()
+        else if page.kind = "programme"
+            layoutProgramme(page)
+        end if
     else if m.pageName = "home"
         refreshHome()
     else if m.pageName = "search"

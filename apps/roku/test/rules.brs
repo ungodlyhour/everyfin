@@ -2113,6 +2113,7 @@ end sub
 sub growingChecks()
     cell = {timer:"new",first:12100,last:14500}
     check(onRecorder(cell,12100) and not onRecorder(cell,14500),"a planned recording offers both choices only while on air")
+    check(not isOff(cell,12100) and isOff(cell,14500) and not isOff(invalid,12100),"what is on or on the recorder is not off, and neither is what has no times")
     options = recordingVersions([{id:"main",mediaSources:[invalid,{id:"main"},{id:"old",runTimeTicks:300},{id:"file"}]}])
     check(options.join("/") = "file","only another version without a length needs checking")
     file = recordingItem({id:"file",name:"duplicate",timerId:"new"},{name:"Film",channelId:"one",startDate:guideIso(12100),endDate:guideIso(14500)})
