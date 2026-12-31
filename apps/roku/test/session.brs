@@ -120,6 +120,7 @@ sub main()
     songMenuChecks()
     songQueueChecks()
     videoQueueChecks()
+    stayingChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -7090,6 +7091,115 @@ sub songKeys(keys as string)
     for each key in keys.split(" ")
         onKeyEvent(key,true)
     end for
+end sub
+
+' Bo, Ann, who is watching, and Cleo, who has a PIN.
+sub household()
+    blankSession()
+    m.info = deviceFixture()
+    m.persist = true
+    m.here = {}
+    for each key in ["change","naming","typing","cameFrom","peopleBehind","guard","door","choose","sleep","leaving","late","guest","entry","find"]
+        m[key] = invalid
+    end for
+    m.people = []
+    for each person in [["b","Bo"],["a","Ann"],["c","Cleo"]]
+        m.people.push({userId:person[0],name:person[1],server:"http://home",serverId:"one",serverName:"Home",token:"t" + person[0]})
+    end for
+    m.people[2].append({pin:"x",salt:"y"})
+    signedIn(m.people[1])
+    onReplyOf("home",{rows:[{kind:"films",items:[{id:"n",name:"New",type:"Movie"}]}]})
+    m.policy = {}
+    m.features = {}
+end sub
+
+function watching() as string
+    if m.current = invalid then return m.pageName + ", nobody"
+    if m.unnoted then return m.pageName + ", " + m.current.name + " unnoted"
+    return m.pageName + ", " + m.current.name
+end function
+
+' Who is there stays there until somebody else came.
+sub stayingChecks()
+    household()
+    onKeyEvent("options",true)
+    setUnnoted(true)
+    picks("Manage people")
+    check(watching() = "people, Ann unnoted" and m.person = 1,"looking at everybody changes nothing")
+    songKeys("right right OK")
+    check(m.pageName = "servers" and m.current = invalid,"somebody is added from there")
+    onKeyEvent("back",true)
+    check(watching() = "people, Ann unnoted" and m.person = 3,"or not, and then Back leads to the page with everybody")
+    onKeyEvent("back",true)
+    check(watching() = "home, Ann unnoted" and m.rows.count() = 1,"and to Home")
+
+    ' A phone brings the same person once more, which ends the sign-in from before.
+    household()
+    onKeyEvent("options",true)
+    picks("Add someone")
+    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:"https://everyfin.org/in#x",canMeet:true}}
+    onReply()
+    m.top.reply = {kind:"entry",turn:0,status:200,index:m.choose.letters,data:{serverId:"one",addresses:["http://home"],secrets:["s1"]}}
+    onReply()
+    onReplyOf("entryServer",{id:"one",version:"10.11.0",serverName:"Home",startupWizardCompleted:true})
+    onReplyOf("entryState",{authenticated:true},0)
+    before = m.turn
+    onKeyEvent("back",true)
+    check(m.current.name = "Ann" and m.top.request.kind = "home" and m.leaving <> invalid,"Back with their sign-in on its way")
+    onReplyOf("home",invalid)
+    m.top.reply = {kind:"home",turn:m.turn,status:401,index:0}
+    onReply()
+    check(m.current <> invalid and m.people.count() = 3,"a refusal of the one from before removes nobody")
+    m.top.reply = {kind:"entryIn",turn:before,status:200,index:0,data:{accessToken:"new",user:{id:"a",name:"Ann",serverId:"one"}}}
+    onReply()
+    check(m.token = "new" and m.current.token = "new" and m.people.count() = 3 and m.top.request.kind = "home" and instr(1,m.top.request.auth,"new") > 0,"and Home comes with the new one")
+
+    ' From the search, with the music about to end.
+    household()
+    planSleep("30")
+    openSearch()
+    m.find.term = "rain"
+    usePerson({value:"add"})
+    onKeyEvent("back",true)
+    check(m.pageName = "search" and m.find <> invalid and m.find.term = "rain" and m.sleep <> invalid and m.rows.count() = 1,"Back leads to the search as it was, and the timer goes on")
+
+    ' People who cannot be saved, or are being checked.
+    household()
+    onKeyEvent("options",true)
+    picks("Add someone")
+    m.change = {account:{name:"New"}}
+    m.pageName = "error"
+    onKeyEvent("back",true)
+    check(m.change = invalid and m.current.name = "Ann","after a failure whoever was here is here")
+    showPeople()
+    m.change = {account:{name:"New"}}
+    m.pageName = "error"
+    onKeyEvent("back",true)
+    check(m.pageName = "people" and m.cameFrom = invalid,"or everybody can be chosen")
+    household()
+    m.change = {checking:"c",fromHere:true}
+    m.pageName = "loading"
+    onKeyEvent("back",true)
+    check(watching() = "home, Ann","Back while somebody is looked at leads to where it began")
+
+    ' From the settings, and with a PIN of their own.
+    household()
+    m.options = {page:"profile",name:"Ann",index:0,trail:[{}],busy:false,failed:false}
+    m.pageName = "settings"
+    chosenInProfile({key:"people"})
+    onKeyEvent("back",true)
+    check(m.pageName = "settings" and m.options.page = "profile","from the settings it is there and back")
+    household()
+    showPeople()
+    m.change = {managed:true,account:{userId:"a",name:"Ann",server:"http://home",serverId:"one",token:"ta",pin:"p",salt:"s"}}
+    m.change.people = [m.people[0],m.change.account,m.people[2]]
+    savedPeople(true)
+    check(watching() = "people, Ann" and m.current.pin = "p","whoever sets a PIN is still here")
+    onKeyEvent("back",true)
+    check(watching() = "home, Ann","and goes on")
+    showPeople()
+    check(watching() = "people, nobody","until they look at everybody again")
+    m.people = []
 end sub
 
 sub goesToAlbum()

@@ -92,11 +92,13 @@ sub savedPeople(ok as boolean)
     if change.resumeAction <> invalid
         m.person = personIndex(m.people,change.account)
         choosePerson(change.resumeAction)
+        if m.guard <> invalid then m.guard.fromHere = change.fromHere
     else if change.entry <> invalid
         saveNext(change.entry)
     else if change.managed = true
         if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
-        showPeople()
+        ' Whoever has just set a PIN is still here.
+        listPeople(personIndex(m.people,m.current))
     else if change.account <> invalid
         signedIn(change.account)
     else if change.expired = true
@@ -107,11 +109,16 @@ sub savedPeople(ok as boolean)
 end sub
 
 sub showPeople()
-    if m.song <> invalid then stopSong()
     index = personIndex(m.people,m.current)
     if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
+    listPeople(index)
+end sub
+
+sub listPeople(index as integer)
+    if m.song <> invalid then stopSong()
     m.guard = invalid
     m.door = invalid
+    m.cameFrom = invalid
     m.turn++
     newPage("people")
     m.person = index
@@ -235,9 +242,12 @@ sub refreshPeople()
 end sub
 
 sub addPerson()
+    cameFrom = invalid
+    if m.current <> invalid then cameFrom = {account:m.current, policy:m.policy, unnoted:m.unnoted, page:m.pageName, find:m.find, sleep:m.sleep, libraries:m.libraries, rows:m.rows}
     forgetAccount()
     if m.address = "" and m.people.count() > 0 then m.address = m.people[0].server
     signIn()
+    m.cameFrom = cameFrom
 end sub
 
 ' What is about whoever is watching, and everybody else within reach.
@@ -249,9 +259,7 @@ end sub
 sub usePerson(option as object)
     if stationOn() or m.video <> invalid then leaveVideo()
     if option.value = "add"
-        cameFrom = {account:m.current, policy:m.policy, unnoted:m.unnoted}
         addPerson()
-        m.cameFrom = cameFrom
     else if option.value = "manage"
         showPeople()
     else
@@ -260,6 +268,7 @@ sub usePerson(option as object)
         m.person = option.place
         choosePerson("watch")
         if m.guard <> invalid then m.guard.fromHere = true
+        if m.change <> invalid then m.change.fromHere = true
     end if
 end sub
 
@@ -282,7 +291,11 @@ end sub
 ' Back to where whoever is watching was.
 sub leavePeople()
     m.guard = invalid
-    if m.find <> invalid
+    behind = m.peopleBehind
+    m.peopleBehind = invalid
+    if behind <> invalid
+        showAgain(behind)
+    else if m.find <> invalid
         showSearch()
     else if m.rows.count() > 0
         drawHome()
@@ -291,12 +304,46 @@ sub leavePeople()
     end if
 end sub
 
-' Nobody new came, so whoever was here goes on.
+' Back while people are being saved, or when they could not be.
+sub leaveChange()
+    change = m.change
+    m.change = invalid
+    if change.fromHere = true
+        leavePeople()
+    else if m.cameFrom <> invalid
+        stayHere()
+    else
+        showPeople()
+    end if
+end sub
+
+' Nobody new came, so whoever was here goes on. A phone may have brought them once more, which has ended the sign-in from
+' before.
 sub stayHere()
     was = m.cameFrom
-    signedIn(was.account)
+    index = personIndex(m.people,was.account)
+    if index < 0
+        showPeople()
+        return
+    end if
+    signedIn(m.people[index])
     m.policy = was.policy
     setUnnoted(was.unnoted)
+    m.sleep = was.sleep
+    if was.page <> "people" and was.find = invalid then return
+    ' Home is behind the page they came from, and is asked for again from there.
+    m.turn++
+    m.libraries = was.libraries
+    m.rows = was.rows
+    m.refresh = true
+    m.find = was.find
+    if was.page = "people"
+        showPeople()
+        m.person = m.people.count()
+        refreshPeople()
+    else
+        showSearch()
+    end if
 end sub
 
 function peopleKey(key as string) as boolean

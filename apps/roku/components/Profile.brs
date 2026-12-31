@@ -36,6 +36,7 @@ function chosenInProfile(row as object) as boolean
         askOwnServer("ownApproval","/QuickConnect/Enabled")
     else if row.key = "people"
         showPeople()
+        if m.current <> invalid then m.peopleBehind = {page:"settings",options:m.options}
     else
         return false
     end if

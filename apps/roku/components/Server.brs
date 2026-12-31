@@ -35,6 +35,7 @@ sub signedIn(account as object)
     m.guard = invalid
     m.door = invalid
     m.cameFrom = invalid
+    m.peopleBehind = invalid
     m.naming = invalid
     m.typing = invalid
     m.server = account.server
@@ -228,6 +229,8 @@ sub onReply()
         origin = m.leaving
         m.leaving = invalid
         if ok then leaveGuests([newAccount(data,origin)],false)
+        ' What was asked with the sign-in from before is not answered any more.
+        if m.current <> invalid and m.pageName = "loading" then loadHome()
         return
     end if
     if kind = "joinLists" or kind = "joinRight"
@@ -419,6 +422,8 @@ sub onReply()
         else
             pageFailed(reply.status)
         end if
+    else if reply.status = 401 and m.leaving <> invalid
+        ' The sign-in that is on its way has ended this one.
     else if reply.status = 401 and m.token <> "" and reply.off <> true
         index = personIndex(m.people, m.current)
         forgetAccount()

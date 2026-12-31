@@ -110,6 +110,7 @@ sub forgetAccount()
     m.joining = invalid
     m.naming = invalid
     m.cameFrom = invalid
+    m.peopleBehind = invalid
     m.token = ""
     m.user = invalid
     m.trail = []
@@ -192,14 +193,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.tv <> invalid then return liveKey(key)
     if m.change <> invalid
         if m.change.checking <> invalid and key = "back"
-            m.change = invalid
-            showPeople()
+            leaveChange()
         else if m.pageName = "error"
             if key = "OK"
                 savePeople(m.change)
             else if key = "back"
-                m.change = invalid
-                showPeople()
+                leaveChange()
             end if
         end if
         return true

@@ -169,6 +169,10 @@ sub leaveGuests(people as object, isEntering as boolean)
         else
             ' The server has ended the sign-in that they had here.
             m.people[index].token = person.token
+            if m.current <> invalid and samePerson(m.people[index],m.current)
+                m.current = m.people[index]
+                m.token = person.token
+            end if
             isChanged = true
         end if
     end for
