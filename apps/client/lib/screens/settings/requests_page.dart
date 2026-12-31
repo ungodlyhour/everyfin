@@ -201,7 +201,7 @@ class _RequestsPageState extends State<RequestsPage> {
       await _seerr.refreshPerson();
       return (
         detail: null,
-        text: [connected, t('requests_where'), ...await _describeRights()].join('\n'),
+        text: [connected, t('requests_where'), ...await describeRights(_seerr, _session.requests)].join('\n'),
         rows: [
           ...before,
           SettingRow(label: t('open_discover'), leadsOn: true, onSelect: (_) => _openDiscover()),
@@ -230,30 +230,6 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   void _openDiscover() => _session.goTo(Place.discover, Navigator.of(context));
-
-  Future<List<String>> _describeRights() async {
-    final me = _seerr.person!;
-    final kinds = [
-      ...const [OutsideKind.film, OutsideKind.series].where(me.canAsk),
-    ];
-    final prepared = _seerr.prepare();
-    final allowances = await Future.wait(kinds.map(_session.requests.getAllowance));
-    await prepared;
-    return [
-      if (kinds.isEmpty) t('requests_look_only'),
-      for (final (index, kind) in kinds.indexed)
-        ?_describeLimit(allowances[index], isSeries: kind == OutsideKind.series),
-      if (me.canDecide && _seerr.pictureWay == PictureWay.internet) t('requests_pictures_outside'),
-    ];
-  }
-
-  /// Null for someone without a limit.
-  static String? _describeLimit(Allowance allowance, {required bool isSeries}) =>
-      switch ((describeAllowance(allowance, isSeries: isSeries), allowance.days)) {
-        (final left?, final days?) => t('requests_counted', {'left': left, 'days': plural('days', days)}),
-        (final left?, null) => '$left.',
-        _ => null,
-      };
 
   static String _describeAddress(Uri url) => '${url.authority}${url.path}';
 

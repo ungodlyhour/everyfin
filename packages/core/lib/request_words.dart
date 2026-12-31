@@ -64,6 +64,31 @@ String? describeAllowance(Allowance allowance, {required bool isSeries}) => swit
 String _describeLimit(int limit, {required bool isSeries}) =>
     isSeries ? plural('season_request_count', limit) : plural('film_request_count', limit);
 
+/// What someone may ask for, in the settings: what is left of each limit, or that they can only look around. Whoever runs
+/// the service also hears when its pictures have to come from outside.
+Future<List<String>> describeRights(SeerrConnection seerr, Requests requests) async {
+  final me = seerr.person!;
+  final kinds = [
+    ...const [OutsideKind.film, OutsideKind.series].where(me.canAsk),
+  ];
+  final prepared = seerr.prepare();
+  final allowances = await Future.wait(kinds.map(requests.getAllowance));
+  await prepared;
+  return [
+    if (kinds.isEmpty) t('requests_look_only'),
+    for (final (index, kind) in kinds.indexed) ?_describeLeft(allowances[index], isSeries: kind == OutsideKind.series),
+    if (me.canDecide && seerr.pictureWay == PictureWay.internet) t('requests_pictures_outside'),
+  ];
+}
+
+/// Null for someone without a limit.
+String? _describeLeft(Allowance allowance, {required bool isSeries}) =>
+    switch ((describeAllowance(allowance, isSeries: isSeries), allowance.days)) {
+      (final left?, final days?) => t('requests_counted', {'left': left, 'days': plural('days', days)}),
+      (final left?, null) => '$left.',
+      _ => null,
+    };
+
 /// Of seasons that were asked for, from what says most.
 const askedStandings = [Standing.loading, Standing.waiting, Standing.approved, Standing.failed];
 
