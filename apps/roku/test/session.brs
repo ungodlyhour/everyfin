@@ -137,6 +137,7 @@ sub main()
     slowServerChecks()
     menuOverChangeChecks()
     againOnHomeChecks()
+    seekChecks()
     againInLiveChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -8037,6 +8038,7 @@ sub comingBackChecks()
     refusedWith("title","ta")
     check(watching() = "loading, Ann" and m.top.request.kind = "title","and a page that waits is asked for again")
     refusedWith("title","new")
+    onReplyOf("refuser",{id:m.current.serverId,version:"12.4.0"})
     check(m.current = invalid,"a refusal of the present one still signs out")
 
     ' People who cannot be saved.
@@ -9167,6 +9169,207 @@ sub againOnHomeChecks()
     m.pins = invalid
     m.current.settings = {}
     m.rows = []
+end sub
+
+' The server somebody is on has another address by now, or something else has its old one.
+sub seekChecks()
+    m.people = [{server:"http://nas:8096",serverId:"k",serverName:"Attic",userId:"one",name:"One",token:"secret"},{server:"http://nas:8096",serverId:"k",serverName:"Attic",userId:"two",name:"Two",token:"other"}]
+    m.current = m.people[0]
+    m.server = "http://nas:8096"
+    m.token = "secret"
+    failHome()
+    check(m.trouble.buttons.count() = 3 and m.trouble.buttons[1].key = "find","a Home that cannot reach its server offers to find it")
+    seekAgain()
+    check(m.top.request.kind = "seek" and asked() = "http://nas:8096/System/Info/Public" and instr(1,m.top.request.auth,"Token") = 0,"it is asked where it was, without the sign-in")
+    check(m.written = "Looking for Attic" and m.fins <> invalid and m.trouble.buttons[1].caption.color = m.c.text,"with a word about it over the page")
+    onKeyEvent("OK",true)
+    check(askedAgain() = "" and m.menu <> invalid,"nothing else is pressed or asked for meanwhile")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.seek = invalid and m.fins = invalid and m.top.request.kind = "lookEnd" and m.pageName = "error" and m.trouble.index = 1,"Back calls it off")
+    check(askedAgain() = "home","and the page goes on trying")
+    lose("home")
+    lose("views")
+    for i = 0 to 2
+        lose("row",i)
+    end for
+    seekAgain()
+    seekAnswer("k","Attic")
+    check(m.pageName = "loading" and m.top.request.kind = "home" and m.seek = invalid,"one that is back opens Home")
+
+    failHome()
+    seekAgain()
+    lose("seek")
+    check(m.top.request.kind = "look","one that is silent there is looked for at home")
+    nearby("other","http://10.0.0.7:8096")
+    check(m.top.request.kind = "look","another server is of no use")
+    nearby("k","http://10.0.0.9:8096")
+    check(m.top.request.kind = "seek" and asked() = "http://10.0.0.9:8096/System/Info/Public" and instr(1,m.top.request.auth,"Token") = 0,"whoever says that it is this one has to show it")
+    looked()
+    check(m.menu.answers = invalid,"which may take longer than the search")
+    seekAnswer("k","Attic")
+    check(m.menu.action = "moved" and m.menu.answers.count() = 2 and m.people[0].server = "http://nas:8096","then somebody is asked first")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.pageName = "error" and m.server = "http://nas:8096","nobody has to")
+    seekAgain()
+    lose("seek")
+    nearby("k","http://10.0.0.9:8096")
+    seekAnswer("k","Attic")
+    onKeyEvent("OK",true)
+    check(m.server = "http://10.0.0.9:8096" and m.people[0].server = m.server and m.people[1].server = m.server and m.current.server = m.server,"everybody on it moves along")
+    check(m.pageName = "loading" and asked().startsWith("http://10.0.0.9:8096/"),"and Home comes from there")
+
+    failHome()
+    seekAgain()
+    lose("seek")
+    nearby("k","http://nas:8096")
+    lose("seek")
+    check(m.menu.answers = invalid,"one that says so but is silent changes nothing")
+    looked()
+    check(m.menu.action = "silent" and m.menu.answers.count() = 3,"with none anywhere the page says so")
+    onKeyEvent("OK",true)
+    check(m.top.request.kind = "seek" and m.menu.answers = invalid,"and looks again when asked")
+    lose("seek")
+    looked()
+    onKeyEvent("right",true)
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    check(m.menu = invalid and m.seek = invalid and m.pageName = "error","or leaves it at that")
+
+    seekAgain()
+    lose("seek")
+    looked()
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    check(m.pageName = "typing" and m.typing.text = m.server and m.typing.shortcuts.count() = 6,"an address can be typed, beginning with the one that is known")
+    m.typing.text = "not an address"
+    finishTyping()
+    check(m.pageName = "typing" and m.typing.text = "not an address" and m.menu = invalid,"one that is none is there to be corrected")
+    m.typing.text = "http://attic:8096"
+    finishTyping()
+    check(asked() = "http://attic:8096/System/Info/Public" and m.fins <> invalid,"it is asked there")
+    onKeyEvent("back",true)
+    check(m.menu <> invalid,"nothing is pressed until it has answered")
+    seekAnswer("other","Cellar")
+    check(m.typing.text = "http://attic:8096" and m.seek <> invalid,"another server there is refused")
+    m.typing.text = "attic"
+    finishTyping()
+    before = m.turn
+    check(m.candidates.count() = 3,"an address without its beginning is asked in several ways")
+    seekAnswer("other","Cellar")
+    m.typing.text = "http://10.0.0.12"
+    m.top.reply = {kind:"seek",turn:before,status:0,index:1}
+    onReply()
+    check(m.typing.text = "http://10.0.0.12","what is typed after that stays, whatever else still answers")
+    onKeyEvent("back",true)
+    check(m.pageName = "error" and m.trouble.index = 1 and m.seek = invalid and askedAgain() = "home","Back leads to the button")
+    seekAgain()
+    lose("seek")
+    looked()
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    m.typing.text = "http://attic:8096"
+    finishTyping()
+    seekAnswer("k","Attic")
+    check(m.pageName = "loading" and m.people[1].server = "http://attic:8096","the right one is used without a question")
+
+    failHome()
+    seekAgain()
+    onReplyOf("seek",{id:"other",version:"12.4.0",startupWizardCompleted:true})
+    check(m.menu.action = "replaced","also one without a name")
+    onKeyEvent("back",true)
+    seekAgain()
+    seekAnswer("other","Cellar")
+    check(m.menu.action = "replaced" and m.top.request.kind = "lookEnd","another server at the old address is named")
+    onKeyEvent("OK",true)
+    check(m.pageName = "servers" and asked() = "http://attic:8096/System/Info/Public" and m.cameFrom.account.userId = "one","and leads to signing in there")
+    onReplyOf("probe",{id:"other",version:"12.4.0",serverName:"Cellar",startupWizardCompleted:true})
+    check(m.door <> invalid and m.serverId = "other" and m.people[0].server = "http://attic:8096","nobody else is moved there")
+    m.cameFrom = invalid
+    m.current = m.people[0]
+    m.server = m.current.server
+    m.token = "secret"
+    m.user = "one"
+    m.door = invalid
+    m.persist = true
+    loadHome()
+    refusedWith("home","secret")
+    check(m.top.request.kind = "refuser" and instr(1,m.top.request.auth,"Token") = 0 and m.people.count() = 2,"whoever is refused is not gone before it is known who refuses them")
+    onReplyOf("refuser",{id:"other",version:"12.4.0",serverName:"Cellar",startupWizardCompleted:true})
+    check(m.trouble.message = m.words.error_signed_out and m.trouble.buttons[1].key = "find" and m.people.count() = 2 and askedAgain() = "","another server at the old address signs nobody out")
+    loadHome()
+    refusedWith("home","secret")
+    before = m.turn
+    refusedWith("refuser","")
+    check(m.turn = before and m.pageName = "error" and m.trouble.message = m.words.error_signed_out and m.trouble.buttons[1].key = "find" and m.people.count() = 2,"nor does something that refuses everything, and it is asked only once")
+    onKeyEvent("OK",true)
+    check(m.pageName = "loading" and m.top.request.kind = "home","until somebody tries again")
+    oneOnHome("films",{id:"film",type:"Movie",name:"Film",userData:{}})
+    m.refresh = true
+    refreshAfterStop()
+    m.again.control = ""
+    refusedWith("home","secret")
+    onReplyOf("refuser",{id:"other",version:"12.4.0",serverName:"Cellar",startupWizardCompleted:true})
+    check(m.pageName = "home" and m.rows.count() = 1 and m.people.count() = 2 and m.again.control = "","a Home that is there already stays")
+    for each kind in ["Movie","Person"]
+        openTitle("x",false)
+        onReplyOf("title",{id:"x",type:kind,name:"X",userData:{}})
+        what = m.top.request.kind
+        refusedWith(what,"secret")
+        onReplyOf("refuser",{id:"other",version:"12.4.0",serverName:"Cellar",startupWizardCompleted:true})
+        if kind = "Movie"
+            check(m.pageName = "title" and m.item.id = "x" and what <> "title","and so does the page of a film")
+        else
+            check(m.pageName = "error","while one without anything in it yet says what is wrong")
+        end if
+        m.trail = []
+        m.item = invalid
+        m.details = invalid
+        m.pageName = "home"
+    end for
+    m.rows = []
+    loadHome()
+    refusedWith("home","secret")
+    onReplyOf("refuser",{id:"k",version:"12.4.0",serverName:"Attic",startupWizardCompleted:true})
+    check(m.top.request.kind = "remember" and m.change.people.count() = 1,"their own one does")
+    m.change = invalid
+    m.persist = false
+    m.current = {server:"http://nas:8096",userId:"one",name:"One",token:"secret"}
+    m.token = "secret"
+    m.user = "one"
+    m.door = invalid
+    failHome()
+    check(m.trouble.buttons.count() = 2,"nobody can tell a server that has never given its ID")
+    m.people = []
+end sub
+
+sub failHome()
+    m.rows = []
+    loadHome()
+    lose("home")
+    lose("views")
+    for i = 0 to 2
+        lose("row",i)
+    end for
+end sub
+
+' The button is the second one.
+sub seekAgain()
+    m.trouble.index = 1
+    onKeyEvent("OK",true)
+end sub
+
+sub seekAnswer(id as string, name as string)
+    onReplyOf("seek",{id:id,version:"12.4.0",serverName:name,startupWizardCompleted:true})
+end sub
+
+sub nearby(id as string, address as string)
+    m.top.reply = {kind:"neighbour",turn:0,status:200,index:m.turn,data:{id:id,name:id,address:address}}
+    onReply()
+end sub
+
+sub looked()
+    m.top.reply = {kind:"looked",turn:0,status:200,index:m.turn}
+    onReply()
 end sub
 
 sub againInLiveChecks()

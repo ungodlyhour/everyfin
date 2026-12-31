@@ -7,7 +7,10 @@ sub trouble(message as string, more = {} as object)
     actions = [{key:"again", label:m.words.try_again}]
     if more.video = true and m.converts <> false then actions.push({key:"way", label:m.words.play_another_way})
     if more.odd = true and m.token <> "" and m.change = invalid then actions.push({key:"report", label:m.words.report_send})
-    if m.change = invalid and m.grid = invalid and canForget(m.token, m.item, m.rows) then actions.push({key:"people", label:m.words.switch_person})
+    if m.change = invalid and m.grid = invalid and canForget(m.token, m.item, m.rows)
+        if more.finds = true and knownServer(m.current) then actions.push({key:"find", icon:"search", label:m.words.server_find})
+        actions.push({key:"people", icon:"switchPerson", label:m.words.switch_person})
+    end if
     m.trouble = drawMessage(m.page, {x:s.gutter, y:0, w:s.canvas.w - 2 * s.gutter, h:s.canvas.h}, message, "error", actions)
     paintTrouble()
 end sub
@@ -50,7 +53,7 @@ end function
 sub pageFailed(status as integer)
     again = m.pageName = "error" and m.trouble.asking = true
     if again then m.trouble.asking = false
-    if not again or not isAway(status) then trouble(loadWords(status, m.words), {odd:isOdd(status)})
+    if not again or not isAway(status) then trouble(loadWords(status, m.words), {odd:isOdd(status), finds:isAway(status)})
     m.trouble.away = isAway(status)
     if isAway(status) and wantsVideo() and m.outage = invalid then m.outage = CreateObject("roTimespan")
     tryLater(status)
@@ -104,6 +107,8 @@ function troubleKey(key as string) as boolean
             askForReport()
         else if chosen = "people"
             showPeople()
+        else if chosen = "find"
+            seekServer()
         else
             tryAgain()
         end if

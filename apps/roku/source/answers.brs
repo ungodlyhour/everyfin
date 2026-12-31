@@ -181,7 +181,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
     if kind = "cardFacts" then return validCard(data) and usableText(data.type)
-    if kind = "probe" or kind = "entryServer"
+    if kind = "probe" or kind = "seek" or kind = "refuser" or kind = "entryServer"
         keepUsable(data,"serverName")
         if not isYesOrNo(data.startupWizardCompleted) then replaceField(data,"startupWizardCompleted",false)
         return usableText(data.id) and usableText(data.version)

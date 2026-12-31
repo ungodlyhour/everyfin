@@ -242,7 +242,7 @@ sub onReply()
         ok = false
     end if
     if kind = "neighbour" or kind = "looked"
-        neighbourReply(reply)
+        if m.pageName = "servers" then neighbourReply(reply) else nearbyReply(reply)
         return
     end if
     if kind = "farewell" then return
@@ -441,6 +441,8 @@ sub onReply()
         savedPeople(ok)
     else if kind = "probe"
         chooseServer(reply)
+    else if kind = "seek"
+        seekReply(reply)
     else if kind = "entryServer" or kind = "entryState" or kind = "entryIn"
         entryReply(reply,ok)
     else if kind = "public" or kind = "branding" or kind = "code" or kind = "poll" or kind = "guest"
@@ -453,19 +455,15 @@ sub onReply()
         else
             pageFailed(reply.status)
         end if
+    else if kind = "refuser"
+        refuserReply(ok,data)
     else if reply.status = 401 and m.leaving <> invalid
         ' The sign-in that is on its way has ended this one.
         m.leaving.refused = true
     else if reply.status = 401 and isOutdated(reply) and m.pageName = "loading"
         askAnew()
     else if reply.status = 401 and m.token <> "" and reply.off <> true and not isOutdated(reply)
-        index = personIndex(m.people, m.current)
-        forgetAccount()
-        if m.persist and index >= 0
-            savePeople({remove:index, expired:true})
-        else
-            trouble(m.words.error_signed_out)
-        end if
+        if knownServer(m.current) then askWhoRefuses() else signedOut()
     else if left(kind,3) = "own" and kind <> "ownLetter"
         ownReply(reply,ok)
     else if kind = "find" or kind = "numbers" or kind = "hints"
@@ -604,6 +602,38 @@ sub onReply()
 end sub
 
 ' Whoever is watching has signed in anew since this was asked, which has ended the sign-in from before.
+' Something else can live at the old address by now, and refuses everybody.
+sub askWhoRefuses()
+    m.turn++
+    m.top.request = {kind:"refuser", turn:m.turn, index:0, url:m.server + "/System/Info/Public", auth:authorization("")}
+end sub
+
+' It may refuse this as well. Only the server itself ends a sign-in, and a page that is there already stays.
+sub refuserReply(ok as boolean, data as dynamic)
+    if ok and data.id = m.current.serverId
+        signedOut()
+    else if isPageThere()
+        m.parts = invalid
+    else
+        trouble(m.words.error_signed_out,{finds:true})
+    end if
+end sub
+
+function isPageThere() as boolean
+    if m.pageName = "home" or m.pageName = "video" then return true
+    return m.pageName = "title" and not (personPage(m.item) and m.details.parts <> invalid and m.details.missing = invalid)
+end function
+
+sub signedOut()
+    index = personIndex(m.people, m.current)
+    forgetAccount()
+    if m.persist and index >= 0
+        savePeople({remove:index, expired:true})
+    else
+        trouble(m.words.error_signed_out)
+    end if
+end sub
+
 function isOutdated(reply as object) as boolean
     return reply.auth <> invalid and reply.auth <> authorization()
 end function

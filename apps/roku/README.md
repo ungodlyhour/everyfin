@@ -45,7 +45,9 @@ Removal checks that face’s PIN locally and asks for confirmation. It leaves ot
 faces alone. Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
 It offers little protection against someone who can read the app's registry.
 On a failed or empty Home, use Back or the star to
-change people or servers. OK retries. Adding or removing a person waits for the TV to
+change people or servers. OK retries. "Find the server" (`components/Seek.brs`) asks at the known address and then at
+home, without the sign-in, and everybody on that server moves along once somebody agrees. A refused sign-in only counts
+as over when the server it belongs to has refused it. Adding or removing a person waits for the TV to
 save the change. If that fails, OK retries and Back keeps the previous list.
 
 Up from the first row or Back from a row leads to the bar. Down on Home opens the top row.
@@ -297,7 +299,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,Seek,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

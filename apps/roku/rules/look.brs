@@ -358,6 +358,7 @@ function clientLook() as object
             "chapterPicture": {"w": 120, "h": 68}
             "errorSign": 52
             "errorGap": 20
+            "holdGap": 26
             "controlsHeight": 230
             "liveControlsHeight": 286
             "offerWidth": 470

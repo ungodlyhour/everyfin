@@ -513,6 +513,7 @@ def read(client=CLIENT):
                             h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
         errorSign=measure("components/load_view", r"Icon\(AppIcons.error, size: (\d+)", "sign of a failure"),
         errorGap=measure("components/load_view", r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+if \(!Room", "lines about a failure"),
+        holdGap=measure("components/dialog", r"spacing: (\d+),\s+children: \[\s+const Spinner\(\)", "words below the fins that hold a page"),
         controlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls"),
         liveControlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls")
         + measure("screens/live_tv/live_controls", r"height = PlayerControls.height \+ (\d+);", "height of the controls of a channel"),

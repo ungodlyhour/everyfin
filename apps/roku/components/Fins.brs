@@ -60,6 +60,28 @@ sub waiting()
     finsBelow(0)
 end sub
 
+' Nothing is pressed twice until there is an answer: holdWhile in the client. With words it can take long.
+sub holdPage(text as string)
+    closeMenu()
+    s = m.s
+    root = panel(m.page,0,0,s.canvas.w,s.canvas.h)
+    root.color = m.c.clear
+    if text <> "" then root.color = m.c.scrim
+    lines = storyLines(text,s.canvas.w - 2 * s.gutter,3,m.t.heading)
+    height = s.fins
+    if text <> "" then height += s.holdGap + lines.count() * m.t.heading.fontSize * m.t.heading.height
+    y = (s.canvas.h - height) / 2
+    centredLines(root,lines,y + s.fins + s.holdGap,m.t.heading)
+    drawFins(root,(s.canvas.w - s.fins) / 2,y,"fins")
+    m.menu = {root:root}
+    paintLit()
+end sub
+
+sub endHold()
+    endFins()
+    closeMenu()
+end sub
+
 ' In the middle of the page, below this height.
 sub finsBelow(top as float)
     drawFins(m.page,(m.s.canvas.w - m.s.fins) / 2,top + (m.s.canvas.h - top - m.s.fins) / 2,"fins")

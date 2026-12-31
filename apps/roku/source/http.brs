@@ -85,7 +85,7 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     if request.kind = "timerDefaults"
         call.timer = request.timer
     end if
-    if request.kind = "probe" or request.kind = "entryServer" or request.kind = "alive" then call.timeout = 3500
+    if request.kind = "probe" or request.kind = "seek" or request.kind = "entryServer" or request.kind = "alive" then call.timeout = 3500
     ' It asks others for these, and reads the film again after one is gone.
     if request.kind = "found" or request.kind = "cardFile" or request.kind = "cardFileGone" then call.timeout = 30000
     ' The server may have to read a whole film for them first.

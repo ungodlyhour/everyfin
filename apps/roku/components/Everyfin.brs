@@ -226,6 +226,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 end function
 
 function pressKey(key as string) as boolean
+    if m.menu <> invalid and m.menu.seeks = true then return seekKey(key)
     if m.pageName = "error" and troubleKey(key) then return true
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)

@@ -160,6 +160,8 @@ sub textTyped(key as string, text as string)
         showServers()
         m.choose.typed = text
         if text.trim() <> "" then connectTo(text)
+    else if key = "where"
+        whereTyped(text)
     else if key = "list"
         listNamed(text)
     else if left(key,3) = "own"
@@ -172,6 +174,8 @@ end sub
 sub typingLeft(key as string)
     if key = "address"
         showServers()
+    else if key = "where"
+        whereLeft()
     else if key = "list"
         listNamed("")
     else if left(key,3) = "own"

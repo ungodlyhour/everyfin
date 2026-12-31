@@ -163,7 +163,7 @@ function serversKey(key as string) as boolean
         c.moved = true
         if row.key = "typed"
             m.turn++
-            askFor({key:"address", title:m.words.server_address, text:c.typed, shortcuts:["https://","192.168.",".com",".net",".org",":8096"]})
+            askFor({key:"address", title:m.words.server_address, text:c.typed, shortcuts:addressShortcuts()})
         else
             c.byPage = false
             connectTo(row.address)
@@ -185,26 +185,48 @@ sub moveKey(key as string)
 end sub
 
 ' Everybody on it moves along.
-sub movePeople()
-    from = m.movedFrom
-    m.movedFrom = invalid
-    if from = invalid or m.serverId <> from.id then return
+sub movePeople(serverId as string, before as string, address as string)
     for each person in m.people
-        if person.serverId = from.id and person.server = from.address then person.server = m.server
+        if person.serverId = serverId and person.server = before then person.server = address
     end for
     m.top.request = {kind:"preferences", turn:m.turn, people:m.people}
 end sub
+
+function addressShortcuts() as object
+    return ["https://","192.168.",".com",".net",".org",":8096"]
+end function
+
+' What somebody types may mean several addresses. Whoever begins asks them all at once.
+sub beginProbes(address as string)
+    m.candidates = addressCandidates(address)
+    m.probes = {}
+    m.problem = m.words.connect_error_unreachable
+end sub
+
+' The server at the first address that has one, or else the problem, once enough of them have answered.
+function probeResult(reply as object) as dynamic
+    data = reply.data
+    problem = serverProblem(reply.status, data, m.words)
+    said = {}
+    if problem = ""
+        said.server = {address:m.candidates[reply.index], name:data.serverName, id:data.id}
+    else if problem <> m.words.connect_error_unreachable
+        m.problem = problem
+    end if
+    m.probes[reply.index.toStr()] = said
+    for i = 0 to m.candidates.count() - 1
+        said = m.probes[i.toStr()]
+        if said = invalid or said.server <> invalid then return said
+    end for
+    return {problem:m.problem}
+end function
 
 sub connectTo(address as string)
     m.address = address
     m.moved = invalid
     m.movedFrom = invalid
     m.turn++
-    m.candidates = addressCandidates(address)
-    m.probes = {}
-    m.servers = {}
-    m.serverIds = {}
-    m.problem = m.words.connect_error_unreachable
+    beginProbes(address)
     if m.candidates.count() = 0
         connectFailed(m.words.connect_error_invalid_address)
         return
@@ -229,29 +251,20 @@ sub connectFailed(message as string)
 end sub
 
 sub chooseServer(reply as object)
-    data = reply.data
-    problem = serverProblem(reply.status, data, m.words)
-    if problem = ""
-        m.servers[reply.index.toStr()] = data.serverName
-        m.serverIds[reply.index.toStr()] = data.id
-    else if problem <> m.words.connect_error_unreachable
-        m.problem = problem
+    result = probeResult(reply)
+    if result = invalid then return
+    if result.server = invalid
+        connectFailed(result.problem)
+        return
     end if
-    m.probes[reply.index.toStr()] = problem = ""
-    for i = 0 to m.candidates.count() - 1
-        answer = m.probes[i.toStr()]
-        if answer = invalid then return
-        if answer
-            m.turn++
-            m.server = m.candidates[i]
-            m.serverName = m.servers[i.toStr()]
-            m.serverId = m.serverIds[i.toStr()]
-            movePeople()
-            startDoor()
-            return
-        end if
-    end for
-    connectFailed(m.problem)
+    m.turn++
+    m.server = result.server.address
+    m.serverName = result.server.name
+    m.serverId = result.server.id
+    from = m.movedFrom
+    m.movedFrom = invalid
+    if from <> invalid and m.serverId = from.id then movePeople(from.id,from.address,m.server)
+    startDoor()
 end sub
 
 sub letterReply(reply as object)

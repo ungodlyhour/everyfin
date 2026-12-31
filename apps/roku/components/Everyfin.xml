@@ -85,6 +85,7 @@
   <script type="text/brightscript" uri="pkg:/components/Digits.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Profile.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Connect.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Seek.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Guests.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/typing.brs"/>

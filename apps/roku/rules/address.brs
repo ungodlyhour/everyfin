@@ -39,6 +39,11 @@ function serverProblem(status as integer, data as dynamic, words as object) as s
     return ""
 end function
 
+function serverName(name as dynamic, address as string) as string
+    if usableText(name) then return name
+    return address
+end function
+
 ' The servers to choose from: those somebody here is signed in to, those that answered at home, and any other.
 function serverRows(people as object, found as object, words as object) as object
     rows = []
@@ -47,9 +52,7 @@ function serverRows(people as object, found as object, words as object) as objec
         id = person.server
         if knownServer(person) then id = person.serverId
         if known[id] <> invalid then continue for
-        name = person.serverName
-        if not usableText(name) then name = person.server
-        known[id] = {key:"server", icon:"server", name:name, detail:person.server, address:person.server, id:id}
+        known[id] = {key:"server", icon:"server", name:serverName(person.serverName,person.server), detail:person.server, address:person.server, id:id}
         rows.push(known[id])
     end for
     for each server in found
