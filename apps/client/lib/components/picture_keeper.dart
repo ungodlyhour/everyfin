@@ -1,17 +1,9 @@
 import 'dart:async';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import 'server_picture.dart';
-
-/// Why there is no picture to show.
-enum PictureProblem {
-  /// It is missing, or of a kind this device cannot show.
-  broken,
-
-  /// It may come later.
-  serverAway,
-}
 
 /// Keeps a few large pictures ready, and gives the rest back at once: one that fills the screen takes
 /// 8 MB of a TV's memory.

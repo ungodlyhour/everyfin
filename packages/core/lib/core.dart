@@ -125,6 +125,7 @@ export 'src/music/music_query.dart';
 export 'src/plain_text.dart';
 export 'src/photos/photo_days.dart';
 export 'src/photos/photo_reel.dart';
+export 'src/photos/photo_show.dart';
 export 'src/photos/photo_walk.dart';
 export 'src/photos/photos.dart';
 export 'src/photos/picture_zoom.dart';

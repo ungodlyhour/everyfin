@@ -15,7 +15,6 @@ import '../../components/page_change.dart';
 import '../../components/page_clicks.dart';
 import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
-import '../../components/picture_keeper.dart';
 import '../../components/room.dart';
 import '../../components/sight_listener.dart';
 import '../../components/spinner.dart';
@@ -78,69 +77,50 @@ class PhotoViewer extends StatefulWidget {
 enum _Overlay { none, caption, buttons }
 
 class _PhotoViewerState extends State<PhotoViewer> {
-  /// How long a picture that cannot be shown holds up a slideshow.
-  static const _brokenTime = Duration(seconds: 1);
-
-  /// Pictures one press passes, by how long the key has been held.
-  static const _strides = [1, 3, 10, 30];
-
   late final Session _session = SessionScope.of(context);
   late final Photos _photos = _session.photos;
   late final Logger _logger = ServicesScope.of(context).logger;
   late final _loader = PhotoLoader(_session.client, pictureAt: (uri) => pictureAt(context, uri, isKept: false));
-  late final List<void Function()> _stops;
+  late final _show = PhotoShow(
+    load: widget.load,
+    first: widget.first,
+    isRunning: widget.isRunning,
+    photos: _photos,
+    library: _session.library,
+    player: _session.player,
+    profile: _session.profile,
+    logger: _logger,
+    restDelay: restDelay,
+    loadPicture: _loadPicture,
+    keepOnly: _loader.keepOnly,
+    isInFront: () => _isInFront,
+    play: (item, {required from}) => unawaited(_session.player.play(item, from: from)),
+    onMove: widget.onMove,
+  );
   late final SightListener _sight;
   final _screen = FocusNode();
   final _buttons = FocusNode();
   final _tryAgain = FocusNode();
 
-  /// Marked here since the list was loaded.
-  final _favorites = <String, bool>{};
+  /// Whether the page is there and can say how large its pictures are.
+  bool _isMeasured = false;
 
-  /// Null until it is known where among the others the first picture is.
-  PhotoReel? _reel;
-  int _firstIndex = 0;
-  bool _isFinding = false;
+  /// What the button that tries again was brought up for.
   Exception? _failure;
-
-  /// Why the picture on screen could not be loaded.
-  PictureProblem? _problem;
-
-  /// The slideshow cannot go on from here for now.
-  bool _isHeldUp = false;
-
-  int _direction = 1;
   PictureZoom? _zoom;
+
+  /// Which picture is looked at closely.
+  String? _zoomedId;
   bool _isZoomHeld = false;
   late _Overlay _overlay = _isInHand ? _Overlay.none : _Overlay.caption;
   late final _hold = ScreenHold(ServicesScope.of(context).platform.screenCare);
-  late bool _isRunning = widget.isRunning;
-
-  /// The slideshow goes on once the video is over.
-  bool _isVideoPartOfShow = false;
-
-  /// Videos in a row that could not be played.
-  int _failedVideos = 0;
-
-  /// Pictures pass by faster than they load, so only their number is shown.
-  bool _isRushing = false;
-  int _held = 0;
   Timer? _hide;
-  Timer? _next;
-  Timer? _again;
-  Timer? _rest;
 
-  /// Every change of picture takes a new number. Work that finds its number is old gives up.
-  int _attempt = 0;
+  PhotoReel? get _reel => _show.reel;
 
-  BaseItemDto? get _item => _reel == null ? widget.first : _reel!.current;
+  BaseItemDto? get _item => _show.item;
 
-  bool get _isVideo => _item?.type == BaseItemKind.video;
-
-  bool get _canPlay => _isVideo && _session.profile.canPlayMedia;
-
-  /// A slideshow does not send its videos to another device or a group. There it shows just their picture.
-  bool get _isShownVideo => _canPlay && _session.player.director == null;
+  bool get _isRunning => _show.isRunning.value;
 
   /// With fingers there is nothing over a picture until one of them asks for it.
   bool get _isInHand => Hands.canTouch(context);
@@ -154,13 +134,15 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   void initState() {
     super.initState();
-    final player = _session.player;
-    _stops = [player.state.listen((_) => _onPlayer()), player.playback.state.listen((_) => _onPlayer())];
+    _show
+      ..revision.listen((_) => _onShow())
+      ..isRunning.listen(_onRunning);
     _sight = SightListener(ServicesScope.of(context).platform, onShow: () => _loader.renew(context));
     if (_overlay != _Overlay.none) {
       _hideSoon();
     }
-    unawaited(_find());
+    unawaited(_show.find());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _isMeasured = true);
   }
 
   @override
@@ -168,10 +150,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
     super.didChangeDependencies();
     final screen = _pictureSize;
     _zoom = _zoom?.turned(screenWidth: screen.width, screenHeight: screen.height);
-    // A video of a slideshow plays, or has just ended, and to arrive there would start it again.
-    final isPlaying = _isRunning && _isShownVideo;
-    if (_isInHand && _loader.fit(_measureScreen()) && _reel != null && !isPlaying) {
-      unawaited(_arrive());
+    if (_isInHand && _loader.fit(_measureScreen())) {
+      _show.renew();
     }
   }
 
@@ -187,16 +167,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   @override
   void dispose() {
-    _attempt++;
+    _show.close();
     _hold.giveBack();
-    for (final stop in _stops) {
-      stop();
-    }
     _sight.dispose();
     _hide?.cancel();
-    _next?.cancel();
-    _again?.cancel();
-    _rest?.cancel();
     _screen.dispose();
     _buttons.dispose();
     _tryAgain.dispose();
@@ -204,206 +178,44 @@ class _PhotoViewerState extends State<PhotoViewer> {
     super.dispose();
   }
 
-  /// Finds the pictures around the first one.
-  Future<void> _find() async {
-    if (_isFinding) {
-      return;
+  /// Before the first frame there is no telling how large a picture has to be.
+  Future<PictureProblem?> _loadPicture(BaseItemDto item) async {
+    if (!_isMeasured) {
+      await WidgetsBinding.instance.endOfFrame;
     }
-
-    _isFinding = true;
-    if (widget.first case final BaseItemDto first) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? unawaited(_loadFirst(first)) : null);
-    }
-    try {
-      final reel = await widget.load();
-      if (!mounted) {
-        return;
-      }
-
-      setState(() => _reel = reel);
-      _firstIndex = reel.index;
-      await _arrive();
-    } on Exception catch (error, stack) {
-      _logger.error('Could not find the pictures', error, stack);
-      if (mounted) {
-        _fail(error);
-      }
-    } finally {
-      _isFinding = false;
-    }
+    return mounted ? _loader.load(context, item) : null;
   }
 
-  Future<void> _loadFirst(BaseItemDto first) async {
-    final problem = await _loader.load(context, first);
-    if (mounted && _reel == null) {
-      setState(() => _problem = problem);
-    }
-  }
-
-  /// Loads the picture at the new place, then the ones beside it.
-  Future<void> _arrive() async {
-    final attempt = ++_attempt;
-    final reel = _reel!;
-    _next?.cancel();
-    _again?.cancel();
-    await reel.ensure();
-    if (attempt != _attempt) {
-      return;
-    }
-
-    final item = reel.current;
-    if (item == null) {
-      _fail(reel.items.failure);
-      return;
-    }
-
-    _endFailure();
-    widget.onMove?.call(reel.index - _firstIndex);
-    if (_isRunning && _isShownVideo) {
-      _play(isPartOfShow: true);
-      return;
-    }
-
-    final problem = await _loader.load(context, item);
-    if (attempt != _attempt || !mounted) {
-      return;
-    }
-
-    _failedVideos = 0;
-    setState(() {
-      _problem = problem;
-      _isHeldUp = problem != null;
-    });
-    if (problem == PictureProblem.serverAway) {
-      _tryLater();
-      return;
-    }
-
-    _advanceSoon(isBroken: problem != null);
-    await reel.ensureBeside();
-    if (attempt != _attempt || !mounted) {
-      return;
-    }
-
-    final beside = [?reel.at(reel.position.value + 1), ?reel.at(reel.position.value - 1)];
-    _loader.keepOnly([item, ...beside]);
-    for (final other in beside) {
-      unawaited(_loader.load(context, other));
-    }
-  }
-
-  /// Without a picture to look at, the remote goes to the button that tries again.
-  void _fail(Exception? failure) {
-    if (failure == null) {
-      return _endFailure();
-    }
-
-    setState(() {
-      _failure = failure;
-      _isHeldUp = true;
-    });
-    if (_item == null) {
+  void _onShow() {
+    final failure = _show.failure;
+    if (failure != null && failure != _failure && _item == null) {
+      // Without a picture to look at, the remote goes to the button that tries again.
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tryAgain.requestFocus() : null);
     }
-    if (failure is ServerUnreachable) {
-      _tryLater();
-    }
-  }
-
-  void _endFailure() {
-    if (_tryAgain.hasFocus) {
+    if (failure == null && _tryAgain.hasFocus) {
       _screen.requestFocus();
     }
-    setState(() => _failure = null);
+    setState(() {
+      _failure = failure;
+      if (_item?.id != _zoomedId) {
+        _zoom = null;
+      }
+    });
   }
 
-  void _tryLater() {
-    _again?.cancel();
-    _again = Timer(retryDelay, () => unawaited(_reel == null ? _find() : _arrive()));
-  }
-
-  void _advanceSoon({bool isBroken = false}) {
-    _next?.cancel();
-    if (_isRunning && !_isVideoPartOfShow) {
-      final time = isBroken ? _brokenTime : Duration(seconds: _photos.preferences.slideSeconds.value);
-      _next = Timer(time, () => unawaited(_advance()));
-    }
-  }
-
-  /// Waits while nobody can see it, and for a slow picture rather than show an empty screen.
-  Future<void> _advance() async {
-    final reel = _reel;
-    if (reel == null || !_isInFront) {
-      return _advanceSoon();
-    }
-
-    final attempt = _attempt;
-    final next = await reel.getNext();
-    final problem = next == null || !mounted ? null : await _loader.load(context, next);
-    if (attempt != _attempt || !mounted || !_isRunning) {
-      return;
-    }
-
-    final isServerAway = next == null ? reel.items.failure is ServerUnreachable : problem == PictureProblem.serverAway;
-    if (isServerAway) {
-      setState(() => _isHeldUp = true);
-      _next = Timer(retryDelay, () => unawaited(_advance()));
-      return;
-    }
-
-    reel.advance();
-    _change(direction: 1);
+  void _onRunning(bool isRunning) {
+    setState(() => _zoom = null);
+    isRunning ? _hideOverlay() : _showCaption();
   }
 
   void _move(int direction, RemotePress press) {
-    final reel = _reel;
-    if (reel == null) {
-      // Finding the others failed, so this is a good moment to try again.
-      unawaited(_find());
-      return;
+    switch (_show.move(direction, isRepeat: press.isRepeat)) {
+      // Saying which one it is tells why nothing happens.
+      case PhotoTurn.atEnd || PhotoTurn.passing:
+        _showCaption();
+      case PhotoTurn.waiting || PhotoTurn.turned:
+        break;
     }
-
-    _held = press.isRepeat ? _held + 1 : 0;
-    final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
-    final before = reel.position.value;
-    reel.move(direction * stride);
-    if (reel.position.value == before) {
-      // The first or last one. Saying which one it is tells why nothing happens.
-      _showCaption();
-    } else if (press.isRepeat) {
-      _rush();
-    } else {
-      _change(direction: direction);
-    }
-  }
-
-  void _change({required int direction}) {
-    _rest?.cancel();
-    setState(() {
-      _direction = direction;
-      _isRushing = false;
-      _zoom = null;
-      _problem = null;
-    });
-    unawaited(_arrive());
-  }
-
-  /// Loads nothing until the key is let go.
-  void _rush() {
-    _attempt++;
-    _next?.cancel();
-    _again?.cancel();
-    setState(() {
-      _isRushing = true;
-      _zoom = null;
-      _problem = null;
-    });
-    _showCaption();
-    _rest?.cancel();
-    _rest = Timer(restDelay, () {
-      setState(() => _isRushing = false);
-      unawaited(_arrive());
-    });
   }
 
   void _showCaption() {
@@ -440,75 +252,18 @@ class _PhotoViewerState extends State<PhotoViewer> {
     _hide = Timer(controlsTimeout, () => _isInFront ? _hideOverlay() : _hideSoon());
   }
 
-  void _setRunning({required bool isRunning}) {
-    setState(() {
-      _isRunning = isRunning;
-      _zoom = null;
-    });
-    if (!isRunning) {
-      _next?.cancel();
-      _showCaption();
-      return;
-    }
-
-    _hideOverlay();
-    _isShownVideo ? _play(isPartOfShow: true) : _advanceSoon();
-  }
-
-  /// In place: the video comes up over the picture and gives way to it again.
-  void _play({bool isPartOfShow = false}) {
-    final item = _item!;
-    _next?.cancel();
-    _isVideoPartOfShow = isPartOfShow;
-    final Session(:player) = _session;
-    final from = isPartOfShow ? Duration.zero : player.getResumePoint(item, item.resumePosition);
-    unawaited(player.play(item, from: from));
-  }
-
-  void _onPlayer() {
-    if (!_isVideoPartOfShow) {
-      return;
-    }
-
-    final player = _session.player.state.value;
-    final playback = _session.player.playback.state.value;
-    switch (player.phase) {
-      case QueuePhase.idle:
-        _isVideoPartOfShow = false;
-        _failedVideos = 0;
-        // Whoever leaves a video in the middle wants to do something else.
-        playback.phase == PlaybackPhase.ended ? unawaited(_advance()) : _setRunning(isRunning: false);
-      // The player itself waits for a server that is away.
-      case QueuePhase.failed when player.failure is! ServerUnreachable:
-      case QueuePhase.open
-          when playback.phase == PlaybackPhase.failed && playback.problem != PlaybackProblem.serverUnreachable:
-        _passOverVideo();
-      case _:
-    }
-  }
-
-  /// Like any other picture that cannot be shown, unless there is nothing but such videos.
-  void _passOverVideo() {
-    _isVideoPartOfShow = false;
-    // Not at once, because the player is still telling others about it.
-    scheduleMicrotask(() => unawaited(_session.player.stop()));
-    if (++_failedVideos < _reel!.total) {
-      _advanceSoon(isBroken: true);
-    } else {
-      _setRunning(isRunning: false);
-    }
-  }
+  void _toggleRunning() => _isRunning ? _show.pause() : _show.run();
 
   void _zoomCloser() {
     final item = _item;
     final size = item == null ? null : _loader.getSize(item);
-    if (_isVideo || _isRushing || size == null) {
+    if (_show.isVideo || _show.isPassing || size == null) {
       return;
     }
 
-    _next?.cancel();
+    _show.pause();
     setState(() {
-      _isRunning = false;
+      _zoomedId = item!.id;
       _overlay = _Overlay.caption;
       _zoom = (_zoom ?? _newZoom(size)).closer();
     });
@@ -537,14 +292,14 @@ class _PhotoViewerState extends State<PhotoViewer> {
   /// What fingers can make larger. Null for a video, and while the picture is not there.
   PictureZoom? get _zoomInHand {
     final item = _item;
-    final size = item == null || _isVideo || _isRushing ? null : _loader.getSize(item);
+    final size = item == null || _show.isVideo || _show.isPassing ? null : _loader.getSize(item);
     return size == null ? null : _zoom ?? _newZoom(size);
   }
 
   void _onZoom(PictureZoom zoom, {required bool isHeld}) {
-    _next?.cancel();
+    _show.pause();
     setState(() {
-      _isRunning = false;
+      _zoomedId = _item?.id;
       _zoom = zoom;
       _isZoomHeld = isHeld;
     });
@@ -560,37 +315,14 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
 
     final isOnMark = (place - _pictureSize.center(Offset.zero)).distance <= PlayMark.reach;
-    if (_canPlay && isOnMark) {
-      return _play();
+    if (_show.canPlay && isOnMark) {
+      return _show.playVideo();
     }
 
     _overlay == _Overlay.buttons ? _hideOverlay() : _showButtons();
   }
 
   Offset _placeOnScreen(Offset place) => (context.findRenderObject()! as RenderBox).localToGlobal(place);
-
-  Future<void> _toggleFavorite() async {
-    final item = _item!;
-    final isFavorite = !_isFavorite(item);
-    setState(() => _favorites[item.id!] = isFavorite);
-    try {
-      await _session.library.setFavorite(item.id!, isFavorite: isFavorite);
-    } on Exception catch (error, stack) {
-      _logger.error('Could not mark the picture', error, stack);
-      if (mounted) {
-        setState(() => _favorites[item.id!] = !isFavorite);
-      }
-    }
-  }
-
-  bool _isFavorite(BaseItemDto item) => _favorites[item.id] ?? item.isFavorite;
-
-  /// The picture on screen stays, only the ones around it change.
-  void _toggleShuffle() {
-    final reel = _reel!;
-    setState(() => reel.isShuffled ? reel.unshuffle() : reel.shuffle());
-    unawaited(_arrive());
-  }
 
   Future<void> _chooseTime() async {
     final setting = _photos.preferences.slideSeconds;
@@ -602,9 +334,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
         for (final seconds in PhotoPreferences.slideChoices) Option(value: seconds, label: plural('seconds', seconds)),
       ],
     );
-    if (choice != null && mounted) {
-      setState(() => setting.value = choice.value);
-      _advanceSoon();
+    if (choice != null) {
+      setting.value = choice.value;
     }
   }
 
@@ -634,7 +365,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                 HandTool(
                   icon: _isRunning ? AppIcons.pause : AppIcons.slideshow,
                   label: t(_isRunning ? 'pause' : 'slideshow'),
-                  onPress: () => _setRunning(isRunning: !_isRunning),
+                  onPress: _toggleRunning,
                 ),
                 size: 88,
                 iconSize: 40,
@@ -653,27 +384,27 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 
   List<RowAction> _actions(BaseItemDto item, {bool standing = false}) => [
-    if (_canPlay) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
+    if (_show.canPlay) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _show.playVideo),
     if (!standing && (_reel?.total ?? 0) > 1)
       RowAction(
         label: t(_isRunning ? 'pause' : 'slideshow'),
         icon: _isRunning ? AppIcons.pause : AppIcons.slideshow,
-        onSelect: () => _setRunning(isRunning: !_isRunning),
+        onSelect: _toggleRunning,
       ),
     // Fingers do that by themselves.
-    if (!_isVideo && !_isInHand) RowAction(label: t('zoom'), icon: AppIcons.zoomIn, onSelect: _zoomCloser),
+    if (!_show.isVideo && !_isInHand) RowAction(label: t('zoom'), icon: AppIcons.zoomIn, onSelect: _zoomCloser),
     RowAction(
       label: t('favorite'),
-      icon: _isFavorite(item) ? AppIcons.favorite : AppIcons.favoriteBorder,
-      isOn: _isFavorite(item),
-      onSelect: () => unawaited(_toggleFavorite()),
+      icon: _show.isFavorite(item) ? AppIcons.favorite : AppIcons.favoriteBorder,
+      isOn: _show.isFavorite(item),
+      onSelect: () => unawaited(_show.toggleFavorite()),
     ),
     if ((_reel?.total ?? 0) > 2)
       RowAction(
         label: '${t('shuffle')}: ${t(_reel!.isShuffled ? 'on' : 'off')}',
         icon: AppIcons.shuffle,
         isOn: _reel!.isShuffled,
-        onSelect: _toggleShuffle,
+        onSelect: _show.toggleShuffle,
       ),
     RowAction(
       label: plural('seconds', _photos.preferences.slideSeconds.value),
@@ -701,16 +432,16 @@ class _PhotoViewerState extends State<PhotoViewer> {
         _move(1, press);
       case RemoteKey.up when _overlay == _Overlay.buttons:
         _hideOverlay();
-      case RemoteKey.select when _canPlay && !press.isRepeat:
-        _play();
+      case RemoteKey.select when _show.canPlay && !press.isRepeat:
+        _show.playVideo();
       case RemoteKey.up || RemoteKey.down || RemoteKey.select when _item != null:
         _showButtons();
       case RemoteKey.playPause when !press.isRepeat:
-        _setRunning(isRunning: !_isRunning);
+        _toggleRunning();
       case RemoteKey.play when !_isRunning:
-        _setRunning(isRunning: true);
+        _show.run();
       case RemoteKey.pause || RemoteKey.stop when _isRunning:
-        _setRunning(isRunning: false);
+        _show.pause();
       case _:
         break;
     }
@@ -757,7 +488,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final buttons = hinge != null || _overlay == _Overlay.buttons;
     _hold.showBars(isOn: hinge == null && (buttons || item == null));
     return StayAwake(
-      isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1,
+      isActive: _show.isMoving,
       child: BackForKeys(
         isKept: _overlay == _Overlay.buttons,
         isBegun: isClose,
@@ -788,21 +519,21 @@ class _PhotoViewerState extends State<PhotoViewer> {
                 if (item == null && _failure != null)
                   FoldPage(
                     use: FoldUse.menu,
-                    child: ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _retry),
+                    child: ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _show.retry),
                   )
                 else if (_reel != null && _reel!.items.total == 0)
                   FoldPage(
                     use: FoldUse.menu,
                     child: Center(child: Text(t('library_empty'), style: TextStyles.heading)),
                   )
-                else if (item == null && !_isRushing)
+                else if (item == null && !_show.isPassing)
                   const FoldPage(
                     use: FoldUse.menu,
                     child: Center(child: Spinner(size: 64)),
                   ),
                 if (hinge == null && isClose && !_isInHand)
                   const ZoomHint()
-                else if (item != null && (buttons || _overlay != _Overlay.none) || _isRushing)
+                else if (item != null && (buttons || _overlay != _Overlay.none) || _show.isPassing)
                   Pane(
                     padding: EdgeInsets.only(top: hinge?.bottom ?? 0),
                     child: hinge != null && item != null
@@ -831,17 +562,17 @@ class _PhotoViewerState extends State<PhotoViewer> {
   void _turnBy(int direction) => _move(direction, const RemotePress(RemoteKey.right, isRepeat: false));
 
   Widget _buildPages(BaseItemDto item) => PageTurner(
-    direction: _direction,
+    direction: _show.direction,
     textDirection: Directionality.of(context),
-    isAnimated: !_isRushing,
+    isAnimated: !_show.isPassing,
     child: _buildPage(item),
   );
 
   Widget _buildInHand(BaseItemDto item) => PageHand(
     id: item.id!,
-    direction: _direction,
+    direction: _show.direction,
     textDirection: Directionality.of(context),
-    isAnimated: !_isRushing,
+    isAnimated: !_show.isPassing,
     zoom: _zoomInHand,
     onZoom: _onZoom,
     onTurn: (direction) async => _turnBy(direction),
@@ -855,8 +586,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
     loader: _loader,
     zoom: _zoom,
     isHeld: _isZoomHeld,
-    problem: _problem,
-    isRushing: _isRushing,
+    problem: _show.problem,
+    isRushing: _show.isPassing,
   );
 
   /// The picture before or after this one, for a finger that pulls it in.
@@ -871,10 +602,5 @@ class _PhotoViewerState extends State<PhotoViewer> {
       final BaseItemDto item => PhotoPage(key: ValueKey(item.id), item: item, loader: _loader),
       null => Center(key: ValueKey(place), child: const Spinner(size: 64)),
     };
-  }
-
-  void _retry() {
-    _endFailure();
-    unawaited(_reel == null ? _find() : _arrive());
   }
 }

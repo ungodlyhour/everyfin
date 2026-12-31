@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
-import '../../components/picture_keeper.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_box.dart';
 import '../../dev/timing.dart';
