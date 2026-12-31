@@ -287,6 +287,9 @@ function clientLook() as object
             "queueStill": {"w": 75, "h": 42}
             "queueTop": 10
             "queueCount": 14
+            "timingInset": 32
+            "timingTop": 20
+            "timingGap": 8
             "sleepIcon": 44
             "chapterRow": 84
             "chapterPicture": {"w": 120, "h": 68}

@@ -87,6 +87,7 @@ sub pickOption(item as object, option as object)
     picked.append(pickedOf(item))
     if option.pick = "audio" then picked.audio = option.value
     if option.pick = "subtitles" then picked.subtitle = option.value
+    if option.pick = "second" then picked.second = option.value
     item.picked = picked
 end sub
 
@@ -98,6 +99,19 @@ function isDrawn(source as object, index as integer, drawn = invalid as dynamic)
         return drawn = "styled" and usableText(track.codec) and (lcase(track.codec) = "ass" or lcase(track.codec) = "ssa")
     end for
     return false
+end function
+
+' What can be shown together with the subtitles that are on: those that the app draws itself.
+function secondChoices(source as object, shown as integer, drawn as dynamic, words as object, languages = [] as object) as object
+    options = [{pick:"second", value:-1, name:words.off}]
+    if shown < 0 or isDrawn(source, shown, drawn) then return options
+    for each entry in namedTracks(source, "Subtitle", words, languages)
+        if entry.index = shown or isDrawn(source, entry.index, drawn) then continue for
+        option = trackChoice(entry)
+        option.pick = "second"
+        options.push(option)
+    end for
+    return options
 end function
 
 ' What the player calls the sound with this number, or nothing where it has another list than the file.

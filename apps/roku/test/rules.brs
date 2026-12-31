@@ -138,6 +138,7 @@ sub main()
     speedChecks()
     offerMendChecks()
     moreChecks()
+    shiftChecks()
     film.userData.lastPlayedDate = "2026-01-01"
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
@@ -2497,4 +2498,28 @@ sub moreChecks()
     body = progressBody({source:"s",session:"p",method:"DirectPlay",heard:1,shown:-1},"f",1,false)
     check(body.audioStreamIndex = 1 and body.subtitleStreamIndex = -1,"the server hears which tracks are on")
     check(progressBody({source:"s"},"f",1,false).audioStreamIndex = invalid,"where that is known")
+end sub
+
+sub shiftChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    check(shiftText(0,words) = "As in the file" and shiftText(300,words) = "0.3 s earlier" and shiftText(-1200,words) = "1.2 s later" and shiftText(1000,words) = "1.0 s earlier","how far the words were moved")
+    source = {id:"f",mediaStreams:[
+        {type:"Subtitle",index:3,codec:"subrip",isTextSubtitleStream:true,displayTitle:"Danish"}
+        {type:"Subtitle",index:4,codec:"ass",isTextSubtitleStream:true,displayTitle:"German"}
+        {type:"Subtitle",index:5,codec:"pgssub",isTextSubtitleStream:false,displayTitle:"Pictures"}
+    ]}
+    check(codesOf([{value:shiftKey(source,3)},{value:shiftKey(source,-1)}]) = "f 3 ","each track of a file has its own")
+    kept = {subtitle_shifts:shiftsWith(invalid,"f 3",300)}
+    kept.subtitle_shifts = shiftsWith(kept,"g 1",-500)
+    kept = parseJson(formatJson(kept))
+    check(shiftOf(kept,"f 3") = 300 and shiftOf(kept,"g 1") = -500 and shiftOf(kept,"g 2") = 0 and shiftOf(invalid,"f 3") = 0,"and keeps it")
+    kept.subtitle_shifts = shiftsWith(kept,"f 3",0)
+    check(kept.subtitle_shifts.count() = 1 and shiftOf(kept,"f 3") = 0,"as in the file needs no room")
+    for i = 1 to 25
+        kept.subtitle_shifts = shiftsWith(kept,"h " + i.toStr(),100)
+    end for
+    check(kept.subtitle_shifts.count() = 20 and shiftOf(kept,"g 1") = 0 and shiftOf(kept,"h 25") = 100,"the oldest are forgotten")
+    rows = secondChoices(source,3,"pictures",words)
+    check(rows.count() = 2 and rows[1].value = 4 and rows[1].pick = "second","the others that the app can draw can be shown as well")
+    check(secondChoices(source,3,"styled",words).count() = 1 and secondChoices(source,5,"pictures",words).count() = 1 and secondChoices(source,-1,"pictures",words).count() = 1,"not what the server draws, and not without a first one")
 end sub

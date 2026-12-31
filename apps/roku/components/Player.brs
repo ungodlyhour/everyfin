@@ -338,6 +338,7 @@ sub endVideo()
     m.drought.unobserveField("fire")
     m.video.unobserveField("state")
     m.video.unobserveField("position")
+    closeTiming()
     closeCaptions()
     closeControls()
     m.top.backgroundColor = m.c.background

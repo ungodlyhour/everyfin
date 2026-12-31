@@ -1,7 +1,7 @@
 ' The subtitles that are on, drawn by the app as everywhere: video_subtitles.dart and subtitle_view.dart in the client, and what
 ' playback.dart does to have each line there on time. What cannot be written the server draws into the picture.
 sub openCaptions()
-    m.captions = {group:m.page.createChild("Group"), timer:m.page.createChild("Timer"), clock:CreateObject("roTimespan"), at:m.position, runs:false, key:"", moved:0}
+    m.captions = {group:m.page.createChild("Group"), timer:m.page.createChild("Timer"), clock:CreateObject("roTimespan"), at:m.position, runs:false, key:"", moved:0, other:{}}
     m.captions.timer.observeField("fire", "turnCaption")
 end sub
 
@@ -14,41 +14,50 @@ end sub
 
 sub loadCaptions()
     c = m.captions
-    c.cues = invalid
-    c.wanted = invalid
     c.long = false
+    c.moved = shiftOf(m.here, shiftKey(m.plan.file, m.plan.shown)) / 1000
     paintWait()
-    if m.plan.shown >= 0 and not isDrawn(m.plan.file, m.plan.shown, m.decoders.drawn)
-        c.wanted = m.plan.shown
-        c.since = CreateObject("roTimespan")
-        askCaptions()
-    end if
+    fetchWords(c, m.plan.shown)
+    fetchWords(c.other, m.plan.second)
     followCaptions(m.position)
 end sub
 
-sub askCaptions()
-    m.captions.asked = CreateObject("roTimespan")
-    ask("captions", "/Videos/" + m.playItem.id + "/" + m.plan.source + "/Subtitles/" + m.captions.wanted.toStr() + "/0/Stream.js", invalid, m.captions.wanted)
+' Two can be on at once. What goes for the first of them stands in "captions" itself.
+sub fetchWords(track as object, index as dynamic)
+    track.cues = invalid
+    track.wanted = invalid
+    if index = invalid or index < 0 or isDrawn(m.plan.file, index, m.decoders.drawn) then return
+    track.wanted = index
+    track.since = CreateObject("roTimespan")
+    askCaptions(track)
+end sub
+
+sub askCaptions(track as object)
+    track.asked = CreateObject("roTimespan")
+    ask("captions", "/Videos/" + m.playItem.id + "/" + m.plan.source + "/Subtitles/" + track.wanted.toStr() + "/0/Stream.js", invalid, track.wanted)
 end sub
 
 ' The first time, the server reads the whole file for them, which can take longer than anything waits for an answer.
 sub captionsReply(ok as boolean, data as dynamic, index as dynamic)
     c = m.captions
-    if c = invalid or c.wanted = invalid or c.wanted <> index then return
+    if c = invalid then return
+    track = c
+    if c.other.wanted <> invalid and c.other.wanted = index then track = c.other
+    if track.wanted = invalid or track.wanted <> index then return
     if not ok
-        if c.asked.totalSeconds() >= 20 and c.since.totalSeconds() < 1500
-            askCaptions()
+        if track.asked.totalSeconds() >= 20 and track.since.totalSeconds() < 1500
+            askCaptions(track)
         else
-            c.wanted = invalid
+            track.wanted = invalid
             c.long = false
             notify(m.words.player_notice_subtitles)
             paintWait()
         end if
         return
     end if
-    c.wanted = invalid
+    track.wanted = invalid
     c.long = false
-    c.cues = data
+    track.cues = data
     paintWait()
     followCaptions(m.position)
 end sub
@@ -60,10 +69,12 @@ sub followCaptions(at as double)
     if c = invalid then return
     if c.at > at and c.at - at < 1 then at = c.at
     showCaptions(at)
-    if c.wanted <> invalid and not c.long and c.since.totalMilliseconds() >= m.look.durations.subtitlePatience
-        c.long = true
-        paintWait()
-    end if
+    for each track in [c, c.other]
+        if track.wanted <> invalid and not c.long and track.since.totalMilliseconds() >= m.look.durations.subtitlePatience
+            c.long = true
+            paintWait()
+        end if
+    end for
 end sub
 
 sub showCaptions(at as double)
@@ -72,12 +83,18 @@ sub showCaptions(at as double)
     c.at = at
     c.clock.mark()
     c.following = invalid
-    lines = []
-    if c.cues <> invalid and m.controls.line.place = invalid then lines = linesAt(c.cues, at + c.moved)
-    drawCaptions(lines)
-    if c.cues = invalid or m.video.state <> "playing" or m.controls.jump <> invalid then return
-    after = changeAfter(c.cues, at + c.moved)
-    if after = invalid then return
+    after = invalid
+    shown = []
+    for each track in [c, c.other]
+        lines = []
+        if track.cues <> invalid and m.controls.line.place = invalid then lines = linesAt(track.cues, at + c.moved)
+        shown.push(lines)
+        if track.cues = invalid then continue for
+        change = changeAfter(track.cues, at + c.moved)
+        if change <> invalid and (after = invalid or change < after) then after = change
+    end for
+    drawCaptions(shown[0], shown[1])
+    if after = invalid or m.video.state <> "playing" or m.controls.jump <> invalid then return
     after -= c.moved
     if after - m.position >= 1 then return
     c.following = after
@@ -91,7 +108,7 @@ sub turnCaption()
 end sub
 
 ' Above whatever else is at the bottom, and beside a menu.
-sub drawCaptions(lines as object)
+sub drawCaptions(lines as object, others as object)
     c = m.captions
     bar = m.controls
     s = m.s
@@ -105,11 +122,21 @@ sub drawCaptions(lines as object)
     for each line in lines
         key += line.toStr() + ","
     end for
+    for each line in others
+        key += "+" + line.toStr()
+    end for
     if key <> "" then key += room.bottom.toStr() + room.beside.toStr()
     if key = c.key then return
     c.key = key
     if c.group.getChildCount() > 0 then c.group.removeChildrenIndex(c.group.getChildCount(), 0)
-    if key <> "" then drawSubtitles(c.group, wordsAt(c.cues, lines), subtitleLook(m.current, m.look), room)
+    if key = "" then return
+    said = {main:[], top:[]}
+    if lines.count() > 0 then said = wordsAt(c.cues, lines)
+    if others.count() > 0
+        second = wordsAt(c.other.cues, others)
+        said.second = joinWords([second.main, second.top])
+    end if
+    drawSubtitles(c.group, said, subtitleLook(m.current, m.look), room)
 end sub
 
 ' What was already on screen moves when something comes or goes around it.

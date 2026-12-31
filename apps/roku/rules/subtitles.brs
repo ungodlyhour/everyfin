@@ -33,6 +33,43 @@ function changeAfter(cues as object, at as double) as dynamic
     return found
 end function
 
+' How far the subtitles of a file were moved in time, in milliseconds: subtitle_shifts.dart. The mistake is in the file, so it is
+' still there the next evening. A Roku has little room, so only the latest are kept.
+function shiftKey(source as object, index as dynamic) as string
+    if source.id = invalid or index = invalid or index < 0 then return ""
+    return source.id + " " + index.toStr()
+end function
+
+function shiftOf(kept as dynamic, key as string) as integer
+    if not isMap(kept) then return 0
+    for each shift in itemsOf(kept.subtitle_shifts)
+        if type(shift) = "roArray" and shift.count() = 2 and shift[0] = key then return shift[1]
+    end for
+    return 0
+end function
+
+function shiftsWith(kept as dynamic, key as string, moved as integer) as object
+    shifts = []
+    if isMap(kept)
+        for each shift in itemsOf(kept.subtitle_shifts)
+            if type(shift) = "roArray" and shift.count() = 2 and shift[0] <> key then shifts.push(shift)
+        end for
+    end if
+    if moved <> 0 then shifts.push([key, moved])
+    while shifts.count() > 20
+        shifts.shift()
+    end while
+    return shifts
+end function
+
+function shiftText(moved as integer, words as object) as string
+    if moved = 0 then return words.subtitles_as_written
+    tenths = int(abs(moved) / 100 + .5)
+    amount = int(tenths / 10).toStr() + "." + (tenths mod 10).toStr()
+    if moved < 0 then return words.subtitles_later.replace("{seconds}", amount)
+    return words.subtitles_earlier.replace("{seconds}", amount)
+end function
+
 ' Overlapping lines are shown together, the earliest first. Styled files repeat a line for its shadow or glow, so every text is
 ' taken once. Effects that place every syllable by itself make no sense as text.
 function wordsAt(cues as object, lines as object) as object

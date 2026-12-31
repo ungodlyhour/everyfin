@@ -96,6 +96,7 @@ sub main()
     introChecks()
     playerMendChecks()
     moreMenuChecks()
+    wordTimeChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -924,7 +925,7 @@ sub layoutShelf(shelf as object,row as object,index as integer,y as integer,acti
 end sub
 
 sub drawSubtitles(parent as object, said as object, look as object, room as object)
-    m.drawn = {main:plainWords(said.main),top:plainWords(said.top),room:room}
+    m.drawn = {main:plainWords(said.main),top:plainWords(said.top),room:room,said:said}
 end sub
 
 sub write(node as object, words as string)
@@ -4732,4 +4733,79 @@ sub moreMenuChecks()
     playerAction("more")
     takes("Switch person")
     check(m.pageName = "people" and m.video = invalid,"somebody else can take over")
+end sub
+
+sub wordTimeChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.sync = {serial:7}
+    m.here = {}
+    source = {id:"file",container:"mkv",supportsDirectPlay:true,defaultSubtitleStreamIndex:2,mediaStreams:[
+        {type:"Subtitle",index:2,codec:"subrip",isTextSubtitleStream:true,displayTitle:"Danish",language:"dan"}
+        {type:"Subtitle",index:3,codec:"subrip",isTextSubtitleStream:true,displayTitle:"German",language:"ger"}
+        {type:"Subtitle",index:4,codec:"pgssub",isTextSubtitleStream:false,displayTitle:"Pictures",language:"eng"}
+    ]}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    streams("one",source)
+    m.playing = true
+    m.video.state = "playing"
+    first = timedTexts({TrackEvents:[{Text:"Goddag",StartPositionTicks:100000000,EndPositionTicks:120000000}]})
+    second = timedTexts({TrackEvents:[{Text:"Guten Tag",StartPositionTicks:110000000,EndPositionTicks:130000000}]})
+    onReplyOf("captions",first,2)
+    playerAction("subtitles")
+    check(m.menu.choices.count() = 5 and m.menu.choices[4].name = "Second subtitles" and m.menu.choices[4].detail = "Off","below the subtitles is a way to a second one")
+    takes("Second subtitles")
+    check(menuNames() = "Off, German","those that are on already or that the server draws are left out")
+    takes("German")
+    check(m.top.request.kind = "captions" and m.top.request.index = 3 and m.captions.cues <> invalid,"the second ones come without a new stream")
+    onReplyOf("captions",second,3)
+    reaches(11)
+    check(captionText() = "Goddag" and m.drawn.said.second[0].text = "Guten Tag","both are there")
+    m.video.position = 11.5
+    onPosition()
+    check(abs(m.captions.timer.duration - .5) < .001,"until the first of them changes")
+    reaches(12)
+    check(m.drawn.said.main.count() = 0 and m.drawn.said.second[0].text = "Guten Tag","each comes and goes by itself")
+    playerAction("subtitles")
+    check(m.menu.choices[4].detail = "German","and has its name in the menu")
+    takes("German")
+    check(m.plan.shown = 3 and m.plan.second = -1 and pickedOf(m.playItem).second = -1,"what was second and is first now is not there twice")
+    onReplyOf("captions",second,3)
+
+    ' In time.
+    reaches(10)
+    playerAction("more")
+    takes("Subtitle timing and style")
+    check(m.menu.choices[0].name = "Subtitle timing" and m.menu.choices[0].detail = "As in the file","the timing comes first")
+    takes("Subtitle timing")
+    check(m.menu = invalid and m.timing <> invalid and captionText() = "","a box over the video")
+    for i = 1 to 10
+        onKeyEvent("left",true)
+        onKeyEvent("left",false)
+    end for
+    check(m.timing.text.text = "1.0 s earlier" and captionText() = "Guten Tag","the words come earlier while it plays")
+    onKeyEvent("right",true)
+    check(m.timing.hold.control = "start","a held key goes on")
+    holdTiming()
+    onKeyEvent("right",false)
+    check(m.timing.moved = 400 and m.timing.hold.control = "stop","in larger steps")
+    onKeyEvent("OK",true)
+    check(m.timing = invalid and m.pageName = "video" and shiftOf(m.here,"file 3") = 400 and m.top.request.kind = "here","OK keeps it for this file")
+    onKeyEvent("OK",false)
+    check(detailOf("Subtitle timing and style") = "0.4 s earlier","and it stands in the menu")
+    reopenVideo()
+    streams("two",source)
+    check(m.captions.moved = .4,"it is still there the next time")
+    switchTrack({pick:"subtitles",value:2,name:"Danish"})
+    check(m.captions.moved = 0,"but not for other subtitles")
+    openTiming()
+    onKeyEvent("back",true)
+    check(m.timing = invalid and m.pageName = "video","Back closes the box alone")
+    onKeyEvent("back",false)
+    switchTrack({pick:"subtitles",value:-1,name:"Off"})
+    check(detailOf("Subtitle timing and style") = invalid and not canMoveWords(),"without subtitles there is nothing to move")
+    openTiming()
+    stopFilm(false)
+    check(m.timing = invalid,"the box goes with the video")
 end sub

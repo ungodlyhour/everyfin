@@ -85,7 +85,7 @@ end sub
 sub focusAction(action as object, active as boolean)
     action.lit = active
     if active then m.lit = action
-    if m.menu <> invalid then active = false
+    if m.menu <> invalid or m.timing <> invalid then active = false
     ink = m.c.text
     tone = "surfaceRaised"
     if active

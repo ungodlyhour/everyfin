@@ -288,6 +288,7 @@ end sub
 
 function videoKey(key as string, press as boolean) as boolean
     bar = m.controls
+    if m.timing <> invalid then return timingKey(key, press)
     way = 0
     if key = "left" or key = "rewind" or key = "replay" then way = -1
     if key = "right" or key = "fastforward" then way = 1
@@ -367,7 +368,7 @@ sub playerAction(key as string)
         else
             choice = newChoice(key, key, m.words.subtitles, bar.subs, m.plan.shown)
         end if
-        openMenu(choice.name, choice.options, choice.index)
+        openTracks(choice)
     else if key = "favorite" and bar.mark = invalid
         bar.mark = markRequest(m.playItem,"favorite")
         body = invalid
@@ -416,6 +417,12 @@ sub switchTrack(option as object)
     end if
     if chosenInMore(option) then return
     pickOption(m.playItem, option)
+    if option.pick = "second"
+        m.plan.second = option.value
+        fetchWords(m.captions.other, option.value)
+        moveCaptions()
+        return
+    end if
     rememberTrack(m.playItem, option)
     if option.pick = "audio"
         m.plan.heard = option.value
@@ -426,6 +433,10 @@ sub switchTrack(option as object)
     end if
     drawn = isDrawn(m.plan.file, m.plan.shown, m.decoders.drawn) or isDrawn(m.plan.file, option.value, m.decoders.drawn)
     m.plan.shown = option.value
+    if placeIn(secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words), m.plan.second) < 0
+        m.plan.second = -1
+        pickOption(m.playItem, {pick:"second", value:-1})
+    end if
     if drawn then reopenVideo() else loadCaptions()
 end sub
 

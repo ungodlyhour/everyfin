@@ -30,7 +30,7 @@ function streamPlan(answer as dynamic, server as string, id as string, item = {}
     base = server + "/Videos/" + id
     for each source in answer.mediaSources
         if source.id <> invalid and (item.sourceId = invalid or sameSource(source.id, item.sourceId))
-            plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source)}
+            plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source), second: pickedOf(item).second}
             if source.supportsDirectPlay = true or forced
                 plan.method = "DirectPlay"
                 plan.format = "mp4"

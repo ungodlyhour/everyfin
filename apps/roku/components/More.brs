@@ -12,8 +12,22 @@ function moreWays() as object
     ways.delivery = m.way
     if m.way = invalid then ways.delivery = ""
     ways.sleep = sleepText()
+    if canMoveWords() and wordsMoved() <> 0 then ways.moved = shiftText(wordsMoved(), m.words)
     return ways
 end function
+
+' The tracks of a video. Below the subtitles is what else there is for them.
+sub openTracks(choice as object)
+    options = []
+    options.append(choice.options)
+    if choice.key = "subtitles"
+        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, m.wishes.subtitles.languages)
+        lit = placeIn(rows, m.plan.second)
+        if lit < 0 then lit = 0
+        if rows.count() > 1 then options.push({pick:"more", value:"second", icon:"language", name:m.words.second_subtitles, detail:rows[lit].name})
+    end if
+    openMenu(choice.name, options, choice.index)
+end sub
 
 ' Whether it was one of ours.
 function chosenInMore(option as object) as boolean
@@ -34,6 +48,8 @@ function chosenInMore(option as object) as boolean
         planSleep(option.value)
     else if option.pick = "delivery"
         playWay(option.value)
+    else if option.pick = "timing"
+        openTiming()
     else if option.pick = "look"
         openLookOf(option.row)
     else if option.pick = "looks"
@@ -60,6 +76,11 @@ sub openMore(key as string)
             row.pick = "bits"
         end for
         openMenu(m.words.quality, rows, placeIn(rows, chosen))
+    else if key = "second"
+        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, m.wishes.subtitles.languages)
+        lit = placeIn(rows, m.plan.second)
+        if lit < 0 then lit = 0
+        openMenu(m.words.second_subtitles, rows, lit)
     else if key = "look"
         openLooks(0)
     else if key = "repeat"
@@ -168,9 +189,10 @@ sub openLooks(index as integer)
     flags = [{value:"on", name:m.words.on}, {value:"off", name:m.words.off}]
     rows = subtitleLookRows(m.current, m.words, flags)
     choices = []
+    if canMoveWords() then choices.push({pick:"timing", icon:"timer", name:m.words.subtitle_timing, detail:shiftText(wordsMoved(), m.words)})
     for i = 0 to rows.count() - 1
         choices.push({pick:"look", value:i, row:rows[i], icon:rows[i].icon, name:rows[i].name, detail:rows[i].detail})
-        rows[i].place = i
+        rows[i].place = choices.count() - 1
     end for
     openMenu(m.words.subtitle_look, choices)
     m.menu.index = index
@@ -191,6 +213,84 @@ sub openLookOf(row as object)
         entry.append({pick:"looks", key:row.key, back:row.place})
     end for
     openMenu(row.name, row.choices, row.index)
+end sub
+
+function canMoveWords() as boolean
+    return m.plan.shown >= 0 and not isDrawn(m.plan.file, m.plan.shown, m.decoders.drawn)
+end function
+
+function wordsMoved() as integer
+    return shiftOf(m.here, shiftKey(m.plan.file, m.plan.shown))
+end function
+
+' Moves the subtitles in time while the video plays on, so that one can hear when they are right: subtitle_timing.dart.
+sub openTiming()
+    s = m.s
+    lines = [m.words.subtitle_timing, "", m.words.subtitle_timing_help_on_tv]
+    styles = [m.t.small, m.t.heading, m.t.small]
+    width = textWidth(lines[2], m.t.small) + 2 * s.timingInset
+    height = 2 * s.timingTop + 2 * s.timingGap
+    for each style in styles
+        height += style.fontSize * style.height
+    end for
+    root = place(m.page, "Group", (s.canvas.w - width) / 2, (s.canvas.h - height) / 4)
+    raisedBox(root, 0, 0, width, height, "surface")
+    y = s.timingTop
+    nodes = []
+    for i = 0 to 2
+        node = label(root, lines[i], 0, y, width, styles[i])
+        node.horizAlign = "center"
+        nodes.push(node)
+        y += styles[i].fontSize * styles[i].height + s.timingGap
+    end for
+    m.timing = {root:root, text:nodes[1], moved:wordsMoved(), hold:root.createChild("Timer"), way:0}
+    m.timing.hold.repeat = true
+    m.timing.hold.observeField("fire", "holdTiming")
+    paintLit()
+    moveWords(0)
+end sub
+
+' To the left the words come earlier.
+sub moveWords(amount as integer)
+    m.timing.moved += amount
+    m.timing.text.text = shiftText(m.timing.moved, m.words)
+    m.captions.moved = m.timing.moved / 1000
+    moveCaptions()
+end sub
+
+sub holdTiming()
+    if m.timing = invalid then return
+    m.timing.hold.duration = .15
+    moveWords(m.timing.way * 500)
+end sub
+
+function timingKey(key as string, press as boolean) as boolean
+    timing = m.timing
+    timing.hold.control = "stop"
+    if not press then return true
+    if key = "left" or key = "right"
+        timing.way = 1
+        if key = "right" then timing.way = -1
+        moveWords(timing.way * 100)
+        timing.hold.duration = .4
+        timing.hold.control = "start"
+    else if key = "OK" or key = "back"
+        closeTiming()
+    end if
+    return true
+end function
+
+sub closeTiming()
+    timing = m.timing
+    if timing = invalid then return
+    timing.hold.control = "stop"
+    timing.hold.unobserveField("fire")
+    m.page.removeChild(timing.root)
+    m.timing = invalid
+    paintLit()
+    if timing.moved = wordsMoved() then return
+    m.here.subtitle_shifts = shiftsWith(m.here, shiftKey(m.plan.file, m.plan.shown), timing.moved)
+    m.top.request = {kind:"here", settings:m.here}
 end sub
 
 ' For people who fall asleep over it: sleep_timer.dart. It ends at a time, or once what plays now is over.

@@ -6,7 +6,7 @@ function moreChoices(way as object, words as object) as object
     if way.count > 1 then rows.push(moreRow("queue", "playlist", words.queue, queuePlace(way, words)))
     if way.version <> invalid then rows.push(moreRow("version", "movie", words.version, way.version))
     if way.quality <> invalid then rows.push(moreRow("quality", "quality", words.quality, way.quality))
-    rows.push(moreRow("look", "subtitles", words.subtitle_look))
+    rows.push(moreRow("look", "subtitles", words.subtitle_look, way.moved))
     rows.push(moreRow("repeat", "repeat", words.repeat, namedIn(loopChoices(words), way.loop)))
     if way.sleep = invalid then way.sleep = words.off
     rows.push(moreRow("sleep", "sleep", words.sleep_timer, way.sleep))
