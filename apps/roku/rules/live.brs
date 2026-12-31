@@ -66,17 +66,17 @@ end function
 
 ' The tracks of a channel that somebody can choose from. Its words cannot come on their own, so only those count that the server
 ' can draw into the picture.
-function channelSounds(source as object, words as object, languages as object) as object
-    rows = soundChoices(source, words, languages)
+function channelSounds(source as object, words as object, languages as object, facts = invalid as dynamic) as object
+    rows = soundChoices(source, words, languages, facts)
     for each row in rows
         row.pick = "channelSound"
     end for
     return rows
 end function
 
-function channelSubtitles(source as object, words as object, languages as object) as object
+function channelSubtitles(source as object, words as object, languages as object, facts = invalid as dynamic) as object
     rows = []
-    for each row in subtitleChoices(source, words, languages)
+    for each row in subtitleChoices(source, words, languages, facts)
         row.pick = "channelSubtitle"
         if row.value < 0 or isDrawn(source, row.value) then rows.push(row)
     end for

@@ -563,7 +563,51 @@ sub choiceRules(words as object)
     check(film.sourceId = "short" and film.picked = invalid and film.runTimeTicks = 600 and labelsOf(titleChoices(film,words)) = "Version: Short","another version has tracks of its own")
     twins = subtitleChoices({mediaStreams:[newTrack("Subtitle",english,1),newTrack("Subtitle",{language:"eng",localizedLanguage:"English",codec:"ass"},2)]},words)
     check(twins[1].detail = "SRT" and twins[2].name = "English (2)" and twins[2].detail = "ASS","only those that are called the same say how they are made")
+    convertedRules(words)
 end sub
+
+sub convertedRules(words as object)
+    words.info_external = "In a file of its own"
+    words.music_converted = "Converted"
+    words.info_picture_converted = "Picture converted"
+    tv = {audio:{aac:2,ac3:6,mp3:0},drawn:"pictures",choices:{}}
+    check(playsSound({codec:"AC3",channels:6},tv) and playsSound({codec:"aac"},tv),"what the TV knows stays as it is")
+    check(not playsSound({codec:"aac",channels:6},tv) and not playsSound({codec:"dts",channels:2},tv) and not playsSound({codec:"mp3",channels:2},tv) and not playsSound({},tv),"too many channels and unknown sounds do not")
+    tv.choices = {channels:2,channelsForAll:false}
+    check(playsSound({codec:"ac3",channels:6},tv),"a limit for what is converted leaves the rest alone")
+    tv.choices.channelsForAll = true
+    check(not playsSound({codec:"ac3",channels:6},tv) and not playsSound({codec:"mp3",channels:2},tv),"a limit for all of them does not")
+    tv.choices = {}
+    file = {defaultAudioStreamIndex:2,mediaStreams:[
+        {type:"Audio",index:1,language:"dan",localizedLanguage:"Danish",codec:"aac",channels:2}
+        {type:"Audio",index:2,language:"jpn",localizedLanguage:"Japanese",codec:"dts",profile:"DTS-HD MA",channels:6,channelLayout:"5.1"}
+        {type:"Audio",index:3,language:"eng",localizedLanguage:"English",codec:"aac",profile:"LC",channels:2}
+        {type:"Subtitle",index:4,language:"ger",localizedLanguage:"German",codec:"PGSSUB",isTextSubtitleStream:false}
+        {type:"Subtitle",index:5,language:"fre",localizedLanguage:"French",codec:"subrip",isTextSubtitleStream:true}
+        {type:"Subtitle",index:6,language:"fre",localizedLanguage:"French",codec:"subrip",isTextSubtitleStream:true,isExternal:true}
+        {type:"Subtitle",index:7,language:"fre",localizedLanguage:"French",codec:"ass",isTextSubtitleStream:true}
+    ]}
+    check(detailsOf(soundChoices(file,words,[],tv)) = "|Converted|","below a sound stands that the server converts it")
+    check(detailsOf(soundChoices(file,words)) = "||","without the TV's word nobody knows")
+    check(detailsOf(subtitleChoices(file,words,[],tv)) = "|Picture converted|SRT|ASS|SRT · In a file of its own","and below subtitles that it draws them, or what tells those apart that are called the same")
+    tv.drawn = "styled"
+    check(detailsOf(subtitleChoices(file,words,[],tv)) = "|Picture converted|SRT|ASS · Picture converted|SRT · In a file of its own","both at once where both are true")
+    twins = soundChoices({mediaStreams:[newTrack("Audio",{language:"jpn",localizedLanguage:"Japanese",codec:"dts",profile:"DTS-HD MA",channels:6},1),newTrack("Audio",{language:"jpn",localizedLanguage:"Japanese",codec:"aac",profile:"LC",channels:6},2)]},words,[],tv)
+    check(detailsOf(twins) = "DTS-HD MA · Converted|AAC · Converted","a sound goes by its profile first")
+
+    wishes = {audio:{languages:["de"]},subtitles:{languages:["fr"]}}
+    check(menuLanguages(wishes,file,2).join(",") = "de,fr,en,ja","first come the languages somebody knows, the one of the app and the one that is on")
+    check(menuLanguages(wishes,file,-1).count() = 3 and menuLanguages(wishes,file,invalid).count() = 3,"with nothing on it is only the others")
+    check(soundChoices(file,words,menuLanguages(wishes,file,2))[2].value = 1,"so that what nobody asked for is last")
+end sub
+
+function detailsOf(rows as object) as string
+    said = []
+    for each row in rows
+        if row.detail = invalid then said.push("") else said.push(row.detail)
+    end for
+    return said.join("|")
+end function
 
 function orderOf(rows as object) as string
     names = []

@@ -86,11 +86,16 @@ sub closeControls()
     m.controls = invalid
 end sub
 
+sub listTracks()
+    file = m.plan.file
+    m.controls.subs = subtitleChoices(file, m.words, menuLanguages(m.wishes, file, m.plan.shown), m.decoders)
+    m.controls.audio = soundChoices(file, m.words, menuLanguages(m.wishes, file, m.plan.heard), m.decoders)
+end sub
+
 sub refreshTracks()
     bar = m.controls
     if bar = invalid then return
-    bar.subs = subtitleChoices(m.plan.file, m.words, m.wishes.subtitles.languages)
-    bar.audio = soundChoices(m.plan.file, m.words, m.wishes.audio.languages)
+    listTracks()
     selected = ""
     if bar.index >= 0 then selected = bar.buttons[bar.index].key
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
@@ -387,6 +392,8 @@ end function
 sub playerAction(key as string)
     bar = m.controls
     if key = "subtitles" or key = "audio"
+        ' The language that is on now is among the first.
+        listTracks()
         if key = "audio"
             choice = newChoice(key, key, m.words.audio, bar.audio, m.plan.heard)
         else

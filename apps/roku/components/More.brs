@@ -23,7 +23,7 @@ sub openTracks(choice as object)
     options = []
     options.append(choice.options)
     if choice.key = "subtitles"
-        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, m.wishes.subtitles.languages)
+        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, menuLanguages(m.wishes, m.plan.file, m.plan.second))
         lit = placeIn(rows, m.plan.second)
         if lit < 0 then lit = 0
         if rows.count() > 1 then options.push({pick:"more", value:"second", icon:"language", name:m.words.second_subtitles, detail:rows[lit].name})
@@ -95,7 +95,7 @@ sub openMore(key as string)
         end for
         openMenu(m.words.quality, rows, placeIn(rows, chosen))
     else if key = "second"
-        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, m.wishes.subtitles.languages)
+        rows = secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words, menuLanguages(m.wishes, m.plan.file, m.plan.second))
         lit = placeIn(rows, m.plan.second)
         if lit < 0 then lit = 0
         openMenu(m.words.second_subtitles, rows, lit)

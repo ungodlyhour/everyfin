@@ -15,10 +15,9 @@ function deviceProfile(facts as object, made = false as boolean) as object
     video = []
     limits = []
     for each codec in facts.audio
-        channels = facts.audio[codec]
+        channels = mostChannels(facts, codec)
         if channels > 0
             audio.push(codec)
-            if wish.channelsForAll = true and wish.channels <> invalid and wish.channels < channels then channels = wish.channels
             limits.push({Type: "VideoAudio", Codec: codec, Conditions: [condition("AudioChannels", channels.toStr())]})
         end if
     end for
@@ -64,6 +63,22 @@ function deviceProfile(facts as object, made = false as boolean) as object
         DirectPlayProfiles: direct, CodecProfiles: limits, TranscodingProfiles: [hls]
         SubtitleProfiles: subtitleProfiles(facts.drawn)
     }
+end function
+
+' How many channels of a sound the TV plays as they are, or is meant to. None of one that it does not know.
+function mostChannels(facts as object, codec as string) as integer
+    most = facts.audio[lcase(codec)]
+    if most = invalid then return 0
+    wish = facts.choices
+    if most > 0 and wish <> invalid and wish.channelsForAll = true and wish.channels <> invalid and wish.channels < most then return wish.channels
+    return most
+end function
+
+' Whether the TV plays a sound without help, by the same rules as above: canPlaySound in device_profile.dart.
+function playsSound(track as object, facts as object) as boolean
+    if not usableText(track.codec) then return false
+    most = mostChannels(facts, track.codec)
+    return most > 0 and (track.channels = invalid or track.channels <= most)
 end function
 
 ' The pictures that the server may send, the one it should make first. One that stays as it is can only be what it is.

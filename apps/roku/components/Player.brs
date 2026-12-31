@@ -28,9 +28,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     if m.touched = invalid then touch()
     waiting()
     m.turn++
-    m.decoders = capabilities(m.info)
-    m.decoders.drawn = hereSetting(m.here, "drawn_in_subtitles")
-    m.decoders.choices = conversionChoices(m.here)
+    m.decoders = decodersHere()
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     m.way = invalid

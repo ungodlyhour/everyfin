@@ -4480,8 +4480,10 @@ sub subtitleNumberChecks()
     ' An open list of tracks.
     waitsForFile(["swe"],true,{audio:2})
     m.video.availableAudioTracks = [{track:"a1"},{track:"a2"}]
+    m.plan.file.mediaStreams[3].codec = "dts"
     playerAction("audio")
     lit = m.menu.choices[1].name
+    check(m.menu.choices[0].detail = invalid and m.menu.choices[1].detail = m.words.music_converted,"the list says what the server converts")
     comes(["fre","swe"])
     takes(lit)
     check(m.plan.heard = 4 and m.video.audioTrack = "a2","a menu that was open meanwhile turns on what it says")
@@ -5098,6 +5100,8 @@ sub memoryChecks()
     again = dubbed("e3","s",1)
     recallTracks(again)
     check(again.picked.audio = invalid and again.picked.subtitle = 4,"who wants none of it kept has the server decide")
+    again.mediaSources[0].mediaStreams[1].language = "dan"
+    again.mediaSources[0].mediaStreams[1].displayTitle = "Danish"
     check(titleChoices(again,m.words,m.wishes)[0].options[0].name = "Japanese","their own language comes first in the lists")
     m.top.reply = {kind:"wishes",turn:0,status:200,index:6,data:{configuration:{}}}
     onReply()
@@ -6675,6 +6679,7 @@ sub liveMoreChecks()
     check(names.join(" ") = "list number last guide audio subtitles favorite more","a channel in two languages has buttons for them")
     stationAction("audio")
     check(m.menu.selected = 0 and m.menu.choices.count() = 2,"the list says what is on")
+    check(m.menu.choices[1].detail = m.words.music_converted,"and what the server converts")
     ticket = p.ticket
     takes("English")
     check(p.ticket = ticket and p.video <> invalid,"which goes on when it is chosen again")
@@ -6684,6 +6689,7 @@ sub liveMoreChecks()
     channelComes("danish")
     check(p.plan.heard = 2,"and is what is on")
     stationAction("subtitles")
+    check(m.menu.choices[1].detail = m.words.info_picture_converted,"what it draws into the picture says so")
     takes("Dansk")
     check(m.top.request.body.subtitleStreamIndex = 3 and m.top.request.body.audioStreamIndex = 2,"the server draws the subtitles")
     m.moreStreams = invalid

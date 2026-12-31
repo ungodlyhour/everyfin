@@ -1,3 +1,11 @@
+' What this TV plays by itself, with what somebody leaves to the server.
+function decodersHere() as object
+    facts = capabilities(m.info)
+    facts.drawn = hereSetting(m.here, "drawn_in_subtitles")
+    facts.choices = conversionChoices(m.here)
+    return facts
+end function
+
 ' The line below the buttons of a title. It belongs to the same part of the page as these.
 sub drawChoices()
     s = m.s
@@ -5,7 +13,7 @@ sub drawChoices()
     if view.picks <> invalid then view.content.removeChild(view.picks)
     view.picks = invalid
     view.pickButtons = []
-    m.details.choices = titleChoices(m.item, m.words, m.wishes)
+    m.details.choices = titleChoices(m.item, m.words, m.wishes, decodersHere())
     view.head = s.headingHeight + s.actionHeight + s.sectionGap
     if m.details.choices.count() = 0
         m.details.inChoices = false

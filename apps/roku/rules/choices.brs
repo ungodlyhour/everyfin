@@ -28,33 +28,56 @@ function newChoice(key as string, icon as string, name as string, options as obj
     return choice
 end function
 
-' How a track is made only stands below it where nothing else tells it from another.
-function trackChoice(entry as object) as object
+' How a track is made only stands below it where nothing else tells it from another. What the server has to convert always says so:
+' track_options.dart. Without "facts" about this TV nobody knows that.
+function trackChoice(entry as object, source as object, words as object, facts as dynamic) as object
     option = {name:entry.name, value:entry.index}
+    track = entry.track
+    said = []
     if entry.twin = true
-        option.detail = codecName(entry.track.codec)
-        if usableText(entry.track.profile) and entry.track.profile <> "LC" then option.detail = entry.track.profile
+        if usableText(track.profile) and track.profile <> "LC"
+            said.push(track.profile)
+        else if usableText(track.codec)
+            said.push(codecName(track.codec))
+        end if
+        if track.isExternal = true then said.push(words.info_external)
     end if
+    if facts <> invalid and track.type = "Audio" and not playsSound(track, facts) then said.push(words.music_converted)
+    if facts <> invalid and track.type = "Subtitle" and isDrawn(source, track.index, facts.drawn) then said.push(words.info_picture_converted)
+    if said.count() > 0 then option.detail = said.join(" · ")
     return option
 end function
 
-function soundChoices(source as object, words as object, languages = [] as object) as object
+function soundChoices(source as object, words as object, languages = [] as object, facts = invalid as dynamic) as object
     options = []
     for each entry in namedTracks(source, "Audio", words, languages)
-        options.push(trackChoice(entry))
+        options.push(trackChoice(entry, source, words, facts))
     end for
     return options
 end function
 
-function subtitleChoices(source as object, words as object, languages = [] as object) as object
+function subtitleChoices(source as object, words as object, languages = [] as object, facts = invalid as dynamic) as object
     options = [{name:words.off, value:-1}]
     for each entry in namedTracks(source, "Subtitle", words, languages)
-        options.push(trackChoice(entry))
+        options.push(trackChoice(entry, source, words, facts))
     end for
     return options
 end function
 
-function titleChoices(item as object, words as object, wishes = trackWishes() as object) as object
+' Those that come first in the lists of tracks: what somebody wants to hear and to read, what the app is in, and what is on.
+function menuLanguages(wishes as object, source as object, selected as dynamic) as object
+    languages = []
+    languages.append(wishes.audio.languages)
+    languages.append(wishes.subtitles.languages)
+    languages.push(shortLanguage("en"))
+    if selected = invalid then return languages
+    for each track in itemsOf(source.mediaStreams)
+        if isMap(track) and track.index = selected and shortLanguage(track.language) <> "" then languages.push(shortLanguage(track.language))
+    end for
+    return languages
+end function
+
+function titleChoices(item as object, words as object, wishes = trackWishes() as object, facts = invalid as dynamic) as object
     choices = []
     if not playable(item) then return choices
     source = fileOf(item)
@@ -67,9 +90,9 @@ function titleChoices(item as object, words as object, wishes = trackWishes() as
         end if
     end for
     if versions.count() > 1 then choices.push(newChoice("version", "versions", words.version, versions, source.id))
-    sounds = soundChoices(source, words, wishes.audio.languages)
+    sounds = soundChoices(source, words, menuLanguages(wishes, source, heardTrack(item, source)), facts)
     if sounds.count() > 1 then choices.push(newChoice("audio", "audio", words.audio, sounds, heardTrack(item, source)))
-    subtitles = subtitleChoices(source, words, wishes.subtitles.languages)
+    subtitles = subtitleChoices(source, words, menuLanguages(wishes, source, shownTrack(item, source)), facts)
     if subtitles.count() > 1 then choices.push(newChoice("subtitles", "subtitles", words.subtitles, subtitles, shownTrack(item, source)))
     return choices
 end function
@@ -112,7 +135,7 @@ function secondChoices(source as object, shown as integer, drawn as dynamic, wor
     if shown < 0 or isDrawn(source, shown, drawn) then return options
     for each entry in namedTracks(source, "Subtitle", words, languages)
         if entry.index = shown or isDrawn(source, entry.index, drawn) then continue for
-        option = trackChoice(entry)
+        option = trackChoice(entry, source, words, invalid)
         option.pick = "second"
         options.push(option)
     end for

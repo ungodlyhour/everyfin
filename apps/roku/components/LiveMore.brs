@@ -93,8 +93,8 @@ sub keepTracks(source as object)
     p.picked.source = source.id
     p.plan.heard = channelTrack(source, p.picked.audio, source.defaultAudioStreamIndex, "Audio")
     p.plan.shown = channelTrack(source, p.picked.subtitle, source.defaultSubtitleStreamIndex, "Subtitle")
-    p.sounds = channelSounds(source, m.words, m.wishes.audio.languages)
-    p.subtitles = channelSubtitles(source, m.words, m.wishes.subtitles.languages)
+    p.sounds = channelSounds(source, m.words, menuLanguages(m.wishes, source, p.plan.heard), m.tv.codecs)
+    p.subtitles = channelSubtitles(source, m.words, menuLanguages(m.wishes, source, p.plan.shown), m.tv.codecs)
 end sub
 
 ' One stream has one sound and one picture here, so another one opens the channel again.
