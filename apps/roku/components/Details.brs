@@ -296,6 +296,7 @@ function titleKey(key as string) as boolean
     if recordPage(m.item) and recordKey(key) then return true
     if collectionPage(m.item) and collectionKey(key) then return true
     if page.inChoices = true and choiceKey(key) then return true
+    if personPage(m.item) and workKey(key) then return true
     if key = "OK" or key = "play"
         if page.section > 0
             row = page.rows[page.section - 1]

@@ -105,6 +105,7 @@ end sub
 sub drawPane()
     o = m.options
     s = m.s
+    endFins()
     if isBeside() and o.pane.getChildCount() > 0 then o.pane.removeChildrenIndex(o.pane.getChildCount(),0)
     held = invalid
     if o.shown = o.page and o.rows <> invalid then held = o.rows[o.index]
@@ -156,7 +157,7 @@ sub drawPane()
     if o.page = "combine" and o.folders <> invalid and o.folders.count() = 0
         label(o.list.sheet,m.words.libraries_combine_none,0,o.list.head,o.width,m.t.heading)
     else if o.rows.count() = 0 and o.page <> "privacy"
-        label(o.list.sheet,m.words.connecting+"…",0,o.list.head,o.width,m.t.label)
+        drawFins(o.list.sheet,(o.width-s.fins)/2,(o.list.head+o.list.room+s.cardsFoot-s.fins)/2,"fins")
     end if
     fillCards(o.list,o.rows)
     paintSettings()
@@ -314,7 +315,7 @@ sub chooseSetting(row as object)
     else if row.key = "sharing"
         declineDebug()
     else if row.key = "report"
-        ask("software","/System/Info/Public")
+        askForReport()
     else if row.key = "rest"
         beginRest()
     else if row.key = "licence"

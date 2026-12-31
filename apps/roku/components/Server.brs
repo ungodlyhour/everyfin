@@ -217,7 +217,10 @@ sub onReply()
     data = reply.data
     ok = reply.status >= 200 and reply.status < 300
     if librarySettled(m.grid,kind,reply.turn) and (m.pageName = "library" or m.pageName = "favorites") then refreshLibrary()
-    if not ok or (kind <> "progress" and not acceptAnswer(kind,data)) then jotReply(kind, reply.status)
+    if not ok or (kind <> "progress" and not acceptAnswer(kind,data))
+        jotReply(kind, reply.status)
+        m.refusal = reply.status
+    end if
     if kind <> "progress" and (not ok or not acceptAnswer(kind,data))
         reply.data = invalid
         data = invalid
@@ -395,12 +398,12 @@ sub onReply()
         arrangementReply(reply,ok)
         return
     end if
-    if m.tv <> invalid
-        liveReply(reply,ok)
-        return
-    end if
     if kind = "software" or kind = "report"
         reportReply(reply,ok)
+        return
+    end if
+    if m.tv <> invalid
+        liveReply(reply,ok)
         return
     end if
     if kind = "preferencesFailed"

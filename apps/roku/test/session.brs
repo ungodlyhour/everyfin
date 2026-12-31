@@ -78,6 +78,7 @@ sub main()
     aboutListChecks()
     collectionChecks()
     failedPageChecks()
+    favoritePageChecks()
     rowPageChecks()
     songListChecks()
     titleChoiceChecks()
@@ -1386,12 +1387,35 @@ sub livePageChecks()
     overKey("OK")
     channel = topPage()
     check(channel.kind = "channel" and channel.station.id = "two" and not page.root.visible,"the page of its own channel opens over it")
-    comingReply(channel,{totalRecordCount:120,items:[showingFixture(tv.now-60,{id:"now"}),showingFixture(later,{})]},true)
+    check(m.fins <> invalid,"while it asks what comes there, the fins turn")
+    comingReply(channel,{status:500},false)
+    check(m.fins = invalid and channel.side and buttonsBelow(channel) = "again report","without an answer it says so beside what the channel can do")
+    overKey("right")
+    overKey("right")
+    check(not channel.side and channel.said.index = 1,"the remote gets to the buttons")
+    overKey("OK")
+    check(m.top.request.kind = "software","a report can be sent from there")
+    onReplyOf("report",invalid)
+    check(m.menu <> invalid and m.menu.title = m.words.report_send,"and what became of that is told")
+    closeMenu()
+    overKey("left")
+    overKey("left")
+    check(channel.side,"left leads back")
+    overKey("right")
+    overKey("OK")
+    check(m.top.request.kind = "coming" and channel.said = invalid and m.fins <> invalid,"OK asks again")
+    comingReply(channel,{status:0},false)
+    check(channel.said.message = m.words.error_server_unreachable and buttonsBelow(channel) = "again","there is nothing to report when no server answers")
+    channel.asked = 0
+    comingReply(channel,{data:{items:[]}},true)
+    check(channel.said = invalid and channel.list.entries.count() = 0,"an empty list is no failure")
+    channel.asked = 0
+    comingReply(channel,{data:{totalRecordCount:120,items:[showingFixture(tv.now-60,{id:"now"}),showingFixture(later,{})]}},true)
     check(channel.list.entries.count() = 2 and channel.next = 2,"a channel lists what is on and what comes, page by page")
     overKey("right")
     overKey("down")
     check(not channel.side and channel.list.index = 1 and m.top.request.kind = "coming" and channel.asked = 2,"near the end more of the list is asked for")
-    comingReply(channel,{totalRecordCount:120,items:[showingFixture(later+3600,{id:"p3"})]},true)
+    comingReply(channel,{data:{totalRecordCount:120,items:[showingFixture(later+3600,{id:"p3"})]}},true)
     check(channel.list.entries.count() = 3 and channel.list.index = 1,"more of the list leaves the highlight alone")
     overKey("OK")
     check(tv.pages.count() = 3 and topPage().cell.id = "p","something still to come opens its page")
@@ -1414,6 +1438,44 @@ sub livePageChecks()
     rulePageChecks()
 end sub
 
+function buttonsBelow(page as object) as string
+    names = []
+    for each button in page.said.buttons
+        names.push(button.key)
+    end for
+    return names.join(" ")
+end function
+
+sub favoritePageChecks()
+    openLibraryFixture("movies")
+    openLibrary(m.libraries.count()+2)
+    check(m.pageName = "favorites" and m.fins <> invalid,"favourites load with the fins")
+    for i = 0 to m.grid.parts.count()-1
+        onReplyOf("liked",{items:[]},i)
+    end for
+    check(m.fins = invalid and m.catalog.quiet.message = m.words.favorites_hint_on_tv and m.catalog.quiet.action = invalid,"without any it says how to get some")
+    check(m.catalog.quiet.lines[0].color = m.c.textMuted,"quietly")
+    favoritesKey("down")
+    check(m.catalog.quiet.lines[0].color = m.c.text,"until the remote is on it")
+    favoritesKey("OK")
+    check(m.grid.remaining > 0 and m.fins <> invalid,"OK looks again")
+    for i = 0 to m.grid.parts.count()-1
+        m.top.reply = {kind:"liked",turn:m.turn,status:0,index:i}
+        onReply()
+    end for
+    check(m.catalog.quiet.message = m.words.error_server_unreachable and m.catalog.quiet.action.caption.color = m.c.onFocus,"a server that is away is named, with the button lit")
+    favoritesKey("up")
+    check(m.grid.focus = "bar" and m.catalog.quiet.action.caption.color = m.c.text,"and dark once the bar has the remote")
+    favoritesKey("down")
+    favoritesKey("OK")
+    onReplyOf("liked",{items:[{id:"a",type:"Movie",name:"A"}]},0)
+    for i = 1 to m.grid.parts.count()-1
+        onReplyOf("liked",invalid,i)
+    end for
+    check(m.grid.rows.count() = 1 and m.catalog.quiet.message = "" and m.fins = invalid,"favourites that did come are shown")
+    m.grid = invalid
+end sub
+
 sub rulePageChecks()
     openLiveFixture(true)
     tv = m.tv
@@ -1422,7 +1484,12 @@ sub rulePageChecks()
     rulePage("r","Boats")
     page = topPage()
     ruleReply(page,{kind:"rulePlans",data:{items:[]}},true)
-    check(page.rows.count() = 0,"the page waits for the rule itself")
+    check(page.rows.count() = 0 and m.fins <> invalid,"the page waits for the rule itself")
+    ruleReply(page,{kind:"rule",status:403},false)
+    check(page.said.message = m.words.error_server_forbids and buttonsBelow(page) = "again" and m.fins = invalid,"it says why it has none")
+    overKey("OK")
+    check(m.top.request.kind = "rulePlans" and page.said = invalid and m.fins <> invalid,"and asks again")
+    ruleReply(page,{kind:"rulePlans",data:{items:[]}},true)
     ruleReply(page,{kind:"rule",data:planFixture("r")},true)
     check(page.rows.count() = 8 and page.side,"the options of a series are there also when no episode is planned")
     page.index = 4
@@ -1837,7 +1904,7 @@ sub listPageChecks()
     pressAll("down down")
     check(g.focus = "tools","there is nothing below the tools then")
     onReplyOf("library",invalid)
-    check(m.catalog.quiet.message = m.words.page_failed and m.catalog.quiet.action <> invalid,"a failure can be tried again")
+    check(m.catalog.quiet.message = m.words.error_unexpected and m.catalog.quiet.action <> invalid,"a failure can be tried again")
     g.total = invalid
     pressAll("down OK")
     check(instr(1,asked(),"startIndex=0") > 0 and m.grid.pages["0"].pending = true,"OK does that")
@@ -2569,7 +2636,7 @@ sub rowPageChecks()
     for i = 0 to 3
         onReplyOf("shelf",invalid,i)
     end for
-    check(m.catalog.quiet.message = m.words.page_failed and g.failed = 4,"without any answer it is a failure")
+    check(m.catalog.quiet.message = m.words.error_unexpected and g.failed = 4,"without any answer it is a failure")
     pressAll("down OK")
     check(g.waiting = 4 and g.failed = 0,"which OK tries again")
     m.grid = invalid
@@ -4532,6 +4599,30 @@ sub personChecks()
         givesWork(i,[])
     end for
     check(m.details.rows.count() = 0 and m.detailsView.buttons.count() = 2,"somebody can be in nothing")
+    titleKey("down")
+    check(m.details.section = 0 and m.details.said = invalid,"then nothing is below their buttons")
+    preparePerson()
+    for i = 0 to 5
+        onReplyOf("work",invalid,i)
+    end for
+    m.opened = invalid
+    check(buttonsBelow(m.details) = "again report" and m.details.said.buttons[0].caption.color = m.c.text,"what did not come is something else than nothing")
+    titleKey("down")
+    check(m.details.section = 1 and m.details.said.buttons[0].caption.color = m.c.onFocus and m.detailsView.buttons[0].caption.color = m.c.text,"down leads to what can be done about it")
+    titleKey("right")
+    titleKey("OK")
+    check(m.top.request.kind = "software","a report can be sent")
+    titleKey("up")
+    check(m.details.section = 0 and m.details.said.buttons[1].caption.color = m.c.text,"up leads back to the buttons above")
+    titleKey("down")
+    titleKey("left")
+    titleKey("OK")
+    check(m.top.request.kind = "work" and m.details.said = invalid and m.details.parts <> invalid,"and it can be asked for again")
+    onReplyOf("work",invalid,0)
+    for i = 1 to 5
+        givesWork(i,[{id:"w"+i.toStr(),type:"Episode",name:"W"}],1)
+    end for
+    check(m.details.said = invalid and m.details.rows.count() > 0,"what did come is shown")
     check(choiceNames(cardChoices({id:"p",type:"Person",name:"Ann"},{page:"",playing:false,pinned:false,keepsPlaces:true,isWatching:false,collects:true,administers:false},m.words)) = "Play, Shuffle, Details, Add to favourites","a card of theirs has a menu too")
     m.item = invalid
     m.details = invalid

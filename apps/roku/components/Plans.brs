@@ -26,7 +26,10 @@ sub plansReply(reply as object, ok as boolean)
     if arrived < 0 or arrived >= view.paths.count() then return
     view.parts[arrived] = reply.data
     view.remaining--
-    if not ok then view.failed = true
+    if not ok
+        view.failed = true
+        view.status = reply.status
+    end if
     if view.remaining > 0 then return
     if m.tv.tab = "series"
         rules = []
@@ -47,8 +50,9 @@ sub paintPlans(view as object)
         if view.remaining > 0
             words = m.words.connecting
         else if view.failed = true
-            words = m.words.page_failed
-            action = m.words.try_again
+            quietFailure(view)
+            lightMessage(view,m.tv.focus = "cells")
+            return
         else
             words = emptyWords(m.tv.tab)
         end if
@@ -160,10 +164,24 @@ sub rulePage(id as string, name as string)
     page = {kind:"rule",id:id,name:name,index:0,side:true,rows:[]}
     pushPage(page)
     titleFace(page.root)
-    label(page.root,name,m.s.gutter,m.s.titleTop,m.s.titleWidth,m.t.title)
     page.y = m.s.titleTop+m.t.title.fontSize*m.t.title.height+m.s.sectionGap
     page.list = newAgenda(page.root,"ruleList",page.y,m.s.lineInset,[])
+    awaitRule(page)
+end sub
+
+sub awaitRule(page as object)
+    s = m.s
+    clearNote(page)
+    drawFins(page.note,(s.canvas.w-s.fins)/2,(s.canvas.h-s.fins)/2,"fins")
     askRule(page)
+end sub
+
+' What a page says for as long as it has no list.
+sub clearNote(page as object)
+    endFins()
+    if page.note <> invalid then page.root.removeChild(page.note)
+    page.note = page.root.createChild("Group")
+    page.said = invalid
 end sub
 
 sub askRule(page as object)
@@ -181,6 +199,7 @@ sub ruleReply(page as object, reply as object, ok as boolean)
             page.failed = false
         else
             page.failed = true
+            page.status = reply.status
         end if
     else
         current = invalid
@@ -192,13 +211,15 @@ end sub
 
 sub drawRule(page as object)
     s = m.s
-    if page.note <> invalid then page.root.removeChild(page.note)
-    page.note = page.root.createChild("Group")
+    clearNote(page)
     if page.failed = true and page.rule = invalid
         page.rows = []
-        label(page.note,m.words.page_failed+"   "+m.words.try_again,s.gutter,page.y+s.gridGap,s.titleWidth,m.t.label)
+        page.side = false
+        page.said = sayFailure(page.note,{x:s.gutter,y:0,w:s.canvas.w-2*s.gutter,h:s.canvas.h},page.status)
+        paintButtons(page.said.buttons,0)
         return
     end if
+    label(page.note,page.name,s.gutter,s.titleTop,s.titleWidth,m.t.title)
     rule = page.rule
     clock = ruleClock(rule)
     if m.tv.canRecord = true
@@ -245,10 +266,12 @@ sub askComing(page as object, start = 0 as integer)
     ask("coming","/LiveTv/Programs?userId="+m.user+"&channelIds="+page.station.id+"&hasAired=false&maxStartDate="+guideIso(m.tv.now+604800)+"&sortBy=StartDate&enableImages=false&enableUserData=false&startIndex="+start.toStr()+"&limit=60",invalid,page.serial)
 end sub
 
-sub comingReply(page as object, data as dynamic, ok as boolean)
+sub comingReply(page as object, reply as object, ok as boolean)
+    data = reply.data
     start = page.asked
     page.asked = invalid
     page.failed = not ok
+    page.status = reply.status
     if ok
         cells = []
         if start > 0 then cells.append(page.list.entries)
@@ -271,15 +294,18 @@ sub drawChannel(page as object)
     heart = {key:"favorite",name:m.words.favorite_add,icon:"favoriteBorder"}
     if page.station.favorite then heart = {key:"favorite",name:m.words.favorite_remove,icon:"favorite"}
     page.rows = [{key:"watch",name:m.words.watch,icon:"play"},heart]
-    if page.note <> invalid then page.root.removeChild(page.note)
-    page.note = page.root.createChild("Group")
+    clearNote(page)
     if page.list.entries.count() = 0
-        words = m.words.channel_no_guide
-        if page.asked <> invalid then words = m.words.connecting
-        if page.failed = true then words = m.words.page_failed
-        text = label(page.note,words,s.channelList.x,s.canvas.h/2,s.channelList.w,m.t.heading)
-        text.horizAlign = "center"
         page.side = true
+        room = {x:s.channelList.x,y:s.titleTop,w:s.channelList.w,h:s.canvas.h-s.titleTop}
+        if page.asked <> invalid
+            drawFins(page.note,room.x+(room.w-s.fins)/2,room.y+(room.h-s.fins)/2,"fins")
+        else if page.failed = true
+            page.said = sayFailure(page.note,room,page.status)
+            paintButtons(page.said.buttons,-1)
+        else
+            drawMessage(page.note,room,m.words.channel_no_guide,"",[])
+        end if
     end if
     paintSide(page)
 end sub
@@ -295,12 +321,15 @@ sub paintSide(page as object)
 end sub
 
 sub sideKey(page as object, key as string)
-    if page.failed = true and page.kind = "rule" and page.rule = invalid
-        if key = "OK" then askRule(page)
+    if page.said <> invalid and not page.side
+        saidOnPage(page,key)
         return
     end if
     if page.side
-        if key = "right" and page.list.entries.count() > 0
+        if key = "right" and page.said <> invalid
+            page.side = false
+            paintButtons(page.said.buttons,0)
+        else if key = "right" and page.list.entries.count() > 0
             page.side = false
         else if key = "up" and page.index > 0
             page.index--
@@ -321,6 +350,24 @@ sub sideKey(page as object, key as string)
         if page.next <> invalid and page.asked = invalid and page.list.index > page.list.entries.count()-20 then askComing(page,page.next)
     end if
     paintSide(page)
+end sub
+
+sub saidOnPage(page as object, key as string)
+    if key = "left" and page.said.index = 0 and page.rows.count() > 0
+        page.side = true
+        paintButtons(page.said.buttons,-1)
+        paintSide(page)
+        return
+    end if
+    chosen = saidKey(page.said,key)
+    if chosen = "report"
+        askForReport()
+    else if chosen = "again" and page.kind = "rule"
+        awaitRule(page)
+    else if chosen = "again"
+        askComing(page)
+        drawChannel(page)
+    end if
 end sub
 
 sub useSide(page as object, row as object)

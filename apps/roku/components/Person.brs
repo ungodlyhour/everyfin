@@ -13,7 +13,7 @@ sub workReply(reply as object, ok as boolean)
     page = m.details
     if page = invalid or page.parts = invalid then return
     page.remaining--
-    if ok then page.parts[reply.index].row = workRow(page.parts[reply.index],reply.data,m.item,m.words) else page.failed = true
+    if ok then page.parts[reply.index].row = workRow(page.parts[reply.index],reply.data,m.item,m.words) else page.status = reply.status
     if page.remaining > 0 then return
     for each part in page.parts
         if part.row <> invalid
@@ -41,15 +41,38 @@ sub drawPerson()
     drawActions()
     if page.parts <> invalid
         drawFins(content,s.gutter,m.detailsView.head,"statusFins")
+    else if page.rows.count() = 0 and page.status <> invalid
+        page.said = sayFailure(content,{x:s.gutter,y:m.detailsView.head,w:s.canvas.w-2*s.gutter,h:s.canvas.h-m.detailsView.head},page.status)
+        lightWork()
     else if page.rows.count() = 0
-        text = m.words.person_empty
-        if page.failed = true then text = m.words.page_failed
-        empty = label(content,text,s.gutter,m.detailsView.head,s.titleWidth,m.t.heading)
+        empty = label(content,m.words.person_empty,s.gutter,m.detailsView.head,s.titleWidth,m.t.heading)
         empty.color = m.c.textMuted
     end if
     layoutTitle()
     titleFace(content)
 end sub
+
+sub lightWork()
+    index = -1
+    if m.details.section = 1 then index = m.details.said.index
+    paintButtons(m.details.said.buttons,index)
+end sub
+
+' The buttons that stand where everything somebody is in did not come.
+function workKey(key as string) as boolean
+    page = m.details
+    if page.said = invalid or (page.section < 1 and (page.section < 0 or key <> "down")) then return false
+    if page.section = 1 and key <> "up"
+        chosen = saidKey(page.said,key)
+        if chosen = "report" then askForReport()
+        if chosen = "again" then preparePerson()
+        return true
+    end if
+    page.section = 1-page.section
+    lightWork()
+    layoutTitle()
+    return true
+end function
 
 sub drawLife(content as object)
     s = m.s

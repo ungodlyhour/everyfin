@@ -302,9 +302,10 @@ sub refreshLibrary()
     message = ""
     action = ""
     page = g.pages[pageKey(g,g.index)]
-    if page <> invalid and page.failed = true
-        message = m.words.page_failed
-        action = m.words.try_again
+    hasFailed = page <> invalid and page.failed = true
+    if hasFailed
+        shelf.status = page.status
+        quietFailure(shelf)
     else if g.total = 0
         message = m.words.library_empty
         if isNarrowed(g)
@@ -312,7 +313,7 @@ sub refreshLibrary()
             action = m.words.filter_reset
         end if
     end if
-    quietMessage(shelf,message,"",action)
+    if not hasFailed then quietMessage(shelf,message,"",action)
     lightMessage(shelf,g.focus = "cards")
     if shelf.count <> invalid
         shelf.count.text = ""
@@ -556,7 +557,7 @@ sub libraryReply(reply as object, ok as boolean)
             readyCards(items)
             g.pages[key] = {items:items}
         else
-            g.pages[key] = {failed:true}
+            g.pages[key] = {failed:true,status:reply.status}
         end if
     else if kind = "mixed"
         g.mixing = false
@@ -567,7 +568,7 @@ sub libraryReply(reply as object, ok as boolean)
             end for
             g.total = g.ids.count()
         else
-            g.pages[pageKey(g,g.index)] = {failed:true}
+            g.pages[pageKey(g,g.index)] = {failed:true,status:reply.status}
         end if
     else
         jump = g.jump

@@ -73,7 +73,7 @@ function troubleKey(key as string) as boolean
             if m.way <> invalid then lit = placeIn(rows, m.way)
             openMenu(m.words.how_played, rows, lit)
         else if chosen = "report"
-            ask("software", "/System/Info/Public")
+            askForReport()
         else if chosen = "people"
             showPeople()
         else

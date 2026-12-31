@@ -47,9 +47,31 @@ sub sayInMenu(message as string, sign = "" as string, actions = [] as object)
 end sub
 
 sub menuFailed(status as integer)
+    sayInMenu(loadWords(status, m.words), "error", failureActions(status))
+end sub
+
+function failureActions(status as integer) as object
     actions = [{key:"again", label:m.words.try_again}]
     if isOdd(status) then actions.push({key:"report", label:m.words.report_send})
-    sayInMenu(loadWords(status, m.words), "error", actions)
+    return actions
+end function
+
+' In place of what a part of a page should have shown.
+function sayFailure(parent as object, room as object, status as integer) as object
+    return drawMessage(parent, room, loadWords(status, m.words), "error", failureActions(status))
+end function
+
+' Moves among the buttons of a message, and says which one was pressed.
+function saidKey(said as object, key as string) as string
+    if key = "left" and said.index > 0 then said.index--
+    if key = "right" and said.index + 1 < said.buttons.count() then said.index++
+    paintButtons(said.buttons, said.index)
+    if key = "OK" then return said.buttons[said.index].key
+    return ""
+end function
+
+sub askForReport()
+    ask("software", "/System/Info/Public")
 end sub
 
 ' Whether it was for a panel without choices. Where Back leads is for whoever has opened it.
@@ -57,10 +79,8 @@ function emptyMenuKey(key as string) as boolean
     said = m.menu.said
     if key = "back" or (said = invalid and m.menu.fins = invalid) then return false
     if said = invalid or said.buttons.count() = 0 then return true
-    if key = "left" and said.index > 0 then said.index--
-    if key = "right" and said.index + 1 < said.buttons.count() then said.index++
-    paintButtons(said.buttons, said.index)
-    if key <> "OK" then return true
-    if said.buttons[said.index].key = "again" then requestMenu() else ask("software", "/System/Info/Public")
+    chosen = saidKey(said, key)
+    if chosen = "again" then requestMenu()
+    if chosen = "report" then askForReport()
     return true
 end function

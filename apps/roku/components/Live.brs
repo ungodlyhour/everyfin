@@ -203,7 +203,7 @@ sub pageReply(reply as object, ok as boolean)
     else if reply.kind = "rule" or reply.kind = "rulePlans"
         ruleReply(page,reply,ok)
     else if reply.kind = "coming"
-        comingReply(page,reply.data,ok)
+        comingReply(page,reply,ok)
     else if topPage().serial = page.serial and m.menu = invalid
         if reply.kind = "timerState"
             timerStateReply(page,reply.data,ok)

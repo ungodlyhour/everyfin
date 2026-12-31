@@ -1,7 +1,7 @@
 sub showFavorites()
     newPage("favorites")
     drawNavigation()
-    m.catalog = {notice:centred("",m.s.rowsTop,m.t.heading),shelves:[]}
+    m.catalog = {root:m.page,y:m.s.topBar,shelves:[]}
     for i = 0 to 2
         m.catalog.shelves.push(newShelf(m.page,i))
     end for
@@ -36,6 +36,7 @@ end sub
 sub favoriteReply(reply as object, ok as boolean)
     g = m.grid
     if ok then g.parts[reply.index].items = reply.data.items else g.failed = true
+    if not ok then m.catalog.status = reply.status
     g.remaining--
     nextFavorite()
     if g.remaining > 0 then return
@@ -51,17 +52,16 @@ sub paintFavorites()
     active = -1
     if g.focus = "bar" then active = g.place
     focusNavigation(active)
-    notice = m.catalog.notice
-    notice.text = ""
-    if g.rows.count() = 0
-        if g.remaining = 0 then notice.text = m.words.nothing_found
-        if g.remaining <> 0
-            if m.fins = invalid then finsBelow(m.s.topBar)
-        else if g.failed
-            notice.text = m.words.page_failed+"   "+m.words.try_again
-        end if
+    if g.rows.count() > 0
+        quietMessage(m.catalog,"","")
+    else if g.remaining <> 0
+        quietMessage(m.catalog,m.words.connecting,"")
+    else if g.failed
+        quietFailure(m.catalog)
+    else
+        quietMessage(m.catalog,m.words.favorites_hint_on_tv,"")
     end if
-    if g.rows.count() > 0 or g.remaining = 0 then endFins()
+    lightMessage(m.catalog,active < 0)
     y = m.s.topBar
     for i = 0 to m.catalog.shelves.count()-1
         shelf = m.catalog.shelves[i]

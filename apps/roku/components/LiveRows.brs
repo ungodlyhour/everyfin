@@ -57,7 +57,10 @@ sub finishLiveRow(index as integer, items as object, failed as boolean)
     if arrived < 0 or arrived >= view.titles.count() or view.parts[arrived] <> invalid then return
     view.parts[arrived] = {items:items,failed:failed}
     view.remaining--
-    if failed then view.failed = true
+    if failed
+        view.failed = true
+        view.status = m.refusal
+    end if
     if view.renewing = true and view.remaining > 0 then return
     before = view.rows
     current = before[view.index]
@@ -119,7 +122,7 @@ sub paintLiveRows(view as object)
         if view.remaining > 0
             quietMessage(view,m.words.connecting,"")
         else if view.failed
-            quietMessage(view,m.words.page_failed,"refresh",m.words.try_again)
+            quietFailure(view)
         else if m.tv.tab = "programmes"
             quietMessage(view,m.words.programmes_empty,"")
         else
@@ -229,6 +232,11 @@ sub quietMessage(view as object, message as string, icon as string, action = "" 
     if action = "" then return
     across = textWidth(action,m.t.label)+2*s.actionInset
     view.quiet.action = actionButton(view.quiet.root,{key:"remedy",label:action},(s.canvas.w-across)/2,y+s.messageGap)
+end sub
+
+' Why it did not come, and a way to ask again.
+sub quietFailure(view as object)
+    quietMessage(view,loadWords(view.status,m.words),"error",m.words.try_again)
 end sub
 
 ' With nothing to do here, the message itself shows whether the remote is on it.

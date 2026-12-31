@@ -115,8 +115,16 @@ sub sendReport(server as string)
     ask("report", "/ClientLog/Document", deviceReport(server) + m.journal.lines.join(chr(10)))
 end sub
 
+function offersReport() as boolean
+    if m.pageName = "settings" or m.pageName = "error" then return true
+    if m.menu <> invalid then return m.menu.said <> invalid
+    page = topPage()
+    if page = invalid then page = m.details
+    return page <> invalid and page.said <> invalid
+end function
+
 sub reportReply(reply as object, ok as boolean)
-    if m.pageName <> "settings" and m.pageName <> "error" and (m.menu = invalid or m.menu.said = invalid) then return
+    if not offersReport() then return
     if reply.kind = "software"
         if ok then sendReport(reply.data.version) else tellInPanel(m.words.report_send, [m.words.error_server_unreachable])
     else if ok
