@@ -27,6 +27,8 @@ node $line apps/light/test/simple_afar.mjs &
 simple_afar=$!
 node $line apps/light/test/care.mjs &
 care=$!
+node $line apps/light/test/photos.mjs &
+photos=$!
 status=0
 node $line apps/light/test/pages.mjs || status=$?
 wait "$find" || status=$?
@@ -37,4 +39,5 @@ wait "$simple_states" || status=$?
 wait "$simple_watch" || status=$?
 wait "$simple_afar" || status=$?
 wait "$care" || status=$?
+wait "$photos" || status=$?
 exit "$status"

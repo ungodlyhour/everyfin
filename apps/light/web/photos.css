@@ -1,0 +1,47 @@
+.photo-grid { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; top: calc(var(--topBar) + 2 * var(--navHeight) + var(--buttonGap) + var(--photoTools)); }
+.photo-grid .track { margin: var(--photoTop) 0 0 var(--gutter); transition: none; }
+.photo-tile { width: calc((var(--canvas-w) - 2 * var(--gutter) + var(--photoGap)) / var(--tiles) - var(--photoGap)); --frameHeight: var(--photoHeight); }
+.photo-tile.selected { z-index: 1; }
+.photo-tile .frame { border-radius: var(--photoRadius); }
+.photo-tile .missing-cover .glyph { font-size: var(--photoFallback); }
+.photo-tile .heart { position: absolute; z-index: 1; top: var(--photoHeart); right: var(--photoHeart); font-size: var(--photoIcon); color: var(--accent); }
+.photo-strip {
+  position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center;
+  padding: var(--photoShade) var(--photoSide) var(--photoFoot); background: linear-gradient(var(--clear), var(--scrim)); color: var(--text);
+}
+.photo-strip .glyph { font-size: var(--photoIcon); margin-right: var(--photoSpace); }
+.photo-strip .words { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.photos.alone .tools { top: var(--titleTop); }
+.photos.alone .corner { position: absolute; right: var(--gutter); top: var(--barTop); }
+.photo-title { margin-right: var(--photoTitleGap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photos.alone .tool-buttons { flex: none; }
+.photos.alone .photo-grid { top: calc(var(--titleTop) + var(--navHeight) + var(--photoTools)); }
+
+.photo-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--black); }
+.photo-page ~ .music-strip { display: none; }
+.stage, .whole, .photo-middle { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.whole { object-fit: contain; }
+.photo-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.photo-middle > .glyph.photo { font-size: var(--photoMissing); color: var(--textMuted); margin-bottom: var(--photoMissingGap); }
+.photo-middle .button { margin-top: var(--photoMissingGap); }
+.photo-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: var(--photoPlayInset); border-radius: 50%; background: var(--scrim); color: var(--text); font-size: var(--photoPlay); }
+.photo-wait { animation: arrive 1ms var(--finsDelay) both; }
+.photo-middle.over .photo-wait { display: none; }
+@keyframes arrive { from { visibility: hidden; } to { visibility: visible; } }
+.photo-over { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--photoUnder) var(--gutter) var(--photoBottom); background: linear-gradient(var(--clear), var(--scrim) 60%); overflow: hidden; }
+.photo-line { display: flex; align-items: flex-end; }
+.photo-words { flex: 1; min-width: 0; }
+.photo-words > * { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.photo-words > :empty { display: none; }
+.photo-line > .type-label { margin-left: var(--photoBeside); white-space: nowrap; font-feature-settings: "tnum"; }
+.photo-over .actions { position: relative; margin-top: var(--photoActions); }
+.photo-over .actions[hidden], .photo-over[hidden], .zoom-hint[hidden] { display: none; }
+.photo-over .button { display: flex; align-items: center; height: var(--navHeight); }
+.zoom-hint { position: absolute; bottom: var(--zoomHint); left: 50%; transform: translateX(-50%); padding: var(--zoomHintTop) var(--zoomHintSide); border-radius: var(--radius); background: var(--scrim); color: var(--text); white-space: nowrap; }
+.photo-info { display: flex; flex-direction: column; }
+.photo-facts { flex: 1; min-height: 0; overflow: hidden; }
+.photo-lost { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.photo-lost > * + * { margin-top: var(--errorGap); }
+.photo-lost .glyph { width: auto; font-size: var(--error-fontSize); color: var(--error-color); }
+.photo-lost .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: 0 var(--buttonPad); }
+.photo-fact { padding: 0 var(--photoFactSide); margin-bottom: var(--photoFact); white-space: pre-wrap; overflow-wrap: break-word; }

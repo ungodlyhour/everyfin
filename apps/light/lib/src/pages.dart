@@ -7,6 +7,7 @@ import 'package:core/core.dart';
 import 'package:core/file_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
+import 'package:core/photo_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:core/quality_words.dart' show describeQuality;
 import 'package:core/simple_words.dart';
@@ -56,6 +57,9 @@ part 'music_strip.dart';
 part 'now_playing.dart';
 part 'people.dart';
 part 'place_library.dart';
+part 'photo_list.dart';
+part 'photo_pictures.dart';
+part 'photo_viewer.dart';
 part 'places.dart';
 part 'playing_options.dart';
 part 'playlist.dart';
@@ -133,7 +137,7 @@ class App {
   int absences = 0;
   bool noticePress() {
     if (away) return true;
-    if (accounts.comeBack(Absence.idle, isPlaying: session?.isMoving ?? false)) {
+    if (accounts.comeBack(Absence.idle, isPlaying: (session?.isMoving ?? false) || saver.idle.isHeldBack)) {
       begin();
       return true;
     }
@@ -208,7 +212,7 @@ class App {
         if (page.handleBar(key)) return;
         if (key == Key.ok &&
             page.hold != null &&
-            page.focus?.matches('.card, .large-card, .live-row, .live-cell, .station, .planned') == true) {
+            page.focus?.matches('.card, .large-card, .live-row, .live-cell, .station, .planned, .stage') == true) {
           page.beginHold();
           return;
         }

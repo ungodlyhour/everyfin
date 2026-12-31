@@ -51,6 +51,8 @@ class Places {
     switch (view.collectionType) {
       case CollectionType.music:
         app.musicSuggestions(session, view, back);
+      case CollectionType.homevideos:
+        app.photoLibrary(session, view, back);
       default:
         app.libraryPage(session, view, back);
     }

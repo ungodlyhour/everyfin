@@ -1,0 +1,371 @@
+// Run like pages.mjs.
+import assert from 'node:assert/strict';
+import { openBrowser } from '../../../tool/cast_page/browser.mjs';
+import { albumPhotoId, photoId, photoLibrary } from './photo_server.mjs';
+import { serve } from './server.mjs';
+import { television } from './watch_tv.mjs';
+
+let account;
+const broken = new Set();
+const server = await serve(process.env.LIGHT_BUILD, 0, {
+  sample: true,
+  prepare(recorded) {
+    recorded.views = [];
+    photoLibrary(recorded);
+    account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
+  },
+  reply({ path, send }) {
+    if (![...broken].some(id => path.startsWith('/Items/' + id + '/Images/'))) return false;
+    send(404);
+    return true;
+  },
+});
+const page = await openBrowser(process.env.BROWSER, server.origin, {
+  early: '(' + television + ')(false,' + JSON.stringify(account) + ')',
+  more: ['--disable-dev-shm-usage', '--disable-background-networking'],
+});
+const run = page.run;
+const keys = { Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+async function keyEvent(name, type, autoRepeat = false) {
+  const key = keys[name] >= 37 ? 'Arrow' + name : name;
+  await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: keys[name] || 0, autoRepeat });
+}
+async function press(...names) {
+  for (const name of names) {
+    await keyEvent(name, 'keyDown');
+    await keyEvent(name, 'keyUp');
+  }
+}
+async function hold(name) {
+  await keyEvent(name, 'keyDown');
+  await advance(500);
+  await keyEvent(name, 'keyUp');
+}
+async function type(text) {
+  for (const key of text) {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+  }
+}
+async function wait(condition, limit = 5000) {
+  const end = Date.now() + limit;
+  do {
+    if (typeof condition === 'function' ? await condition() : await run(condition)) return;
+    if (page.problems.length) throw Error(page.problems.join('\n'));
+    await run('new Promise(requestAnimationFrame)');
+  } while (Date.now() < end);
+  throw Error('Not seen: ' + condition);
+}
+async function advance(ms) {
+  const end = await run('performance.now()') + ms;
+  for (let i = 0; i < 1000; i++) if (!await run(`advance(${end})`)) return;
+  throw Error('The clock did not stop');
+}
+const see = selector => wait(`!!document.querySelector('${selector}')`);
+const concealed = selector => run(`document.querySelector('${selector}').hidden`);
+const count = selector => run(`document.querySelectorAll('${selector}').length`);
+const text = selector => run(`document.querySelector('${selector}').innerText`);
+const says = (selector, words) => wait(`(document.querySelector('${selector}') || {}).innerText === ${JSON.stringify(words)}`);
+/** Every address asked for since the last call. */
+let read = 0;
+function asked() {
+  const urls = page.asked.slice(read).map(url => new URL(url));
+  read = page.asked.length;
+  return urls;
+}
+/** Those of the fixture have ids that begin like this, others belong to Home. */
+const pictures = urls => urls.filter(url => /^\/Items\/0{8}.*\/Images\//.test(url.pathname));
+const large = urls => urls.filter(url => url.searchParams.get('maxWidth') === '1920');
+/** One picture at most is on the page, and it is that of the photo with this id. */
+const shows = id => wait(`(() => {
+  const all = document.querySelectorAll('.stage img');
+  return all.length === 1 && all[0].src.includes('/Items/${id}/') && all[0].src.includes('maxWidth=1920');
+})()`);
+
+async function toTools() {
+  for (let i = 0; i < 60 && !await count('.tools .selected'); i++) await press('Up');
+  await see('.tools .selected');
+}
+
+async function checkList() {
+  await press('Up', 'Right');
+  await advance(300);
+  await see('.photos .navigation .selected');
+  assert.deepEqual(await run("[...document.querySelectorAll('.sub-bar .button')].map(tab => tab.innerText)"), ['Folders', 'Photos', 'Albums', 'Videos']);
+  await press('Down', 'Down');
+  await see('.photo-tile.selected');
+  await advance(200);
+  await wait("document.querySelectorAll('.photo-tile img').length > 11");
+  assert.equal(await text('.photo-tile.selected'), 'By the Lake');
+  const small = pictures(asked());
+  assert.ok(small.length > 11);
+  assert.deepEqual(small.filter(url => !(Number(url.searchParams.get('maxWidth')) <= 320)).map(String), [], 'Pictures in the list are small');
+  await press('Up', 'Up', 'Right');
+  await advance(500);
+  await wait("document.querySelectorAll('.photo-tile').length > 11 && !document.querySelector('.photo-strip .folder')");
+  await press('Right');
+  await advance(500);
+  await wait("document.querySelectorAll('.photo-tile').length === 2");
+  await press('Right');
+  await advance(500);
+  await wait("document.querySelectorAll('.photo-tile').length === 1 && !!document.querySelector('.photo-strip .play')");
+  await press('Left', 'Left', 'Left');
+  await advance(500);
+  await wait("!!document.querySelector('.photo-strip .folder')");
+  await press('Down');
+  await see('.photo-tile.selected');
+
+  // Held down, the list runs on without asking for what passes by.
+  await advance(500);
+  asked();
+  await keyEvent('Down', 'keyDown');
+  for (let i = 0; i < 20; i++) await keyEvent('Down', 'keyDown', true);
+  assert.deepEqual(pictures(asked()), []);
+  await keyEvent('Down', 'keyUp');
+  await advance(200);
+  await wait("!!document.querySelector('.photo-tile.selected img')");
+  assert.ok(await count('.photo-tile') < 60, 'Only what is near is on the page');
+  await toTools();
+  await press('Down');
+  await see('.photo-tile.selected');
+  await advance(200);
+  console.log('Passed the tabs of a photo library, and a list that only asks for what is in sight');
+}
+
+async function checkFolder() {
+  await press(...Array(6).fill('Left'), 'Enter');
+  await see('.alone .photo-tile.selected');
+  assert.equal(await text('.photo-title'), 'By the Lake');
+  await wait("document.querySelectorAll('.photo-tile').length === 9");
+  await press('Escape');
+  await see('.photos:not(.alone) .photo-tile.selected');
+  assert.equal(await text('.photo-tile.selected'), 'By the Lake');
+  await press('Up', 'Right', 'Right', 'Enter');
+  await says('.drawer .selected .option-label', 'Name');
+  await press('Down', 'Down', 'Enter');
+  await says('.tools .button.selected', 'Sort: Newest first');
+  await wait(() => String(server.queries.slice(-1)).includes('Descending'));
+  await press('Enter', 'Up', 'Up', 'Enter');
+  await says('.tools .button.selected', 'Sort: Name');
+  await press('Right', 'Enter');
+  await says('.empty', 'No favourites here yet');
+  await press('Enter', 'Down');
+  await see('.photo-tile.selected');
+  console.log('Passed a folder with a page of its own, the order and the favourites');
+}
+
+async function checkPhoto() {
+  await press('Right', 'Right', 'Right');
+  await advance(200);
+  await wait("!!document.querySelector('.photo-tile.selected img')");
+  asked();
+  await press('Enter');
+  await see('.photo-page');
+  await shows(photoId(1));
+  assert.equal(await text('.photo-line .type-heading'), 'Photo 001');
+  await says('.photo-line .type-label', '1 of 200');
+  await wait(() => large(page.asked.slice(read).map(url => new URL(url))).length > 1);
+  await advance(100);
+  const first = large(asked());
+  assert.deepEqual(first.map(url => url.pathname.split('/')[2]).sort(), [photoId(1), photoId(2)]);
+  assert.ok(first.every(url => url.searchParams.get('maxHeight') === '1080'), 'No larger than the screen');
+  assert.equal(await count('.photo-tile'), 0);
+
+  await run("window.gone = document.querySelector('.stage img')");
+  await press('Right');
+  await shows(photoId(2));
+  await press('Right');
+  await shows(photoId(3));
+  assert.equal(await run('gone.isConnected || gone.hasAttribute("src")'), false, 'Two away, a picture is let go of');
+  await press('Right');
+  await see('.photo-play');
+
+  // Held down, only the number runs on.
+  await keyEvent('Right', 'keyDown');
+  await wait(() => page.asked.slice(read).some(url => url.includes(photoId(6))));
+  asked();
+  for (let i = 0; i < 12; i++) await keyEvent('Right', 'keyDown', true);
+  assert.equal(await count('.stage img'), 0);
+  assert.deepEqual(pictures(asked()), []);
+  const number = parseInt(await text('.photo-line .type-label'));
+  assert.ok(number > 12);
+  await keyEvent('Right', 'keyUp');
+  await advance(500);
+  await shows(photoId(number));
+  await advance(5100);
+  assert.ok(await concealed('.photo-over'));
+  await press('Escape');
+  await see('.photo-tile.selected');
+  await advance(200);
+  await wait(`(document.querySelector('.photo-tile.selected img') || {src: ''}).src.includes('${photoId(number)}')`);
+  console.log('Passed one photo after another, with only its neighbours kept');
+}
+
+const button = async words => {
+  for (let i = 0; i < 8; i++) {
+    if ((await text('.photo-over .actions .selected')).endsWith(words)) return;
+    await press('Right');
+  }
+  assert.fail('No button ' + words);
+};
+
+async function checkButtons() {
+  await press('Enter');
+  await wait("document.querySelectorAll('.stage img').length === 1");
+  const name = await text('.photo-line .type-heading');
+  const id = photoId(Number(name.slice(6)));
+  await shows(id);
+  await press('Down');
+  await see('.photo-over .actions .selected');
+  await button('Favourite');
+  await press('Enter');
+  await see('.photo-over .actions .selected.on');
+  await wait(() => server.requests.includes('/UserFavoriteItems/' + id));
+  await button('Shuffle: Off');
+  await press('Enter');
+  await says('.photo-over .actions .selected', 'Shuffle: On');
+  await shows(id);
+  await press('Enter');
+  await button('5 seconds');
+  await press('Enter');
+  await says('.drawer .selected .option-label', '5 seconds');
+  await press('Up', 'Enter');
+  await says('.photo-over .actions .selected', '3 seconds');
+  await button('Details');
+  await press('Enter');
+  await wait("(document.querySelector('.photo-info') || document.body).innerText.includes('Northlight N5')");
+  await press('Down', 'Up', 'Escape');
+  await says('.photo-over .actions .selected', 'Details');
+  await press('Escape');
+
+  const place = () => run("document.querySelector('.stage').style.transform");
+  assert.equal(await place(), '');
+  await hold('Enter');
+  const close = await place();
+  assert.match(close, /scale\(/);
+  await press('Down');
+  const lower = await place();
+  assert.notEqual(lower, close);
+  await press('Enter');
+  assert.notEqual(await place(), lower);
+  asked();
+  await press('Escape');
+  assert.equal(await place(), '');
+  assert.deepEqual(large(asked()), [], 'No finer picture is asked for');
+  await see('.photo-page');
+  await press('Escape');
+  await see('.photo-tile.selected');
+  await toTools();
+  console.log('Passed the buttons of a photo, what the camera wrote down and a closer look');
+}
+
+const connect = isThere => page.send('Network.emulateNetworkConditions', { offline: !isThere, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+const playing = "tv.state === 'playing'";
+
+async function checkShow() {
+  await press('Left', 'Left', 'Left');
+  await says('.tools .selected', 'Slideshow');
+  await press('Enter');
+  // With folders in the list, the pictures in them belong to it, by the day they were taken.
+  await shows(albumPhotoId(1));
+  await advance(3000);
+  await shows(photoId(1));
+  await press('Escape');
+  await see('.tools .selected');
+  await press('Down', ...Array(6).fill('Left'), 'Right', 'Right', 'Right', 'Right');
+  await advance(200);
+  await press('Enter');
+  await shows(photoId(2));
+  await advance(10000);
+  await shows(photoId(2));
+  await says('.photo-line .type-label', '2 of 200');
+  await press('MediaPlayPause');
+  await run('visible(false)');
+  await advance(9000);
+  await shows(photoId(2));
+  await run('visible(true)');
+  await advance(3000);
+  await shows(photoId(3));
+
+  // The video among them plays at its turn, and gives way to the next picture.
+  await advance(3000);
+  await wait(playing);
+  assert.equal(await count('.photo-page'), 0);
+  assert.match(await run('tv.opens[tv.opens.length - 1]'), new RegExp(photoId(4)));
+  await run('tv.move(3000); tv.end()');
+  await see('.photo-page');
+  await shows(photoId(5));
+  await press('Left');
+  await wait(playing);
+  await press('Escape');
+  await see('.photo-page');
+  await see('.photo-play');
+  await advance(20000);
+  await see('.photo-play');
+  assert.equal(await run('tv.state'), 'none', 'Leaving a video ends the slideshow');
+
+  // By hand it plays at a press of OK, and comes back to its picture.
+  await press('Enter');
+  await wait(playing);
+  await run('tv.end()');
+  await see('.photo-play');
+  await press('Escape');
+  await see('.photo-tile.selected, .tools .selected');
+  asked();
+  await advance(10000);
+  assert.deepEqual(large(asked()), [], 'It ends with its page');
+  console.log('Passed the slideshow, with a video in it, and that it waits while nobody can see it');
+}
+
+async function checkTrouble() {
+  await toTools();
+  broken.add(photoId(2));
+  await press('Down', ...Array(6).fill('Left'), 'Right', 'Right', 'Right');
+  await advance(200);
+  await press('Enter');
+  await shows(photoId(1));
+  await press('Right');
+  await says('.photo-middle .type-body', "This picture can't be shown");
+  await press('Right');
+  await shows(photoId(3));
+  await wait(() => large(page.asked.slice(-3).map(url => new URL(url))).length > 0);
+  await press('Left', 'Left');
+  await shows(photoId(1));
+  await connect(false);
+  await press('Right');
+  await see('.photo-middle .type-body');
+  await wait("document.querySelector('.photo-middle').innerText.includes('server')");
+  await connect(true);
+  broken.clear();
+  await advance(5000);
+  await shows(photoId(2));
+  await press('Escape');
+  await see('.photo-tile.selected');
+  console.log('Passed a broken picture and a server that was away');
+}
+
+try {
+  await see('.address input.selected');
+  await type(server.origin);
+  await press('Enter', 'Enter');
+  await wait("document.body.innerText.includes('Someone else')");
+  await press('Enter');
+  await see('input[type=password]');
+  await type('films');
+  await press('Enter', 'Enter');
+  await see('.home .card.selected, .home .navigation .selected');
+  await checkList();
+  await checkFolder();
+  await checkPhoto();
+  await checkButtons();
+  await checkShow();
+  await checkTrouble();
+  assert.deepEqual(page.problems, []);
+} catch (error) {
+  console.error(await run('document.body.innerText.slice(0, 650)'), page.problems, page.logged.slice(-4), server.requests.slice(-8));
+  if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/failure.png');
+  throw error;
+} finally {
+  await page.close();
+  server.close();
+}

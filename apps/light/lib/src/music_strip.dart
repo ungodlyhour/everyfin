@@ -91,6 +91,7 @@ class MusicStrip {
     final label = session.player.hasFailed ? t('music_error_unplayable') : '${item.name}    ·    ${item.artistLine}';
     if (bar.textContent != label) bar.textContent = label;
     bar.style.display = _playing == null ? '' : 'none';
+    if (app.saver.idle.isHeldBack) rest.touch(now);
     rest.tick(now);
     if (rest.place case final place?) {
       final black = _black ??= add(app.screen, 'black');

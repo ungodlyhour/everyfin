@@ -13,6 +13,8 @@ extension DetailsPage on App {
     if (item.type == BaseItemKind.studio || item.type == BaseItemKind.genre) {
       return libraryPage(session, item, back, query: ItemQuery.about(item));
     }
+    if (item.type == BaseItemKind.photo) return photo(session, item, back);
+    if (item.type == BaseItemKind.photoAlbum) return photoFolder(session, item, back);
     if (item.type == BaseItemKind.folder) return libraryPage(session, item, back, query: ItemQuery.inside(item));
     if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);

@@ -76,6 +76,7 @@ class Session {
   );
 
   late final library = Library(client: client, logger: _journal);
+  late final photos = Photos(client: client, library: library, preferences: PhotoPreferences(settings, account.id));
   late final own = OwnAccount(client: client, userId: account.userId);
   late final languages = Languages(client);
   late final plugin = ServerPlugin(

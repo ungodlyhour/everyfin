@@ -839,6 +839,52 @@ def languages(source):
     return "\n".join(lines)
 
 
+PHOTOS = [(name, "../screens/photos/" + file, pattern) for file, found in {
+    "photo_grid": (
+        ("photoHeight", r"static const height = (\d+)"),
+        ("photoWidth", r"pictureWidth = (\d+)"),
+        ("photoColumns", r"_onTv = (\d+)"),
+        ("photoGap", r"_gap = (\d+)"),
+        ("photoTop", r"_topSpace = (\d+)"),
+        ("photoEnd", r"bottom: (\d+) \+ _scroll.lower"),
+        ("photoRadius", r"_radius = (\d+)"),
+        ("photoIcon", r"AppIcons.favorite, size: (\d+)"),
+        ("photoHeart", r"top: isTight \? null : (\d+)"),
+        ("photoSide", r"fromLTRB\((\d+), \d+, \d+, \d+\)"),
+        ("photoShade", r"fromLTRB\(\d+, (\d+), \d+, \d+\)"),
+        ("photoFoot", r"fromLTRB\(\d+, \d+, \d+, (\d+)\)"),
+        ("photoSpace", r"spacing: (\d+),\s*children: \[\s*Icon\(icon"),
+    ),
+    "photo_list": (
+        ("photoTitleGap", r"spacing: (\d+),\s*overflowSpacing"),
+        ("photoTools", r"const SizedBox\(height: (\d+)\),\s*Expanded\(child: _content"),
+    ),
+    "photo_controls": (
+        ("photoBottom", r"marginsOf\(context, bottom: (\d+)\)"),
+        ("photoUnder", r"copyWith\(top: (\d+)\)"),
+        ("photoBeside", r"CrossAxisAlignment.end,\s*spacing: (\d+)"),
+        ("photoActions", r"const SizedBox\(height: (\d+)\),\s*ButtonRow"),
+    ),
+    "photo_page": (
+        ("photoPlay", r"_icon = (\d+)"),
+        ("photoPlayInset", r"_inset = (\d+)"),
+        ("photoMissing", r"AppIcons.photo, size: (\d+)"),
+        ("photoMissingGap", r"mainAxisSize: MainAxisSize.min,\s*spacing: (\d+)"),
+    ),
+    "photo_info": (
+        ("photoFact", r"spacing: (\d+)"),
+        ("photoFactSide", r"horizontal: (\d+)"),
+        ("photoStep", r"_step = (\d+)"),
+    ),
+    "../../components/artwork_image": (("photoFallback", r"min\(width \* 0\.55, (\d+)\)"),),
+    "../../components/zoom_hint": (
+        ("zoomHint", r"only\(bottom: (\d+)\)"),
+        ("zoomHintSide", r"horizontal: (\d+), vertical"),
+        ("zoomHintTop", r"vertical: (\d+)"),
+    ),
+}.items() for name, pattern in found]
+
+
 def light(data):
     """The DOM and the window of cards use the same logical pixels."""
     sizes = data["sizes"]
@@ -972,6 +1018,7 @@ def light(data):
         ("labelHeight", "picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*"),
         ("belowShelf", "shelf_row", r"_bottomSpace = (\d+)"),
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
+        *PHOTOS,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
     levels = [level for _, level in display_levels()]
@@ -1036,7 +1083,7 @@ def light(data):
         sizes[name] = int(re.search(r"const " + name + r" = (\d+);", constants)[1])
     for name in ("holdDelay", "restDelay", "searchDelay"):
         data["durations"][name] = int(re.search(r"const " + name + r" = Duration\(milliseconds: (\d+)\)", constants)[1])
-    for name in ("controlsTimeout", "offerTimeout", "noticeDuration", "lyricsReturnDelay", "guideTick"):
+    for name in ("controlsTimeout", "pictureLimit", "offerTimeout", "noticeDuration", "lyricsReturnDelay", "guideTick"):
         data["durations"][name] = 1000 * int(re.search(r"const " + name + r" = Duration\(seconds: (\d+)\)", constants)[1])
     fade = (CLIENT / "components/backdrop.dart").read_text().split("class _FadeBesideWords")[1]
     for name, (colours, stops) in zip(("side", "down"), re.findall(r"colors: \[(.*?)\],\s*stops: \[(.*?)\]", fade)[:2], strict=True):

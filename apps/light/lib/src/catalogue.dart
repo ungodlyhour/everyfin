@@ -120,7 +120,14 @@ extension Catalogue on App {
       if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
     }
     if (item.isProgramme) option('info', t('open_details'), () => programme(session, item.id!, back));
-    if (!item.isSong && !item.isProgramme) option('info', t('open_details'), () => title(session, item, back));
+    if (item.type == BaseItemKind.photo) {
+      option('info', t('open_details'), () {
+        form.page.back();
+        photoInfo(session, item);
+      });
+    } else if (!item.isSong && !item.isProgramme) {
+      option('info', t('open_details'), () => title(session, item, back));
+    }
     void mark(String icon, String label, Future<UserItemDataDto> Function() work) {
       option(
         icon,
@@ -155,11 +162,14 @@ extension Catalogue on App {
   }
 }
 
-web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) {
+web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) =>
+    _pictureAt(parent, art.uriWithin(session.client, width: width, height: height));
+
+web.HTMLImageElement _pictureAt(web.Element parent, Uri uri) {
   final image = add(parent, 'art', null, 'img') as web.HTMLImageElement;
   image.alt = '';
   image.onerror = ((web.Event _) => image.remove()).toJS;
-  image.src = art.uriWithin(session.client, width: width, height: height).toString();
+  image.src = uri.toString();
   return image;
 }
 
