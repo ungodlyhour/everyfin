@@ -1899,7 +1899,18 @@ Measured with recordings of real channels, replayed at the speed they came in th
 
 Real channels were played on the Frame afterwards, for over a minute each. The HD and the news channel never stood still. The film channel did twice in its first half minute, 5 seconds in all, because its video can only be cut every 10 seconds.
 
-Dispatcharr collects about 1 MB before it lets the first viewer in. With a New Client Buffer of 0 that viewer starts after it, and waits for as much again. A channel that is kept open uses one of the provider's connections for that long.
+Dispatcharr 0.34.1 collects about 1 MB before it lets the first viewer in. With a New Client Buffer of 0 that viewer starts after it, and waits for as much again. A channel that is kept open uses one of the provider's connections for that long.
+
+From 0.35 on Dispatcharr counts seconds of video. It sends nothing until it has two (`init_min_buffer_seconds`), and then waits up to three more for the whole New Client Buffer (`init_buffer_max_wait_seconds`). Measured with 0.35.1, its "Proxy" profile, a New Client Buffer of 10, Jellyfin 12.4 and a pretended provider. The times are until the first whole picture, and until the first list of pieces:
+
+| | Straight from Dispatcharr | List from Jellyfin |
+| --- | --- | --- |
+| The provider sends some seconds at once, wait of 3 s | 3.6 to 5.6 s | 3.7 s |
+| The same without the wait | 0.5 s | 1.4 to 1.8 s |
+| The provider sends only what is on air, wait of 3 s | 5.6 s | 5.7 s |
+| The same without the wait | 2.5 s | 4.5 to 7.4 s |
+
+So `init_buffer_max_wait_seconds` at 0 is the better choice where the provider sends some seconds at once. A channel then starts with less video in reserve. Where a provider sends only what is on air, an app that plays pieces gains nothing from it. `init_min_buffer_seconds` stays at 2: with 1 the stream often began in the middle of a picture. Dispatcharr's own "FFmpeg" profile looks at a channel for several seconds before it sends anything, which "Proxy" does not.
 
 ### The plugin that hands out the web app
 
