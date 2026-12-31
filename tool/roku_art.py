@@ -104,9 +104,13 @@ def pictures():
     if not stop:
         raise ValueError("Cannot read the player fade in player_controls.dart.")
     for suffix, scale in (("hd", 1), ("fhd", 1.5)):
-        art[f"images/question-{suffix}.png"] = rounded(
-            round(scale * sizes["questionWidth"]), round(scale * sizes["questionWidth"] / 4),
-            scale * sizes["questionRadius"], 0, rgb("surface"), None)
+        w, r = round(scale * sizes["questionWidth"]), round(scale * sizes["questionRadius"])
+        for side in ("top", "bottom"):
+            def edge(x, y):
+                dx = max(0, r - min(x, w - 1 - x) - .5)
+                dy = r - y - .5 if side == "top" else y + .5
+                return *rgb("surface"), round(255 * min(1, max(0, r + .5 - math.hypot(dx, dy))))
+            art[f"images/question-{side}-{suffix}.png"] = png(w, r, edge)
         for key, width, high in (("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
                                  *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow", "serverSide"))):
             art[f"images/{key}-{suffix}.png"] = rounded(

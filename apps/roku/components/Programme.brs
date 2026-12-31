@@ -297,12 +297,12 @@ end sub
 
 ' What is missed cannot be recorded again.
 sub askToStop(cell as object)
-    liveQuestion(m.words.recording_stop_question,m.words.recording_stop_detail,m.words.cancel,m.words.recording_stop,"endRecording",cell)
+    askQuestion(m.words.recording_stop_question,m.words.recording_stop_detail,[m.words.cancel,m.words.recording_stop],"endRecording",cell)
 end sub
 
 sub askToCancelRule(id as string, name as string)
     title = m.words.series_recording_cancel_question.replace("{name}",name)
-    liveQuestion(title,m.words.series_recording_cancel_detail,m.words.cancel,m.words.series_recording_cancel,"cancelRule",{rule:id})
+    askQuestion(title,m.words.series_recording_cancel_detail,[m.words.cancel,m.words.series_recording_cancel],"cancelRule",{rule:id})
 end sub
 
 sub cancelTimer(cell as object, done as string)

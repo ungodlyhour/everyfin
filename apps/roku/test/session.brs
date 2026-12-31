@@ -80,6 +80,7 @@ sub main()
     entryChecks()
     guestChecks()
     typingChecks()
+    questionChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2752,7 +2753,7 @@ sub typeKeys(keys as object)
 end sub
 
 sub typingChecks()
-    m.door = {numbers:[],unsaid:0,index:0,code:"",message:"",people:[{name:m.words.another_person}]}
+    m.door = {numbers:[],unsaid:0,index:0,code:"",message:"",people:[{name:m.words.another_person,icon:"add"}]}
     m.pageName = "code"
     signInKey("OK")
     check(m.pageName = "typing" and m.typing.key = "username" and m.typing.rows.count() = 5 and m.typing.line.text = "","somebody else types their name first")
@@ -2784,6 +2785,13 @@ sub typingChecks()
     typeKeys(["back"])
     check(m.pageName = "code" and m.typing = invalid,"Back leads to the page for signing in")
     m.door = invalid
+end sub
+
+sub questionChecks()
+    askQuestion("Title","",["No","Yes"],"test")
+    check(m.menu.answers[0].caption.color = m.c.onFocus and m.menu.answers[1].caption.color = m.c.text,"the first answer is lit")
+    check(questionKey("right") and m.menu.index = 1 and m.menu.answers[1].caption.color = m.c.onFocus and m.menu.answers[0].caption.color = m.c.text,"then the one beside it")
+    check(questionKey("right") and m.menu.index = 1 and not questionKey("OK") and questionKey("back") and m.menu = invalid,"OK is for whoever has asked")
 end sub
 
 sub givesCode(address as string, canMeet = true as boolean)

@@ -55,6 +55,7 @@
   <script type="text/brightscript" uri="pkg:/components/Guests.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/typing.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Typing.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Question.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/qr.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Qr.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/search.brs"/>

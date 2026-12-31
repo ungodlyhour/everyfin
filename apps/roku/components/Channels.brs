@@ -232,17 +232,7 @@ sub listingMenuKey(key as string)
         planMenuKey(menu,key)
         return
     end if
-    if menu.answers <> invalid and key <> "OK"
-        if key = "back"
-            closeMenu()
-            return
-        end if
-        if key = "left" then menu.index = 0
-        if key = "right" then menu.index = 1
-        focusAction(menu.answers[0],menu.index = 0)
-        focusAction(menu.answers[1],menu.index = 1)
-        return
-    end if
+    if questionKey(key) then return
     if key <> "OK"
         menuKey(key)
         return

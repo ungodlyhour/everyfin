@@ -54,32 +54,6 @@ sub recordingAnswer(reply as object)
     end if
 end sub
 
-sub liveQuestion(title as string,detail as string,first as string,second as string,action as string,cell as object)
-    closeMenu()
-    s = m.s
-    root = panel(m.page,0,0,s.canvas.w,s.canvas.h)
-    root.color = m.c.scrim
-    w = s.questionWidth
-    titleH = m.t.title.fontSize*m.t.title.height
-    bodyH = m.t.body.fontSize*m.t.body.height
-    h = 2*s.questionTop+titleH+s.questionGap+bodyH+s.questionActions+s.buttonHeight
-    x = (s.canvas.w-w)/2
-    y = (s.canvas.h-h)/2
-    picture(root,x,y,w,h,"question-"+m.density)
-    y += s.questionTop
-    label(root,title,x+s.questionInset,y,w-2*s.questionInset,m.t.title).horizAlign = "center"
-    y += titleH+s.questionGap
-    label(root,detail,x+s.questionInset,y,w-2*s.questionInset,m.t.body).horizAlign = "center"
-    y += bodyH+s.questionActions
-    width = textWidth(first,m.t.label)+textWidth(second,m.t.label)+4*s.actionInset+s.actionSpace
-    x = (s.canvas.w-width)/2
-    a = actionButton(root,{label:first},x,y)
-    b = actionButton(root,{label:second},x+a.width+s.actionSpace,y)
-    focusAction(a,true)
-    focusAction(b,false)
-    m.menu = {root:root,action:action,cell:cell,index:0,answers:[a,b]}
-end sub
-
 function stationOf(cell as object) as dynamic
     index = stationIndex(m.tv.all,cell.channel)
     if index < 0 then return invalid
@@ -87,7 +61,7 @@ function stationOf(cell as object) as dynamic
 end function
 
 sub watchProgramme(cell as object)
-    liveQuestion(cell.name,m.words.recording_running,m.words.watch_live,m.words.watch_from_start,"watchRecording",cell)
+    askQuestion(cell.name,m.words.recording_running,[m.words.watch_live,m.words.watch_from_start],"watchRecording",cell)
 end sub
 
 sub fromBeginning(cell as object)
