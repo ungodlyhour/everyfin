@@ -155,8 +155,9 @@ function namedTracks(source as object, kind as string, words as object) as objec
     end for
     for each key in places
         if places[key].count() > 1
-            for i = 1 to places[key].count() - 1
-                places[key][i].name += " (" + (i + 1).toStr() + ")"
+            for i = 0 to places[key].count() - 1
+                places[key][i].twin = true
+                if i > 0 then places[key][i].name += " (" + (i + 1).toStr() + ")"
             end for
         end if
     end for

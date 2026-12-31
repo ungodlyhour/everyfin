@@ -68,10 +68,8 @@ end sub
 sub refreshTracks()
     bar = m.controls
     if bar = invalid then return
-    tracks = itemsOf(m.video.availableSubtitleTracks)
-    if tracks.count() = 0 then tracks = m.plan.tracks
-    bar.subs = trackChoices(tracks, false, m.words)
-    bar.audio = trackChoices(m.video.availableAudioTracks, true, m.words)
+    bar.subs = subtitleChoices(m.plan.file, m.words)
+    bar.audio = soundChoices(m.plan.file, m.words)
     selected = ""
     if bar.index >= 0 then selected = bar.buttons[bar.index].key
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
@@ -316,20 +314,13 @@ sub playerAction(key as string)
     bar = m.controls
     if key = "subtitles" or key = "audio"
         if key = "audio"
-            openMenu(m.words.audio, bar.audio)
-            active = m.video.audioTrack
+            choice = newChoice(key, key, m.words.audio, bar.audio, m.plan.heard)
         else
-            openMenu(m.words.subtitles_roku, bar.subs)
-            active = m.video.subtitleTrack
-            if m.video.globalCaptionMode = "Off" then active = ""
+            shown = m.plan.shown
+            if not isDrawn(m.plan.file, shown) and m.video.globalCaptionMode = "Off" then shown = -1
+            choice = newChoice(key, key, m.words.subtitles, bar.subs, shown)
         end if
-        for i = 0 to m.menu.choices.count() - 1
-            if m.menu.choices[i].track = active
-                m.menu.index = i
-                m.menu.selected = i
-            end if
-        end for
-        paintMenu()
+        openMenu(choice.name, choice.options, choice.index)
     else if key = "favorite" and bar.mark = invalid
         bar.mark = markRequest(m.playItem,"favorite")
         body = invalid
@@ -347,14 +338,41 @@ sub playerAction(key as string)
     end if
 end sub
 
-sub selectTrack(choice as object)
-    if choice.audio
-        m.video.audioTrack = choice.track
-    else if choice.track = ""
+' What was chosen on the page of the title goes before what the Roku starts with.
+sub startTracks()
+    picked = pickedOf(m.playItem)
+    if picked.audio <> invalid
+        id = playerSound(m.plan, m.video.availableAudioTracks, picked.audio)
+        if id <> "" then m.video.audioTrack = id
+    end if
+    if picked.subtitle <> invalid then showCaptions(m.plan.subtitle)
+end sub
+
+sub showCaptions(path as dynamic)
+    if path = invalid
         m.video.globalCaptionMode = "Off"
+        return
+    end if
+    m.video.subtitleTrack = path
+    m.video.globalCaptionMode = "On"
+end sub
+
+' The player changes what is in the file itself. For anything else the server has to begin again.
+sub switchTrack(option as object)
+    pickOption(m.playItem, option)
+    if option.pick = "audio"
+        m.plan.heard = option.value
+        id = playerSound(m.plan, m.video.availableAudioTracks, option.value)
+        if id <> "" then m.video.audioTrack = id
+        if id = "" then reopenVideo()
+        return
+    end if
+    drawn = isDrawn(m.plan.file, m.plan.shown) or isDrawn(m.plan.file, option.value)
+    m.plan.shown = option.value
+    if drawn
+        reopenVideo()
     else
-        m.video.subtitleTrack = choice.track
-        m.video.globalCaptionMode = "On"
+        showCaptions(m.plan.texts[option.value.toStr()])
     end if
 end sub
 

@@ -117,7 +117,7 @@ sub main()
     facts.video.hevc = true
     facts.uhd = true
     check(playbackRequest(facts, "one", 0).maxStreamingBitrate = 40000000, "higher rate originals need HEVC")
-    converted = playbackRequest(facts, "one", 0, "cut", true)
+    converted = playbackRequest(facts, "one", 0, {sourceId:"cut"}, true)
     check(converted.maxStreamingBitrate = 10000000 and converted.deviceProfile.maxStreamingBitrate = 10000000 and converted.mediaSourceId = "cut", "an AVC conversion on a 4K player keeps its own lower limit and cut")
     for each limit in deviceProfile(facts).codecProfiles
         if limit.type = "Video"
@@ -131,8 +131,8 @@ sub main()
     another = {id:"other", runTimeTicks:98000000000&, userData:{lastPlayedDate:"2026-01-02", playbackPositionTicks:42000000000&}}
     chooseVersion(film, another)
     check(resumeAt(film) = 42000000000& and film.runTimeTicks = 98000000000&, "the latest cut has its own position and length")
-    check(playbackRequest(facts, "one", resumeAt(film), film.sourceId).mediaSourceId = "other", "ask for the cut that owns the position")
-    check(streamPlan(answer, "", "f", "other") = invalid, "never seek in the wrong cut")
+    check(playbackRequest(facts, "one", resumeAt(film), film).mediaSourceId = "other", "ask for the cut that owns the position")
+    check(streamPlan(answer, "", "f", {sourceId:"other"}) = invalid, "never seek in the wrong cut")
     check(canForget("signed", invalid, []) and not canForget("", invalid, []), "leave an empty or unreachable saved Home")
     check(keepPaused("Transcode", "paused") and not keepPaused("DirectPlay", "paused") and not keepPaused("Transcode", "stopped"), "only paused conversions need the timer")
     check(not acceptsTrialReply("done") and not acceptsTrialReply("sent") and acceptsTrialReply("film"), "the deadline closes pending playback requests")
@@ -142,7 +142,7 @@ sub main()
     end for
     check(q.count() = 2 and q[0].path = "" and q[1].path = "/Stopped", "only start and the final stop survive a slow connection")
     check(streamPath("/m?api-key=s&&A=b&X-MediaBrowser-Token=t") = "/m?A=b", "alternate header names are not part of the address")
-    check(streamPlan(answer, "", "f", "S") <> invalid, "a media source remains the same across differently written IDs")
+    check(streamPlan(answer, "", "f", {sourceId:"S"}) <> invalid, "a media source remains the same across differently written IDs")
     words = {runtime_hours:"{hours}h {minutes}m", runtime_minutes:"{minutes}m", runtime_whole_hours:"{hours}h"}
     check(durationText(36000000000&, words) = "1h" and durationText(36600000000&, words) = "1h 1m", "whole hours leave out the minutes")
     people = rememberPerson([], {server:"a", userId:"one", name:"A"})
@@ -209,6 +209,7 @@ sub detailsChecks()
     check(textsOf(fileBadges(item, words)).join("|") = "720p|H.264|AAC Stereo|MP4 · 485 kbps", "badges describe the cut that will play")
     badgeRules(words)
     trackRules(words)
+    choiceRules(words)
     item.genreItems = [{name:"A",id:"a"},{name:"B",id:"b"}]
     item.studios = [{name:"C",id:"c"}]
     groups = sharedQueries(item)
@@ -384,6 +385,50 @@ sub trackRules(words as object)
     check(trackNamesOf(sounds,words) = "English, 5.1 | English, stereo | Unknown language, 5.1","sounds are told apart by where they come from")
 end sub
 
+function labelsOf(choices as object) as string
+    labels = []
+    for each choice in choices
+        labels.push(choice.label)
+    end for
+    return labels.join(" | ")
+end function
+
+sub choiceRules(words as object)
+    english = {language:"eng",localizedLanguage:"English"}
+    sound = newTrack("Audio",english,1)
+    comment = newTrack("Audio",{language:"eng",localizedLanguage:"English",title:"Commentary",channelLayout:"stereo",channels:2},2)
+    said = newTrack("Subtitle",english,3)
+    said.isTextSubtitleStream = true
+    drawn = newTrack("Subtitle",{language:"ger",localizedLanguage:"German",codec:"PGSSUB"},4)
+    long = {id:"long",name:"Long",runTimeTicks:900,defaultAudioStreamIndex:1,mediaStreams:[sound,comment,said,drawn]}
+    short = {id:"short",name:"Short",runTimeTicks:600,mediaStreams:[sound]}
+    film = {id:"film",name:"A",type:"Movie",mediaSources:[long,short]}
+    check(labelsOf(titleChoices(film,words)) = "Version: Long | Audio: English, 5.1 | Subtitles: Off","a title says what it plays with")
+    check(labelsOf(titleChoices({id:"a",name:"A",type:"Movie",mediaSources:[short]},words)) = "" and titleChoices({id:"a",name:"A",type:"Series"},words).count() = 0,"without a choice there is no line")
+    choices = titleChoices(film,words)
+    check(choices[1].options[1].name = "English, Commentary, stereo" and choices[2].options.count() = 3 and choices[2].index = 0,"the menu has all of them and the one that plays")
+    pickOption(film,choices[1].options[1])
+    pickOption(film,choices[2].options[2])
+    check(labelsOf(titleChoices(film,words)) = "Version: Long | Audio: English, Commentary, stereo | Subtitles: German","what was chosen stands on the page")
+    check(textsOf(fileBadges(film,words))[0] = "Dolby Digital Stereo","the badges go by the sound that will play")
+    facts = {video:{h264:true,hevc:false},audio:{aac:2}}
+    request = playbackRequest(facts,"one",0,film)
+    check(request.mediaSourceId = "long" and request.audioStreamIndex = 2 and request.subtitleStreamIndex = 4,"the server hears what was chosen, and for which file")
+    pickOption(film,titleChoices(film,words)[2].options[0])
+    check(playbackRequest(facts,"one",0,film).subtitleStreamIndex = -1 and playbackRequest(facts,"one",0,film).audioStreamIndex = 2,"no subtitles is a choice too")
+    check(playbackRequest(facts,"one",0,{id:"b"}).audioStreamIndex = invalid,"without a choice the server decides")
+    plan = streamPlan({mediaSources:[{id:"long",container:"mkv",supportsDirectPlay:true,defaultAudioStreamIndex:1,defaultSubtitleStreamIndex:3,mediaStreams:long.mediaStreams}]},"","film",film)
+    check(plan.heard = 2 and plan.shown = -1 and plan.subtitle = invalid and plan.texts["3"].endsWith("/3/0/Stream.srt") and plan.texts["4"] = invalid,"what was chosen goes before what the file starts with")
+    check(playerSound(plan,[{track:"a"},{track:"b"}],2) = "b" and playerSound(plan,[{track:"a"}],2) = "","the player's own name for a sound goes by its place")
+    plan.method = "Transcode"
+    check(playerSound(plan,[{track:"a"},{track:"b"}],2) = "","in a stream of the server is one sound only")
+    check(isDrawn(long,4) and not isDrawn(long,3) and not isDrawn(long,-1),"pictures of words are drawn by the server")
+    pickOption(film,titleChoices(film,words)[0].options[1])
+    check(film.sourceId = "short" and film.picked = invalid and film.runTimeTicks = 600 and labelsOf(titleChoices(film,words)) = "Version: Short","another version has tracks of its own")
+    twins = subtitleChoices({mediaStreams:[newTrack("Subtitle",english,1),newTrack("Subtitle",{language:"eng",localizedLanguage:"English",codec:"ass"},2)]},words)
+    check(twins[1].detail = "SRT" and twins[2].name = "English (2)" and twins[2].detail = "ASS","only those that are called the same say how they are made")
+end sub
+
 sub collectionRules(words as object)
     set = {id:"set",name:"Set",type:"BoxSet",productionYear:2008,childCount:23,runTimeTicks:480000000}
     check(titleLine(set,words) = "2008 | 23 items","a collection says how much is in it instead of how long it takes")
@@ -479,20 +524,14 @@ end sub
 
 sub choicesChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
-    audio = trackChoices([{Track:"0", Language:"eng",Name:"Original"}, {Track:"1", Language:"eng",Name:"Commentary"}], true, words)
-    duplicate = trackChoices([{Track:"0",Language:"eng"},{Track:"1",Language:"eng"},{Track:"2"}],true,words)
-    check(duplicate[0].name <> duplicate[1].name and duplicate[2].name <> "", "tracks with identical or absent language labels have distinct choices")
-    subs = trackChoices([{TrackName:"captions", Description:"English"}, {}], false, words)
-    check(audio[0].name = "Original" and audio[1].name = "Commentary" and audio[1].track = "1", "the audio panel selects the player's track identifier")
-    check(subs.count() = 2 and subs[0].track = "" and subs[1].name = "English", "subtitles can be switched off and broken entries are left out")
     a = {type:"Episode",id:"a",userData:{}}
     b = {type:"Episode",id:"b",userData:{}}
     page = {episodes:{items:[a,b]}}
     check(playNext(page,a,invalid).id = "b" and playNext(page,b,invalid) = invalid, "the last episode has no next button")
     check(playNext(page,b,[a]).id = "a" and playNext(page,a,[]) = invalid, "Shuffle keeps its order to the end")
-    choices = playerActions(a, subs, audio, words, b)
+    choices = playerActions(a, [{},{}], [{},{}], words, b)
     check(choices[0].key = "subtitles" and choices[1].key = "audio" and choices[3].key = "next", "only available controls on the TV")
-    choices = playerActions(b, [], [audio[0]], words, invalid)
+    choices = playerActions(b, [{}], [{}], words, invalid)
     check(choices.count() = 1 and choices[0].key = "favorite", "one sound track and no text need no panels")
     line = seekLine(1000, true, [])
     addSegments(line, {Items:[{Type:"Intro", StartTicks:10000000, EndTicks:90000000},{Type:"Intro"}]})

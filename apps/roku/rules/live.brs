@@ -53,7 +53,7 @@ function liveTarget(position as double, earliest as double, latest as double, by
 end function
 
 function channelRequest(facts as object, user as string, convert as boolean) as object
-    body = playbackRequest(facts,user,0,invalid,true)
+    body = playbackRequest(facts,user,0,{},true)
     body.autoOpenLiveStream = true
     body.enableDirectPlay = false
     body.enableDirectStream = false

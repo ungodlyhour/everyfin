@@ -199,7 +199,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     else if kind = "stream"
         cleanMedia(data)
         return itemsOf(data.mediaSources).count() > 0
-    else if kind = "timeline" or kind = "version"
+    else if kind = "timeline" or kind = "version" or kind = "versionPlace"
         cleanMedia(data)
         return usableText(data.id)
     else if kind = "cut"

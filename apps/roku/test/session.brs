@@ -69,6 +69,7 @@ sub main()
     failedPageChecks()
     rowPageChecks()
     songListChecks()
+    titleChoiceChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -478,10 +479,9 @@ sub controlChecks()
     info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
     playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
     check(bar.sheet <> invalid and bar.line.edges.count() = 1, "a play from the season gains preview pictures and chapters after the stream starts")
-    selectTrack({audio:true,track:"2"})
-    selectTrack({audio:false,track:"captions"})
-    check(m.video.audioTrack = "2" and m.video.subtitleTrack = "captions" and m.video.globalCaptionMode = "On", "the player receives the selected tracks")
-    selectTrack({audio:false,track:""})
+    showCaptions("captions")
+    check(m.video.subtitleTrack = "captions" and m.video.globalCaptionMode = "On", "the player receives the subtitles")
+    showCaptions(invalid)
     check(m.video.globalCaptionMode = "Off", "Off turns the captions off")
 end sub
 
@@ -818,7 +818,7 @@ function panel(parent as object,x as float,y as float,w as float,h as float) as 
 end function
 
 function anyNode() as object
-    return {createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+    return {setFocus:ignoreFocus,createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
 end function
 
 function noChildren() as integer
@@ -1833,6 +1833,82 @@ function lined() as string
     end for
     return ids.join(" ")
 end function
+
+function tracksFixture() as object
+    return [{type:"Video",index:0,codec:"h264"},{type:"Audio",index:1,language:"eng",localizedLanguage:"English",codec:"aac",channels:2},
+        {type:"Audio",index:2,language:"ger",localizedLanguage:"German",codec:"aac",channels:2},{type:"Subtitle",index:3,language:"eng",localizedLanguage:"English",codec:"srt",isTextSubtitleStream:true},
+        {type:"Subtitle",index:4,language:"ger",localizedLanguage:"German",codec:"pgssub"}]
+end function
+
+function sourceFixture(id as string) as object
+    return {id:id,name:id,container:"mkv",runTimeTicks:6000000000&,defaultAudioStreamIndex:1,supportsDirectPlay:true,mediaStreams:tracksFixture()}
+end function
+
+function choiceLabels() as string
+    labels = []
+    for each choice in m.details.choices
+        labels.push(choice.label)
+    end for
+    return labels.join(" | ")
+end function
+
+sub titleChoiceChecks()
+    openCollection([],0)
+    m.trail = []
+    m.item = invalid
+    m.details = invalid
+    m.pageName = "library"
+    openLibraryCard({id:"film",name:"Film",type:"Movie"},false)
+    film = {id:"film",name:"Film",type:"Movie",userData:{},people:[{id:"p",name:"P",type:"Actor"}],mediaSources:[sourceFixture("film"),sourceFixture("cut")]}
+    onReplyOf("title",film)
+    onReplyOf("cut",invalid)
+    onReplyOf("version",{id:"cut",userData:{}})
+    page = m.details
+    check(m.pageName = "title" and choiceLabels() = "Version: film | Audio: English, stereo | Subtitles: Off","the page says what will play")
+    check(m.detailsView.head = m.s.headingHeight+m.s.actionHeight+m.s.choicesHeight+m.s.sectionGap,"the rows make room for the line")
+    titleKeys("down")
+    check(page.inChoices and page.section = 0 and m.menu = invalid,"below the buttons are the choices")
+    titleKeys("right right right left")
+    check(page.choice = 1 and page.action = 0,"the arrows go along that line only")
+    titleKeys("down")
+    check(not page.inChoices and page.section = 1,"below them are the rows")
+    titleKeys("up")
+    check(page.inChoices and page.section = 0 and page.choice = 1,"the way back up leads through the line")
+    titleKeys("OK down OK")
+    check(m.menu = invalid and m.item.picked.audio = 2 and choiceLabels() = "Version: film | Audio: German, stereo | Subtitles: Off" and page.inChoices,"a menu changes what stands there")
+    titleKeys("right OK down down OK play")
+    check(m.top.request.body.audioStreamIndex = 2 and m.top.request.body.subtitleStreamIndex = 4 and m.top.request.body.mediaSourceId = "film","Play asks for just that")
+    source = sourceFixture("film")
+    source.supportsDirectPlay = false
+    source.transcodingUrl = "/Videos/film/master.m3u8"
+    onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
+    onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
+    check(m.pageName = "video" and m.plan.heard = 2 and m.plan.shown = 4,"the player knows what it plays")
+    m.playing = true
+    m.video.position = 71
+    useChoice({pick:"subtitles",value:3,name:"English"})
+    check(m.pageName = "loading" and m.position = 71 and m.top.request.body.subtitleStreamIndex = 3 and m.top.request.body.startTimeTicks = 710000000&,"words that were drawn into the picture only go with a new stream, from the same place")
+    onReplyOf("stream",{playSessionId:"two",mediaSources:[sourceFixture("film")]})
+    m.video.availableAudioTracks = [{track:"a"},{track:"b"}]
+    startTracks()
+    check(m.video.audioTrack = "b" and m.video.subtitleTrack.endsWith("/3/0/Stream.srt") and m.video.globalCaptionMode = "On","the player starts with what was chosen")
+    session = m.plan.session
+    useChoice({pick:"audio",value:1,name:"English"})
+    useChoice({pick:"subtitles",value:-1,name:"Off"})
+    check(m.pageName = "video" and m.video.audioTrack = "a" and m.video.globalCaptionMode = "Off" and m.plan.session = session,"what is in the file changes without a new stream")
+    m.playing = false
+    stopFilm(false)
+    check(m.pageName = "title" and choiceLabels() = "Version: film | Audio: English, stereo | Subtitles: Off","the page has what was chosen in the player")
+    page = m.details
+    page.inChoices = true
+    page.choice = 0
+    titleKeys("OK down OK")
+    check(m.item.sourceId = "cut" and m.item.picked = invalid and asked().instr("/Items/cut?userId=") > 0,"another version is asked where somebody left it")
+    onReplyOf("versionPlace",{id:"cut",runTimeTicks:9000000000&,userData:{playbackPositionTicks:3000000000&}})
+    check(m.item.runTimeTicks = 9000000000& and resumeAt(m.item) = 3000000000& and buttonKeys().startsWith("play restart"),"it goes on from its own place")
+    titleKeys("up")
+    check(not page.inChoices and page.section = 0,"above the line are the buttons")
+end sub
 
 sub titleKeys(keys as string)
     for each key in keys.split(" ")

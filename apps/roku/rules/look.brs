@@ -91,6 +91,7 @@ function clientLook() as object
             "badgeGap": 6
             "badgeRadius": 6
             "sharedInset": 14
+            "choicesHeight": 54
             "seasonHeight": 66
             "side": 360
             "splitGap": 30

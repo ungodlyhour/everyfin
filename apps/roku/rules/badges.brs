@@ -95,7 +95,7 @@ function fileBadges(item as object, words as object) as object
         if track.type = "Subtitle" then subtitles.push(track)
         if track.type <> "Audio" then continue for
         sounds.push(track)
-        if track.index <> invalid and track.index = file.defaultAudioStreamIndex then heard = track
+        if track.index <> invalid and track.index = heardTrack(item, file) then heard = track
     end for
     if heard = invalid and sounds.count() = 1 then heard = sounds[0]
     if heard <> invalid and soundName(heard) <> "" then badges.push(newBadge(wholeSound(heard, words), 2, soundTone(heard)))

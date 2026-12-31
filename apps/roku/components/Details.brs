@@ -30,6 +30,7 @@ sub showTitle()
     m.detailsView = {stack:stack, content:content, scroll:motion(stack.id), shelves:[], actionsTop:s.headingHeight, head:s.headingHeight + s.actionHeight + s.sectionGap, peek:s.peek}
     drawHeading(content)
     drawActions()
+    drawChoices()
     if collectionPage(m.item) and m.details.rows.count() = 0
         empty = label(content, m.words.nothing_in_it, s.gutter, m.detailsView.head, s.titleWidth, m.t.heading)
         empty.color = m.c.textMuted
@@ -63,10 +64,12 @@ sub titleFace(content as object)
     end if
 end sub
 
-sub drawHeading(parent as object)
+sub drawHeading(content as object)
     s = m.s
     item = m.item
     view = m.detailsView
+    parent = place(content, "Group", 0, 0)
+    view.heading = parent
     width = s.canvas.w - 2 * s.gutter
     view.about = aboutLines(item, m.words)
     view.hasStory = view.about.count() > 0
@@ -214,8 +217,9 @@ end sub
 sub highlightTitle()
     view = m.detailsView
     for i = 0 to view.buttons.count() - 1
-        focusAction(view.buttons[i], m.details.section = 0 and m.details.inSongs <> true and i = m.details.action)
+        focusAction(view.buttons[i], m.details.section = 0 and m.details.inSongs <> true and m.details.inChoices <> true and i = m.details.action)
     end for
+    lightChoices()
     if view.highlight <> invalid then view.highlight.visible = m.details.section < 0
     paintSongs()
 end sub
@@ -283,6 +287,7 @@ function titleKey(key as string) as boolean
     if page.section = 1 and page.tabs <> invalid and tabKey(key) then return true
     if recordPage(m.item) and recordKey(key) then return true
     if collectionPage(m.item) and collectionKey(key) then return true
+    if page.inChoices = true and choiceKey(key) then return true
     if key = "OK" or key = "play"
         if page.section > 0
             row = page.rows[page.section - 1]
@@ -296,7 +301,14 @@ function titleKey(key as string) as boolean
         end if
     else if key = "up" or key = "down"
         before = page.section
+        hasChoices = page.choices <> invalid and page.choices.count() > 0
+        if hasChoices and before = 0 and key = "down"
+            page.inChoices = true
+            highlightTitle()
+            return true
+        end if
         moveInTitle(page, key, view.buttons.count(), view.hasStory)
+        page.inChoices = hasChoices and before = 1 and page.section = 0
         if page.section <> before then layoutTitle()
     else if key = "left" or key = "right"
         if page.section > 0

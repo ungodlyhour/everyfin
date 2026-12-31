@@ -1,11 +1,17 @@
-function playbackRequest(facts as object, user as string, ticks as longinteger, sourceId = invalid as dynamic, converting = false as boolean) as object
+function playbackRequest(facts as object, user as string, ticks as longinteger, item = {} as object, converting = false as boolean) as object
     profile = deviceProfile(facts, converting)
     request = {
         UserId: user, DeviceProfile: profile, MaxStreamingBitrate: profile.maxStreamingBitrate, StartTimeTicks: ticks
         EnableDirectPlay: true, EnableDirectStream: true, EnableTranscoding: true
         AllowVideoStreamCopy: true, AllowAudioStreamCopy: true
     }
-    if sourceId <> invalid then request.MediaSourceId = sourceId
+    if item.sourceId <> invalid then request.MediaSourceId = item.sourceId
+    picked = pickedOf(item)
+    if picked.audio = invalid and picked.subtitle = invalid then return request
+    ' The server only listens to these for a file that is named.
+    if item.sourceId = invalid then request.MediaSourceId = fileOf(item).id
+    if picked.audio <> invalid then request.AudioStreamIndex = picked.audio
+    if picked.subtitle <> invalid then request.SubtitleStreamIndex = picked.subtitle
     return request
 end function
 
@@ -19,19 +25,22 @@ function textTracks(source as object, base as string, plan = invalid as dynamic)
             name = stream.displayTitle
             if name = invalid then name = language
             path = base + "/" + source.id + "/Subtitles/" + stream.index.toStr() + "/0/Stream.srt"
-            if plan <> invalid and source.defaultSubtitleStreamIndex = stream.index then plan.subtitle = path
+            if plan <> invalid
+                plan.texts[stream.index.toStr()] = path
+                if plan.shown = stream.index then plan.subtitle = path
+            end if
             tracks.push({Language: language, Description: name, TrackName: path})
         end if
     end for
     return tracks
 end function
 
-function streamPlan(answer as dynamic, server as string, id as string, selected = invalid as dynamic) as dynamic
+function streamPlan(answer as dynamic, server as string, id as string, item = {} as object) as dynamic
     if not isMap(answer) or type(answer.mediaSources) <> "roArray" then return invalid
     base = server + "/Videos/" + id
     for each source in answer.mediaSources
-        if source.id <> invalid and (selected = invalid or sameSource(source.id, selected))
-            plan = {source: source.id, session: answer.playSessionId}
+        if source.id <> invalid and (item.sourceId = invalid or sameSource(source.id, item.sourceId))
+            plan = {source: source.id, session: answer.playSessionId, file: source, heard: heardTrack(item, source), shown: shownTrack(item, source), texts: {}}
             plan.tracks = textTracks(source,base,plan)
             if source.supportsDirectPlay = true
                 plan.method = "DirectPlay"
@@ -81,6 +90,10 @@ end function
 sub chooseVersion(item as object, version as object)
     if not isMap(version.userData) or version.userData.lastPlayedDate = invalid then return
     if isMap(item.userData) and item.userData.lastPlayedDate <> invalid and item.userData.lastPlayedDate >= version.userData.lastPlayedDate then return
+    takeVersion(item, version)
+end sub
+
+sub takeVersion(item as object, version as object)
     item.sourceId = version.id
     favorite = isMap(item.userData) and item.userData.isFavorite = true
     item.userData = editableTitle(version).userData

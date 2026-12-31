@@ -269,8 +269,8 @@ function menuKey(key as string) as boolean
         selected = menu.choices[menu.index]
         closeMenu()
         if selected <> invalid
-            if selected.track <> invalid
-                selectTrack(selected)
+            if selected.pick <> invalid
+                useChoice(selected)
             else if selected.entry <> invalid
                 useSong(selected,menu.about)
             else if selected.key <> invalid

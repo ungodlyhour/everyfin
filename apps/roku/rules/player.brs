@@ -151,36 +151,6 @@ function playNext(details as dynamic, item as object, queue as dynamic) as dynam
     return invalid
 end function
 
-function trackChoices(tracks as dynamic, audio as boolean, words as object) as object
-    choices = []
-    if not audio then choices.push({name:words.off, track:"", audio:false})
-    for each entry in itemsOf(tracks)
-        id = entry.trackName
-        if audio then id = entry.track
-        if id = invalid or id = "" then continue for
-        name = entry.description
-        if audio then name = entry.name
-        if name = invalid or name = "" then name = entry.language
-        if name = invalid then name = ""
-        choices.push({name:name, track:id, audio:audio})
-    end for
-    used = {}
-    for i = 0 to choices.count()-1
-        choice = choices[i]
-        caption = choice.name.trim()
-        base = caption
-        if base <> "" then base += " "
-        n = i + 1
-        while caption = "" or used[caption] = true
-            caption = base + n.toStr()
-            n++
-        end while
-        choice.name = caption
-        used[caption] = true
-    end for
-    return choices
-end function
-
 function playerActions(item as object, subs as object, audio as object, words as object, following as dynamic) as object
     actions = []
     if subs.count() > 1 then actions.push({key:"subtitles", icon:"subtitles", label:words.subtitles})

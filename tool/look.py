@@ -221,6 +221,7 @@ def read(client=CLIENT):
         sharedInset=measure("screens/details/shared_row", r"padding: const EdgeInsets.all\((\d+)\)", "list inset"),
     )
     sizes.update(
+        choicesHeight=measure("screens/details/details_page", r"_choicesHeight = (\d+)\.0;", "line of choices"),
         seasonHeight=measure("screens/details_screen", r"id: 'seasons',\s+height: (\d+),", "season line"),
         side=measure("components/split_page", r"_sideWidth = (\d+)\.0;", "season column"),
         splitGap=measure("components/split_page", r"copyWith\(start: (\d+)\)", "column gap"),

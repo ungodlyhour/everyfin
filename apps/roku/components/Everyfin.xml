@@ -23,10 +23,12 @@
   <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/languages.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/tracks.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/choices.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/badges.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/facts.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Choices.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Related.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/collection.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Collection.brs"/>

@@ -10,17 +10,17 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     '@trial trialStarting()
-    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem.sourceId))
+    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem))
 end sub
 
 sub beginVideo(answer as object)
-    m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem.sourceId)
+    m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem)
     if m.plan = invalid
         trouble(m.words.player_error_unplayable)
         return
     end if
     if m.plan.method = "Transcode" and not m.capped and m.decoders.video.hevc
-        request = playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem.sourceId, true)
+        request = playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem, true)
         m.capped = true
         ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", request)
         return
@@ -69,6 +69,7 @@ sub onVideoState()
     if state = "playing" and not m.playing
         m.playing = true
         if m.plan.subtitle <> invalid then m.video.subtitleTrack = m.plan.subtitle
+        startTracks()
         reportProgress("")
         ' Lists omit chapters and preview sheets. Fetch just those of the title in use.
         if (m.playItem.type = "Episode" or m.queue <> invalid) and m.playItem.trickplay = invalid and m.playItem.chapters = invalid
@@ -114,11 +115,29 @@ sub reportProgress(path as string)
     m.top.request = request
 end sub
 
-sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
+' Goes on from the same place with what was chosen since.
+sub reopenVideo()
+    if m.video.position > 0 then m.position = m.video.position
+    if m.playing then reportProgress("/Stopped")
+    endVideo()
+    waiting()
+    m.turn++
+    m.capped = false
+    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem))
+end sub
+
+sub endVideo()
     m.pulse.control = "stop"
     m.pulse.unobserveField("fire")
     m.video.unobserveField("state")
     m.video.unobserveField("position")
+    closeControls()
+    m.top.backgroundColor = m.c.background
+    m.video.control = "stop"
+    m.video = invalid
+end sub
+
+sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
     if m.playing
         if m.video.position > 0 then m.position = m.video.position
         if finished and m.video.duration > 0 then m.position = m.video.duration
@@ -134,10 +153,7 @@ sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invali
             if seriesTitle(m.item) then advanceSeries(m.details, m.playItem, finished)
         end if
     end if
-    closeControls()
-    m.top.backgroundColor = m.c.background
-    m.video.control = "stop"
-    m.video = invalid
+    endVideo()
     m.playItem = invalid
     if following <> invalid
         startFilm(true, following, queue)

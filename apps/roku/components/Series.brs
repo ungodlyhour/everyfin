@@ -164,7 +164,7 @@ sub drawTabs()
         focusAction(choice, focused)
         if not focused and i <> page.chosen then choice.caption.color = m.c.textMuted
     end for
-    base = s.headingHeight + s.actionHeight + s.sectionGap
+    base = view.head
     view.tabs.translation = [-offset * m.scale, (base + (s.seasonHeight - s.buttonHeight) / 2) * m.scale]
 end sub
 

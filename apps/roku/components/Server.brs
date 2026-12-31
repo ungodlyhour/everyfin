@@ -368,6 +368,8 @@ sub onReply()
             m.versions = []
         end if
         finishTitle()
+    else if kind = "versionPlace"
+        if ok then placeOfVersion(data)
     else if kind = "version"
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.versions[m.versionIndex]) then chooseVersion(m.item, data)
         m.versionIndex++
