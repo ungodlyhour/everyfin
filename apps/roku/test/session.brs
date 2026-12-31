@@ -6560,6 +6560,14 @@ sub songMenuChecks()
     check(m.song = invalid and m.nowPlaying = invalid and m.pageName = "home","the last of them ends the music")
 
     playsSongs(2)
+    m.pageName = "library"
+    m.grid = {view:{name:"Films"},sections:[{}],section:0,pages:{}}
+    check(onKeyEvent("down",true) and onKeyEvent("replay",true) and m.nowPlaying <> invalid and m.menu = invalid,"no key reaches the page behind the song")
+    onKeyEvent("options",true)
+    check(m.menu <> invalid and m.menu.ofSong and menuNames().startsWith("Instant mix"),"the star opens what More does")
+    m.grid = invalid
+
+    playsSongs(2)
     opensSongMenu()
     stopSong()
     check(m.menu = invalid,"the menu goes with the music")

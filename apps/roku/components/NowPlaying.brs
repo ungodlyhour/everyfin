@@ -396,8 +396,8 @@ function songKey(key as string) as boolean
         end if
     else if key = "OK"
         songButton(v.button)
-    else
-        return false
+    else if key = "options"
+        songButton(8)
     end if
     paintSong()
     return true
