@@ -3,6 +3,7 @@
 ' or read such a letter.
 sub waitForLetters(delivery as object, request as object, port as object)
     endLetters(delivery)
+    delivery.page = invalid
     key = newKey()
     delivery.post = {
         index:request.index, device:request.device, key:key, name:letterName(key), port:port, clock:CreateObject("roTimespan")
@@ -25,6 +26,7 @@ end sub
 sub bringLetter(scene as dynamic, delivery as object, reply as dynamic)
     if reply = invalid then return
     if reply.kind = "entry"
+        if reply.data.address <> invalid then delivery.page = {key:backKey(delivery.post.key)}
         ' The phone still has to hear that its letter has arrived.
         if delivery.post.meeting <> invalid then delivery.parting = {meeting:delivery.post.meeting, clock:CreateObject("roTimespan")}
         delivery.post.meeting = invalid
@@ -32,6 +34,22 @@ sub bringLetter(scene as dynamic, delivery as object, reply as dynamic)
     end if
     if scene <> invalid then scene.reply = reply
 end sub
+
+' Our page on the web waits there after somebody has typed the address on it. This leads it on to where the server lets this TV
+' in, as leadOn in packages/core.
+sub leadOn(delivery as object, link as string)
+    page = delivery.page
+    if page = invalid or page.transfer <> invalid or not sealLetter(page.key, linkText(link)).writeFile("tmp:/letter") then return
+    page.transfer = CreateObject("roUrlTransfer")
+    page.transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
+    page.transfer.setUrl("https://meet.everyfin.org/" + letterName(page.key))
+    page.transfer.asyncPostFromFile("tmp:/letter")
+end sub
+
+' Written out, as Roku may write the names of an associative array small.
+function linkText(link as string) as string
+    return "{" + chr(34) + "link" + chr(34) + ":" + formatJson(link) + "}"
+end function
 
 sub endParting(delivery as object)
     if delivery.parting = invalid or delivery.parting.clock.totalMilliseconds() < 1000 then return
@@ -271,6 +289,43 @@ function letterName(key as object) as string
     return lcase(left(sealerOf(key).process(textBytes("name")).toHexString(), 32))
 end function
 
+' For what is written back. Nobody can pass off a letter of one direction as one of the other.
+function backKey(key as object) as object
+    return bytesOf(sealerOf(key).process(textBytes("back")), 0, 16)
+end function
+
+' Letters come in steps of 1024, so that nobody sees how much is in one.
+function sealLetter(key as object, text as string) as object
+    plain = textBytes(text)
+    while plain.count() mod 1024 <> 0
+        plain.push(32)
+    end while
+    body = newKey()
+    body.append(hideText(key, body, plain))
+    body.append(sealerOf(sealerOf(key).process(textBytes("seal"))).process(bytesOf(body, 0, body.count())))
+    return body
+end function
+
+' The same once more shows it again.
+function hideText(key as object, nonce as object, text as object) as object
+    hiding = sealerOf(sealerOf(key).process(textBytes("hide")))
+    number = bytesOf(nonce, 0, 16)
+    hidden = CreateObject("roByteArray")
+    block = 0
+    for start = 0 to text.count() - 1 step 32
+        number[16] = 0
+        number[17] = 0
+        number[18] = block \ 256
+        number[19] = block mod 256
+        noise = hiding.process(number)
+        for i = 0 to 31
+            if start + i < text.count() then hidden.push(differing(text[start + i], noise[i]))
+        end for
+        block++
+    end for
+    return hidden
+end function
+
 ' Empty when somebody without the key has written the letter, or changed it on its way.
 function openLetter(key as object, letter as object) as string
     ending = letter.count() - 32
@@ -281,22 +336,7 @@ function openLetter(key as object, letter as object) as string
         difference = difference or differing(letter[ending + i], expected[i])
     end for
     if difference <> 0 then return ""
-    hiding = sealerOf(sealerOf(key).process(textBytes("hide")))
-    number = bytesOf(letter, 0, 16)
-    text = CreateObject("roByteArray")
-    block = 0
-    for start = 16 to ending - 1 step 32
-        number[16] = 0
-        number[17] = 0
-        number[18] = block \ 256
-        number[19] = block mod 256
-        noise = hiding.process(number)
-        for i = 0 to 31
-            if start + i < ending then text.push(differing(letter[start + i], noise[i]))
-        end for
-        block++
-    end for
-    return text.toAsciiString().trim()
+    return hideText(key, letter, bytesOf(letter, 16, ending - 16)).toAsciiString().trim()
 end function
 
 function sealerOf(key as object) as object

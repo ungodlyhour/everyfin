@@ -14,6 +14,7 @@ void main() {
       final sut = LetterKey.tryParse(example['key']! as String)!;
 
       expect(sut.name, example['name']);
+      expect(sut.back.name, example['back']);
       expect(sut.open(base64Decode(example['letter']! as String)), example['text']);
       expect('$sut', example['key']);
     });

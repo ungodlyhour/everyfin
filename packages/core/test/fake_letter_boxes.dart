@@ -48,6 +48,18 @@ class FakeLetterBoxes implements LetterBoxes, ApiSocketConnector {
   }
 }
 
+/// What our page on the web is told that has sent the address of a server with the [key], and waits for the way on.
+Future<List<String>> hearAsPage(LetterKey key, {required FakeLetterBoxes boxes}) async {
+  final links = <String>[];
+  final line = await boxes.connect(Uri.parse('$meetingAddress/${key.back.name}'), const {});
+  line.messages.cast<Map<String, Object?>>().listen((message) {
+    final said = key.back.open(base64Decode(message['letter']! as String));
+    links.add((jsonDecode(said!) as Map<String, Object?>)['link']! as String);
+    line.send({'id': message['id'], 'isRead': true});
+  });
+  return links;
+}
+
 class _FakeLetterBox implements LetterBox {
   _FakeLetterBox(this.addresses, this._close);
 

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://meet.everyfin.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://meet.everyfin.org wss://meet.everyfin.org; base-uri 'none'; form-action 'none'">
 <style>
   html { height: 100%; background: #0a0c12; color: #eef1f8; font: 18px/1.5 system-ui, sans-serif }
   body { min-height: 100%; margin: 0; padding: 32px; box-sizing: border-box; display: grid; place-content: center }
@@ -36,7 +36,8 @@
 
   A TV that knows no server yet shows https://everyfin.org/in#new?key=…. Whoever has no Everyfin on this phone can type the
   address of their server here. It goes to the TV through https://meet.everyfin.org, sealed with the key from the code, as
-  packages/core/lib/src/accounts/letter_key.dart does it. Nothing else is ever sent from here.
+  packages/core/lib/src/accounts/letter_key.dart does it. The TV answers in the same way with where the server lets it in, and
+  this page goes on to that. Nothing else is ever sent from here.
 -->
 <main id="help" hidden>
   <h1>This is where the code of a TV leads</h1>
@@ -57,7 +58,8 @@
 </main>
 <main id="there" role="status" hidden>
   <h1><span class="tv">The TV</span> knows your server now</h1>
-  <p>Go on there. It shows how to sign in.</p>
+  <p>Your server opens here in a moment, so that you can sign the TV in. If it doesn't, go on at the TV.</p>
+  <a class="button" id="door" hidden>Open <span id="server"></span></a>
 </main>
 <noscript>
   <p>Enter the six digits that stand beside the code: in Jellyfin, choose your profile and then Quick Connect.</p>
@@ -77,6 +79,9 @@
     }
   }
 
+  // Where the server itself lets a device in.
+  const doorOf = ([, server, code]) => server.replace(/\/+$/, '') + '/web/#/quickconnect?code=' + code;
+
   // Says whether that worked.
   function goOn() {
     const found = find(location.hash.slice(1));
@@ -86,7 +91,7 @@
 
     try {
       // Back does not lead here again.
-      location.replace(found[1].replace(/\/+$/, '') + '/web/#/quickconnect?code=' + found[2]);
+      location.replace(doorOf(found));
       return true;
     } catch (_) {
       // The browser knows better what is an address.
@@ -111,20 +116,85 @@
     return new Uint8Array(await crypto.subtle.sign('HMAC', ready, text));
   }
 
-  // The name under which the TV waits, and what only the TV can read.
-  async function seal(key, text) {
-    const shared = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (sign) => sign.charCodeAt(0));
-    const name = [...(await prove(shared, bytesOf('name'))).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-    const [hiding, sealing] = [await prove(shared, bytesOf('hide')), await prove(shared, bytesOf('seal'))];
-    const plain = bytesOf(text);
-    const body = new Uint8Array(16 + Math.ceil(plain.length / 1024) * 1024).fill(0x20);
-    crypto.getRandomValues(body.subarray(0, 16));
-    body.set(plain, 16);
+  const read64 = (text) => Uint8Array.from(atob(text), (sign) => sign.charCodeAt(0));
+
+  // Where the two meet who share the key.
+  async function meet(key) {
+    const name = (await prove(key, bytesOf('name'))).slice(0, 16);
+    return '//meet.everyfin.org/' + [...name].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  // The same once more shows it again.
+  async function hide(key, body) {
+    const hiding = await prove(key, bytesOf('hide'));
     for (let start = 16, count = 0; start < body.length; start += 32, count++) {
       const noise = await prove(hiding, new Uint8Array([...body.subarray(0, 16), 0, 0, count >> 8, count & 255]));
       body.subarray(start, start + 32).forEach((byte, i, part) => { part[i] = byte ^ noise[i]; });
     }
-    return { name, letter: new Uint8Array([...body, ...(await prove(sealing, body))]) };
+  }
+
+  const sealOf = async (key, body) => prove(await prove(key, bytesOf('seal')), body);
+
+  async function seal(key, text) {
+    const plain = bytesOf(text);
+    const body = new Uint8Array(16 + Math.ceil(plain.length / 1024) * 1024).fill(0x20);
+    crypto.getRandomValues(body.subarray(0, 16));
+    body.set(plain, 16);
+    await hide(key, body);
+    return new Uint8Array([...body, ...(await sealOf(key, body))]);
+  }
+
+  // Null for what somebody without the key has written.
+  async function open(key, letter) {
+    const [body, seal] = [letter.slice(0, -32), letter.slice(-32)];
+    if (`${await sealOf(key, body)}` !== `${seal}`) {
+      return null;
+    }
+    await hide(key, body);
+    return JSON.parse(new TextDecoder().decode(body.subarray(16)));
+  }
+
+  // Waits for the one letter that the TV writes back. Done as soon as it can come, and goes on without where it cannot.
+  async function listen(key, onLetter) {
+    const line = new WebSocket('wss:' + (await meet(key)));
+    line.onmessage = async ({ data }) => {
+      const { id, letter } = JSON.parse(data);
+      const said = await open(key, read64(letter));
+      line.send(JSON.stringify({ id, isRead: said !== null }));
+      if (said) {
+        line.close();
+        onLetter(said);
+      }
+    };
+    await new Promise((done) => {
+      line.onopen = line.onerror = done;
+      setTimeout(done, 2000);
+    });
+    return line;
+  }
+
+  function hostOf(address) {
+    try {
+      return new URL(/^https?:\/\//i.test(address) ? address : 'http://' + address).hostname;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Goes by itself only to the server that was typed here. Whose TV that is, nobody knows, and it may name any other.
+  function goOnTo(link, typed) {
+    const found = find(link.slice(link.indexOf('#') + 1));
+    if (!found) {
+      return;
+    }
+
+    const door = document.getElementById('door');
+    door.href = doorOf(found);
+    door.hidden = false;
+    document.getElementById('server').textContent = hostOf(found[1]);
+    if (hostOf(found[1]) === hostOf(typed)) {
+      location.assign(door.href);
+    }
   }
 
   function offer({ key, name }) {
@@ -140,9 +210,15 @@
       said.textContent = 'Sending…';
       try {
         const address = document.getElementById('address').value.trim();
-        const { name: place, letter } = await seal(key, JSON.stringify({ address }));
-        const { status } = await fetch('https://meet.everyfin.org/' + place, { method: 'POST', body: letter });
+        const shared = read64(key.replace(/-/g, '+').replace(/_/g, '/'));
+        const back = (await prove(shared, bytesOf('back'))).slice(0, 16);
+        const line = await listen(back, ({ link }) => goOnTo(link, address));
+        const letter = await seal(shared, JSON.stringify({ address }));
+        const { status } = await fetch('https:' + (await meet(shared)), { method: 'POST', body: letter });
         const isThere = status === 204;
+        if (!isThere) {
+          line.close();
+        }
         said.textContent = isThere ? '' : tv + ' does not answer. It may show another code by now: scan that one.';
         document.getElementById('new').hidden = isThere;
         document.getElementById('there').hidden = !isThere;

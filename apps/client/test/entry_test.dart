@@ -28,7 +28,7 @@ class _Tv {
       boxes: boxes,
       meeting: boxes,
       logger: MemoryLogger(),
-      onAnswer: (word) => answers.add(word as EntryAnswer),
+      onAnswer: (word, _) => answers.add(word as EntryAnswer),
     );
   }
 
@@ -283,6 +283,27 @@ void main() {
 
       await type('http://server');
       expect(find.byType(SignInScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leads the page on where the address was typed, as soon as the server has a code for that', (
+      tester,
+    ) async {
+      final boxes = FakeLetterBoxes()..hasMeeting = true;
+      final ctx = await _startTv(tester, boxes: boxes, door: QuickConnectServer());
+      ctx.server.answers['GET /QuickConnect/Enabled'] = true;
+      final key = _codeOn(tester).key;
+      final links = await hearAsPage(key, boxes: boxes);
+
+      unawaited(
+        boxes.deliver(Uri.parse('$meetingAddress/${key.name}'), key.seal(const EntryAddress('http://server').toText())),
+      );
+      await ctx.settle();
+      await ctx.settle();
+
+      final request = DeviceRequest.tryParse(links.single)!;
+      expect(request.server, Uri.parse('http://server'));
+      expect(request.codes, hasLength(1));
       await ctx.finish();
     });
 

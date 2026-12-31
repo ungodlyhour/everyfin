@@ -77,7 +77,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       boxes: _services.platform.isNear ? null : boxes,
       meeting: _services.socketConnector,
       logger: _services.logger,
-      onAnswer: (word) => unawaited(_enter(word)),
+      onAnswer: (word, key) => unawaited(_enter(word, key)),
     ),
     _ => null,
   };
@@ -194,12 +194,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   /// The code was good for that one answer, so there is another one for whoever comes back to this page.
-  Future<void> _enter(EntryWord word) async {
+  Future<void> _enter(EntryWord word, LetterKey key) async {
     _isEntering = true;
     _waitForPhone();
     _comeBack();
     await switch (word) {
-      EntryAddress(:final address) => _connect(_lastTyped = address),
+      EntryAddress(:final address) => _connect(_lastTyped = address, page: key),
       final EntryAnswer answer => enterWithAnswer(context, answer),
       EntryQuestion() => Future<void>.value(),
     };
@@ -212,7 +212,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// Whoever wants another server later on comes back to this page.
   void _comeBack() => Navigator.of(context).popUntil((route) => route == ModalRoute.of(context));
 
-  Future<void> _connect(String address) async {
+  Future<void> _connect(String address, {LetterKey? page}) async {
     if (_isConnecting) {
       return;
     }
@@ -230,7 +230,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       setState(() => _isConnecting = false);
       // Someone may be typing an address by now.
       if (ModalRoute.isCurrentOf(context) ?? false) {
-        await openSignIn(context, server, onOtherServer: _comeBack);
+        await openSignIn(context, server, onOtherServer: _comeBack, page: page);
       }
     } on ConnectException catch (error) {
       _services.logger.debug('$error');

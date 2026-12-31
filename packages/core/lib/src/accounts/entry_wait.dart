@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'device_request.dart';
 import 'entry.dart';
 import 'entry_code.dart';
 import 'letter_key.dart';
@@ -21,7 +22,7 @@ class EntryWait {
     required LetterBoxes? boxes,
     required ApiSocketConnector meeting,
     required Logger logger,
-    required void Function(EntryWord word) onAnswer,
+    required void Function(EntryWord word, LetterKey key) onAnswer,
   }) : _deviceId = deviceId,
        _device = device,
        _boxes = boxes,
@@ -37,8 +38,8 @@ class EntryWait {
   final ApiSocketConnector _meeting;
   final Logger _logger;
 
-  /// Gets an [EntryAnswer] or an [EntryAddress].
-  final void Function(EntryWord word) _onAnswer;
+  /// Gets an [EntryAnswer] or an [EntryAddress], and the key it came with.
+  final void Function(EntryWord word, LetterKey key) _onAnswer;
 
   /// Null while no phone could reach this device.
   final code = Observable<EntryCode?>(null);
@@ -160,7 +161,7 @@ class EntryWait {
     // It hears first that it has arrived.
     Timer.run(() {
       stop();
-      _onAnswer(word!);
+      _onAnswer(word!, key);
     });
     return true;
   }
@@ -174,6 +175,15 @@ Future<bool> sendHome(EntryCode code, EntryAnswer answer, {required LetterBoxes 
 /// is only for whoever has said that they have the device in front of them.
 Future<bool> sendAnywhere(EntryCode code, EntryAnswer answer, {required LetterBoxes boxes}) =>
     _deliver(code, answer, boxes, limit: letterLimit, others: const [meetingAddress]);
+
+/// Our page on the web waits there after it has sent an [EntryAddress] with the [key]. This leads it on to where the server lets
+/// this device in, so that nobody scans a second code. Returns whether the page was still open.
+Future<bool> leadOn(LetterKey key, DeviceRequest request, {required LetterBoxes boxes}) => boxes
+    .deliver(
+      Uri.parse('$meetingAddress/${key.back.name}'),
+      key.back.seal(jsonEncode({'link': '${request.getAddress()}'})),
+    )
+    .timeout(letterLimit, onTimeout: () => false);
 
 /// A device that has it closes both ways, so it is never told twice.
 Future<bool> _deliver(

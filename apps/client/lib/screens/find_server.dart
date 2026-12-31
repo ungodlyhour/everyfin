@@ -218,10 +218,11 @@ Future<void> openSignIn(
   Account? person,
   Account? known,
   VoidCallback? onOtherServer,
+  LetterKey? page,
 }) => ServicesScope.of(context).askingWho(
   Navigator.of(context).push(
     screenRoute<void>(
-      SignInScreen(server: server, person: person, known: known, onOtherServer: onOtherServer),
+      SignInScreen(server: server, person: person, known: known, onOtherServer: onOtherServer, page: page),
       hasPerson: false,
     ),
   ),

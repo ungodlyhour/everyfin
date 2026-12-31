@@ -52,6 +52,8 @@ sub main()
                 endLetters(delivery)
             else if request.kind = "letters"
                 waitForLetters(delivery, request, port)
+            else if request.kind = "lead"
+                leadOn(delivery, request.link)
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
             else if request.kind = "here"

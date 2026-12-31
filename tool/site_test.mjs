@@ -11,9 +11,9 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const page = read('site/public/in.html');
 const script = /<script>(.*)<\/script>/s.exec(page)[1];
 
-/** Opens the page with something behind its #, on a phone where `fetch` does what it is told. */
-function openPage(behind, fetch) {
-  const parts = Object.fromEntries(['help', 'new', 'there', 'said', 'address'].map((id) => [id, { hidden: true, value: '' }]));
+/** Opens the page with something behind its #, on a phone where `fetch` does what it is told. Without a `line` it gets none. */
+function openPage(behind, fetch, line = { fail: true }) {
+  const parts = Object.fromEntries(['help', 'new', 'there', 'said', 'address', 'door', 'server'].map((id) => [id, { hidden: true, value: '' }]));
   const button = {};
   const form = { querySelector: () => button };
   const names = [{}, {}];
@@ -23,11 +23,20 @@ function openPage(behind, fetch) {
   const location = {
     hash: behind && `#${behind}`,
     replace: (address) => (place.there = new URL(address) && address),
+    assign: (address) => (place.there = address),
     reload: () => place.loaded++,
   };
   const addEventListener = (kind, act) => { heard[kind] = act; };
   const document = { getElementById: (id) => parts[id], querySelector: () => form, querySelectorAll: () => names };
-  runInNewContext(script, { location, document, addEventListener, fetch, crypto, atob, TextEncoder, URLSearchParams });
+  function WebSocket(address) {
+    Object.assign(line, { address, said: [], isOpen: true, close: () => { line.isOpen = false; } });
+    line.send = (text) => line.said.push(JSON.parse(text));
+    setTimeout(() => (line.fail ? this.onerror() : this.onopen()));
+    line.hear = (data) => this.onmessage({ data: JSON.stringify(data) });
+    return Object.assign(this, { close: line.close, send: line.send });
+  }
+  const web = { URL, URLSearchParams, WebSocket, TextDecoder, TextEncoder, atob, crypto, fetch, setTimeout };
+  runInNewContext(script, { ...web, location, document, addEventListener });
   return { ...parts, button, form, names, place, heard };
 }
 
@@ -94,11 +103,13 @@ test('has nothing from anybody else, and lets nothing in', () => {
   assert.deepEqual(page.match(/\s(src|href|action)="[^"]*"/g), [' href="https://everyfin.org/"']);
   assert.doesNotMatch(script, /cookie|Storage|sendBeacon|XMLHttp|import\(|import /);
   const [, meeting] = /meetingAddress = '([^']+)'/.exec(read('packages/core/lib/src/constants.dart'));
-  assert.deepEqual(script.match(/fetch\('[^']*'/g), [`fetch('${meeting}/'`]);
-  assert.match(page, new RegExp(`http-equiv="Content-Security-Policy" content="default-src 'none';[^"]* connect-src ${meeting};`));
+  const { host } = new URL(meeting);
+  assert.deepEqual(script.match(/(fetch|WebSocket)\([^)]*/g), ["WebSocket('wss:' + (await meet(key", "fetch('https:' + (await meet(shared"]);
+  assert.deepEqual(script.match(/return '\/\/[^']*'/g), [`return '//${host}/'`]);
+  assert.match(page, new RegExp(`http-equiv="Content-Security-Policy" content="default-src 'none';[^"]* connect-src https://${host} wss://${host};`));
 });
 
-const { key, name: meetingName } = JSON.parse(read('conformance/letter.json'));
+const { key, name: meetingName, back: backName } = JSON.parse(read('conformance/letter.json'));
 const newcomer = `new?key=${key}&id=a1b2&by=192.168.1.5:41234&on=Living+room`;
 const prove = (secret, text) => createHmac('sha256', secret).update(text).digest();
 
@@ -132,6 +143,74 @@ test('takes the address of a server to a TV that knows none, where only that can
     assert.deepEqual(readLetter(body), { address: 'films.example.org' });
     assert.deepEqual([phone.new.hidden, phone.there.hidden], [true, false]);
   }
+});
+
+/** What the TV writes back, see `leadOn` in packages/core/lib/src/accounts/entry_wait.dart. */
+function writeBack(said, secret = prove(Buffer.from(key, 'base64url'), 'back').subarray(0, 16)) {
+  const plain = Buffer.alloc(1024, ' ');
+  plain.write(JSON.stringify(said));
+  const nonce = Buffer.alloc(16, 7);
+  const count = Buffer.alloc(4);
+  const hidden = plain.map((byte, i) => {
+    count.writeUInt32BE(i >> 5);
+    return byte ^ prove(prove(secret, 'hide'), Buffer.concat([nonce, count]))[i & 31];
+  });
+  const body = Buffer.concat([nonce, hidden]);
+  return Buffer.concat([body, prove(prove(secret, 'seal'), body)]).toString('base64');
+}
+
+async function sendAddress(address, { status = 204 } = {}) {
+  const line = {};
+  const phone = openPage(newcomer, async () => ({ status }), line);
+  phone.address.value = address;
+  await phone.form.onsubmit({ preventDefault() {} });
+  return { phone, line };
+}
+const link = `https://everyfin.org/in#http://192.168.1.20:8096?${facts}`;
+const settle = () => new Promise((done) => { setTimeout(done, 50); });
+
+test('goes on to the server by itself once the TV has a number there', async () => {
+  for (const typed of ['192.168.1.20:8096', ' http://192.168.1.20 ', 'HTTP://192.168.1.20:8096/web/']) {
+    const { phone, line } = await sendAddress(typed);
+    assert.equal(line.address, `wss://meet.everyfin.org/${backName}`);
+    assert.equal(phone.place.there, null);
+
+    line.hear({ id: 'a', letter: writeBack({ link }) });
+    await settle();
+
+    assert.equal(phone.place.there, 'http://192.168.1.20:8096/web/#/quickconnect?code=482913', typed);
+    assert.deepEqual([line.said, line.isOpen], [[{ id: 'a', isRead: true }], false]);
+  }
+});
+
+test('leaves it to people whether they go to another server than the one they typed', async () => {
+  const { phone, line } = await sendAddress('films.example.org');
+
+  line.hear({ id: 'a', letter: writeBack({ link }) });
+  await settle();
+
+  assert.equal(phone.place.there, null);
+  assert.deepEqual([phone.door.hidden, phone.server.textContent], [false, '192.168.1.20']);
+  assert.equal(phone.door.href, 'http://192.168.1.20:8096/web/#/quickconnect?code=482913');
+});
+
+test('goes nowhere because of a letter that is not from the TV, or leads to no server', async () => {
+  const { phone, line } = await sendAddress('192.168.1.20:8096');
+
+  line.hear({ id: 'a', letter: writeBack({ link }, Buffer.from(key, 'base64url')) });
+  await settle();
+  assert.deepEqual([line.said, line.isOpen], [[{ id: 'a', isRead: false }], true]);
+  line.hear({ id: 'b', letter: writeBack({ link: 'https://everyfin.org/in#javascript:alert(1)//?code=482913' }) });
+  await settle();
+
+  assert.deepEqual([phone.place.there, phone.door.hidden], [null, true]);
+});
+
+test('waits for no way on when the TV did not hear it', async () => {
+  const { phone, line } = await sendAddress('192.168.1.20:8096', { status: 404 });
+
+  assert.equal(line.isOpen, false);
+  assert.equal(phone.there.hidden, true);
 });
 
 test('says so when the TV does not answer or the phone is offline, and can be asked again', async () => {

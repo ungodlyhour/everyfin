@@ -42,6 +42,9 @@ class LetterKey {
     for (final byte in _hmac(bytes, utf8.encode('name')).take(length)) byte.toRadixString(16).padLeft(2, '0'),
   ].join();
 
+  /// For what the other one writes back. Nobody can pass off a letter of one direction as one of the other.
+  late final LetterKey back = LetterKey(Uint8List.sublistView(_hmac(bytes, utf8.encode('back')), 0, length));
+
   Uint8List seal(String text) {
     final plain = utf8.encode(text);
     final padded = Uint8List((plain.length / _step).ceil() * _step)

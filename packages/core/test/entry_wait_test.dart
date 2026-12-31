@@ -16,7 +16,7 @@ class _Context {
     boxes: boxes,
     meeting: boxes,
     logger: MemoryLogger(),
-    onAnswer: answers.add,
+    onAnswer: (word, _) => answers.add(word),
   );
 
   EntryCode get code => sut.code.value!;
@@ -47,6 +47,18 @@ void main() {
       await pumpEventQueue();
 
       expect(ctx.answers.single, isA<EntryAddress>().having((word) => word.address, 'address', '10.0.0.5'));
+    });
+
+    test('leads our page on to the server, once that waits for it', () async {
+      final boxes = FakeLetterBoxes()..hasMeeting = true;
+      final key = LetterKey.random();
+      final request = DeviceRequest(server: Uri.parse('http://10.0.0.5:8096'), codes: const ['123456'], device: 'TV');
+      expect(await leadOn(key, request, boxes: boxes), isFalse);
+      final links = await hearAsPage(key, boxes: boxes);
+
+      expect(await leadOn(key, request, boxes: boxes), isTrue);
+
+      expect(links, ['${request.getAddress()}']);
     });
 
     test('takes nothing that was written without the code, and waits on', () async {
@@ -101,7 +113,7 @@ void main() {
             boxes: boxes,
             meeting: meeting,
             logger: MemoryLogger(),
-            onAnswer: (_) {},
+            onAnswer: (_, _) {},
           );
 
           expect(await sut.start(), hasMeeting);
@@ -161,7 +173,7 @@ void main() {
         boxes: null,
         meeting: boxes,
         logger: MemoryLogger(),
-        onAnswer: (_) {},
+        onAnswer: (_, _) {},
       );
       final time = FakeTime();
       expect(await time.run(sut.start), isFalse);

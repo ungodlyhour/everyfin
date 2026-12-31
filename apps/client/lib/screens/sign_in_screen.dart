@@ -28,7 +28,7 @@ import 'open_page.dart';
 import 'text_entry_screen.dart';
 
 class SignInScreen extends StatelessWidget {
-  const SignInScreen({super.key, required this.server, this.person, this.known, this.onOtherServer});
+  const SignInScreen({super.key, required this.server, this.person, this.known, this.onOtherServer, this.page});
 
   final ServerInfo server;
 
@@ -41,18 +41,22 @@ class SignInScreen extends StatelessWidget {
   /// See [SignInByHand.onOtherServer].
   final VoidCallback? onOtherServer;
 
+  /// Somebody has typed the address on our page on the web, which goes on to the server once there is a code. See [leadOn].
+  final LetterKey? page;
+
   @override
   Widget build(BuildContext context) => StepPage.suits(context)
       ? SignInByHand(server: server, person: person, known: known, onOtherServer: onOtherServer)
-      : _SignInFromAfar(server: server, person: person);
+      : _SignInFromAfar(server: server, person: person, page: page);
 }
 
 /// Quick Connect first, because typing a password with a remote is miserable.
 class _SignInFromAfar extends StatefulWidget {
-  const _SignInFromAfar({required this.server, required this.person});
+  const _SignInFromAfar({required this.server, required this.person, required this.page});
 
   final ServerInfo server;
   final Account? person;
+  final LetterKey? page;
 
   @override
   State<_SignInFromAfar> createState() => _SignInFromAfarState();
@@ -80,10 +84,12 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
   String? _message;
   String _notice = '';
   String _typedName = '';
+  void Function()? _stopLeading;
 
   @override
   void initState() {
     super.initState();
+    _leadPage();
     unawaited(_startQuickConnect());
     unawaited(_loadPeople());
     unawaited(_loadNotice());
@@ -91,11 +97,24 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
 
   @override
   void dispose() {
+    _stopLeading?.call();
     _signIn.cancel();
     _browserButton.dispose();
     _list.dispose();
     _door.close();
     super.dispose();
+  }
+
+  void _leadPage() {
+    if ((widget.page, _services.letterBoxes) case (final LetterKey page, final LetterBoxes boxes)) {
+      _stopLeading = _quickConnect.code.listen((code) {
+        if (code != null) {
+          _stopLeading?.call();
+          final request = DeviceRequest.of(widget.server, codes: [code], device: _services.platform.deviceName);
+          unawaited(leadOn(page, request, boxes: boxes));
+        }
+      });
+    }
   }
 
   Future<void> _startQuickConnect() async {

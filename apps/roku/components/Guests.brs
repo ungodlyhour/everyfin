@@ -25,7 +25,11 @@ sub numberReply(reply as object, ok as boolean)
     end if
     if reply.index = 0
         door.code = ""
-        if ok then door.code = number.code
+        if ok
+            door.code = number.code
+            ' For the page on a phone where somebody has typed the address of this server, if there is one.
+            m.top.request = {kind:"lead", turn:m.turn, link:deviceRequest(m.server,[number.code],m.serverId)}
+        end if
     end if
     if door.people <> invalid and door.code <> invalid and (reply.index = 0 or door.unsaid = 0) then showDoor()
 end sub

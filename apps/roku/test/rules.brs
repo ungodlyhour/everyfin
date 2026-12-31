@@ -2162,6 +2162,12 @@ sub letterChecks()
     check(openLetter(key,letter) = "","one that was changed is none")
     letter[40] = differing(letter[40],1)
     check(openLetter(newKey(),letter) = "" and openLetter(key,bytesOf(letter,0,47)) = "","another key or half a letter opens nothing")
+    check(letterName(backKey(key)) = example.back,"and the answer has a place of its own")
+    for each text in ["a",linkText("https://everyfin.org/in#http://a:8096?code=123456"),string(1500,"x")]
+        answer = sealLetter(backKey(key),text)
+        check(openLetter(backKey(key),answer) = text and answer.count() mod 1024 = 48 and openLetter(key,answer) = "","only whoever has the key for the answers reads one")
+    end for
+    check(parseJson(linkText("a" + chr(34) + "b")).link = "a" + chr(34) + "b","a link is written as it is")
     first = newKey()
     check(first.count() = 16 and first.toHexString() <> newKey().toHexString(),"each key is a new one")
     check(entryAddress(key,"device-1",["192.168.1.5:50000","10.0.0.5:50000"]) = "https://everyfin.org/in#new?key=" + example.key + "&id=device-1&by=192.168.1.5:50000,10.0.0.5:50000&on=Roku","the code says who the TV is and where")

@@ -2481,6 +2481,7 @@ sub doorChecks()
     m.paragraphs = invalid
     startDoor()
     onReplyOf("code",{code:"123450",secret:"s0"})
+    check(m.top.request.kind = "lead" and instr(1,m.top.request.link,"?code=123450&") > 0,"a page where the address was typed goes on to the server")
     check(m.paragraphs = invalid,"the page for signing in waits for the people of the server")
     onReplyOf("public",[{id:"a",name:"A"}])
     check(m.pageName = "code" and m.poll.control = "start" and m.paragraphs.count() = 3,"a phone can read the number")
