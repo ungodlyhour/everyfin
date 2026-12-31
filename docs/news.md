@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.12.0
+
+On phones and tablets a video plays on when the screen goes off: you hear it, with buttons on the lock screen, and its picture is back when you look. Away from home films begin sharper, as the speed test is right now. With our plugin, administrators can collect debug information.
+
 ## 0.11.0
 
 From this version on, one press on Install updates Everyfin on Windows and on a Mac too. On macOS 27, filling the screen with the window no longer closes the app, and two clicks at its top work as on the title bar. The garbled picture on an Nvidia Shield should be gone.
