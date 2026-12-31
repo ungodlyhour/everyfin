@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -54,20 +55,17 @@ void openSimpleSearch(BuildContext context) => unawaited(
   ),
 );
 
-(String, IconData) _nameOf(SimpleLibrary kind) => switch (kind) {
-  SimpleLibrary.films => (t('films'), AppIcons.movie),
-  SimpleLibrary.series => (t('series'), AppIcons.series),
-  SimpleLibrary.channels => (t('channels'), AppIcons.liveTv),
-  SimpleLibrary.music => (t('music'), AppIcons.music),
-  SimpleLibrary.photos => (t('photos'), AppIcons.photo),
-  SimpleLibrary.videos => (t('simple_home_videos'), AppIcons.movie),
-  SimpleLibrary.books => (t('books'), AppIcons.book),
-  SimpleLibrary.songs => (t('songs'), AppIcons.music),
-  SimpleLibrary.musicVideos => (t('music_videos'), AppIcons.movie),
-  SimpleLibrary.playlists => (t('playlists'), AppIcons.playlist),
-  SimpleLibrary.collections => (t('collections'), AppIcons.collection),
-  SimpleLibrary.folders => (t('folders'), AppIcons.folder),
-  SimpleLibrary.trailers => (t('trailer'), AppIcons.trailer),
+IconData _iconOf(SimpleLibrary kind) => switch (kind) {
+  SimpleLibrary.films || SimpleLibrary.videos || SimpleLibrary.musicVideos => AppIcons.movie,
+  SimpleLibrary.series => AppIcons.series,
+  SimpleLibrary.channels => AppIcons.liveTv,
+  SimpleLibrary.music || SimpleLibrary.songs => AppIcons.music,
+  SimpleLibrary.photos => AppIcons.photo,
+  SimpleLibrary.books => AppIcons.book,
+  SimpleLibrary.playlists => AppIcons.playlist,
+  SimpleLibrary.collections => AppIcons.collection,
+  SimpleLibrary.folders => AppIcons.folder,
+  SimpleLibrary.trailers => AppIcons.trailer,
 };
 
 class Everything extends StatefulWidget {
@@ -90,10 +88,12 @@ class _EverythingState extends State<Everything> {
         : _session.library.list(kind.query);
   }
 
-  RowAction _tab(SimpleLibrary kind) {
-    final (label, icon) = _nameOf(kind);
-    return RowAction(label: label, icon: icon, isOn: _kind == kind, onSelect: () => setState(() => _show(kind)));
-  }
+  RowAction _tab(SimpleLibrary kind) => RowAction(
+    label: describeLibrary(kind),
+    icon: _iconOf(kind),
+    isOn: _kind == kind,
+    onSelect: () => setState(() => _show(kind)),
+  );
 
   @override
   Widget build(BuildContext context) => LoadView(
@@ -111,12 +111,7 @@ class _EverythingState extends State<Everything> {
   );
 
   Widget _page(List<SimpleLibrary> kinds, {bool waiting = false, Widget Function(FocusNode)? failure}) => LargeList(
-    title: switch (_kind) {
-      SimpleLibrary.films => t('simple_all_films'),
-      SimpleLibrary.series => t('simple_all_series'),
-      final kind? => _nameOf(kind).$1,
-      null => '',
-    },
+    title: _kind == null ? '' : describeWhole(_kind!),
     tabs: [
       ...kinds.map(_tab),
       if (!waiting && (_session.here?.hasAny ?? false))
@@ -281,10 +276,7 @@ class _LargeListState extends State<LargeList> {
 
   Widget _card(BaseItemDto item, Size size, bool focused) {
     final large = Room.of(context).isAmple;
-    final detail = switch (item.runtime) {
-      final Duration length when length > Duration.zero => plural('minutes', max(1, length.inMinutes)),
-      _ => item.currentProgram?.name ?? item.albumArtist ?? item.productionYear?.toString(),
-    };
+    final detail = describeCard(item);
     return Semantics(
       button: true,
       focused: focused,

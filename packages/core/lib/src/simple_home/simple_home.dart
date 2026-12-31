@@ -60,6 +60,19 @@ enum SimpleLibrary {
   }
 }
 
+/// Whether it has a page with the large buttons. Anything else opens as it does without them.
+bool hasSimpleTitle(BaseItemDto item) =>
+    !item.isMissing &&
+    (item.isVideo ||
+        switch (item.type) {
+          BaseItemKind.series ||
+          BaseItemKind.musicAlbum ||
+          BaseItemKind.playlist ||
+          BaseItemKind.photoAlbum ||
+          BaseItemKind.book => true,
+          _ => false,
+        });
+
 enum SimplePlay { sent, away, notVisible }
 
 /// The person cannot see this title. There is no distinction between missing and restricted.

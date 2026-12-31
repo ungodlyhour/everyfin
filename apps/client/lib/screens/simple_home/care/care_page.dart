@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -17,7 +18,6 @@ import '../../../scope.dart';
 import '../../../theme.dart';
 import '../../attempt.dart';
 import '../../text_entry_screen.dart';
-import '../place_grid.dart';
 import 'care.dart';
 import 'pick_title.dart';
 import 'places.dart';

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -24,18 +24,6 @@ import '../play_item.dart';
 import 'everything.dart';
 import 'large_buttons.dart';
 import 'places.dart';
-
-bool hasSimpleTitle(BaseItemDto item) =>
-    !item.isMissing &&
-    (item.isVideo ||
-        switch (item.type) {
-          BaseItemKind.series ||
-          BaseItemKind.musicAlbum ||
-          BaseItemKind.playlist ||
-          BaseItemKind.photoAlbum ||
-          BaseItemKind.book => true,
-          _ => false,
-        });
 
 Future<bool> startPlace(BuildContext context, SimplePlace place) =>
     startTitle(context, place.start!, from: place.position, photos: place.action == SimpleAction.photos);
@@ -86,16 +74,7 @@ class SimpleTitle extends StatelessWidget {
     final room = Room.of(context);
     final wide = room.isAmple;
     final series = item.type == BaseItemKind.series;
-    final facts = [
-      if (item.runtime case final Duration length when !series) plural('minutes', max(1, length.inMinutes)),
-      ?item.productionYear?.toString(),
-    ].join(', ');
-    final primary = switch (item.type) {
-      BaseItemKind.book => t('read'),
-      BaseItemKind.musicAlbum || BaseItemKind.playlist => t('play'),
-      BaseItemKind.photoAlbum => t('photos'),
-      _ => t('watch'),
-    };
+    final facts = describeSimply(item);
     void open(Widget page) => unawaited(Navigator.of(context).push(screenRoute<void>(page, hasPerson: false)));
     return Stack(
       fit: StackFit.expand,
@@ -166,7 +145,11 @@ class SimpleTitle extends StatelessWidget {
               const SizedBox(height: 12),
               LargeButtons(
                 actions: [
-                  RowAction(label: primary, icon: AppIcons.play, onSelect: () => unawaited(startTitle(context, item))),
+                  RowAction(
+                    label: describeStart(item),
+                    icon: AppIcons.play,
+                    onSelect: () => unawaited(startTitle(context, item)),
+                  ),
                   if (series)
                     RowAction(
                       label: t('episodes'),

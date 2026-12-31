@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
@@ -13,7 +14,6 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'large_buttons.dart';
-import 'places.dart';
 
 class SimpleControls extends StatelessWidget {
   const SimpleControls({

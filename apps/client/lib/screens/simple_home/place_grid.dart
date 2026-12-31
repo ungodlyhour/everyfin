@@ -1,13 +1,6 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../i18n.dart';
-
-String placeName(SimplePlace place, {bool choosing = false, bool helper = false}) {
-  if (place.isCarryOn && (helper || choosing || place.title == null)) return t('simple_carry');
-  return place.name ?? t(helper ? 'care_empty' : 'simple_choose');
-}
-
 /// The same numbered rows for the person and the helper. Only the first page fills a fixed height.
 class PlaceGrid extends StatelessWidget {
   const PlaceGrid({

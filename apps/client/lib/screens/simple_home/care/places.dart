@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 

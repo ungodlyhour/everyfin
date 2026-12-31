@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/simple_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -29,18 +30,6 @@ bool uprightPhone(BuildContext context) {
   final size = view.physicalSize / view.devicePixelRatio;
   return ServicesScope.of(context).platform.use == DeviceUse.carried && size.width < 600 && size.width < size.height;
 }
-
-String timeLeft(Duration left) => plural('simple_left', max(1, (left.inSeconds / 60).ceil()));
-
-String? _about(SimplePlace place) => switch (place.line) {
-  SimpleLine.none => null,
-  SimpleLine.remaining => timeLeft(place.remaining!),
-  SimpleLine.watched => t('watched'),
-  SimpleLine.onNow => t('simple_now', {'title': place.programme!.name}),
-  SimpleLine.next => t('simple_next', {'title': place.start!.name ?? ''}),
-  SimpleLine.pictures => plural('simple_pictures', place.title!.childCount!),
-  SimpleLine.newFrom => t('simple_from', {'name': place.from!}),
-};
 
 /// The same six targets when choosing where to keep a title. Only the first page takes number keys.
 class SixPlaces extends StatefulWidget {
@@ -221,11 +210,7 @@ class _SixPlacesState extends State<SixPlaces> {
   Widget _head(DateTime now, bool wide, bool small) {
     final session = SessionScope.of(context);
     final name = ServicesScope.of(context).accounts.find(session.account.id)?.userName ?? session.account.userName;
-    final words = switch (now.hour) {
-      < 12 => t('simple_morning', {'name': name}),
-      < 18 => t('simple_afternoon', {'name': name}),
-      _ => t('simple_evening', {'name': name}),
-    };
+    final words = greet(name, now);
     final greeting = line(
       words,
       wide
@@ -297,7 +282,7 @@ class _SixPlacesState extends State<SixPlaces> {
 
   Widget _place(SimplePlace place) {
     final title = placeName(place, choosing: _choosing);
-    final detail = _choosing ? null : _about(place);
+    final detail = _choosing ? null : describePlace(place);
     final words = !_choosing && place.isNew ? place.words : null;
     final number = place.number;
     final label = ['$number', title, ?detail, ?words].join(', ');
