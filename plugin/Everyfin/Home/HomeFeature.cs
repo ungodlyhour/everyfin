@@ -28,6 +28,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
     IUserDataManager marks, IDisplayPreferencesManager settings, IUserViewManager views, IImageProcessor pictures) : Feature
 {
     private const int Limit = 20;
+    private const int LongestLook = 3650;
 
     // Jellyfin's stable item ID for /DisplayPreferences/usersettings (the UTF-16 name as a Jellyfin GUID).
     private static readonly Guid UserSettings = new("3ce5b65d-e116-d731-65d1-efc4a30ec35c");
@@ -102,7 +103,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
 
     public override void Map(Addresses addresses) => addresses.Get("1", Read);
 
-    internal static IReadOnlyList<BaseItem> Next(ITVSeriesManager series, User user, IEnumerable<Guid> recent)
+    internal static IReadOnlyList<BaseItem> Next(ITVSeriesManager series, User user, IEnumerable<Guid> recent, bool isRewatching = false)
     {
         var results = new List<BaseItem>(Limit);
         foreach (var id in recent.Where(id => id != Guid.Empty).Distinct().Take(Limit))
@@ -112,6 +113,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
                 User = user,
                 SeriesId = id,
                 Limit = 1,
+                EnableRewatching = isRewatching,
                 EnableTotalRecordCount = false,
             }, new DtoOptions(false)).Items;
             if (next is [Episode episode, ..])
@@ -123,7 +125,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
         return results;
     }
 
-    private IResult Read(Frame.Person person)
+    private IResult Read(Frame.Person person, int? nextUpDays, bool? rewatching)
     {
         if (users.GetUserById(person.Id) is not { } user || user.HasPermission(PermissionKind.IsDisabled))
         {
@@ -230,7 +232,11 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
                         IsPlayed = true,
                         OrderBy = [(ItemSortBy.DatePlayed, SortOrder.Descending)],
                     }, Limit * 5);
-                    Add("next_up", Next(series, user, recent.OfType<Episode>().Select(item => item.SeriesId)));
+                    // Jellyfin does not look at the day when it is asked about one series.
+                    DateTime? since = nextUpDays is > 0 and <= LongestLook ? DateTime.UtcNow.AddDays(-nextUpDays.Value) : null;
+                    var begun = recent.OfType<Episode>().DistinctBy(item => item.SeriesId)
+                        .TakeWhile(item => since is null || !(marks.GetUserData(user, item)?.LastPlayedDate < since));
+                    Add("next_up", Next(series, user, begun.Select(item => item.SeriesId), rewatching == true));
                     break;
                 case HomeSectionType.LatestMedia:
                     foreach (var view in places.Where(view => !excluded.Contains(view.Id)))

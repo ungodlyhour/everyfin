@@ -7,6 +7,7 @@ using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Everyfin.Home;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Drawing;
 using MediaBrowser.Controller.Library;
@@ -106,6 +107,55 @@ public sealed class HomeFeatureTests
         server.Accounts[Guid.Parse(who)].SetPermission(PermissionKind.IsDisabled, true);
         Assert.Equal(HttpStatusCode.NotFound, (await server.AskAs(who, "/everyfin/api/home/1")).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await server.AskAs("key", "/everyfin/api/home/1")).Status);
+    }
+
+    [Fact]
+    public async Task Next_up_looks_back_as_far_as_somebody_wants()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Series" };
+        int[] ago = [10, 100, 400];
+        var watched = ago.Select(days => (Days: days, Episode: new Part { Id = Guid.NewGuid(), SeriesId = Guid.NewGuid(), Name = "Watched" })).ToArray();
+        var asked = new List<NextUpQuery>();
+        await using var server = new WebServer([typeof(HomeFeature)], configure: services => services
+            .AddSingleton(JellyfinStub.Create<IMediaSourceManager>())
+            .AddSingleton(JellyfinStub.Create<IImageProcessor>())
+            .AddSingleton(JellyfinStub.Create<IUserDataManager>(("GetUserData", given =>
+                watched.Where(pair => pair.Episode == given[1]).Select(pair => new UserItemData { Key = "a", LastPlayedDate = DateTime.UtcNow.AddDays(-pair.Days) }).FirstOrDefault())))
+            .AddSingleton(JellyfinStub.Create<IDisplayPreferencesManager>(("GetDisplayPreferences", _ => new DisplayPreferences(Guid.NewGuid(), Guid.Empty, "emby"))))
+            .AddSingleton(JellyfinStub.Create<IUserViewManager>(("GetUserViews", _ => new[] { folder })))
+            .AddSingleton(JellyfinStub.Create<ILibraryManager>(
+                ("GetUserRootFolder", _ => new Root(folder)),
+                ("GetItemById", _ => null),
+                ("GetItemList", given => ((InternalItemsQuery)given[0]!).IsPlayed == true ? watched.Select(pair => (BaseItem)pair.Episode).ToArray() : [])))
+            .AddSingleton(JellyfinStub.Create<ITVSeriesManager>(("GetNextUp", given =>
+            {
+                var query = (NextUpQuery)given[0]!;
+                asked.Add(query);
+                return new QueryResult<BaseItem>([new Part { Id = Guid.NewGuid(), Name = "Next" }]);
+            }
+        ))));
+        var who = server.AddAccount("Reader");
+        await server.InitializeAsync();
+
+        async Task<int> Count(string wishes)
+        {
+            asked.Clear();
+            var answer = await server.AskAs(who, "/everyfin/api/home/1" + wishes);
+            return answer.Says!["rows"]!.AsArray().Where(row => (string?)row!["kind"] == "next_up").Sum(row => row!["items"]!.AsArray().Count);
+        }
+
+        Assert.Equal(1, await Count("?nextUpDays=30&rewatching=true"));
+        Assert.Equal(watched[0].Episode.SeriesId, Assert.Single(asked).SeriesId);
+        Assert.True(asked[0].EnableRewatching);
+        Assert.Equal(2, await Count("?nextUpDays=365&rewatching=false"));
+        Assert.DoesNotContain(asked, query => query.EnableRewatching);
+        Assert.Equal(3, await Count("?nextUpDays=0"));
+        Assert.Equal(3, await Count(""));
+    }
+
+    private sealed class Part : Episode
+    {
+        public override bool IsVisibleStandalone(User user) => true;
     }
 
     private sealed class Root(Folder folder) : UserRootFolder

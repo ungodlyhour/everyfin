@@ -21,6 +21,8 @@ A grouped view takes its new titles from the accessible folders in the group.
 - `on_now` has programmes on air if the person has access to live TV.
 - `next_up` asks Jellyfin for one episode of each of at most twenty series in the last hundred watched episodes.
   This bounds the work even when every series has ended. This row and Continue watching honour removals.
+  `?nextUpDays=30` leaves out series nobody has watched for longer, and `&rewatching=true` has what comes next
+  for people who watch a series again. Earlier plugins ignore both.
 - `latest_in` supplies `library` for the heading, newest additions first. It respects the person's exclusions
   and option to hide watched items. Episodes of the same series share a card with the number of new episodes in the batch.
 
