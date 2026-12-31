@@ -244,6 +244,7 @@ export 'src/requests/outside_visit.dart';
 export 'src/requests/own_requests.dart';
 export 'src/requests/request_lines.dart';
 export 'src/requests/request_news.dart';
+export 'src/requests/request_visit.dart';
 export 'src/requests/requests.dart';
 export 'src/requests/requests_store.dart';
 export 'src/requests/seerr_client.dart';

@@ -281,6 +281,19 @@ String describeAsker(TitleRequest request, {required DateTime today, bool isShor
   return isShort ? t('request_by_short', values) : t('request_by', values);
 }
 
+/// What was asked for, below its name in a list of requests. [card] is null as long as nobody knows the title.
+String describeRequested(Requests requests, TitleRequest request, BaseItemDto? card) => [
+  if (request.seasons.isEmpty) ?card?.years else describeSeasons(request.seasons),
+  if (requests.episodesOf(request) case final count?) plural('episode_count', count),
+  if (request.is4k) t('in_4k'),
+].join(' · ');
+
+/// Who asked, and when. Nobody needs their own name in the list of [filter] that only has theirs.
+String describeRequester(TitleRequest request, RequestFilter filter, {required DateTime today, bool isShort = false}) =>
+    filter == RequestFilter.own
+    ? t('request_own', {'when': describeWhen(request.askedAt, today: today)})
+    : describeAsker(request, today: today, isShort: isShort);
+
 /// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download,
 /// and it comes out on the [nextDay]. [standing] is null as long as nobody knows.
 String describeRequest(

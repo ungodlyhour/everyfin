@@ -275,8 +275,7 @@ class _RequestLinesState extends State<_RequestLines> {
   );
 
   Widget _line(RequestEntry entry, {required bool isFocused}) {
-    final TitleRequest(:title, :seasons, :is4k, :askedAt) = entry.request;
-    final card = _cards[title];
+    final card = _cards[entry.request.title];
     final today = ServicesScope.of(context).now();
     return PictureRow(
       picture: card == null
@@ -285,18 +284,12 @@ class _RequestLinesState extends State<_RequestLines> {
       pictureSize: _picture,
       title: card == null ? '' : nameOutside(card),
       isLoading: card == null,
-      detail: [
-        if (seasons.isEmpty) ?card?.years else describeSeasons(seasons),
-        if (_session.requests.episodesOf(entry.request) case final int count) plural('episode_count', count),
-        if (is4k) t('in_4k'),
-      ].join(' · '),
+      detail: describeRequested(_session.requests, entry.request, card),
       beside: _State(
         standing: _session.requests.standingOf(entry),
         download: entry.download,
         nextDay: _session.requests.nextDayOf(entry.request),
-        asker: widget.filter == RequestFilter.own
-            ? t('request_own', {'when': describeWhen(askedAt, today: today)})
-            : describeAsker(entry.request, today: today, isShort: Room.of(context).isNarrow),
+        asker: describeRequester(entry.request, widget.filter, today: today, isShort: Room.of(context).isNarrow),
       ),
       isFocused: isFocused,
     );

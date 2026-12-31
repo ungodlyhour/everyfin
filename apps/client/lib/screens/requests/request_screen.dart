@@ -38,37 +38,10 @@ class RequestScreen extends StatefulWidget {
 class _RequestScreenState extends State<RequestScreen> {
   late final Requests _requests = SessionScope.of(context).requests;
 
-  /// From the press until this page goes. It keeps its looks for as long.
-  bool _isDeciding = false;
-
-  Future<OutsideFacts> _load() async {
-    final facts = await _requests.getFacts(widget.card);
-    if (_isOver(facts)) {
-      _requests.noteDecided(widget.entry.request);
-    }
-    return facts;
-  }
-
-  /// As it stands now: more seasons can have been added since the list came that this was opened from. Null when the
-  /// service does not have it any more.
-  RequestEntry? _find(OutsideFacts? facts) {
-    if (facts == null || !facts.title.isAnswered) {
-      return widget.entry;
-    }
-
-    final report = facts.title.report(is4k: widget.entry.request.is4k);
-    final request = report.requests.where(widget.entry.request.isSame).firstOrNull;
-    return request == null ? null : (request: request, report: report);
-  }
-
-  /// Whether somebody has decided it since then, or this person did and had left before the answer came.
-  bool _isOver(OutsideFacts? facts) {
-    final request = _find(facts)?.request;
-    return request?.status != RequestStatus.waiting || (!_isDeciding && _requests.isSettled(request!));
-  }
+  late final _visit = RequestVisit(widget.card, widget.entry, _requests);
 
   Future<void> _decide(RequestEntry entry, {required bool isApproved}) async {
-    _isDeciding = true;
+    _visit.isDeciding = true;
     final isDone = await decide(context, entry, isApproved: isApproved);
     if (!mounted) {
       return;
@@ -77,7 +50,7 @@ class _RequestScreenState extends State<RequestScreen> {
     if (isDone && (ModalRoute.of(context)?.isCurrent ?? false)) {
       Navigator.of(context).pop();
     } else {
-      setState(() => _isDeciding = false);
+      setState(() => _visit.isDeciding = false);
     }
   }
 
@@ -88,16 +61,14 @@ class _RequestScreenState extends State<RequestScreen> {
       // Also after a no, when it may be decided all the same.
       child: Observe(
         _requests.acts,
-        builder: (_, acts) => QuietLoad(load: _load, about: acts, builder: (_, facts) => _build(facts)),
+        builder: (_, acts) => QuietLoad(load: _visit.load, about: acts, builder: (_, _) => _build()),
       ),
     ),
   );
 
-  Widget _build(OutsideFacts? facts) {
-    final entry = _find(facts) ?? widget.entry;
+  Widget _build() {
+    final RequestVisit(:entry, :item, :isOver) = _visit;
     final request = entry.request;
-    final item = facts?.title.item ?? _requests.cards[request.title] ?? widget.card;
-    final isOver = _isOver(facts);
     return DetailsPage(
       backdrop: item.backdrop ?? item.wide,
       heading: (node) => DetailsHeading(item: item, focusNode: node),
