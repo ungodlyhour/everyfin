@@ -92,7 +92,7 @@ class MusicPlayer {
       _play(() => isShuffled ? _music.getSongsToMix(item) : _music.getSongs(item), isShuffled: isShuffled);
 
   /// Plays songs that go with this one, or with this album, artist or genre.
-  Future<void> playMix(BaseItemDto item) => _play(() => _music.getMix(item));
+  Future<bool> playMix(BaseItemDto item) => _play(() => _music.getMix(item));
 
   Future<bool> _play(Future<List<BaseItemDto>> Function() load, {bool isShuffled = false}) async {
     final request = _player.ask();
@@ -166,12 +166,10 @@ class MusicPlayer {
   }
 
   /// The songs of a list in a random order, narrowed down as the list is.
-  Future<void> playShuffled(MusicQuery query) async {
+  Future<bool> playShuffled(MusicQuery query) async {
     final request = _player.ask();
     final songs = await _fetch(request, () => _music.pick(query));
-    if (songs != null) {
-      await _player.playAll(songs, isShuffled: true, request: request);
-    }
+    return songs != null && await _player.playAll(songs, isShuffled: true, request: request);
   }
 
   /// Adds to the end of the queue, or right after this song. Starts to play when nothing is.
