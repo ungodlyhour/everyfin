@@ -72,6 +72,7 @@ function clientLook() as object
             "entrySpace": 70
             "entryGap": 26
             "entryInset": 28
+            "pairGap": 14
             "entryCode": 230
             "serverSide": 450
             "face": 150

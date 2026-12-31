@@ -8,13 +8,21 @@ class _PhoneEntry {
     add(root, 'type-heading', t('entry_title'));
     final help = add(root, 'help');
     _picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
-    add(help, 'instructions type-body', t('entry_help', {'app': appName}));
+    _help = add(help, 'instructions type-body', t('entry_help', {'app': appName}));
+    _pair = add(help, 'pair');
+    _number = add(_pair, 'type-code');
+    _advice = add(_pair, 'type-body');
+    _compare(null);
     final stop = _wait.code.listen(_show);
+    final stopComparing = _wait.visitor.listen(_compare);
+    final stopLooking = _wait.hasWay.listen((hasWay) => _hasRoom = hasWay);
     final stopReading = app.saver.idle.leaveTime(readingLimit);
     form.page.leave = () {
       _isGone = true;
       stopReading();
       stop();
+      stopComparing();
+      stopLooking();
       _wait.stop();
       _page?.stop();
       _signIn?.cancel();
@@ -34,11 +42,14 @@ class _PhoneEntry {
   /// Comes back to this page.
   final Action again;
   late final web.HTMLCanvasElement _picture;
+  late final web.HTMLElement _help, _pair, _number, _advice;
   bool _isGone = false, _isEntering = false;
   SignIn? _signIn;
 
-  /// Where the address was typed, and whether no server was there. It hears so with the next code.
+  /// Where the address was typed, the key that this TV shares with it, and whether no server was there. It hears so with the
+  /// next code.
   EntryPage? _page;
+  LetterKey? _friend;
   bool _isPageWrong = false;
 
   late final _wait = EntryWait(
@@ -47,7 +58,9 @@ class _PhoneEntry {
     boxes: null,
     meeting: const WebSocketConnector(),
     logger: app.platform.log,
+    now: app.platform.clock.steadyNow,
     onAnswer: (word, key) => unawaited(_enter(word, key)),
+    onOutdated: () => _notice(form.page, t('entry_outdated_phone', {'app': appName})),
   );
 
   /// There is room for a code until it is clear that there is none.
@@ -61,10 +74,21 @@ class _PhoneEntry {
     _isPageWrong = false;
   }
 
+  /// The number stands beside the code, which is still good for another phone.
+  void _compare(EntryVisitor? visitor) {
+    _help.concealed = visitor != null;
+    _pair.concealed = visitor == null;
+    if (visitor == null) return;
+    // Somebody stands before this with a phone, and has to read it.
+    app.saver.touch();
+    _number.textContent = visitor.number;
+    _advice.textContent = visitor.isSure ? t('entry_go_on') : t('entry_compare');
+  }
+
   /// Only while somebody can read the code.
   Future<void> _start() async {
     if (_isGone || _isEntering || app.away) return;
-    if (!await _wait.start() && !_isGone) _hasRoom = false;
+    await _wait.start(friend: _isPageWrong ? _friend : null);
   }
 
   /// A code is good for one answer. Whoever stays on this page gets another one.
@@ -72,6 +96,7 @@ class _PhoneEntry {
     _isEntering = true;
     _page?.stop();
     _page = null;
+    _friend = key;
     switch (word) {
       case EntryAddress(:final address):
         final page = _page = EntryPage(key, boxes: const WebLetterBoxes());
@@ -79,7 +104,7 @@ class _PhoneEntry {
         _isPageWrong = true;
       case EntryAnswer():
         await _letIn(word);
-      case EntryQuestion():
+      case _:
         break;
     }
     _isEntering = false;

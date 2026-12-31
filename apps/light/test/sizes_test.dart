@@ -26,6 +26,9 @@ void main() {
     'entryLeft': 110,
     'entrySpace': 70,
     'serverSide': 450,
+    'entryCode': 230,
+    'entryInset': 28,
+    'pairNumber': 76,
     'splitCover': 176,
     'splitLeast': 50,
     'playingCover': 430,
@@ -51,6 +54,7 @@ void main() {
       [286, 206, 350, 912],
     );
     expect([sizes['requestWidth'], sizes['serverSide']], [729, 333]);
+    expect([sizes['entryCode'], sizes['pairNumber']], [186, 61], reason: 'as much for the number as for the code');
     expect(sizes['backdrop'], usual['backdrop']);
     expect(sizes['growth'], 1);
     expect(sizes['navHeight'], 44);
@@ -63,6 +67,7 @@ void main() {
     expect(sizes['growth'], 1.25, reason: 'subtitles go with the film');
     expect([sizes['summaryLines'], sizes['summaryBelow']], [2, 2]);
     expect([sizes['rowsTop'], sizes['albumSize'], sizes['splitCover'], sizes['keyHeight']], [340, 300, 176, 52]);
+    expect([sizes['entryCode'], sizes['pairNumber']], [230, 76]);
     expect([sizes['playingCover'], sizes['songSide'], sizes['songTimeline']], [610, 530, 1040]);
   });
 

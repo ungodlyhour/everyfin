@@ -195,8 +195,9 @@ def read(client=CLIENT):
         entryTop=measure(connect, r"TextStyles.display\),\s+const SizedBox\(height: (\d+)\),\s+Expanded\(\s+child: Row", "space above the code"),
         entrySpace=measure(connect, r"const SizedBox\(width: (\d+)\),\s+Expanded\(flex", "space beside the servers"),
         entryGap=measure(connect, r"spacing: (\d+),\s+children: \[\s+Text\(t\('entry_title'\)", "space below its title"),
-        entryInset=measure(connect, r"spacing: (\d+),\s+children: \[\s+SizedBox.square", "space beside the code"),
-        entryCode=measure(connect, r"QrView\('\$\{code.getAddress\(\)\}', size: (\d+)\)", "code for a phone"),
+        entryInset=measure(connect, r"static const _codeSpace = (\d+)\.0;", "space beside the code"),
+        pairGap=measure(connect, r"spacing: (\d+),\s+children: \[\s+PairNumber", "space below the number of both"),
+        entryCode=measure(connect, r"static const _codeSize = (\d+)\.0;", "code for a phone"),
     )
     sizes["serverSide"] = round((sizes["canvas"]["w"] - 2 * sizes["entryLeft"] - sizes["entrySpace"])
                                 * list_share / (code_share + list_share))
@@ -817,6 +818,7 @@ def languages(source):
 def light(data):
     """The DOM and the window of cards use the same logical pixels."""
     sizes = data["sizes"]
+    sizes["pairNumber"] = round(data["styles"]["code"]["fontSize"])
     for name, file, pattern in (
         ("glowWidth", "../screens/music/cover", r"_width = (\d+)"),
         ("glowBlur", "../screens/music/cover", r"_blur = (\d+)"),

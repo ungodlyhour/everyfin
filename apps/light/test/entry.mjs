@@ -8,11 +8,16 @@ import { serve } from './server.mjs';
 
 const door = readFileSync(new URL('../../../site/public/in.html', import.meta.url), 'utf8');
 const nothing = { hidden: true };
-const phone = createContext({
-  URL, URLSearchParams, TextDecoder, TextEncoder, atob, crypto, setTimeout, addEventListener() {}, location: { hash: '' },
-  document: { getElementById: () => nothing, querySelector: () => nothing, querySelectorAll: () => [] },
-});
-runInContext(/<script>(.*)<\/script>/s.exec(door)[1], phone);
+/** That page on a phone of its own, whose letters go where [fetch] takes them. */
+function openDoor(fetch) {
+  const phone = createContext({
+    URL, URLSearchParams, TextDecoder, TextEncoder, AbortController, atob, btoa, crypto, fetch, setTimeout, clearTimeout,
+    addEventListener() {}, location: { hash: '' },
+    document: { getElementById: () => nothing, querySelector: () => nothing, querySelectorAll: () => [] },
+  });
+  runInContext(/<script>(.*)<\/script>/s.exec(door)[1], phone);
+  return phone;
+}
 
 /** The meeting point, for this page alone. As from the real one, a page of the TV cannot read what becomes of a letter. */
 function meetHere() {
@@ -109,16 +114,32 @@ async function atTV(test, { origin } = server) {
     const { key, name } = phone.findNew(new URL(text).hash.slice(1));
     return { text, name, key: Uint8Array.from(Buffer.from(key, 'base64url')) };
   };
-  /** Somebody writes to whoever waits with the [key], by default as one who has it. Returns whether the TV could read that. */
-  const write = async (key, word, own = key) => {
-    const letter = Buffer.from(await phone.seal(own, JSON.stringify(word))).toString('base64');
-    const line = `meet.lines.find(line => line.isOpen && line.address === 'wss:${await phone.meet(key)}')`;
+  /** Hands a letter on as the meeting point does. */
+  const phone = openDoor(async (address, { body }) => {
+    const line = `meet.lines.find(line => line.isOpen && line.address === 'wss:${address.slice('https:'.length)}')`;
     await wait(`!!${line}`);
-    await run(`window.line = ${line}; line.said.length = 0; line.onmessage({ data: ${JSON.stringify(JSON.stringify({ id: 7, letter }))} })`);
-    assert.equal(await run('line.said[0].id'), 7);
-    return run('line.said[0].isRead');
+    const message = JSON.stringify({ id: 7, letter: Buffer.from(body).toString('base64') });
+    await run(`window.line = ${line}; line.said.length = 0; line.onmessage({ data: ${JSON.stringify(message)} })`);
+    const { id, isRead, letter = '' } = await run('line.said[0]');
+    assert.equal(id, 7);
+    const written = Uint8Array.from(Buffer.from(letter, 'base64'));
+    return { status: isRead ? (letter ? 200 : 204) : 404, arrayBuffer: async () => written.buffer };
+  });
+  /** Somebody writes to whoever waits with the [key], sealed with their [own]. Returns whether the TV could read that. */
+  const write = async (key, word, own) => await phone.say(await phone.meet(key), own, word) !== null;
+  /** All that a page hears of the next code. */
+  const next = async (key) => ({ place: (await phone.meet(key)).split('/').pop() });
+  /** Somebody scans the code on the screen, and sees the same number on both. Returns it with what the two share now. */
+  const meet = async (before) => {
+    const shown = await code(before);
+    const pair = await phone.visit(shown.key);
+    await wait(says(pair.number));
+    assert.ok(await run("!document.querySelector('.has-code .qr').hidden"), 'The code stays for another phone');
+    await write(shown.key, { isSame: true }, pair.key);
+    await wait(says('Go on with your phone'));
+    return { ...shown, pair: pair.key, number: pair.number };
   };
-  /** What the TV says to the page that has written with the [key]. */
+  /** What the TV says to the page that shares the [key] with it. */
   const hear = async (key) => {
     const back = (await phone.prove(key, new TextEncoder().encode('back'))).slice(0, 16);
     const letter = await wait(`meet.letters.find(({ to }) => to === 'https:${await phone.meet(back)}')`);
@@ -153,7 +174,7 @@ async function atTV(test, { origin } = server) {
     await press('Right', 'Enter');
   };
   try {
-    await test({ page, run, wait, see, code, write, hear, press, type, leave, waiting, add });
+    await test({ page, phone, run, wait, see, code, write, meet, hear, next, press, type, leave, waiting, add });
     assert.deepEqual(page.problems, []);
   } finally {
     await page.close();
@@ -165,7 +186,7 @@ const says = words => `document.body.innerText.includes(${JSON.stringify(words)}
 
 try {
   await Promise.all([
-    atTV(async ({ page, run, see, code, write, press, wait, waiting, add }) => {
+    atTV(async ({ page, phone, run, see, code, write, meet, press, wait, waiting, add }) => {
       const { key, name } = await code();
       assert.equal(name, 'TV');
       assert.ok(await run("document.querySelector('.address input.selected') !== null"), 'The address can be typed all the same');
@@ -173,16 +194,26 @@ try {
       await run('meet.beats.forEach(beat => beat())');
       assert.deepEqual(await run('meet.lines[0].said'), [{}], 'The line is not left without a word');
       assert.equal(await write(key, answer('example'), crypto.getRandomValues(new Uint8Array(16))), false, 'Only the code opens it');
+      assert.equal(await write(key, answer('example'), key), false, 'Nobody is let in before both show the number');
+      await wait(says('Update Everyfin on your phone'));
+      const other = await phone.visit(key);
+      await wait(says(other.number));
+      if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/entry-number.png');
+      const { text } = await code();
+      await write(key, { isSame: false }, other.key);
+      await code(text);
+      assert.equal(await run(says(other.number)), false, 'Another number begins anew');
+      const { key: place, pair } = await meet();
       server.approved = true;
-      assert.equal(await write(key, answer('example')), true);
+      assert.equal(await write(place, answer('example'), pair), true);
       await see('.home .card.selected');
       assert.equal(await run(viewer), 'Sam');
       assert.equal(await waiting(), 0, 'Nobody waits any longer');
       console.log('A phone with the app brings the server, and whoever it lets in is there');
 
       await add();
-      const { key: other } = await code();
-      assert.equal(await write(other, answer('kim')), true);
+      const kim = await meet();
+      assert.equal(await write(kim.key, answer('kim'), kim.pair), true);
       await wait(() => !!held.kim);
       await press('Escape');
       await see('.people:not(.side)');
@@ -194,15 +225,15 @@ try {
       console.log('Back gives up the sign-in that a phone has brought');
     }),
 
-    atTV(async ({ run, see, code, write, press, wait, add }) => {
+    atTV(async ({ see, write, meet, press, wait, add }) => {
       const answer = (...secrets) => ({ serverId: info.Id, addresses: [strict.origin], secrets });
-      const { key } = await code();
+      const { key, pair } = await meet();
       strict.approved = true;
-      assert.equal(await write(key, answer('example')), true);
+      assert.equal(await write(key, answer('example'), pair), true);
       await see('.home .card.selected');
       await add();
-      const { key: other } = await code();
-      assert.equal(await write(other, answer('again')), true);
+      const sam = await meet();
+      assert.equal(await write(sam.key, answer('again'), sam.pair), true);
       await wait(() => !!held.again);
       await press('Escape');
       await see('.people:not(.side)');
@@ -213,23 +244,24 @@ try {
       console.log('Whoever is watching stays signed in, also when the phone has brought them once more');
     }, strict),
 
-    atTV(async ({ run, code, write, wait }) => {
-      const { key } = await code();
-      assert.equal(await write(key, answer('unknown')), true);
+    atTV(async ({ run, meet, write, wait }) => {
+      const { key, pair } = await meet();
+      assert.equal(await write(key, answer('unknown'), pair), true);
       await wait(says('Nobody was signed in'));
       assert.match(await run("document.querySelector('.message').innerText"), /^Nobody was signed in\nSomething went wrong/);
       console.log('Numbers that the server no longer knows let nobody in, and the TV says so');
     }),
 
-    atTV(async ({ run, wait, see, code, write, hear }) => {
-      const first = await code();
-      assert.equal(await write(first.key, { address: server.origin + '/silent' }), true);
+    atTV(async ({ run, wait, see, code, meet, write, hear, next }) => {
+      const first = await meet();
+      assert.equal(await write(first.key, { address: server.origin + '/silent' }, first.pair), true);
       await wait(says('Nothing answered'));
       const second = await code(first.text);
-      assert.deepEqual(await hear(first.key), { key: Buffer.from(second.key).toString('base64url') });
-      assert.equal(await write(second.key, { address: server.origin }), true);
+      assert.deepEqual(await hear(first.pair), await next(second.key));
+      await run('meet.letters.length = 0');
+      assert.equal(await write(second.key, { address: server.origin }, first.pair), true, 'It needs no other number');
       await see('.quick .qr');
-      const { link } = await hear(second.key);
+      const { link } = await hear(first.pair);
       assert.equal(new URL(link).hash.slice(1).split('?')[0], server.origin);
       assert.match(link, /code=123456/);
       assert.equal(await run("document.querySelector('.quick .qr').dataset.text"), link, 'The page goes where the code leads');
@@ -241,13 +273,13 @@ try {
       console.log('A phone without the app hears of a wrong address, and goes on to the sign-in by itself');
     }),
 
-    atTV(async ({ run, wait, code, write, hear, leave, waiting }) => {
+    atTV(async ({ run, wait, code, meet, write, hear, next, leave, waiting }) => {
       const first = await code();
       await leave(true);
       await wait('meet.lines.every(line => !line.isOpen)');
       await leave(false);
-      const second = await code(first.text);
-      assert.equal(await write(second.key, { address: server.origin + '/silent' }), true);
+      const second = await meet(first.text);
+      assert.equal(await write(second.key, { address: server.origin + '/silent' }, second.pair), true);
       await leave(true);
       await wait(says('Nothing answered'));
       await new Promise(done => setTimeout(done, 500));
@@ -255,16 +287,16 @@ try {
       assert.equal(await run('meet.letters.length'), 0);
       await leave(false);
       const third = await code(second.text);
-      assert.deepEqual(await hear(second.key), { key: Buffer.from(third.key).toString('base64url') });
+      assert.deepEqual(await hear(second.pair), await next(third.key));
       console.log('Nothing waits for a phone while the app is out of sight');
     }),
 
-    atTV(async ({ run, see, code, write, press, type, wait }) => {
-      const { key } = await code();
+    atTV(async ({ run, see, meet, write, press, type, wait }) => {
+      const { key, pair } = await meet();
       await type(server.origin + '/slow');
       await press('Enter', 'Enter');
       await wait(() => !!held.slow);
-      assert.equal(await write(key, answer('lee')), true);
+      assert.equal(await write(key, answer('lee'), pair), true);
       await wait(() => !!held.lee);
       held.slow.forEach(send => send());
       await new Promise(done => setTimeout(done, 500));

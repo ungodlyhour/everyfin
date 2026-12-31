@@ -250,6 +250,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .phone-entry .help { align-items: flex-start; margin-top: var(--entryGap); }
 .phone-entry .qr { width: var(--entryCode); height: var(--entryCode); margin-right: var(--entryInset); border-radius: var(--radius); }
+.phone-entry .type-code { color: var(--accent); font-size: var(--pairNumber); letter-spacing: var(--code-letterSpacing); padding-left: calc(var(--code-letterSpacing) / 2); margin-bottom: var(--pairGap); }
 .address.has-code .panel { left: calc(var(--canvas-w) - var(--entryLeft) - var(--serverSide)); width: var(--serverSide); }
 .address.has-code .panel .heading { position: relative; right: calc(var(--canvas-w) - 2 * var(--entryLeft) - var(--serverSide)); white-space: nowrap; margin-bottom: var(--entryTop); }
 .address.has-code .panel .label { margin-top: 0; }

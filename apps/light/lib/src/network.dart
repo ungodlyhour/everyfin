@@ -16,23 +16,28 @@ class WebLetterBoxes implements LetterBoxes {
   const WebLetterBoxes();
 
   @override
-  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter}) async =>
+  Future<LetterBox> open(String name, {required LetterReader onLetter}) async =>
       throw const LetterBoxFailed('A page has none');
 
   @override
-  Future<bool> deliver(Uri address, Uint8List letter) async {
+  Future<Uint8List?> deliver(Uri address, Uint8List letter) async {
     final xhr = web.XMLHttpRequest();
     final done = Completer<void>();
     try {
       xhr
         ..open('POST', '$address')
+        ..responseType = 'arraybuffer'
         ..onloadend = ((web.Event _) => done.complete()).toJS
         ..send(letter.toJS);
       await done.future;
     } on Object {
-      return false;
+      return null;
     }
-    return xhr.status == 204;
+    return switch (xhr.status) {
+      200 => (xhr.response as JSArrayBuffer?)?.toDart.asUint8List(),
+      204 => Uint8List(0),
+      _ => null,
+    };
   }
 }
 
