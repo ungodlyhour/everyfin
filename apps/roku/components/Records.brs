@@ -2,7 +2,7 @@
 ' related music below.
 sub prepareRecord()
     parts = recordPaths(m.item,m.user,m.words)
-    m.details = {section:0,action:0,rows:[],songs:[],at:0,inSongs:false,parts:parts,remaining:parts.count()-1}
+    m.details = {section:0,action:0,rows:[],songs:[],at:0,inSongs:false,parts:parts,remaining:parts.count()-1,turn:m.turn}
     ask("songs",parts[0].path)
     for i = 1 to parts.count()-1
         ask("recordPart",parts[i].path,invalid,i)
@@ -138,6 +138,14 @@ sub drawRecord()
     if view.list <> invalid then view.list.index = page.at
     titleFace(content)
     drawActions()
+    if page.filled <> true and page.turn <> m.turn
+        ' Somebody was elsewhere meanwhile, where the answers did not count.
+        page.filled = true
+        for i = 1 to page.parts.count()-1
+            if page.parts[i].items = invalid then page.parts[i].lost = true
+        end for
+        askRecordAgain(page)
+    end if
     if page.filled = true then layoutTitle() else fillRecord()
 end sub
 

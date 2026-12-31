@@ -79,6 +79,7 @@ sub main()
     entryPageChecks()
     longQueueChecks()
     recordPageChecks()
+    recordLeftEarlyChecks()
     listPageChecks()
     listMenuChecks()
     aboutListChecks()
@@ -2143,6 +2144,43 @@ sub recordPageChecks()
     m.item = invalid
     m.details = invalid
     m.detailsView = invalid
+    m.grid = invalid
+end sub
+
+' Somebody goes on before the rows of an artist or an album are there.
+sub recordLeftEarlyChecks()
+    for each kind in ["MusicArtist","MusicAlbum"]
+        openAlbum(kind)
+        m.info = deviceFixture()
+        onReplyOf("songs",songsFixture(6))
+        onReplyOf("recordPart",{items:[{id:"al1",name:"Al",type:"MusicAlbum"}]},1)
+        page = m.details
+        waits = page.remaining
+        was = m.turn
+        openTitle("y",false)
+        onReplyOf("title",{id:"y",name:"Y",type:"Movie",userData:{}})
+        m.top.reply = {kind:"recordPart",turn:was,status:200,index:2,data:{items:[]}}
+        onReply()
+        m.top.request = {}
+        onKeyEvent("back",true)
+        check(m.item.id = "x" and m.top.request.kind = "recordPart" and page.remaining = waits,"what was on its way for a "+kind+" is asked for anew")
+        for i = 2 to waits+1
+            inside_ = "MusicAlbum"
+            if page.parts[i].kind = "clips" then inside_ = "MusicVideo"
+            onReplyOf("recordPart",{items:[{id:"n"+i.toStr(),name:"N",type:inside_}]},i)
+        end for
+        ids = ""
+        for each row in page.rows
+            ids += row.items[0].id+" "
+        end for
+        check(page.remaining = 0 and instr(1,ids,"al1 n2") > 0,"and comes with what was there before")
+        m.top.request = {}
+        showTitle()
+        check(m.top.request.kind = invalid,"once")
+    end for
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
     m.grid = invalid
 end sub
 
