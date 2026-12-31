@@ -10,12 +10,14 @@
   padding: var(--placesEdge) var(--gutter);
 }
 .six-head { flex: none; height: var(--placesHead); display: flex; align-items: center; white-space: nowrap; }
-.six-greeting { flex: 0 1 auto; min-width: 0; }
-.six-today { flex: 1; min-width: 0; text-align: right; }
-.six-greeting, .six-today, .six-question, .six-name, .six-note, .six-others, .large-title, .large-button .word, .type-cardName, .type-cardNote {
+/* The greeting and the date have half of the room each. */
+.six-side, .six-today { flex: 1; min-width: 0; }
+.six-side { display: flex; }
+.six-greeting { min-width: 0; }
+.six-today { margin-left: var(--headSpace); text-align: right; }
+.type-greeting, .six-today, .six-question, .six-name, .six-note, .six-others, .large-title, .large-button .word, .type-cardName, .type-cardNote {
   overflow: hidden; text-overflow: ellipsis;
 }
-.six-greeting.selected { overflow: visible; }
 .six-head .type-hour { flex: none; margin: 0 var(--headSpace); }
 .six-grid {
   flex: 1; min-height: 0; display: grid; grid-gap: var(--placesGap);
@@ -56,7 +58,13 @@
 .keeping { top: 50%; right: auto; bottom: auto; left: 50%; width: 100%; height: 100%; max-width: var(--keepingBox-w); max-height: var(--keepingBox-h); transform: translate(-50%, -50%); padding-top: var(--titleTop); }
 .six-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .six-room { flex: none; margin-top: var(--placesGap); height: var(--keepingFoot); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.simple ~ .music-strip, .simple-title ~ .music-strip, .large-list ~ .music-strip { top: var(--smallGap); bottom: auto; }
+/* What plays is a sign of its own size in the corner. Whatever stands there leaves room for it. */
+.simple ~ .music-strip, .simple-title ~ .music-strip, .large-list ~ .music-strip, .care ~ .music-strip {
+  top: var(--cornerTop); right: calc(var(--gutter) - var(--cornerInset)); bottom: auto; width: var(--signWidth); height: var(--corner); padding: 0 var(--signPad);
+  font-size: var(--small-fontSize); line-height: var(--corner);
+}
+.picking ~ .music-strip, .care ~ .music-strip { right: calc(var(--gutter) - var(--cornerInset) + var(--cornerPerson) + var(--cornerGap)); }
+.with-music .six-head, .with-music .large-list > .tabs { padding-right: calc(var(--signWidth) + var(--cornerGap)); }
 
 .large-row { display: flex; align-items: center; }
 .large-clip { min-width: 0; }

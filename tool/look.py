@@ -1149,6 +1149,13 @@ def simple_home(data):
     box = re.search(r"maxWidth: (\d+), maxHeight: (\d+)", pages["places"])
     sizes["keepingBox"] = dict(w=int(box[1]), h=int(box[2]))
     sizes["wholeInset"] = measurement(CLIENT, "components/artwork_image", r"width < _smallest \? 0 : (\d+)\)", "space around a logo")
+    corner = "screens/screen_corner"
+    sizes["signWidth"] = measurement(CLIENT, "screens/music/music_sign", r"static const width = (\d+)\.0;", "music in the corner")
+    sizes["signPad"] = measurement(CLIENT, "screens/music/music_sign", r"EdgeInsets\.symmetric\(horizontal: (\d+)\)", "margin of the music in the corner")
+    sizes["cornerGap"] = measurement(CLIENT, corner, r"static const _gap = (\d+)\.0;", "space in the corner")
+    sizes["cornerTop"] = measurement(CLIENT, corner, r"_topIn\(Room room\) => room\.isAmple \? (\d+)", "corner")
+    sizes["cornerInset"] = measurement(CLIENT, corner, r"marginsOf\(context, inset: (\d+)\)", "corner beside the margin")
+    sizes["cornerPerson"] = measurement(CLIENT, corner, r"class _Person [\s\S]*?static const width = (\d+)\.0;", "person in the corner")
     sizes["aboveTop"] = measurement(CLIENT, "screens/under_title", r"top: \(room.isAmple \? (\d+) :", "name of a page")
     sizes["tones"] = len(palette["people"])
     data["durations"]["reactionTime"] = measurement(CLIENT, "constants", r"const reactionTime = Duration\(milliseconds: (\d+)\);", "time after a press")
@@ -1220,9 +1227,6 @@ def care(data):
         ("broadIcon", "../../components/button_tiles", r"class _Icon [\s\S]*?static const size = (\d+)\.0;"),
         ("pickBelow", "care/pick_title", r"titleTop, bottom: (\d+)\)"),
         ("stepFoot", "../../components/step_page", r"lowerOf\(context\) \+ (\d+)\)"),
-        ("cornerTop", "../screen_corner", r"_topIn\(Room room\) => room\.isAmple \? (\d+)"),
-        ("cornerInset", "../screen_corner", r"marginsOf\(context, inset: (\d+)\)"),
-        ("cornerPerson", "../screen_corner", r"class _Person [\s\S]*?static const width = (\d+)\.0;"),
     ):
         sizes[name] = measurement(CLIENT, "screens/simple_home/" + file, pattern, name)
     # Of an icon that Flutter gives its usual size.

@@ -49,6 +49,12 @@ const put = async (number, id, name) => {
   it.tell('simple');
   await wait(async () => (await names())[number - 1] === name);
 };
+/** Whether two things on the page have nothing of each other. */
+const areApart = (one, other) => run(`(() => {
+  const [a, b] = [${JSON.stringify(one)}, ${JSON.stringify(other)}].map(name => document.querySelector(name).getBoundingClientRect());
+  return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+})()`);
+
 /** Whoever presses Stop does not want what somebody has only just asked for either. */
 async function checkStop() {
   let answer;
@@ -101,6 +107,27 @@ async function checkAlbum() {
   await press('MediaStop');
   await gone('.music-strip');
   await state('none');
+}
+
+/** What plays has the corner to itself, beside the clock and beside the search. */
+async function checkCorner() {
+  ask(album);
+  await see('.listening');
+  await press('Escape');
+  await see('.music-strip');
+  await wait(() => areApart('.music-strip', '.type-hour'));
+  assert.ok(await areApart('.music-strip', '.six-today'));
+  await press(0);
+  await see('.large-card');
+  await press(...Array(14).fill('Right'));
+  await see('.large-button.quiet.selected');
+  await rest(300);
+  assert.ok(await areApart('.music-strip', '.large-button.quiet'), 'Nothing lies over the settings');
+  assert.ok(await areApart('.music-strip', '.large-clip + .large-button'), 'or the search');
+  await press('Escape');
+  await see('.six .selected');
+  await press('MediaStop');
+  await gone('.music-strip');
 }
 
 /** A list can hold a film, a song and another film. Each has its own page. */
@@ -165,6 +192,7 @@ try {
   await checkStop();
   await checkPictures();
   await checkAlbum();
+  await checkCorner();
   await checkMixed();
   await checkOrdinary();
   assert.deepEqual(await run('tv.invalid'), []);

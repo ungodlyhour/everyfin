@@ -20,7 +20,8 @@ class _SixPlaces {
     if (keeping case final item?) {
       add(_head, 'six-question type-asked', t('simple_where', {'title': item.name ?? ''}));
     } else {
-      _greeting = add(_head, 'six-greeting large type-greeting');
+      _greeting = add(add(_head, 'six-side'), 'six-greeting large');
+      _words = add(_greeting!, 'type-greeting');
       _today = add(_head, 'six-today type-today');
       _hour = add(_head, 'type-hour');
       tick();
@@ -49,7 +50,7 @@ class _SixPlaces {
   /// The title that somebody looks for a place for.
   final BaseItemDto? keeping;
   late final web.HTMLElement root, _head, _foot;
-  web.HTMLElement? _greeting, _today, _hour;
+  web.HTMLElement? _greeting, _words, _today, _hour;
   late final List<_PlaceBox> _boxes;
   late SimplePage _shown;
 
@@ -70,7 +71,7 @@ class _SixPlaces {
   void tick() {
     final now = session.platform.clock.now();
     final name = page.app.accounts.find(session.account.id)?.userName ?? session.account.userName;
-    _write(_greeting!, greet(name, now));
+    _write(_words!, greet(name, now));
     _write(_today!, formatDay(now));
     _write(_hour!, formatTime(now));
   }

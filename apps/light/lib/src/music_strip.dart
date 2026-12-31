@@ -62,6 +62,7 @@ class MusicStrip {
   }
 
   void changed() {
+    app.screen.classList.toggle('with-music', visible);
     if (!visible) {
       _ticker?.cancel();
       _ticker = null;
@@ -217,6 +218,7 @@ class MusicStrip {
     for (final stop in _stops) {
       stop();
     }
+    app.screen.classList.remove('with-music');
     _ticker?.cancel();
     _bar?.remove();
     _black?.remove();
