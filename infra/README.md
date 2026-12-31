@@ -4,8 +4,8 @@
 
 | Folder | What it looks after | Its key |
 | --- | --- | --- |
-| `domain` | The records of everyfin.org, and the files of `site/public` there, with their headers | The one that `access` makes: the records of this domain, the files of this Worker, nothing else |
-| `access` | That key, the Worker that hands out the files, and its tie to the domain | One of the account that may make others. Only needed when something in this folder changes |
+| `domain` | The records of everyfin.org, the files of `site/public` there, with their headers, and the code of the meeting point (`meet`) | The one that `access` makes: the records of this domain, what is in these two Workers, nothing else |
+| `access` | That key, the Worker that hands out the files, the one of the meeting point, and their ties to the domain | One of the account that may make others. Only needed when something in this folder changes |
 
 ```sh
 export AWS_ENDPOINT_URL_S3=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…   # The bucket with the states
@@ -22,7 +22,7 @@ tofu -chdir=infra/domain plan
 - Everything in `site/public` goes online, also what git does not know. `git status --short --ignored site` may show `site/public/try/` and nothing else. A checkout from before the app to try out knows nothing of that folder, so remove it before going back to one.
 - The page, the app to try out and the headers are one version at Cloudflare and appear together. A new one replaces `cloudflare_worker_version.site` and `cloudflare_workers_deployment.site`, and nothing else in the plan.
 - The version before stays online until the new one is whole. If `apply` ends early, or refuses because a file has changed since the plan, plan again: that shows two to add and none to destroy.
-- From nothing it takes `access`, `domain`, and `access` again: Cloudflare ties a domain to a Worker only once that has files.
+- From nothing it takes `access`, `domain`, and `access` again: Cloudflare ties a domain to a Worker only once that has something in it.
 - Whoever can read the states has the key for `domain`: `tofu -chdir=infra/access output -raw domain_token`.
 - The states are encrypted with a passphrase of this project, and lie in the folder `everyfin/` of a bucket that other projects use as well.
 - No ID of an account, no name of a bucket and no key belongs into this folder: the repository is public. GitHub has none of them either, so nothing there can change the domain.
