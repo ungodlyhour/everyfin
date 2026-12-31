@@ -1,5 +1,6 @@
 export 'src/accounts/account.dart';
 export 'src/accounts/device_request.dart';
+export 'src/accounts/entry.dart';
 export 'src/accounts/following_settings.dart';
 export 'src/accounts/known_addresses.dart';
 export 'src/accounts/letting_in.dart';
@@ -8,7 +9,6 @@ export 'src/accounts/own_account.dart';
 export 'src/accounts/profile.dart';
 export 'src/accounts/server_address.dart';
 export 'src/accounts/server_connector.dart';
-export 'src/accounts/sibling_sign_in.dart';
 export 'src/accounts/sign_in.dart';
 export 'src/app_clock.dart';
 export 'src/books/audiobooks.dart';

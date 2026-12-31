@@ -25,8 +25,8 @@ class _Context {
     accounts: here,
   );
 
-  Future<({DeviceRequest request, SiblingAnswer answer})> expectCar() => expectSibling(
-    const SiblingQuestion(_car),
+  Future<({DeviceRequest request, EntryAnswer answer})> expectCar() => expectEntry(
+    const EntryQuestion(_car),
     client: server.client(token: 'amy'),
     serverId: 's1',
     addresses: [_home, _outside],
@@ -41,14 +41,14 @@ class _Context {
 void main() {
   group('what the two apps say to each other', () {
     test('arrives as it was said', () {
-      final question = SiblingWord.tryParse(const SiblingQuestion(_car).toText())! as SiblingQuestion;
+      final question = EntryWord.tryParse(const EntryQuestion(_car).toText())! as EntryQuestion;
       expect(
         [question.device.client, question.device.version, question.device.device, question.device.deviceId],
         ['Everyfin video', '0.6.0', 'Pixel', 'car'],
       );
 
-      final said = SiblingAnswer(serverId: 's1', addresses: [_home, _outside], secrets: const ['a', 'b']);
-      final answer = SiblingWord.tryParse(said.toText())! as SiblingAnswer;
+      final said = EntryAnswer(serverId: 's1', addresses: [_home, _outside], secrets: const ['a', 'b']);
+      final answer = EntryWord.tryParse(said.toText())! as EntryAnswer;
       expect(
         [answer.serverId, answer.addresses, answer.secrets],
         [
@@ -60,7 +60,7 @@ void main() {
     });
 
     for (final text in ['', 'hello', '7', '{}', '{"client": "Everyfin"}', '{"addresses": [], "secrets": []}']) {
-      test('is nothing where it is "$text"', () => expect(SiblingWord.tryParse(text), isNull));
+      test('is nothing where it is "$text"', () => expect(EntryWord.tryParse(text), isNull));
     }
   });
 

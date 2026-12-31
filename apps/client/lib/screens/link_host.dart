@@ -6,10 +6,10 @@ import 'package:flutter/widgets.dart';
 import '../components/dialog.dart';
 import '../i18n.dart';
 import '../scope.dart';
+import 'entry.dart';
 import 'guest_sheet.dart';
 import 'open_title.dart';
 import 'picks/picks_page.dart';
-import 'sibling_sign_in.dart';
 
 /// Goes on with what another app has opened in this one: the code of a device that is to be signed in, a word of
 /// the other one of our two apps, or a title. That waits for whoever still has to say who is watching. So does "Pick for us", which
@@ -31,9 +31,9 @@ class _LinkHostState extends State<LinkHost> {
   @override
   void initState() {
     super.initState();
-    final Services(:guestRequest, :siblingWord, :titleWish, :picksWish, :accounts) = _services;
+    final Services(:guestRequest, :entryWord, :titleWish, :picksWish, :accounts) = _services;
     _stops = [
-      for (final one in [guestRequest, siblingWord, titleWish, picksWish, accounts.question]) one.listen((_) => _ask()),
+      for (final one in [guestRequest, entryWord, titleWish, picksWish, accounts.question]) one.listen((_) => _ask()),
     ];
     _ask();
   }
@@ -52,7 +52,7 @@ class _LinkHostState extends State<LinkHost> {
     ..scheduleFrame();
 
   void _open() {
-    final Services(:guestRequest, :siblingWord, :titleWish, :picksWish, :accounts) = _services;
+    final Services(:guestRequest, :entryWord, :titleWish, :picksWish, :accounts) = _services;
     if (accounts.question.value != null) {
       return;
     }
@@ -62,11 +62,16 @@ class _LinkHostState extends State<LinkHost> {
       guestRequest.value = null;
       _letIn(pages, request);
     }
-    if (siblingWord.value case final SiblingWord word) {
-      siblingWord.value = null;
+    if (entryWord.value case final EntryWord word) {
+      entryWord.value = null;
       unawaited(switch (word) {
-        final SiblingQuestion question when !isCarApp => letSiblingIn(pages, question),
-        final SiblingAnswer answer when isCarApp => enterFromSibling(pages, answer),
+        final EntryQuestion question when !isCarApp => letDeviceIn(
+          pages,
+          question,
+          answer: (answer) => _services.platform.sibling!.say(answer.toText()),
+          onNobody: _services.platform.exit,
+        ),
+        final EntryAnswer answer when isCarApp => enterWithAnswer(pages, answer),
         // Only the app for the screen of a car asks, and only the usual one answers.
         _ => Future.value(),
       });

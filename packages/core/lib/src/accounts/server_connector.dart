@@ -74,7 +74,7 @@ class ServerConnector {
 
   /// The other app has checked these [addresses] before. An address for outside may be silent at home.
   /// The first answer with the right [id] is enough to start signing in.
-  Future<ServerInfo?> findFromSibling(Iterable<Uri> addresses, {required String id}) async {
+  Future<ServerInfo?> findByAnswer(Iterable<Uri> addresses, {required String id}) async {
     Future<({ServerInfo? server, Uri? keep})> ask(Uri address) async {
       String? seen;
       final (server, _) = await _attempt(address, onId: (value) => seen = value);

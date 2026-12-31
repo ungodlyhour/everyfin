@@ -341,7 +341,7 @@ enum SiblingState {
 }
 
 /// The other one of our two apps on the same phone: that for the screen of a car beside the usual one, and the other way round.
-/// Nobody else is ever taken for it. What they say to each other is a [SiblingWord].
+/// Nobody else is ever taken for it. What they say to each other is a [EntryWord].
 abstract interface class Sibling {
   /// From now on [onWord] gets what it says, and first what it has opened this app with.
   Future<void> begin(void Function(String word) onWord);

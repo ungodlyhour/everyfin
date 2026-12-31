@@ -15,7 +15,7 @@ import 'harness.dart';
 
 const _button = 'Sign in with Everyfin on this phone';
 const _car = ClientIdentity(client: 'Everyfin video', version: '0.6.0', device: 'Pixel', deviceId: 'car');
-final _question = const SiblingQuestion(_car).toText();
+final _question = const EntryQuestion(_car).toText();
 
 /// The usual app with people in it, and the app for the screen of a car beside it.
 Future<(GuestContext, FakeSibling)> _startUsual(
@@ -59,7 +59,7 @@ void main() {
 
       await ctx.tap('Sign in as Amy');
 
-      final answer = sibling.heard.single as SiblingAnswer;
+      final answer = sibling.heard.single as EntryAnswer;
       expect(
         [answer.serverId, answer.addresses],
         [
@@ -95,7 +95,7 @@ void main() {
 
       await ctx.tap('Continue');
 
-      final answer = sibling.heard.single as SiblingAnswer;
+      final answer = sibling.heard.single as EntryAnswer;
       expect([answer.serverId, answer.secrets], ['s1', isEmpty]);
       await ctx.finish();
     });
@@ -123,7 +123,7 @@ void main() {
 
     testWidgets('takes no server from the other one', (tester) async {
       final (ctx, sibling) = await _startUsual(tester);
-      sibling.tell!(SiblingAnswer(serverId: 's2', addresses: [Uri.parse('http://server')]).toText());
+      sibling.tell!(EntryAnswer(serverId: 's2', addresses: [Uri.parse('http://server')]).toText());
       await ctx.settle();
 
       expect(find.byType(HomeShell), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
       await tester.tap(find.textContaining(_button));
       await ctx.settle();
 
-      final question = ctx.platform.sibling!.heard.single as SiblingQuestion;
+      final question = ctx.platform.sibling!.heard.single as EntryQuestion;
       final ClientIdentity(:client, :deviceId) = ctx.services.identity;
       expect((question.device.client, question.device.deviceId), (client, deviceId));
       expect(appTitle, 'Everyfin video');
@@ -165,7 +165,7 @@ void main() {
       final addresses = [Uri.parse('http://server'), Uri.parse('https://films.example.org')];
 
       ctx.platform.sibling!.tell!(
-        SiblingAnswer(
+        EntryAnswer(
           serverId: 's1',
           addresses: addresses,
           secrets: [for (final code in codes) 'secret of $code'],
@@ -196,7 +196,7 @@ void main() {
             : door.enter(asked);
 
         ctx.platform.sibling!.tell!(
-          SiblingAnswer(
+          EntryAnswer(
             serverId: 's1',
             addresses: [Uri.parse('http://server')],
             secrets: [for (final code in codes.values) 'secret of $code'],
@@ -272,7 +272,7 @@ void main() {
           },
         );
         ctx.platform.sibling!.tell!(
-          SiblingAnswer(
+          EntryAnswer(
             serverId: 's1',
             addresses: [home, outside, other],
             secrets: [if (!byPassword) 'secret of $code'],
@@ -311,7 +311,7 @@ void main() {
     testWidgets('tells another server at the same address nothing', (tester) async {
       final ctx = await _startCarApp(tester);
       ctx.platform.sibling!.tell!(
-        SiblingAnswer(serverId: 's2', addresses: [Uri.parse('http://server')], secrets: const ['a']).toText(),
+        EntryAnswer(serverId: 's2', addresses: [Uri.parse('http://server')], secrets: const ['a']).toText(),
       );
       await ctx.settle();
 

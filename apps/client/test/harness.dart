@@ -834,7 +834,7 @@ class FakeSibling implements Sibling {
   void Function(String word)? tell;
 
   /// What it was told.
-  final heard = <SiblingWord>[];
+  final heard = <EntryWord>[];
   bool isGone = false;
 
   @override
@@ -853,7 +853,7 @@ class FakeSibling implements Sibling {
 
   @override
   Future<bool> say(String word) async {
-    heard.add(SiblingWord.tryParse(word)!);
+    heard.add(EntryWord.tryParse(word)!);
     return state == SiblingState.ready;
   }
 }

@@ -80,7 +80,7 @@ class Services {
     });
     platform.links.begin(_onLink);
     if (platform.sibling case final Sibling sibling) {
-      sibling.begin((word) => siblingWord.value = SiblingWord.tryParse(word));
+      sibling.begin((word) => entryWord.value = EntryWord.tryParse(word));
       if (!isCarApp && !preferences.isCarAppExplained.value && !preferences.needsCarAppNote.value) {
         unawaited(sibling.isMissed().then((missed) => preferences.needsCarAppNote.value = missed));
       }
@@ -137,7 +137,7 @@ class Services {
   final guestRequest = Observable<DeviceRequest?>(null);
 
   /// The same for what the other one of our two apps on this phone says.
-  final siblingWord = Observable<SiblingWord?>(null);
+  final entryWord = Observable<EntryWord?>(null);
 
   /// The same for a title, until it opens.
   final titleWish = Observable<TitleWish?>(null);

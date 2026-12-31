@@ -74,7 +74,7 @@ class SignIn {
       QuickConnect._(this, places: places, onLate: onLate);
 
   /// Lets in those whom somebody has said yes to in another app on this device, which has these [secrets] for them, see
-  /// [SiblingAnswer]. Only whoever has the first one may watch without being chosen again. Returns null when cancelled
+  /// [EntryAnswer]. Only whoever has the first one may watch without being chosen again. Returns null when cancelled
   /// or when nobody has been let in.
   Future<({Account? watcher, bool isComplete})?> withSecrets(List<String> secrets) async {
     ApiException? failure;

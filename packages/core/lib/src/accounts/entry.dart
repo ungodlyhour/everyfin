@@ -7,11 +7,11 @@ import 'device_request.dart';
 
 /// What our two apps on one phone say to each other, so that the usual one lets people into that for the screen of a car. The
 /// system lets nobody else say or hear any of it, see `Sibling.kt`.
-sealed class SiblingWord {
-  const SiblingWord();
+sealed class EntryWord {
+  const EntryWord();
 
   /// Null for what a newer version may say and this one does not know.
-  static SiblingWord? tryParse(String text) {
+  static EntryWord? tryParse(String text) {
     final Object? json;
     try {
       json = jsonDecode(text);
@@ -26,13 +26,13 @@ sealed class SiblingWord {
         'device': final String device,
         'deviceId': final String deviceId,
       } =>
-        SiblingQuestion(ClientIdentity(client: client, version: version, device: device, deviceId: deviceId)),
+        EntryQuestion(ClientIdentity(client: client, version: version, device: device, deviceId: deviceId)),
       {
         'serverId': final String serverId,
         'addresses': final List<Object?> addresses,
         'secrets': final List<Object?> secrets,
       } =>
-        SiblingAnswer(
+        EntryAnswer(
           serverId: serverId,
           addresses: [for (final address in addresses.whereType<String>()) ?Uri.tryParse(address)],
           secrets: [...secrets.whereType<String>()],
@@ -47,8 +47,8 @@ sealed class SiblingWord {
 }
 
 /// An app wants to be signed in as the [device] that it is for the server.
-class SiblingQuestion extends SiblingWord {
-  const SiblingQuestion(this.device);
+class EntryQuestion extends EntryWord {
+  const EntryQuestion(this.device);
 
   final ClientIdentity device;
 
@@ -63,8 +63,8 @@ class SiblingQuestion extends SiblingWord {
 
 /// Where the server is, and what the one that has asked gets a sign-in of its own with for each person. That of nobody here is
 /// in it.
-class SiblingAnswer extends SiblingWord {
-  const SiblingAnswer({required this.serverId, required this.addresses, this.secrets = const []});
+class EntryAnswer extends EntryWord {
+  const EntryAnswer({required this.serverId, required this.addresses, this.secrets = const []});
 
   /// Another one may answer at an address at home when the phone is elsewhere, and hears nothing of the [secrets].
   final String serverId;
@@ -86,8 +86,8 @@ class SiblingAnswer extends SiblingWord {
 
 /// Has the server of [client] wait for the device that has asked the [question], as a TV does for itself when it shows a code. The
 /// `request` is for whoever says who may be in, and after that the `answer` is for the device. Until then nobody gets in with it.
-Future<({DeviceRequest request, SiblingAnswer answer})> expectSibling(
-  SiblingQuestion question, {
+Future<({DeviceRequest request, EntryAnswer answer})> expectEntry(
+  EntryQuestion question, {
   required JellyfinClient client,
   required String serverId,
   required List<Uri> addresses,
@@ -110,7 +110,7 @@ Future<({DeviceRequest request, SiblingAnswer answer})> expectSibling(
       codes: [for (final number in numbers) number.code ?? ''],
       device: question.device.client,
     ),
-    answer: SiblingAnswer(
+    answer: EntryAnswer(
       serverId: serverId,
       addresses: addresses,
       secrets: [for (final number in numbers) number.secret ?? ''],

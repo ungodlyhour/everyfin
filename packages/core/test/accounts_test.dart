@@ -147,10 +147,10 @@ void main() {
       final sut = ServerConnector(server, MemoryLogger());
       final addresses = [other, _home, silent, outside];
 
-      final found = await sut.findFromSibling(addresses, id: 's1');
+      final found = await sut.findByAnswer(addresses, id: 's1');
       expect(found?.baseUrl, _home);
       expect((await Future.wait(found!.addressesToKeep)).nonNulls, [silent, outside]);
-      expect(await sut.findFromSibling(addresses, id: 's3'), isNull);
+      expect(await sut.findByAnswer(addresses, id: 's3'), isNull);
     });
 
     test('says why it failed', () {
