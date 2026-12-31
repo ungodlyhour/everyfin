@@ -2779,9 +2779,11 @@ sub pageLetterChecks(key as object)
     tellPage(delivery,"lost")
     tendPage(delivery,0)
     check(delivery.page = invalid,"without a page nobody is told")
-    delivery.post = {key:key,lines:{}}
+    friend = newKey()
+    delivery.post = {key:key,friend:friend,lines:{}}
     bringLetter(invalid,delivery,{kind:"entry",data:{address:"typed"}})
     page = delivery.page
+    check(keyText(page.key) = keyText(backKey(friend)),"it waits where only the two know")
     page.sent = []
     page.send = heldLetter
     tendPage(delivery,0)
@@ -2816,6 +2818,12 @@ sub pageLetterChecks(key as object)
     bringLetter(invalid,delivery,{kind:"entryCode",data:{address:"https://everyfin.org/in#new"}})
     tendPage(delivery,300000)
     check(page.sent.count() = 1 and parseJson(page.sent[0]).key = keyText(key),"after a wrong address it hears of the next code")
+    bringLetter(invalid,delivery,{kind:"entryOutdated"})
+    waitForLetters(delivery,{index:2,device:"d",again:true},invalid)
+    check(keyText(delivery.post.friend) = keyText(friend) and delivery.page.next = pageWord("place",letterName(delivery.post.key)),"and needs no other number")
+    check(tendLetters(delivery.post,600001).kind = "entryAnew","for ten minutes")
+    waitForLetters(delivery,{index:3,device:"d",again:false},invalid)
+    check(delivery.post.friend = invalid and delivery.page = invalid,"but whoever comes after an address that was typed here does")
     delivery.post = {key:key,lines:{}}
     bringLetter(invalid,delivery,{kind:"entry",data:{serverId:"k",addresses:[],secrets:[]}})
     check(delivery.page = invalid,"the app on a phone says all at once, and needs no answer")
@@ -2831,6 +2839,87 @@ sub suggestionChecks()
     parts = suggestionParts({items:[{id:"mixed"},{id:"hidden"},{id:"tv",type:"Channel"},{id:"b",collectionType:"books"}]},["hidden"],"u")
     check(parts.count() = 3 and parts[0].kind = "advice" and parts[1].kind = "watched" and parts[2].kind = "others","a library without a kind can have both")
     check(leftOutOfHome({myMediaExcludes:["a-b"],latestItemsExcludes:["c"]}).join(" ") = "ab c" and leftOutOfHome({}).count() = 0,"hidden libraries have no part in them either")
+end sub
+
+' A phone writes with a key, and gets back what the TV does.
+function posted(post as object, key as object, word as string, elapsed = 0 as integer) as object
+    return readLetter(post,sealLetter(key,word),elapsed)
+end function
+
+function promiseWord(key as object, half as object) as string
+    return pageWord("promise",promiseOf(key,half))
+end function
+
+function halfOf(post as object, heard as object) as object
+    return entryWord(openLetter(backKey(post.key),heard.answer)).half
+end function
+
+function sameWord(isSame as string) as string
+    return "{" + chr(34) + "isSame" + chr(34) + ":" + isSame + "}"
+end function
+
+' As EntryWait in packages/core with its tests.
+sub pairChecks(example as object, key as object)
+    ofPhone = entryWord(pageWord("half",example.pair.ofPhone)).half
+    ofDevice = entryWord(pageWord("half",example.pair.ofDevice)).half
+    pair = entryPair(key,ofPhone,ofDevice)
+    check(pair.number = example.pair.number and keyText(pair.key) = example.pair.key,"both ends come to the same number and key")
+    check(promiseOf(key,ofPhone) = example.pair.promise,"and the phone promises its half first")
+    check(entryWord(pageWord("half","short")) = invalid and entryWord(pageWord("half",example.pair.ofPhone + "=")) = invalid,"half a half is none")
+
+    delivery = {}
+    waitForLetters(delivery,{index:1,device:"d"},invalid)
+    post = delivery.post
+    server = formatJson({serverId:"s",addresses:["http://a"],secrets:[]}).replace("serverid","serverId")
+    for each word in [server,pageWord("address","typed")]
+        heard = posted(post,post.key,word)
+        check(heard.answer = invalid and heard.reply.kind = "entryOutdated","an older phone is told nothing, and the page says why")
+    end for
+    for each word in [sameWord("true"),pageWord("half",keyText(ofPhone)),"{}"]
+        heard = posted(post,post.key,word)
+        check(heard.answer = invalid and heard.reply = invalid,"nobody begins in the middle")
+    end for
+    heard = posted(post,post.key,promiseWord(post.key,ofPhone))
+    ours = halfOf(post,heard)
+    check(ours.count() = 16 and heard.reply = invalid and post.number = "","the TV shows its half to whoever has promised one")
+    check(keyText(halfOf(post,posted(post,post.key,promiseWord(post.key,ofPhone)))) = keyText(ours) and post.greetings = 1,"the same one at each of its addresses")
+    heard = posted(post,post.key,pageWord("half",keyText(ofDevice)))
+    check(heard.answer = invalid and post.number = "","another half than the one that was promised is none")
+    heard = posted(post,post.key,pageWord("half",keyText(ofPhone)),5000)
+    pair = entryPair(post.key,ofPhone,ours)
+    check(heard.answer.count() = 0 and heard.reply.kind = "entryCode" and heard.reply.data.number = pair.number and not heard.reply.data.isSure,"then the page has the number")
+    check(posted(post,post.key,pageWord("half",keyText(ofPhone)),6000).reply = invalid,"once")
+    check(posted(post,post.key,server).reply.kind = "entryOutdated","also now nobody is let in with the code alone")
+    heard = posted(post,pair.key,sameWord("true"))
+    check(heard.answer.count() = 0 and heard.reply.data.isSure and heard.reply.data.number = pair.number,"somebody has said that it is the same")
+    check(posted(post,pair.key,"{}").answer = invalid,"other words are none")
+    heard = posted(post,pair.key,server)
+    check(heard.answer.count() = 0 and heard.reply.kind = "entry" and heard.reply.data.serverId = "s","and whoever has compared it brings the server")
+
+    old = keyText(post.key)
+    heard = posted(post,pair.key,sameWord("false"))
+    check(heard.answer.count() = 0 and heard.reply.kind = "entryAnew","another number on the phone")
+    bringLetter(invalid,delivery,heard.reply)
+    post = delivery.post
+    check(keyText(post.key) <> old and post.number = "" and post.friend = invalid and post.index = 1 and post.device = "d","begins with another code")
+    check(posted(post,pair.key,server).answer = invalid,"which that phone has not read")
+    for i = 1 to 5
+        half = newKey()
+        ours = halfOf(post,posted(post,post.key,promiseWord(post.key,half)))
+        posted(post,post.key,pageWord("half",keyText(half)),1000)
+    end for
+    pair = entryPair(post.key,half,ours)
+    check(post.number = pair.number and post.greetings = 5,"the phone that came last has the number")
+    check(tendLetters(post,601001).kind = "entryAnew","for ten minutes")
+    heard = posted(post,post.key,promiseWord(post.key,newKey()))
+    check(heard.answer = invalid and heard.reply.kind = "entryAnew","nobody goes on until it is the one that somebody expects")
+
+    ending = chr(13) + chr(10)
+    check(lineAnswer(invalid).toAsciiString() = "HTTP/1.1 404 Not Found" + ending + "Content-Length: 0" + ending + "Connection: close" + ending + ending,"a phone at home hears when its letter could not be read")
+    check(lineAnswer(textBytes("")).toAsciiString() = "HTTP/1.1 204 No Content" + ending + "Connection: close" + ending + ending,"or that it was")
+    check(lineAnswer(textBytes("abc")).toAsciiString() = "HTTP/1.1 200 OK" + ending + "Content-Length: 3" + ending + "Connection: close" + ending + ending + "abc","or gets an answer")
+    quote = chr(34)
+    check(meetingAnswer("7",invalid) = "{'id':'7','isRead':false}".replace("'",quote) and meetingAnswer("7",textBytes("")) = "{'id':'7','isRead':true}".replace("'",quote) and meetingAnswer("7",textBytes("abc")) = "{'id':'7','isRead':true,'letter':'YWJj'}".replace("'",quote),"and so does one at the meeting point")
 end sub
 
 sub letterChecks()
@@ -2852,9 +2941,10 @@ sub letterChecks()
     end for
     check(parseJson(pageWord("link","a" + chr(34) + "b")).link = "a" + chr(34) + "b","a link is written as it is")
     pageLetterChecks(key)
+    pairChecks(example,key)
     first = newKey()
     check(first.count() = 16 and first.toHexString() <> newKey().toHexString(),"each key is a new one")
-    check(entryAddress(key,"device-1",["192.168.1.5:50000","10.0.0.5:50000"]) = "https://everyfin.org/in#new?key=" + example.key + "&id=device-1&by=192.168.1.5:50000,10.0.0.5:50000&on=Roku","the code says who the TV is and where")
+    check(entryAddress(key,"device-1",["192.168.1.5:50000","10.0.0.5:50000"]) = "https://everyfin.org/in#new?key=" + example.key + "&id=device-1&by=192.168.1.5:50000,10.0.0.5:50000&on=Roku&v=2","the code says who the TV is and where")
     check(instr(1,entryAddress(key,"device-1",[]),"by=") = 0 and qrCode(entryAddress(key,"123e4567-e89b-12d3-a456-426655440000",["192.168.100.200:50000","172.16.100.200:50000"])) <> invalid,"the longest one is still a QR code")
     check(homeAddresses({a:"203.0.113.5",b:"10.0.0.5",c:"192.168.1.5",d:"172.32.0.1",e:"172.16.0.1"}).join(" ") = "192.168.1.5 10.0.0.5","only addresses at home are in it, two at most")
     check(homeAddresses({}).count() = 0,"without a network there is none")

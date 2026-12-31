@@ -285,15 +285,16 @@ sub putStory(labels as object, lines as object, y as integer)
 end sub
 
 ' Quieter than a story, with an empty line between the paragraphs. Says how high it is.
-function drawParagraphs(parent as object, paragraphs as object, x as float, y as float, width as integer, style = invalid as dynamic) as float
+function drawParagraphs(parent as object, paragraphs as object, x as float, y as float, width as integer, style = invalid as dynamic, color = invalid as dynamic) as float
     if style = invalid then style = m.t.body
+    if color = invalid then color = m.c.textMuted
     leading = style.height * style.fontSize
     top = y
     for each paragraph in paragraphs
         if y > top then y += leading
         for each line in storyLines(paragraph, width, 100, style)
             node = label(parent, line, x, y, width + m.s.gap, style)
-            node.color = m.c.textMuted
+            node.color = color
             y += leading
         end for
     end for

@@ -15,6 +15,7 @@ end sub
 sub waitForPhone()
     m.choose.letters++
     m.choose.code = invalid
+    m.choose.number = ""
     m.top.request = {kind:"letters", turn:m.turn, index:m.choose.letters, device:m.boot.device, again:m.choose.byPage = true}
     m.choose.byPage = false
 end sub
@@ -58,9 +59,17 @@ sub drawEntry(x as float, y as float)
     y += m.t.heading.fontSize * m.t.heading.height + s.entryGap
     if m.choose.code = invalid then return
     drawQr(m.page, x, y, "entryCode", m.choose.code)
+    offset = s.entryCode + s.entryInset
+    ' Of a phone that has read it. The code is still good for another one.
+    if m.choose.number <> ""
+        drawCode(m.choose.number, x + offset, y)
+        advice = m.words.entry_compare
+        if m.choose.isSure then advice = m.words.entry_go_on
+        drawParagraphs(m.page, [advice], x + offset, y + m.t.code.fontSize * m.t.code.height + s.pairGap, width - offset, m.t.body, m.c.text)
+        return
+    end if
     help = m.words.entry_help
     if not m.choose.canMeet then help = m.words.entry_help_at_home
-    offset = s.entryCode + s.entryInset
     drawParagraphs(m.page, [help.replace("{app}", "Everyfin")], x + offset, y, width - offset)
 end sub
 
@@ -247,14 +256,23 @@ end sub
 sub letterReply(reply as object)
     c = m.choose
     if m.pageName <> "servers" or c = invalid or reply.index <> c.letters then return
+    if reply.kind = "entryOutdated"
+        notify(m.words.entry_outdated_phone.replace("{app}", "Everyfin"))
+        return
+    end if
     if reply.kind = "entryCode"
         c.code = reply.data.address
         c.canMeet = reply.data.canMeet
+        ' Somebody stands before this with a phone, and has to read it.
+        if reply.data.number <> "" then m.seen.mark()
+        c.number = reply.data.number
+        c.isSure = reply.data.isSure
         if m.menu = invalid then drawServers()
         return
     end if
     ' The code was good for that one letter.
     c.code = invalid
+    c.number = ""
     closeMenu()
     m.moved = invalid
     m.movedFrom = invalid

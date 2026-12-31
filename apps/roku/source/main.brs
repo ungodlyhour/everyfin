@@ -82,8 +82,7 @@ sub main()
                 if heard <> invalid and scene <> invalid then scene.reply = heard
             end if
             if delivery.post <> invalid
-                word = heardLine(delivery.post, event.getSocketID(), delivery.post.clock.totalMilliseconds())
-                if word <> invalid then bringLetter(scene, delivery, {kind:"entry", index:delivery.post.index, status:200, data:word})
+                bringLetter(scene, delivery, heardLine(delivery.post, event.getSocketID(), delivery.post.clock.totalMilliseconds()))
             end if
         else if type(event) = "roWebSocketEvent"
             if delivery.post <> invalid

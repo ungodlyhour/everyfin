@@ -992,7 +992,7 @@ end function
 sub putStory(labels as object,lines as object,y as integer)
 end sub
 
-function drawParagraphs(parent as object,paragraphs as object,x as float,y as float,width as integer,style = invalid as dynamic) as float
+function drawParagraphs(parent as object,paragraphs as object,x as float,y as float,width as integer,style = invalid as dynamic,color = invalid as dynamic) as float
     m.paragraphs = paragraphs
     return 0
 end function
@@ -4904,8 +4904,8 @@ sub finsChecks()
     check(m.fins = invalid and view.quiet.lines.count() = 1,"until it knows what there is")
 end sub
 
-sub givesCode(address as string, canMeet = true as boolean)
-    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:address,canMeet:canMeet}}
+sub givesCode(address as string, canMeet = true as boolean, number = "" as string, isSure = false as boolean)
+    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:address,canMeet:canMeet,number:number,isSure:isSure}}
     onReply()
 end sub
 
@@ -4965,8 +4965,26 @@ sub entryChecks()
     check(m.choose.list.width = m.s.serverSide and instr(1,m.paragraphs[0],"type the address") > 0,"the code comes when there is one")
     givesCode("https://everyfin.org/in#new",false)
     check(m.pageName = "servers" and instr(1,m.paragraphs[0],"type the address") = 0,"a Roku that a phone without the app cannot reach does not promise it")
+    m.written = ""
+    m.seen = {ms:590000,totalMilliseconds:sinceMark,mark:seenNow}
+    givesCode("https://everyfin.org/in#new")
+    check(m.seen.ms = 590000,"a code alone keeps no screensaver away")
+    givesCode("https://everyfin.org/in#new",true,"0173")
+    check(m.seen.ms = 0,"but whoever comes with a phone can read the number")
+    m.seen = CreateObject("roTimespan")
+    check(m.paragraphs[0] = m.words.entry_compare and m.choose.code <> "","a phone that has read it shows the same number")
+    givesCode("https://everyfin.org/in#new",true,"0173",true)
+    check(m.paragraphs[0] = m.words.entry_go_on,"and once somebody has said so it goes on there")
+    givesCode("https://everyfin.org/in#new")
+    check(instr(1,m.paragraphs[0],"type the address") > 0,"without a phone it says what to do")
+    m.top.reply = {kind:"entryOutdated",turn:0,status:200,index:m.choose.letters}
+    onReply()
+    check(m.notice <> invalid and m.choose.code <> "","an older phone has to be updated")
+    endNotice()
+    givesCode("https://everyfin.org/in#new",true,"0173",true)
     letters = m.choose.letters
     brings({address:"typed.example"})
+    check(m.choose.number = "","the number goes with the code")
     check(m.top.request.kind = "probe" and m.address = "typed.example" and m.choose.status.text = "Connecting…","an address from a phone is as if typed here")
     m.top.request = {}
     brings({address:"twice.example"})
@@ -7722,7 +7740,7 @@ sub stayingChecks()
     household()
     onKeyEvent("options",true)
     picks("Add someone")
-    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:"https://everyfin.org/in#x",canMeet:true}}
+    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:"https://everyfin.org/in#x",canMeet:true,number:"",isSure:false}}
     onReply()
     m.top.reply = {kind:"entry",turn:0,status:200,index:m.choose.letters,data:{serverId:"one",addresses:["http://home"],secrets:["s1"]}}
     onReply()

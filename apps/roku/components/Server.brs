@@ -287,7 +287,7 @@ sub onReply()
         lateReply(reply,ok)
         return
     end if
-    if kind = "entryCode" or kind = "entry"
+    if kind = "entryCode" or kind = "entryOutdated" or kind = "entry"
         letterReply(reply)
         return
     end if
