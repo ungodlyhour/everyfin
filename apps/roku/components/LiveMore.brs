@@ -1,0 +1,85 @@
+' What stands under More over a channel or a running recording, and the sleep timer there. player_menu.dart in the client.
+function stationOn() as boolean
+    return m.tv <> invalid and m.tv.player <> invalid
+end function
+
+' Whether nothing else is over the picture: neither the guide nor a page.
+function stationAlone() as boolean
+    return stationOn() and m.tv.list = invalid and m.tv.side = invalid and m.tv.dial = invalid and itemsOf(m.tv.pages).count() = 0
+end function
+
+' What plays, with its video, its plan and its position. A film has them in m.
+function onScreen() as object
+    if stationOn() then return m.tv.player
+    return m
+end function
+
+function shownItem() as object
+    if not stationOn() then return m.playItem
+    if m.tv.player.recording <> invalid then return m.tv.player.recording
+    return {}
+end function
+
+function barOver() as dynamic
+    if stationOn() then return m.tv.player.bar
+    return m.controls
+end function
+
+function liveWays() as object
+    ways = {live:true, count:1, person:m.current.name, about:aboutLines(shownItem(), m.words).count() > 0, converts:m.converts <> false, insight:insightWanted(), sleep:sleepText()}
+    if ways.converts then ways.quality = qualityName(hereSetting(m.here, qualityKey(m.away)), m.words)
+    ways.delivery = m.tv.player.way
+    if ways.delivery = invalid then ways.delivery = ""
+    return ways
+end function
+
+' Whether the picture has to be made anew, after three tries or because somebody asked for it.
+function isRemade(p as object) as boolean
+    return p.attempt >= 3 or p.way = "converted"
+end function
+
+' The same channel once more. A recording goes on where it was.
+sub retuneStation()
+    p = m.tv.player
+    if p.recording <> invalid and p.played then keepPoint()
+    p.tuned = invalid
+    tuneAgain()
+end sub
+
+sub keepPoint()
+    p = m.tv.player
+    p.resumeAt = recordingPoint(p)
+    p.resumePaused = p.paused
+end sub
+
+sub tuneAgain()
+    p = m.tv.player
+    p.error = false
+    p.sleeping = false
+    p.attempt = 0
+    p.changed = m.tv.watch.totalMilliseconds()
+    p.message = ""
+    tuneStation()
+end sub
+
+' How far it is behind what is sent, in seconds.
+function behindLive() as dynamic
+    if not stationOn() then return invalid
+    p = m.tv.player
+    if p.edge <= 0 or (p.recording <> invalid and p.complete) then return invalid
+    if p.position > p.edge then return 0#
+    return p.edge - p.position
+end function
+
+' The last minute before the sleep timer stops it.
+sub followSleep()
+    bar = m.tv.player.bar
+    if sleepWarns() <> (bar.offer <> invalid)
+        bar.offer = invalid
+        bar.onOffer = false
+        if sleepWarns() then bar.offer = {kind:"sleep"}
+        drawOffer()
+        updateStrip()
+    end if
+    paintOffer()
+end sub

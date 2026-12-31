@@ -2488,6 +2488,9 @@ sub moreChecks()
     check(rows[1].detail = "2 of 5" and rows[2].detail = "Large" and rows[5].detail = "Everything in the queue" and rows[6].detail = "Off" and rows[7].detail = "Zed" and rows[8].detail = "Repackaged by your server","and says what is on")
     rows = moreChoices({about:false,number:1,count:1,loop:"off",person:"Zed",converts:false,delivery:""},words)
     check(codesOf(rows) = "look repeat sleep person info","what there is nothing of is left out")
+    rows = moreChoices({live:true,about:false,count:1,quality:"Best",person:"Zed",converts:true,delivery:"converted"},words)
+    check(codesOf(rows) = "quality sleep person delivery info" and rows[3].detail = words.music_converted,"a channel has no queue and does not repeat")
+    check(codesOf(deliveryChoices({live:true},words)) = " converted" and codesOf(sleepChoices(invalid,words)) = "off 30 60 90","nor is there an original of it, or an end")
     check(codesOf(sleepChoices({type:"Episode"},words)) = "off 30 60 90 after" and sleepChoices({type:"Movie"},words).peek().name = "At the end of this film" and sleepEnd({type:"Video"},words) = "When this is over","the sleep timer knows what plays")
     source = {id:"a",name:"Large",size:38200000000,mediaStreams:[{type:"Video",codec:"hevc",width:3840,height:2160,videoRangeType:"HDR10"}]}
     rows = versionRows({mediaSources:[source,{id:"b"},{}]},words)
@@ -2556,6 +2559,12 @@ sub insightChecks()
     check(factsText(playbackFacts({method:"DirectPlay",file:{}},invalid,words)) = "Playing: The original file","what nobody knows is left out")
     check(shortDecimals(25,1000) = "25" and shortDecimals(59.94,1000) = "59.94" and shortDecimals(48,10) = "48" and shortDecimals(30.005,1000) = "30.005","no zeros that say nothing")
 
+    conversion.isVideoDirect = true
+    text = factsText(playbackFacts(plan,conversion,words,[],5250000))
+    check(instr(1,text,"9 Mbps") = 0 and instr(1,text,"23.976 fps  ·  5.3 Mbps") > 0 and instr(1,text,"AC3  ·  5.3 Mbps") > 0,"what was measured counts more than what the server says")
+    conversion.isVideoDirect = false
+    check(instr(1,factsText(playbackFacts(plan,conversion,words,[],5250000)),"23.976 fps  ·  8.8 Mbps") > 0,"but not for a picture that was made anew")
+    check(neededRate([{bytes:3000000,length:6},{bytes:500000},{bytes:2500000,length:6}]) = 4000000 and neededRate([{bytes:3}]) = invalid,"the pieces say what a video takes")
     pieces = [{at:0,bytes:9000000},{at:4000,bytes:2000000},{at:8000,bytes:2000000},{at:20000,bytes:3000000}]
     check(incomingRate(pieces,12000) = 2000000 and incomingRate([pieces[0]],12000) = invalid and abs(incomingRate(pieces,60000) - 2800000) < 1,"how fast it comes over the last seconds")
     check(bufferedAhead(66,60.5) = 5.5 and bufferedAhead(50,60) = 0 and bufferedAhead(invalid,60) = invalid,"what is there already")

@@ -451,6 +451,8 @@ def read(client=CLIENT):
         chapterPicture=dict(w=measure("screens/player/playing_choices", r"picture = Size\((\d+), \d+\)", "picture of a chapter"),
                             h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
         controlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls"),
+        liveControlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls")
+        + measure("screens/live_tv/live_controls", r"height = PlayerControls.height \+ (\d+);", "height of the controls of a channel"),
     )
     offer, announced = "screens/player/offer_view", "screens/player/cover"
     sizes.update(

@@ -7,20 +7,30 @@ function conversionOf(answer as dynamic) as dynamic
     return invalid
 end function
 
-function playbackFacts(plan as object, conversion as dynamic, words as object, languages = [] as object) as object
+' The bitrates of a file are what the server knows or, of a channel, guesses. What was measured takes their place.
+function playbackFacts(plan as object, conversion as dynamic, words as object, languages = [] as object, measured = invalid as dynamic) as object
     file = plan.file
     video = streamOf(file, "Video")
     if video = invalid then video = {}
     sound = streamOf(file, "Audio", plan.heard)
     if sound = invalid or plan.heard = invalid then sound = {}
     facts = []
+    fileRate = file.bitrate
+    pictureRate = video.bitRate
+    sentRate = measured
+    if measured <> invalid
+        fileRate = invalid
+        if conversion = invalid or conversion.isVideoDirect = true then pictureRate = measured
+    else if conversion <> invalid
+        sentRate = conversion.bitrate
+    end if
     tellFact(facts, words.info_delivery, [deliveryText(plan, conversion, words)])
-    tellFact(facts, words.info_file, [containerText(file), sizeKnown(file.size), rateKnown(file.bitrate)])
-    tellFact(facts, words.info_picture, [codecKnown(video.codec), extentText(video.width, video.height), rangeText(video), framesText(video), rateKnown(video.bitRate)])
+    tellFact(facts, words.info_file, [containerText(file), sizeKnown(file.size), rateKnown(fileRate)])
+    tellFact(facts, words.info_picture, [codecKnown(video.codec), extentText(video.width, video.height), rangeText(video), framesText(video), rateKnown(pictureRate)])
     tellFact(facts, words.audio, [codecKnown(sound.codec), sound.channelLayout, hertzText(sound.sampleRate), rateKnown(sound.bitRate)])
     tellFact(facts, words.subtitles, subtitleFacts(plan, words, languages))
     if conversion = invalid then return facts
-    tellFact(facts, words.info_sent_as, [codecKnown(conversion.videoCodec), extentText(conversion.width, conversion.height), codecKnown(conversion.audioCodec), rateKnown(conversion.bitrate)])
+    tellFact(facts, words.info_sent_as, [codecKnown(conversion.videoCodec), extentText(conversion.width, conversion.height), codecKnown(conversion.audioCodec), rateKnown(sentRate)])
     reasons = []
     for each reason in itemsOf(conversion.transcodeReasons)
         reasons.push(reasonText(reason, words))
@@ -142,6 +152,18 @@ function incomingRate(pieces as object, span as integer) as dynamic
         end if
     end for
     return invalid
+end function
+
+' What the video itself takes, from the pieces that say how long they are.
+function neededRate(pieces as object) as dynamic
+    bytes = 0#
+    length = 0#
+    for each piece in pieces
+        bytes += piece.bytes
+        if piece.length <> invalid then length += piece.length
+    end for
+    if length <= 0 then return invalid
+    return bytes * 8 / length
 end function
 
 ' How much is there beyond what is on screen, in seconds.

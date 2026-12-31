@@ -8,6 +8,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     tv.row = stationIndex(tv.channels,station.id)
     if tv.player = invalid
         m.top.backgroundColor = m.c.clear
+        forgetPast()
         tv.player = {button:-1,attempt:0,played:false,paused:false,position:0,behind:0,edge:0}
         buildStrip()
     end if
@@ -28,6 +29,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
         p.catchUp = false
     end if
     p.active = false
+    p.way = invalid
     p.station = station
     p.button = -1
     p.error = false
@@ -44,6 +46,7 @@ end sub
 
 sub detachStation()
     p = m.tv.player
+    closeInsight()
     if p.video <> invalid
         m.top.setFocus(true)
         p.video.unobserveField("state")
@@ -80,6 +83,8 @@ sub leaveWatch()
     if tv.player = invalid then return
     detachStation()
     hideListing()
+    tv.player.bar.offer = invalid
+    drawOffer()
     m.page.removeChild(tv.player.bar.root)
     tv.player = invalid
     m.top.backgroundColor = m.c.background
@@ -123,7 +128,7 @@ sub tuneStation()
     tv.codecs.most = bitsAllowed(hereSetting(m.here,qualityKey(m.away)),m.away,m.line)
     tv.codecs.choices = conversionChoices(m.here)
     id = p.station.id
-    body = channelRequest(tv.codecs,m.user,p.attempt >= 3)
+    body = channelRequest(tv.codecs,m.user,isRemade(p))
     if p.recording <> invalid
         id = p.recording.id
         body.autoOpenLiveStream = false
@@ -146,8 +151,7 @@ sub tuneFailed()
     jot("Tuning in failed after " + int((tv.watch.totalMilliseconds()-p.changed)/1000).toStr() + " s")
     if p.recording <> invalid and p.played
         if tv.watch.totalMilliseconds()-p.firstPlay >= 10000 then p.attempt = 0
-        p.resumeAt = recordingPoint(p)
-        p.resumePaused = p.paused
+        keepPoint()
     end if
     detachStation()
     if p.pending then return
@@ -184,7 +188,7 @@ sub watchReply(reply as object, ok as boolean)
         info = reply.data
         if p.recording <> invalid then source = recordingSource(info) else source = playableLiveSource(info)
         if ok and source <> invalid
-            p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,p.attempt >= 3)}
+            p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,isRemade(p)),file:source,heard:source.defaultAudioStreamIndex}
             liveReport(true)
             return
         end if
@@ -257,6 +261,7 @@ sub playStation()
     video.observeField("state","stationState")
     video.setFocus(true)
     video.control = "play"
+    openInsight()
 end sub
 
 sub stationState(event as object)
@@ -305,12 +310,7 @@ end function
 sub toggleStation()
     p = m.tv.player
     if p.error or p.sleeping = true
-        p.error = false
-        p.sleeping = false
-        p.attempt = 0
-        p.changed = m.tv.watch.totalMilliseconds()
-        p.message = ""
-        tuneStation()
+        tuneAgain()
     else if p.video <> invalid
         if p.paused then p.video.control = "resume" else p.video.control = "pause"
     end if
@@ -403,7 +403,7 @@ sub watchTick(now as integer)
         p.giveUp = now+8000
     end if
     if now-p.last >= 10000 then liveReport(false)
-    if p.hide <> invalid and now >= p.hide and not p.paused and tv.side = invalid and tv.list = invalid and tv.dial = invalid then hideStrip()
+    if p.hide <> invalid and now >= p.hide and not p.paused and m.menu = invalid and tv.side = invalid and tv.list = invalid and tv.dial = invalid then hideStrip()
     if p.drawn <> invalid and now-p.drawn < 500 then return
     p.drawn = now
     p.position = p.video.position

@@ -223,6 +223,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         source = playableLiveSource(data)
         if source = invalid then return false
         data.mediaSources = [source]
+        cleanMedia(data)
         return true
     else if kind = "stream"
         cleanMedia(data)

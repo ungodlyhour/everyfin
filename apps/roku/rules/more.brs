@@ -6,12 +6,15 @@ function moreChoices(way as object, words as object) as object
     if way.count > 1 then rows.push(moreRow("queue", "playlist", words.queue, queuePlace(way, words)))
     if way.version <> invalid then rows.push(moreRow("version", "movie", words.version, way.version))
     if way.quality <> invalid then rows.push(moreRow("quality", "quality", words.quality, way.quality))
-    rows.push(moreRow("look", "subtitles", words.subtitle_look, way.moved))
-    rows.push(moreRow("repeat", "repeat", words.repeat, namedIn(loopChoices(words), way.loop)))
+    ' The server draws the subtitles of a channel in, and a broadcast never comes again.
+    if way.live <> true
+        rows.push(moreRow("look", "subtitles", words.subtitle_look, way.moved))
+        rows.push(moreRow("repeat", "repeat", words.repeat, namedIn(loopChoices(words), way.loop)))
+    end if
     if way.sleep = invalid then way.sleep = words.off
     rows.push(moreRow("sleep", "sleep", words.sleep_timer, way.sleep))
     rows.push(moreRow("person", "switchPerson", words.switch_person, way.person))
-    if way.converts then rows.push(moreRow("delivery", "server", words.how_played, namedIn(deliveryChoices(words), way.delivery)))
+    if way.converts then rows.push(moreRow("delivery", "server", words.how_played, namedIn(deliveryChoices(way, words), way.delivery)))
     shown = words.off
     if way.insight = true then shown = words.on
     rows.push({pick:"insight", value:"info", icon:"statistics", name:words.playback_info, detail:shown})
@@ -42,13 +45,15 @@ function loopChoices(words as object) as object
     return [{pick:"loop", value:"off", name:words.off}, {pick:"loop", value:"one", name:words.repeat_this}, {pick:"loop", value:"all", name:words.repeat_queue}]
 end function
 
-function deliveryChoices(words as object) as object
-    return [
-        {pick:"delivery", value:"", name:words.automatic}
-        {pick:"delivery", value:"original", name:words.info_original}
-        {pick:"delivery", value:"repackaged", name:words.info_repackaged, detail:words.repackaged_detail}
-        {pick:"delivery", value:"converted", name:words.music_converted, detail:words.converted_detail}
-    ]
+' Of a broadcast the server always makes something, because it cannot be paused itself.
+function deliveryChoices(way as object, words as object) as object
+    choices = [{pick:"delivery", value:"", name:words.automatic}]
+    if way.live <> true
+        choices.push({pick:"delivery", value:"original", name:words.info_original})
+        choices.push({pick:"delivery", value:"repackaged", name:words.info_repackaged, detail:words.repackaged_detail})
+    end if
+    choices.push({pick:"delivery", value:"converted", name:words.music_converted, detail:words.converted_detail})
+    return choices
 end function
 
 function sleepEnd(item as object, words as object) as string
@@ -57,12 +62,13 @@ function sleepEnd(item as object, words as object) as string
     return words.sleep_end_other
 end function
 
-function sleepChoices(item as object, words as object) as object
+' Without an item there is no end to wait for.
+function sleepChoices(item as dynamic, words as object) as object
     choices = [{pick:"sleep", value:"off", name:words.off}]
     for each minutes in ["30", "60", "90"]
         choices.push({pick:"sleep", value:minutes, name:words.minutes_other.replace("{count}", minutes)})
     end for
-    choices.push({pick:"sleep", value:"after", name:sleepEnd(item, words)})
+    if item <> invalid then choices.push({pick:"sleep", value:"after", name:sleepEnd(item, words)})
     return choices
 end function
 

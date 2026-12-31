@@ -42,9 +42,11 @@ end sub
 sub hideStrip()
     p = m.tv.player
     p.bar.root.visible = false
+    p.bar.onOffer = false
     p.active = false
     p.button = -1
     p.hide = invalid
+    paintOffer()
 end sub
 
 sub updateStrip()
@@ -106,11 +108,12 @@ sub updateStrip()
     bar.sign.text = chr(m.icons.play)
     if (p.paused and not growing) or (growing and not p.paused) then bar.sign.text = chr(m.icons.pause)
     thick = s.playerThin
-    if p.button < 0 and p.active = true and tv.side = invalid then thick = s.playerThickness
+    onLine = p.button < 0 and p.active = true and tv.side = invalid and bar.onOffer <> true
+    if onLine then thick = s.playerThickness
     bar.base.height = thick*m.scale
     bar.fill.height = thick*m.scale
     bar.base.translation = [bar.x*m.scale,(bar.middle-thick/2)*m.scale]
-    bar.dot.visible = p.active = true and p.button < 0 and tv.side = invalid
+    bar.dot.visible = onLine
     began = 0
     if cell <> invalid and p.openedAt <> invalid and p.openedAt > cell.first
         began = (p.openedAt-cell.first)/(cell.last-cell.first)
@@ -146,12 +149,12 @@ sub updateStrip()
     if growing then choices = []
     if p.error then choices.unshift({key:"retry",icon:"refresh",label:m.words.try_again})
     if behind then choices.unshift({key:"live",icon:"now",label:m.words.go_to_live})
+    if not growing and p.previous <> invalid then choices.push({key:"last",icon:"lastChannel",label:p.previous.name})
     if onRecorder(cell,tv.now) and p.recording = invalid then choices.push({key:"begin",icon:"replay",label:m.words.watch_from_start})
     recording = recordChoice(tv,cell)
     if growing then recording = invalid
     if recording <> invalid then choices.push(recording)
     if not growing then choices.push({key:"guide",icon:"guide",label:m.words.guide})
-    if not growing and p.previous <> invalid then choices.push({key:"last",icon:"lastChannel",label:m.words.last_channel})
     heart = "favoriteBorder"
     if growing
         if isMap(p.recording.userData) and p.recording.userData.isFavorite = true then heart = "favorite"
@@ -159,7 +162,7 @@ sub updateStrip()
         heart = "favorite"
     end if
     choices.push({key:"favorite",icon:heart,label:""})
-    choices.push({key:"about",icon:"more",label:m.words.more})
+    choices.push({key:"more",icon:"more",label:m.words.more})
     signature = formatJson(choices)
     if bar.signature <> signature
         bar.signature = signature
@@ -179,6 +182,7 @@ sub updateStrip()
     for i = 0 to bar.buttons.count()-1
         focusAction(bar.buttons[i],i = p.button)
     end for
+    paintOffer()
 end sub
 
 sub stationAction(key as string)
@@ -225,13 +229,8 @@ sub stationAction(key as string)
         p.button = -1
     else if key = "retry"
         toggleStation()
-    else if key = "about"
-        cell = atTime(showsBetween(tv,tv.row,shownTime(tv),1),shownTime(tv))
-        if cell <> invalid
-            programmePage(cell)
-            return
-        end if
-        stationAction("list")
+    else if key = "more"
+        openMenu(m.words.more,moreChoices(liveWays(),m.words))
     end if
     showStrip()
 end sub
@@ -255,6 +254,7 @@ sub watchKey(key as string)
         end if
         return
     end if
+    if offerKey(key) then return
     if key = "back"
         if p.seek <> invalid
             p.seek = invalid
@@ -288,6 +288,8 @@ sub watchKey(key as string)
         p.button = 0
     else if key = "up" and p.button >= 0
         p.button = -1
+    else if key = "up" and p.active = true and offerShown()
+        p.bar.onOffer = true
     else if key = "up" or key = "down" or key = "channelup" or key = "channeldown"
         count = tv.channels.count()
         row = stationIndex(tv.channels,p.station.id)

@@ -224,6 +224,12 @@ end sub
 sub listingMenuKey(key as string)
     tv = m.tv
     menu = m.menu
+    ' What stands under More over a channel.
+    if menu.action = invalid and menu.answers = invalid and stationAlone()
+        menuKey(key)
+        if m.menu = invalid and stationOn() then showStrip()
+        return
+    end if
     if menu.action = "watchRecording" and key = "back"
         closeMenu()
         if tv.list = invalid and tv.player = invalid and tv.pages.count() = 0 then exitLive()

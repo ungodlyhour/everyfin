@@ -24,7 +24,7 @@ sub followVideo()
 end sub
 
 sub drawOffer()
-    bar = m.controls
+    bar = barOver()
     if bar.card <> invalid then m.page.removeChild(bar.card.root)
     bar.card = invalid
     if bar.offer = invalid then return
@@ -76,18 +76,21 @@ end function
 
 ' One to skip only comes up for a while. After that it shows together with the controls.
 function offerShown() as boolean
-    bar = m.controls
-    if bar.card = invalid or bar.line.place <> invalid or m.menu <> invalid then return false
+    bar = barOver()
+    if bar.card = invalid or m.menu <> invalid then return false
+    if stationOn() then return stationAlone()
+    if bar.line.place <> invalid then return false
     if bar.root.visible or bar.offer.kind <> "skip" then return true
     return bar.watch.totalMilliseconds() - bar.offeredAt < m.look.durations.offerTimeout
 end function
 
 function offerHasKeys() as boolean
-    return offerShown() and (m.controls.onOffer = true or not m.controls.root.visible)
+    return offerShown() and (barOver().onOffer = true or not barOver().root.visible)
 end function
 
 sub paintOffer()
-    bar = m.controls
+    bar = barOver()
+    if bar = invalid then return
     card = bar.card
     if card = invalid then return
     s = m.s
@@ -96,6 +99,7 @@ sub paintOffer()
     if seen <> card.root.visible then moveCaptions()
     foot = s.gutter
     if bar.root.visible then foot = s.controlsHeight
+    if bar.root.visible and stationOn() and m.tv.player.recording = invalid then foot = s.liveControlsHeight
     card.root.translation = [int((s.canvas.w - s.gutter - card.width) * m.scale + .5), int((s.canvas.h - foot - card.height) * m.scale + .5)]
     lit = offerHasKeys()
     for i = 0 to card.buttons.count() - 1
@@ -117,7 +121,7 @@ end sub
 
 ' Whether it used the key.
 function offerKey(key as string) as boolean
-    bar = m.controls
+    bar = barOver()
     if not offerHasKeys() then return false
     card = bar.card
     if key = "OK"
@@ -138,7 +142,7 @@ function offerKey(key as string) as boolean
         paintOffer()
     else if key = "down" and bar.root.visible
         bar.onOffer = false
-        focusLine(-1)
+        if stationOn() then updateStrip() else focusLine(-1)
     else
         return false
     end if
@@ -146,7 +150,7 @@ function offerKey(key as string) as boolean
 end function
 
 sub hideOffer()
-    bar = m.controls
+    bar = barOver()
     if bar.offer.kind = "sleep" then m.sleep.hidden = true else dismissOffer(bar.offers, bar.offer)
     bar.offer = invalid
     bar.onOffer = false

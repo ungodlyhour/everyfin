@@ -66,7 +66,7 @@ end function
 
 sub openMore(key as string)
     if key = "about"
-        tellInPanel(m.words.about_title, aboutLines(m.playItem, m.words))
+        tellInPanel(m.words.about_title, aboutLines(shownItem(), m.words))
     else if key = "queue"
         showQueue()
     else if key = "version"
@@ -74,7 +74,7 @@ sub openMore(key as string)
         openMenu(m.words.version, rows, placeIn(rows, fileOf(m.playItem).id))
     else if key = "quality"
         chosen = hereSetting(m.here, qualityKey(m.away))
-        rows = qualityChoices(m.words, m.look.limits.qualitySteps, chosen, m.plan.file.bitrate)
+        rows = qualityChoices(m.words, m.look.limits.qualitySteps, chosen, onScreen().plan.file.bitrate)
         for each row in rows
             row.pick = "bits"
         end for
@@ -92,18 +92,24 @@ sub openMore(key as string)
     else if key = "sleep"
         lit = -1
         if m.sleep = invalid then lit = 0
-        rows = sleepChoices(m.playItem, m.words)
+        item = m.playItem
+        if stationOn() then item = invalid
+        rows = sleepChoices(item, m.words)
         if sleepsAfterThis() then lit = rows.count() - 1
         openMenu(m.words.sleep_timer, rows, lit)
     else if key = "delivery"
-        rows = deliveryChoices(m.words)
+        rows = deliveryChoices({live:stationOn()}, m.words)
         lit = 0
-        if m.way <> invalid then lit = placeIn(rows, m.way)
+        if onScreen().way <> invalid then lit = placeIn(rows, onScreen().way)
         openMenu(m.words.how_played, rows, lit)
     else if key = "person"
         m.turn++
-        closeFilm(false)
-        forgetQueue()
+        if stationOn()
+            disposeLive()
+        else
+            closeFilm(false)
+            forgetQueue()
+        end if
         showPeople()
     end if
 end sub
@@ -177,10 +183,16 @@ end sub
 sub playQuality(chosen as string)
     keepHere(qualityKey(m.away), chosen)
     m.found = invalid
-    reopenVideo()
+    if stationOn() then retuneStation() else reopenVideo()
 end sub
 
 sub playWay(way as string)
+    if stationOn()
+        m.tv.player.way = invalid
+        if way <> "" then m.tv.player.way = way
+        retuneStation()
+        return
+    end if
     m.way = invalid
     m.delivery = "original"
     if way <> "" then m.way = way
@@ -303,7 +315,7 @@ sub planSleep(chosen as string)
     if chosen = "after" then m.sleep = {after:true}
     minutes = val(chosen, 10)
     if minutes > 0 then sleepIn(minutes * 60000)
-    if m.controls <> invalid then paintOffer()
+    if stationOn() then followSleep() else paintOffer()
 end sub
 
 sub sleepIn(length as integer)
@@ -341,7 +353,7 @@ sub sleepLater()
     left = sleepLeft()
     if left < 0 then left = 0
     sleepIn(left + m.look.durations.sleepExtension)
-    followVideo()
+    if stationOn() then followSleep() else followVideo()
 end sub
 
 ' "This" was what is not on any more, and when the time came while nothing played, whoever is there now is awake.
@@ -357,6 +369,7 @@ sub sleepTick()
     end if
     if sleepLeft() > 0
         if m.video <> invalid and m.playing then followVideo()
+        if stationOn() then followSleep()
         return
     end if
     isRecent = sleepLeft() > -m.look.durations.sleepGrace
@@ -369,7 +382,7 @@ sub sleepTick()
     else if m.pageName = "next"
         m.turn++
         returnToTitle()
-    else if m.tv <> invalid and m.tv.player <> invalid
+    else if stationOn()
         stopStation()
     else if m.song <> invalid
         stopSong()

@@ -12,14 +12,14 @@ end function
 
 sub openInsight()
     closeInsight()
-    if m.video = invalid or not insightWanted() then return
+    if onScreen().video = invalid or not insightWanted() then return
     view = {clock:CreateObject("roTimespan"), pieces:[], looks:[], tops:{}, key:"", timer:m.page.createChild("Timer")}
     m.insight = view
     view.timer.duration = 1
     view.timer.repeat = true
     view.timer.observeField("fire", "followInsight")
     view.timer.control = "start"
-    m.video.observeField("downloadedSegment", "pieceCame")
+    onScreen().video.observeField("downloadedSegment", "pieceCame")
     followInsight()
 end sub
 
@@ -29,21 +29,23 @@ sub closeInsight()
     view.timer.control = "stop"
     view.timer.unobserveField("fire")
     m.page.removeChild(view.timer)
-    if m.video <> invalid then m.video.unobserveField("downloadedSegment")
+    if onScreen().video <> invalid then onScreen().video.unobserveField("downloadedSegment")
     if view.root <> invalid then m.page.removeChild(view.root)
     m.insight = invalid
 end sub
 
 sub pieceCame()
     view = m.insight
-    if view = invalid then return
-    piece = m.video.downloadedSegment
+    if view = invalid or onScreen().video = invalid then return
+    piece = onScreen().video.downloadedSegment
     if not isMap(piece) or piece.segSize = invalid or piece.status <> 0 then return
-    view.pieces.push({at:view.clock.totalMilliseconds(), bytes:piece.segSize})
+    come = {at:view.clock.totalMilliseconds(), bytes:piece.segSize}
+    view.pieces.push(come)
     if view.pieces.count() > 40 then view.pieces.shift()
     if piece.segType = 0 or piece.segType = 2
         length = piece.segDuration
         if type(length) = "roString" or type(length) = "String" then length = val(length)
+        come.length = length
         if length <> invalid and piece.segStart <> invalid then view.reach = piece.segStart + length
     end if
 end sub
@@ -51,11 +53,11 @@ end sub
 sub followInsight()
     view = m.insight
     now = view.clock.totalMilliseconds()
-    if m.plan.method <> "DirectPlay" and (view.asked = invalid or now - view.asked >= m.look.durations.infoRefresh)
+    if onScreen().plan.method <> "DirectPlay" and (view.asked = invalid or now - view.asked >= m.look.durations.infoRefresh)
         view.asked = now
         ask("conversion", "/Sessions?deviceId=" + m.boot.device.encodeUriComponent(), invalid, m.turn)
     end if
-    view.looks.push({at:now, incoming:incomingRate(view.pieces, m.look.durations.incomingSpan), buffer:bufferedAhead(view.reach, m.position)})
+    view.looks.push({at:now, incoming:incomingRate(view.pieces, m.look.durations.incomingSpan), buffer:bufferedAhead(view.reach, onScreen().position), behind:behindLive()})
     while now - view.looks[0].at > m.look.durations.liveStatsWindow
         view.looks.shift()
     end while
@@ -71,9 +73,9 @@ end sub
 ' Only what has changed is made anew.
 sub drawInsight()
     view = m.insight
-    facts = playbackFacts(m.plan, view.conversion, m.words, m.wishes.subtitles.languages)
+    facts = playbackFacts(onScreen().plan, view.conversion, m.words, m.wishes.subtitles.languages, neededRate(view.pieces))
     graphs = []
-    for each graph in [{key:"incoming", name:m.words.info_incoming}, {key:"buffer", name:m.words.info_buffer}]
+    for each graph in [{key:"incoming", name:m.words.info_incoming}, {key:"behind", name:m.words.info_behind_live}, {key:"buffer", name:m.words.info_buffer}]
         for each look in view.looks
             if look[graph.key] <> invalid
                 graphs.push(graph)

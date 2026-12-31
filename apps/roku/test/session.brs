@@ -98,6 +98,7 @@ sub main()
     moreMenuChecks()
     wordTimeChecks()
     insightPanelChecks()
+    liveMoreChecks()
     refusalChecks()
     qualityLineChecks()
     captionChecks()
@@ -4812,6 +4813,139 @@ sub wordTimeChecks()
     openTiming()
     stopFilm(false)
     check(m.timing = invalid,"the box goes with the video")
+end sub
+
+' A channel that plays, with its controls.
+function channelOn() as object
+    m.pageName = "live"
+    m.page = anyNode()
+    stations = [{number:"1",id:"one",name:"One",favorite:false},{number:"2",id:"two",name:"Two",favorite:false}]
+    m.tv = {words:m.words,place:1,filter:false,all:stations,channels:stations,row:0,now:10000,blocks:{},requests:{},pages:[],cursor:10000,watch:{now:0,totalMilliseconds:keyTime},tick:anyNode(),summaries:{},places:{},filled:{},serial:0,changes:0,version:0,top:0,tab:"guide",mode:"guide",focus:"bar"}
+    m.tuneNumber = 0
+    chooseStation(stations[0],false)
+    channelComes("first")
+    return m.tv.player
+end function
+
+sub channelComes(session as string)
+    p = m.tv.player
+    streams = [{type:"Video",index:0,codec:"h264",width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo"}]
+    onReplyOf("liveOpen",{playSessionId:session,mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",bitrate:20000000,defaultAudioStreamIndex:1,transcodingUrl:"/live.m3u8",mediaStreams:streams}]},p.ticket)
+    onReplyOf("liveStart",{},p.ticket)
+    onReplyOf("liveList",{length:60,first:0},p.ticket)
+    p.video.state = "playing"
+    p.video.position = 30
+    p.video.duration = 60
+    p.played = true
+    p.position = 30
+end sub
+
+sub liveMoreChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.menu = invalid
+    p = channelOn()
+    names = []
+    p.previous = {id:"two",name:"Two"}
+    showStrip()
+    for each b in p.bar.buttons
+        names.push(b.key+":"+b.label)
+    end for
+    check(names.join(" ") = "list:Channels number: last:Two guide:Guide favorite: more:More","the buttons of a channel stand as in the client, and the last one has its name")
+    stationAction("more")
+    check(menuNames() = "Quality, Sleep timer, Switch person, How it is played, Playback information","More has what goes with a channel")
+    liveKey("back")
+    check(m.menu = invalid and p.bar.root.visible,"Back leads to the buttons")
+
+    ' The information, with how far it is behind.
+    stationAction("more")
+    takes("Playback information")
+    check(m.insight <> invalid and m.top.request.kind = "conversion","a channel has it too")
+    onReplyOf("conversion",[{transcodingInfo:{isVideoDirect:true,isAudioDirect:false,videoCodec:"h264",audioCodec:"aac"}}])
+    for i = 0 to 2
+        m.insight.clock = {ms:i*4000,totalMilliseconds:sinceMark}
+        p.video.downloadedSegment = {status:0,segSize:2000000,segType:0,segStart:40+i*4,segDuration:"4"}
+        pieceCame()
+        followInsight()
+    end for
+    check(m.insight.graphs.count() = 3 and m.insight.graphs[1].key = "behind" and m.insight.graphs[1].number.text = "30.0 s" and m.insight.graphs[2].number.text = "22.0 s","and how far it is behind")
+    check(instr(1,m.insight.key,"Sound converted by your server") > 0 and instr(1,m.insight.key,"4 Mbps") > 0 and instr(1,m.insight.key,"20 Mbps") = 0,"with the bitrate that was measured")
+
+    ' Another quality and another way open it again.
+    before = p.ticket
+    stationAction("more")
+    takes("Quality")
+    check(m.menu <> invalid,"a choice leads to the next menu")
+    m.menu.index = 2
+    chosen = m.menu.choices[2].value
+    liveKey("OK")
+    check(hereSetting(m.here,qualityKey(false)) = chosen and p.ticket = before+1 and p.video = invalid and m.insight = invalid,"another quality opens the channel again")
+    channelComes("second")
+    check(m.insight <> invalid and p.previous.id = "two","and the information comes back")
+    stationAction("more")
+    takes("How it is played")
+    takes("Converted by your server")
+    check(p.way = "converted" and m.top.request.kind = "liveOpen" and m.top.request.body.allowVideoStreamCopy = false,"somebody can ask for another picture")
+    channelComes("third")
+    check(instr(1,p.plan.url,"AllowVideoStreamCopy=false") > 0,"and gets it")
+    chooseStation(m.tv.channels[1],false)
+    check(p.way = invalid,"which does not hold for the next channel")
+    channelComes("fourth")
+    switchInsight()
+
+    ' The sleep timer.
+    stationAction("more")
+    takes("Sleep timer")
+    check(menuNames() = "Off, 30 minutes, 60 minutes, 90 minutes","a channel has no end")
+    takes("30 minutes")
+    check(sleepLeft() > 1700000 and not offerShown(),"it runs")
+    m.sleep.watch = {ms:1770000,totalMilliseconds:sinceMark}
+    sleepTick()
+    check(offerShown() and p.bar.card.time.text <> "" and not offerHasKeys(),"the last minute is told over the channel")
+    p.active = true
+    watchKey("up")
+    check(p.bar.onOffer and p.station.id = "two" and offerHasKeys() and not p.bar.dot.visible,"Up from the line leads to it")
+    watchKey("down")
+    check(not p.bar.onOffer and p.bar.dot.visible,"and Down back")
+    hideStrip()
+    check(offerHasKeys(),"without the controls it has the remote")
+    liveKey("right")
+    liveKey("OK")
+    check(not offerShown() and m.sleep.hidden and p.station.id = "two","and can be put away")
+    m.sleep.watch.ms = m.sleep.length
+    sleepTick()
+    check((m.tv = invalid or m.tv.player = invalid) and m.sleep = invalid,"then the channel stops")
+
+    p = channelOn()
+    m.sleep = {watch:{ms:1770000,totalMilliseconds:sinceMark},length:1800000,hidden:false}
+    hideStrip()
+    sleepTick()
+    liveKey("OK")
+    check(sleepLeft() > 600000 and p.bar.offer = invalid,"or there is more time")
+    m.sleep = invalid
+    showStrip()
+    stationAction("more")
+    takes("Switch person")
+    check(m.tv = invalid and m.pageName = "people","somebody else can take over")
+
+    ' A recording that goes on.
+    p = channelOn()
+    file = {id:"file",name:"Film",overview:"On the sea",dateCreated:guideIso(9000),userData:{}}
+    chooseStation(m.tv.channels[0],false,false,file)
+    p.played = true
+    p.position = 20
+    p.edge = 60
+    p.paused = true
+    showStrip()
+    stationAction("more")
+    check(menuNames().instr("About") = 0,"a recording says what it is about")
+    closeMenu()
+    playWay("converted")
+    check(p.resumeAt = 20 and p.resumePaused = true,"and goes on where it was")
+    disposeLive()
 end sub
 
 sub insightPanelChecks()

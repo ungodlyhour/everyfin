@@ -60,6 +60,7 @@
   <script type="text/brightscript" uri="pkg:/rules/offers.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Offers.brs"/>
   <script type="text/brightscript" uri="pkg:/components/More.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/LiveMore.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Insight.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Controls.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/library.brs"/>

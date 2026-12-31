@@ -303,6 +303,7 @@ function clientLook() as object
             "chapterRow": 84
             "chapterPicture": {"w": 120, "h": 68}
             "controlsHeight": 230
+            "liveControlsHeight": 286
             "offerWidth": 470
             "offerInset": 14
             "offerPicture": {"w": 176, "h": 99}
