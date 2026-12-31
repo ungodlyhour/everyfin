@@ -21,27 +21,43 @@ function lettering(style as object, slanted = false as boolean) as object
     key = style.fontWeight.toStr() + "-" + style.fontSize.toStr()
     if slanted then key += "-slanted"
     if m.fonts[key] = invalid
-        font = CreateObject("roSGNode", "Font")
-        font.id = key
-        font.uri = "pkg:/fonts/figtree-" + style.fontWeight.toStr() + ".ttf"
-        if slanted then font.uri = "pkg:/fonts/figtree-slanted.ttf"
-        if slanted and style.fontWeight > 400 then font.uri = "pkg:/fonts/figtree-slanted-600.ttf"
-        if style.fontWeight = 0 then font.uri = "pkg:/fonts/icons.otf"
-        font.size = int(style.fontSize * m.scale + 0.5)
-        m.fonts[key] = font
+        face = "figtree"
+        if m.readable = true then face = "atkinson"
+        m.fonts[key] = letteringOf(key, face, int(style.fontSize * m.scale + 0.5))
     end if
     return m.fonts[key]
 end function
 
-' What others have named. For letters that are not in our font the Roku has some of its own.
+function letteringOf(key as string, face as string, size as integer) as object
+    font = CreateObject("roSGNode", "Font")
+    font.id = key
+    font.size = size
+    weight = val(key)
+    name = face + "-" + weight.toStr()
+    if key.instr("slanted") > 0 then name = face + "-slanted"
+    if key.instr("slanted") > 0 and weight > 400 then name += "-600"
+    font.uri = "pkg:/fonts/" + name + ".ttf"
+    if weight = 0 then font.uri = "pkg:/fonts/icons.otf"
+    return font
+end function
+
+' What others have named. For letters that are not in our font the Roku has some of its own. A few are only in the usual one.
 sub write(node as object, words as string)
     node.text = words
     font = node.font
-    own = font.id.replace("*","")
+    own = font.id.replace("*","").replace("+","")
     key = own
-    if left(own,2) <> "0-" and isForeign(words) then key += "*"
+    if left(own,2) <> "0-"
+        if isForeign(words)
+            key += "*"
+        else if m.readable = true and isOrdinary(words)
+            key += "+"
+        end if
+    end if
     if key = font.id then return
-    if m.fonts[key] = invalid
+    if m.fonts[key] = invalid and right(key,1) = "+"
+        m.fonts[key] = letteringOf(key,"figtree",m.fonts[own].size)
+    else if m.fonts[key] = invalid
         name = "font:MediumSystemFont"
         if val(own) > 500 then name = "font:MediumBoldSystemFont"
         node.font = name

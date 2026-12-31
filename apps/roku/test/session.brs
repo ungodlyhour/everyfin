@@ -103,6 +103,7 @@ sub main()
     qualityLineChecks()
     captionChecks()
     playbackPageChecks()
+    displayPageChecks()
     libraryPageChecks()
     playerThirdChecks()
     menuMendChecks()
@@ -3485,6 +3486,49 @@ sub sets(name as string, choice = "" as string)
         if m.menu.choices[i].name = choice then m.menu.index = i
     end for
     settingsKey("OK")
+end sub
+
+sub displayPageChecks()
+    blankSession()
+    m.sync = {serial:7}
+    m.boot = {device:"test",version:"1"}
+    m.memory = {kept:{},keptId:"u"}
+    m.current = {userId:"a",name:"One",serverId:"s"}
+    m.user = "a"
+    data = configurationFixture()
+    data.policy = {enableUserPreferenceAccess:true}
+    data.configuration.displayMissingEpisodes = false
+    knowPerson(data)
+    m.refresh = false
+    m.options = {page:"main",plugin:false,index:1,trail:[],busy:false,failed:false,rows:[],subjects:[]}
+    settingsPage({key:"display",name:"Display"})
+    check(m.top.request.document = "configuration","the page asks whether missing episodes are wanted")
+    m.options.busy = false
+    sets("Show episodes you don't have")
+    check(m.menu = invalid and m.top.request.edit.name = "DisplayMissingEpisodes" and m.top.request.edit.value = true,"which is for all apps")
+    m.options.busy = false
+    sets("Pictures of episodes in Continue watching and Next up")
+    check(m.memory.kept.useEpisodeImagesInNextUpAndResume = "true" and m.top.request.edit.name = "useEpisodeImagesInNextUpAndResume" and m.refresh,"so are the pictures of episodes, and Home is made anew")
+    m.region = "en_GB"
+    readAs()
+    check(m.words["dateOrder"] = "dayFirst","dates are as the TV has them")
+    m.options.busy = false
+    m.options.index = 2
+    settingsKey("OK")
+    m.menu.index = 2
+    settingsKey("OK")
+    check(setting(m.current,"dates") = "monthFirst" and m.words["dateOrder"] = "monthFirst","until somebody chooses")
+    m.fonts = {old:true}
+    sets("Typeface","Easier to read")
+    check(m.readable and m.fonts.count() = 0,"another typeface makes all letters anew")
+    m.current = {userId:"b",name:"Two",serverId:"s"}
+    m.fonts = {old:true}
+    readAs()
+    check(not m.readable and m.fonts.count() = 0 and m.words["dateOrder"] = "dayFirst","and somebody else has their own")
+    m.fonts = {old:true}
+    readAs()
+    check(m.fonts.count() = 1,"what is right already stays")
+    m.words["dateOrder"] = invalid
 end sub
 
 sub playbackPageChecks()

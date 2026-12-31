@@ -248,12 +248,14 @@ sub updateCards(rows as dynamic, item as object)
     end for
 end sub
 
-function releaseDate(stamp as string, words as object) as string
+function releaseDate(stamp as string, words as object, order = "" as string) as string
     months = [words.month_1, words.month_2, words.month_3, words.month_4, words.month_5, words.month_6,
         words.month_7, words.month_8, words.month_9, words.month_10, words.month_11, words.month_12]
     if len(stamp) < 10 then return stamp
+    if order = "" then order = orderIn(words)
     month = int(val(mid(stamp,6,2)))
     day = int(val(mid(stamp,9,2)))
     if month < 1 or month > 12 or day < 1 or day > 31 then return left(stamp,4)
-    return words.date_day_first.replace("{day}",day.toStr()).replace("{month}",months[month - 1]).replace("{year}",left(stamp,4))
+    pattern = {dayFirst:words.date_day_first, monthFirst:words.date_month_first, yearFirst:words.date_year_first}[order]
+    return pattern.replace("{day}",day.toStr()).replace("{month}",months[month - 1]).replace("{year}",left(stamp,4))
 end function

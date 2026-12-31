@@ -99,12 +99,30 @@ function guideDays(first as integer, shown as integer, finish as integer, locali
     return days
 end function
 
+' The order somebody chose for dates, or that of the country of the TV as long as it speaks English. language.dart.
+function dateOrder(wish as string, region as dynamic) as string
+    if wish <> "automatic" then return wish
+    if usableText(region)
+        parts = ucase(region.replace("-","_")).split("_")
+        for each country in ["CA","PH","US"]
+            if parts[0] = "EN" and parts.peek() = country then return "monthFirst"
+        end for
+    end if
+    return "dayFirst"
+end function
+
+function orderIn(words as object) as string
+    if words["dateOrder"] = invalid then return "dayFirst"
+    return words["dateOrder"]
+end function
+
 ' Sunday is 0, as the TV counts.
 function dayText(weekday as integer, day as integer, month as integer, words as object) as string
     weekdays = [words.weekday_7,words.weekday_1,words.weekday_2,words.weekday_3,words.weekday_4,words.weekday_5,words.weekday_6]
     months = [words.month_1,words.month_2,words.month_3,words.month_4,words.month_5,words.month_6,
         words.month_7,words.month_8,words.month_9,words.month_10,words.month_11,words.month_12]
-    return words.day_day_first.replace("{weekday}",weekdays[weekday]).replace("{day}",day.toStr()).replace("{month}",months[month-1])
+    pattern = {dayFirst:words.day_day_first, monthFirst:words.day_month_first, yearFirst:words.day_year_first}[orderIn(words)]
+    return pattern.replace("{weekday}",weekdays[weekday]).replace("{day}",day.toStr()).replace("{month}",months[month-1])
 end function
 
 function localDate(stamp as integer) as integer

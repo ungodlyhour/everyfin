@@ -44,6 +44,9 @@ sub drawSettings()
     o.bounds = m.look.limits
     o.facts = capabilities(m.info)
     o.kept = m.memory.kept
+    now = CreateObject("roDateTime")
+    now.toLocalTime()
+    o.today = now.toISOString()
     o.languages = m.languages
     o.agenda = invalid
     if librariesThere(o)
@@ -160,7 +163,7 @@ sub settingsPage(row as object)
     if o.page = "playback" or o.page = "subtitles" then askLanguages()
     if o.page = "libraries" then askViews()
     if o.page = "combine" then askFolders()
-    if o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
+    if o.page = "display" or o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
     drawSettings()
 end sub
 

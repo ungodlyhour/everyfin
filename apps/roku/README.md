@@ -137,7 +137,7 @@ the rest of a numbered page. The network thread checks number matches before fil
 
 Move to the gear after the libraries, then press Down or OK. Back returns to the
 previous list and then to the bar. Profile opens the choice of people.
-Display, the combined Home row and playback choices follow each person. The app
+Display, the combined Home row and playback choices follow each person, apart from missing episodes and the pictures of episodes, which Jellyfin keeps for all apps. The app
 reads Jellyfin display preferences for `settings` with client `everyfin` at sign-in
 and before writes. The newer timestamp wins per choice, including resets to a default.
 Joining two addresses of the same person uses that same rule.

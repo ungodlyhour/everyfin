@@ -1,6 +1,8 @@
 ' How words are laid out. The widths of the letters come from the font, as Roku tells them only of what is drawn already.
 function textWidth(words as string, style as object) as integer
-    widths = m.look.advances[style.fontWeight.toStr()]
+    face = "ordinary"
+    if m.readable = true then face = "readable"
+    widths = m.look.advances[face][style.fontWeight.toStr()]
     total = 0
     for i = 1 to len(words)
         code = asc(mid(words,i,1))
@@ -80,7 +82,10 @@ end function
 
 ' The file with the letters for this, for a label that takes no other.
 function letterFile(text as string, file as string, weight as integer) as string
-    if not isForeign(text) then return file
+    if not isForeign(text)
+        if m.readable = true and isOrdinary(text) then return file.replace("atkinson","figtree")
+        return file
+    end if
     if weight > 500 then return "font:BoldSystemFontFile"
     return "font:SystemFontFile"
 end function
@@ -90,6 +95,12 @@ end function
 function isForeign(text as string) as boolean
     if m.foreign = invalid then m.foreign = CreateObject("roRegex", "%(C[67A9DEF]|C8%(?!9[89AB])|D|E[03-9A-F]|E1%(?!BA%(8[0-5]|9E)|BB%B[23])|E2%(?!80|82%AC|84%A2|86%9|88%92|89%A[45])|F)", "")
     return m.foreign.isMatch(text.encodeUriComponent())
+end function
+
+' Letters of a few names, such as Shōgun, that the typeface which is easier to read lacks.
+function isOrdinary(text as string) as boolean
+    if m.ordinary = invalid then m.ordinary = CreateObject("roRegex", "%(C2%B5|C4%(8[89]|9[CD]|A[45]|B[45])|C5%(8[A-D]|9[67CD]|A[CD])|E2%86%9)", "")
+    return m.ordinary.isMatch(text.encodeUriComponent())
 end function
 
 ' What does not fit ends with a sign for that, at whatever letter it is.

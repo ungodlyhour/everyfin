@@ -23,6 +23,7 @@ sub init()
     m.changeSerial = 0
     m.changing = {}
     m.locale = left(m.info.getCurrentLocale(),2)
+    m.region = m.info.getCurrentLocale()
     m.systemTwelve = m.info.getClockFormat() = "12h"
     m.trail = []
     m.details = invalid

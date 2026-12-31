@@ -1,12 +1,13 @@
 # TV fonts
 
-Figtree is the app's font under the [SIL Open Font Licence](figtree.txt). The four static weights let a TV choose the same weight as Flutter. Material Icons is from Flutter's MaterialIcons-Regular.otf, copyright Google, under [Apache 2.0](apache-2.0.txt). The subset drops unused glyphs, hints and subroutines.
+Figtree is the app's font under the [SIL Open Font Licence](figtree.txt). The four static weights let a TV choose the same weight as Flutter. Atkinson Hyperlegible Next, for whoever wants letters that are easier to read, is under [the same licence](atkinson.txt). Material Icons is from Flutter's MaterialIcons-Regular.otf, copyright Google, under [Apache 2.0](apache-2.0.txt). The subset drops unused glyphs, hints and subroutines.
 
 To repeat the conversion from the repository root with fontTools 4.61.1, set MATERIAL to that file in the Flutter SDK.
 
 ```sh
 for weight in 400 500 600 700; do
   python3 -m fontTools.varLib.instancer apps/client/assets/fonts/Figtree.ttf --static wght="$weight" -o "tool/fonts/figtree-$weight.ttf"
+  python3 -m fontTools.varLib.instancer apps/client/assets/fonts/AtkinsonHyperlegibleNext.ttf --static wght="$weight" -o "tool/fonts/atkinson-$weight.ttf"
 done
 points=$(python3 -c 'import re; print(",".join(re.findall(r"IconData\(0x([a-f0-9]+)", open("apps/client/lib/icons.dart").read())))')
 pyftsubset "$MATERIAL" --unicodes="$points" --no-hinting --desubroutinize --output-file=tool/fonts/icons.otf
@@ -23,8 +24,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 
-weight, output = 400, 'figtree-slanted.ttf'  # and 600, 'figtree-slanted-600.ttf'
-font = TTFont(f'tool/fonts/figtree-{weight}.ttf', recalcTimestamp=False)
+face, weight, output = 'figtree', 400, 'figtree-slanted.ttf'  # and 600, 'figtree-slanted-600.ttf', and both for atkinson
+font = TTFont(f'tool/fonts/{face}-{weight}.ttf', recalcTimestamp=False)
 source = font.getGlyphSet()
 outlines = {}
 for name in font.getGlyphOrder():
@@ -38,7 +39,7 @@ for name in font.getGlyphOrder():
 font['glyf'].glyphs.update(outlines)
 for record in font['name'].names:
     if record.nameID in (1, 3, 4, 6, 16):
-        record.string = 'EveryfinSlanted'.encode(record.getEncoding())
+        record.string = {'figtree': 'EveryfinSlanted', 'atkinson': 'EveryfinReadableSlanted'}[face].encode(record.getEncoding())
 font.save('tool/fonts/' + output)
 PY
 ```

@@ -30,6 +30,8 @@ sub choicesReply(reply as object, ok as boolean)
     pins = setting(m.current,"pinned_rows")
     exchangeChoices(m.current,reply.data)
     renewWishes()
+    readable = m.readable
+    readAs()
     if before <> formatJson(m.current.settings) and m.current.settings.count() > 0
         cacheChoices()
         if m.pageName = "home" and m.backdrop <> invalid
@@ -41,6 +43,7 @@ sub choicesReply(reply as object, ok as boolean)
             m.time.text = clockTime()
             m.time.visible = setting(m.current,"clock_shown") = "on"
         end if
+        if m.pageName = "home" and readable <> m.readable then drawHome()
         if m.pageName = "settings" and m.menu = invalid then drawSettings()
         if pins <> setting(m.current,"pinned_rows") and m.rows.count() > 0
             fetchPinned()
@@ -58,8 +61,25 @@ sub saveChoice(key as string,value as string)
     setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
     if key = "merged_next_up" or key = "next_up_days" or key = "rewatching" then m.refresh = true
     renewWishes()
+    readAs()
     readChoices()
     cacheChoices()
+end sub
+
+' How the person reads: the order of a date and the shape of the letters. As TypefaceScope and `reading` in the client.
+sub readAs()
+    m.words["dateOrder"] = dateOrder(setting(m.current,"dates"),m.region)
+    readable = setting(m.current,"typeface") = "readable"
+    if m.readable = readable then return
+    m.readable = readable
+    m.fonts = {}
+    if m.song <> invalid and m.song.sign <> invalid
+        earlier = {visible:m.song.sign.visible, text:m.song.indicator.text}
+        m.top.removeChild(m.song.sign)
+        songSign()
+        m.song.sign.visible = earlier.visible
+        m.song.indicator.text = earlier.text
+    end if
 end sub
 
 sub fetchOptions()

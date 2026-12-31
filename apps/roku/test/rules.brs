@@ -18,6 +18,7 @@ sub main()
     growingChecks()
     planChecks()
     agendaChecks()
+    dateChecks()
     playlistChecks()
     entryChecks()
     qrChecks()
@@ -1416,6 +1417,44 @@ sub entryChecks()
     end for
     songs = loadedSongs(book,60)
     check(songs.items.count() = 98 and songs.next = 100 and songs.items[songs.index].id = "1-11","the queue begins with what stands around the chosen song and leaves out what is no song")
+end sub
+
+' As language.dart and format.dart in packages/core.
+sub dateChecks()
+    check(dateOrder("yearFirst","en_US") = "yearFirst","what somebody chose counts everywhere")
+    check(dateOrder("automatic","en_US") = "monthFirst" and dateOrder("automatic","en_CA") = "monthFirst" and dateOrder("automatic","en_GB") = "dayFirst","otherwise the country decides")
+    check(dateOrder("automatic","fr_CA") = "dayFirst" and dateOrder("automatic","") = "dayFirst" and dateOrder("automatic",invalid) = "dayFirst","as long as it speaks English")
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    words["dateOrder"] = "monthFirst"
+    check(releaseDate("2016-01-30T00:00:00Z",words) = "January 30, 2016" and dayText(5,1,1,words) = "Friday, January 1","both ways to write a day follow it")
+    check(releaseDate("2016-01-30T00:00:00Z",words,"yearFirst") = words.date_year_first.replace("{year}","2016").replace("{month}","January").replace("{day}","30"),"a choice shows its own order")
+    check(isOrdinary("Sh" + chr(333) + "gun") and not isOrdinary("Am" + chr(233) + "lie") and not isOrdinary("Alien"),"the few letters the other typeface lacks come from the usual one")
+    m.look = clientLook()
+    style = {fontWeight:400,fontSize:20}
+    usual = textWidth("Wide words",style)
+    m.readable = true
+    check(textWidth("Wide words",style) <> usual,"each typeface has widths of its own")
+    check(letterFile("Sh" + chr(333) + "gun","pkg:/fonts/atkinson-400.ttf",400) = "pkg:/fonts/figtree-400.ttf" and letterFile("Alien","pkg:/fonts/atkinson-400.ttf",400) = "pkg:/fonts/atkinson-400.ttf","so do those within a line of many looks")
+    m.readable = invalid
+
+    o = {page:"display",here:{},kept:{},mayChange:true,configuration:{displayMissingEpisodes:false},today:"2026-12-31T08:00:00Z"}
+    who = {settings:{}}
+    rows = settingsRows(o,who,[],words)
+    names = []
+    for each row in rows
+        names.push(row.name)
+    end for
+    check(names.join("|") = [words.typeface,words.clock_format,words.date_format,words.clock_shown,words.backdrops,words.file_badges,words.missing_episodes,words.episode_pictures].join("|"),"the page has what the client has there")
+    check(rows[2].choices[2].name = "December 31, 2026" and rows[1].detail = words.as_on_device.replace("{device}",words.device_on_tv),"the orders are shown with today")
+    check(rows[6].detail = words.off and rows[7].detail = words.off and rows[7].turns,"neither missing episodes nor their pictures are there unasked")
+    o.kept = {useEpisodeImagesInNextUpAndResume:"true"}
+    o.failed = true
+    o.configuration = invalid
+    rows = settingsRows(o,who,[],words)
+    check(rows.count() = 8 and rows[6].detail = words.on and rows[7].key = "retry","without an answer of the server it can be asked again")
+    o.kept = invalid
+    o.failed = false
+    check(settingsRows(o,who,[],words).count() = 6,"what is unknown cannot be changed")
 end sub
 
 sub agendaChecks()

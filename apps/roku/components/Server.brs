@@ -55,6 +55,7 @@ sub signedIn(account as object)
     m.changing = {}
     m.face = account.face
     m.current = account
+    readAs()
     m.sync = {serial:m.turn}
     m.options = invalid
     m.chosen = invalid

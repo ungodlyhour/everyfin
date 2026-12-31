@@ -104,10 +104,10 @@ def cmap(font):
                         yield code, (glyph + delta) % 65536
 
 
-def advances(weight):
+def advances(face, weight):
     """The ASCII advances in thousandths of an em for the TV's buttons and short lines, that of the dot for a secret and
     that of the sign for what does not fit."""
-    font = (FONTS / f"figtree-{weight}.ttf").read_bytes()
+    font = (FONTS / f"{face}-{weight}.ttf").read_bytes()
     offsets = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
                for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
     units = struct.unpack_from(">H", font, offsets[b"head"] + 18)[0]
@@ -674,7 +674,8 @@ def limits():
 def brs(data):
     lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
     weights = {style["fontWeight"] for style in data["styles"].values()} - {0}
-    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)}, fins=fins(), limits=limits())
+    data = dict(data, advances={name: {str(weight): advances(face, weight) for weight in sorted(weights)}
+                               for name, face in (("ordinary", "figtree"), ("readable", "atkinson"))}, fins=fins(), limits=limits())
     for name, values in data.items():
         lines.append(f"        {name}: {{")
         for key, value in values.items():

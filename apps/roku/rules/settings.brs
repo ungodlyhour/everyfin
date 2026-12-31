@@ -88,7 +88,7 @@ end function
 
 ' The files with the licences of what others made, in the folder of the fonts.
 function licences() as object
-    return [{name:"Figtree",file:"figtree"},{name:"Material Icons",file:"apache-2.0"}]
+    return [{name:"Atkinson Hyperlegible Next",file:"atkinson"},{name:"Figtree",file:"figtree"},{name:"Material Icons",file:"apache-2.0"}]
 end function
 
 function choiceRow(key as string, icon as dynamic, name as string, value as string, choices as object) as object
@@ -99,7 +99,7 @@ function choiceRow(key as string, icon as dynamic, name as string, value as stri
             row.index = i
         end if
     end for
-    row.turns = choices[0].value = "on"
+    row.turns = choices[0].value = "on" or choices[0].value = "true"
     return row
 end function
 
@@ -228,6 +228,26 @@ function otherLanguagePage(kind as string, who as object, languages as dynamic, 
         key = kind+"_language_"+(i+2).toStr()
         rows.push(languageRow(choiceRow(key,invalid,captions[i],setting(who,key),[{value:"",name:words.no_preference}]),languages))
     end for
+    return rows
+end function
+
+function displayRows(o as object, who as object, words as object, flags as object) as object
+    usual = {value:"automatic",name:words.as_on_device.replace("{device}",words.device_on_tv)}
+    clocks = [usual,{value:"hours24",name:"18:30"},{value:"hours12",name:words.time_pm.replace("{time}","6:30")}]
+    orders = [usual]
+    for each order in ["dayFirst","monthFirst","yearFirst"]
+        orders.push({value:order,name:releaseDate(o.today,words,order)})
+    end for
+    rows = [
+        choiceRow("typeface","typeface",words.typeface,setting(who,"typeface"),[{value:"ordinary",name:words.typeface_ordinary},{value:"readable",name:words.typeface_readable}])
+        choiceRow("clock","timer",words.clock_format,setting(who,"clock"),clocks)
+        choiceRow("dates","date",words.date_format,setting(who,"dates"),orders)
+        choiceRow("clock_shown","schedule",words.clock_shown,setting(who,"clock_shown"),flags)
+        choiceRow("backdrops","photo",words.backdrops,setting(who,"backdrops"),flags)
+        choiceRow("file_badges","quality",words.file_badges,setting(who,"file_badges"),flags)
+    ]
+    if o.mayChange and o.configuration <> invalid then rows.push(fieldRow("DisplayMissingEpisodes","visibility",words.missing_episodes,o.configuration,flags))
+    if isMap(o.kept) then rows.push(sharedRow("useEpisodeImagesInNextUpAndResume","movie",words.episode_pictures,o.kept,"false",[{name:words.on,value:"true"},{name:words.off,value:"false"}]))
     return rows
 end function
 
@@ -365,13 +385,9 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         return rows
     end if
     if o.page = "display"
-        clocks = [{value:"automatic",name:words.automatic},{value:"hours24",name:"18:30"},{value:"hours12",name:words.time_pm.replace("{time}","6:30")}]
-        return [
-            choiceRow("clock","schedule",words.clock_format,setting(who,"clock"),clocks)
-            choiceRow("clock_shown","schedule",words.clock_shown,setting(who,"clock_shown"),flags)
-            choiceRow("file_badges","quality",words.file_badges,setting(who,"file_badges"),flags)
-            choiceRow("backdrops","photo",words.backdrops,setting(who,"backdrops"),flags)
-        ]
+        rows = displayRows(o,who,words,flags)
+        if o.failed = true then rows.push(retryRow(words))
+        return rows
     end if
     if o.page = "playback"
         rows = playbackRows(o,who,words,flags)
