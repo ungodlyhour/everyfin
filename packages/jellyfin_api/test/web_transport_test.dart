@@ -78,6 +78,31 @@ void main() {
       });
     }
 
+    group('an answer that nobody reads', () {
+      Future<(int, int)> count(String path, {int enough = 1 << 31}) async {
+        var bytes = 0;
+        final answer = await WebTransport().send(
+          ApiRequest(
+            method: 'GET',
+            uri: server.resolve(path),
+            headers: const {},
+            onBytes: (count) => (bytes += count) >= enough,
+          ),
+        );
+        return (answer.statusCode, bytes);
+      }
+
+      test('is counted as it comes', () async => expect(await count('/long'), (200, 4000000)));
+
+      test('comes no further once it is enough', () async {
+        final (statusCode, bytes) = await count('/long', enough: 1);
+
+        expect((statusCode, bytes < 4000000), (200, true));
+      });
+
+      test('counts nothing of a refusal', () async => expect(await count('/long?status=403'), (403, 0)));
+    });
+
     test('passes on what time it is on the server', () async {
       final dates = <DateTime>[];
       await ask(WebTransport(onDate: dates.add), '/dated');

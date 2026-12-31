@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:stream_channel/stream_channel.dart';
 
@@ -72,6 +73,10 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
         ..statusCode = int.parse(request.uri.queryParameters['status']!)
         ..headers.set('Content-Type', 'application/json; charset=utf-8')
         ..write('{"Name": "a');
+    case '/long':
+      response
+        ..statusCode = int.parse(request.uri.queryParameters['status'] ?? '200')
+        ..add(Uint8List(4000000));
     case '/dated':
       response.headers.date = DateTime.utc(2026, 12, 22, 20, 15);
     case '/echo':

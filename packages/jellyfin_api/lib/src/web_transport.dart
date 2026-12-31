@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -114,7 +115,10 @@ class WebTransport implements ApiTransport {
     if (_readDate(response.headers) case final DateTime date) {
       onDate?.call(date);
     }
-    final bytes = (await response.arrayBuffer().toDart).toDart.asUint8List();
+    final onBytes = response.ok ? request.onBytes : null;
+    final bytes = onBytes == null
+        ? (await response.arrayBuffer().toDart).toDart.asUint8List()
+        : await _drain(response, onBytes);
     final mimeType = response.headers.get('Content-Type')?.split(';').first.trim().toLowerCase();
     return ApiResponse(
       response.status,
@@ -124,6 +128,19 @@ class WebTransport implements ApiTransport {
       const {},
       mimeType,
     );
+  }
+
+  static Future<Uint8List> _drain(web.Response response, bool Function(int count) onBytes) async {
+    final reader = response.body?.getReader() as web.ReadableStreamDefaultReader?;
+    while (reader != null) {
+      final piece = await reader.read().toDart;
+      if (piece.done || onBytes((piece.value! as JSUint8Array).toDart.length)) {
+        // Hangs up, so that no more comes.
+        await reader.cancel().toDart;
+        break;
+      }
+    }
+    return Uint8List(0);
   }
 
   static DateTime? _readDate(web.Headers headers) => switch (headers.get('Date')) {

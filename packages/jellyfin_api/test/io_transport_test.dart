@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -231,6 +232,74 @@ void main() {
         });
       }
     }
+  });
+
+  group('an answer that nobody reads', () {
+    const size = 32 * 1024 * 1024;
+    late HttpServer server;
+    late IoTransport sut;
+    var statusCode = 200;
+    late Completer<void> hungUp;
+
+    setUp(() async {
+      hungUp = Completer();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        final response = request.response
+          ..statusCode = statusCode
+          ..contentLength = size;
+        final line = await response.detachSocket();
+        line.done.then<void>((_) {}, onError: (_) => hungUp.complete()).ignore();
+        line
+          ..listen((_) {}, onError: (_) {})
+          ..add(Uint8List(size));
+      });
+      sut = IoTransport();
+    });
+
+    tearDown(() async {
+      sut.close();
+      await server.close(force: true);
+    });
+
+    Future<ApiResponse> ask(bool Function(int count) onBytes) => sut.send(
+      ApiRequest(
+        method: 'GET',
+        uri: Uri.parse('http://127.0.0.1:${server.port}/'),
+        headers: const {},
+        onBytes: onBytes,
+      ),
+    );
+
+    test('is counted as it comes', () async {
+      var bytes = 0;
+
+      final answer = await ask((count) {
+        bytes += count;
+        return false;
+      });
+
+      expect((answer.statusCode, answer.body, bytes), (200, null, size));
+    });
+
+    test('comes no further once it is enough, and the next question is answered', () async {
+      var pieces = 0;
+
+      await ask((_) => ++pieces == 3);
+
+      await hungUp.future;
+      hungUp = Completer();
+      expect(pieces, 3);
+      expect((await ask((_) => true)).statusCode, 200);
+    });
+
+    test('counts nothing of a refusal', () async {
+      statusCode = 403;
+
+      final answer = await ask((_) => fail('It is none of the bytes that were asked for'));
+
+      expect(answer.statusCode, 403);
+    });
   });
 
   test('passes on what time it is on the server', () async {

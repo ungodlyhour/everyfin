@@ -740,13 +740,23 @@ const lineSteps = [2160, 1440, 1080, 720, 480, 360];
 /// How much is left of the quality when the connection cannot keep up. A smaller drop would only stall again.
 const qualityDrop = 0.75;
 
-/// Downloads to time, smallest first. A line below [enough] shows no more with a larger one.
-const speedTests = [
-  (size: 500000, enough: 500000),
-  (size: 1000000, enough: 20000000),
-  (size: 3000000, enough: 50000000),
-];
-const speedTestLimit = Duration(seconds: 5);
+/// One download that shows what a line carries, of [size] bytes at most. Every line begins slowly, so it is over once it
+/// was as fast for all of [span], or after [limit].
+typedef SpeedTest = ({int size, Duration span, Duration limit});
+
+/// For a video that waits for it.
+const SpeedTest briefSpeedTest = (
+  size: 32 * 1024 * 1024,
+  span: Duration(milliseconds: 600),
+  limit: Duration(milliseconds: 2500),
+);
+
+/// For somebody who wants to know. Jellyfin sends no more than 100 MB at once.
+const SpeedTest thoroughSpeedTest = (size: 64 * 1024 * 1024, span: Duration(seconds: 2), limit: Duration(seconds: 10));
+
+/// A line that got faster by no more than this from one half of the span to the other is up to speed. One that got slower by
+/// as much is not steady yet either.
+const steadySpeed = 0.15;
 const speedTestLifetime = Duration(hours: 1);
 
 /// How much of a measured speed a video may use.

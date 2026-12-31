@@ -30,11 +30,9 @@ class TestContext {
 
   Iterable<ApiRequest> get speedTests => server.to('/Playback/BitrateTest');
 
-  /// Has every download take this long.
-  void setPace(Duration pace) => server.answers['GET /Playback/BitrateTest'] = () {
-    now = now.add(pace);
-    return null;
-  };
+  void pass(Duration time) => now = now.add(time);
+
+  void setSpeed(int speed) => server.answers['GET /Playback/BitrateTest'] = () => download(speed, pass: pass);
 }
 
 const BitrateLimit _none = (chosen: null, measured: null, automatic: null, custom: null);
@@ -111,31 +109,56 @@ void main() {
     }
   });
 
-  test('measures elsewhere, with larger downloads as long as the line is fast', () async {
-    final ctx = TestContext(isAtHome: false)..setPace(const Duration(milliseconds: 100));
+  test('measures elsewhere for a moment, and again only after an hour', () async {
+    final ctx = TestContext(isAtHome: false)..setSpeed(40000000);
+    final startedAt = ctx.now;
 
-    final limit = await ctx.sut.getLimit();
+    expect((await ctx.sut.getLimit()).measured, 40000000 * usableSpeed);
+    expect(ctx.now.difference(startedAt), lessThan(const Duration(seconds: 1)));
+    ctx.setSpeed(8000000);
+    expect((await ctx.sut.getLimit()).measured, 40000000 * usableSpeed);
+    expect(ctx.speedTests, hasLength(1));
+    ctx.pass(speedTestLifetime);
 
-    expect(limit.measured, 240000000 * usableSpeed);
-    expect(ctx.speedTests.map((request) => request.uri.query), ['size=500000', 'size=1000000', 'size=3000000']);
+    expect((await ctx.sut.getLimit()).measured, 8000000 * usableSpeed);
+    expect(ctx.speedTests, hasLength(2));
   });
 
-  test('stops at the first download that shows a slow line, and asks again only after an hour', () async {
-    final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 2));
+  test('takes longer for somebody who wants to know, and goes by that from then on', () async {
+    final ctx = TestContext(isAtHome: false)..setSpeed(40000000);
+    final startedAt = ctx.now;
 
-    expect((await ctx.sut.getLimit()).measured, 4000000 * usableSpeed);
-    expect(ctx.speedTests, hasLength(2));
-    await ctx.sut.getLimit();
-    expect(ctx.speedTests, hasLength(2));
-    ctx.now = ctx.now.add(speedTestLifetime);
-    await ctx.sut.getLimit();
+    expect(await ctx.sut.measureSpeed(), 40000000);
+    expect(ctx.now.difference(startedAt), greaterThan(const Duration(seconds: 2)));
 
-    expect(ctx.speedTests, hasLength(4));
+    expect((await ctx.sut.getKnownLimit())?.measured, 40000000 * usableSpeed);
+    expect(ctx.speedTests, hasLength(1));
+  });
+
+  test('is brief where every byte costs something, and a video begins with what it has shown', () async {
+    final ctx = TestContext(isAtHome: false)
+      ..network.way.value = _mobile
+      ..setSpeed(10000000);
+    final startedAt = ctx.now;
+
+    expect(await ctx.sut.measureSpeed(), 10000000);
+
+    expect(ctx.now.difference(startedAt), lessThan(const Duration(seconds: 1)));
+    expect(await ctx.sut.getLimit(), _following(7000000, most: mostCostlyBitrate));
+  });
+
+  test('knows nothing more after a test that the server refused', () async {
+    final ctx = TestContext(isAtHome: false)..setSpeed(40000000);
+    await ctx.sut.measureSpeed();
+    ctx.server.answers['GET /Playback/BitrateTest'] = 403;
+
+    expect(await ctx.sut.measureSpeed(), isNull);
+    expect((await ctx.sut.getKnownLimit())?.measured, 40000000 * usableSpeed);
   });
 
   test('knows the limit without a test at home, by choice, and for an hour after one', () async {
     expect(await TestContext(isAtHome: true).sut.getKnownLimit(), _none);
-    final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 1));
+    final ctx = TestContext(isAtHome: false)..setSpeed(8000000);
 
     expect(await ctx.sut.getKnownLimit(), isNull);
     expect(ctx.speedTests, isEmpty);
@@ -147,20 +170,24 @@ void main() {
     expect(await ctx.sut.getKnownLimit(), _upTo(4000000));
   });
 
-  test('counts a download that never ends as a slow line', () async {
-    final ctx = TestContext(isAtHome: false);
-    ctx.server.answers['GET /Playback/BitrateTest'] = Completer<Object?>();
-    final timers = HeldTimers();
-    final limit = timers.run(ctx.sut.getLimit);
-    await pumpEventQueue();
+  group('a download that gets stuck', () {
+    Future<int?> measure(int pieces) async {
+      final ctx = TestContext(isAtHome: false);
+      ctx.server.answers['GET /Playback/BitrateTest'] = () async* {
+        yield* download(8000000, pass: ctx.pass, pieces: pieces);
+        await Completer<void>().future;
+      };
+      final timers = HeldTimers();
+      final limit = timers.run(ctx.sut.getLimit);
+      await pumpEventQueue();
+      ctx.pass(briefSpeedTest.limit);
+      timers.fire();
+      return (await limit).measured;
+    }
 
-    ctx.now = ctx.now.add(speedTestLimit);
-    timers.fire();
-    await pumpEventQueue();
-    ctx.now = ctx.now.add(speedTestLimit);
-    timers.fire();
+    test('counts as far as it came', () async => expect(await measure(12), 8000000 * usableSpeed));
 
-    expect((await limit).measured, 1600000 * usableSpeed);
+    test('is a slow line where nothing came', () async => expect(await measure(0), leastBitrate * usableSpeed));
   });
 
   test('takes a server that does not say for one at home, and asks again next time', () async {
@@ -242,7 +269,7 @@ void main() {
     test(
       'counts for an hour elsewhere when it is more than the test has shown, and for no longer when it is not',
       () async {
-        final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 1));
+        final ctx = TestContext(isAtHome: false)..setSpeed(8000000);
         final tested = (await ctx.sut.getLimit()).measured!;
         final tests = ctx.speedTests.length;
 

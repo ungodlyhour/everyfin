@@ -50,6 +50,15 @@ class FakeServer implements ApiTransport {
     if (answer is Sequence) {
       answer = answer.at(count);
     }
+    final response = await _respond(request, answer);
+    if (response.body case final Stream<int> pieces) {
+      await pieces.takeWhile((count) => !request.onBytes!(count)).drain<void>();
+      return ApiResponse(response.statusCode);
+    }
+    return response;
+  }
+
+  Future<ApiResponse> _respond(ApiRequest request, Object? answer) async {
     return switch (answer) {
       final Exception error => throw error,
       final int status => ApiResponse(status),
@@ -64,6 +73,15 @@ class FakeServer implements ApiTransport {
       null => const ApiResponse(404),
       _ => ApiResponse(200, answer),
     };
+  }
+}
+
+/// A download that a line brings with [speed] bits per second, a piece each time that [pass] moves the clock.
+Stream<int> download(int speed, {required void Function(Duration time) pass, int pieces = 400}) async* {
+  const time = Duration(milliseconds: 25);
+  for (var i = 0; i < pieces; i++) {
+    pass(time);
+    yield speed * time.inMilliseconds ~/ 8000;
   }
 }
 

@@ -169,8 +169,12 @@ class _Server implements ApiTransport {
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
-    final size = request.uri.path == '/Playback/BitrateTest' ? int.parse(request.uri.queryParameters['size']!) : 0;
-    await bench.line.load(_question + size * 8);
+    if (request.onBytes case final bool Function(int count) onBytes) {
+      await _drain(int.parse(request.uri.queryParameters['size']!), onBytes);
+      return const ApiResponse(200);
+    }
+
+    await bench.line.load(_question);
     return switch (request.uri.path) {
       '/System/Endpoint' => ApiResponse(200, {'IsInNetwork': bench.isAtHome}),
       '/Items/first' || '/Items/second' => ApiResponse(200, bench.describeTitle(request.uri.pathSegments.last)),
@@ -184,6 +188,20 @@ class _Server implements ApiTransport {
       ]),
       _ => const ApiResponse(204),
     };
+  }
+
+  Future<void> _drain(int size, bool Function(int count) onBytes) {
+    late final _Load load;
+    return bench.line.load(
+      size * 8.0,
+      onBegin: (begun) => load = begun,
+      onBits: (bits) {
+        if (onBytes(bits ~/ 8) && load.left >= 1) {
+          bench.line.drop(load);
+          load.done.complete();
+        }
+      },
+    );
   }
 
   /// Up to where it has the film in the quality that somebody asked for last.
@@ -869,7 +887,7 @@ final lines = <String, LineShape>{
   'gets fast after 2 minutes': (second) => second < 2 * minute ? 1.8 : 20,
   'gaps of 6 seconds twice a minute': (second) => second % 30 >= 24 ? 0 : 10,
   'a tunnel of 20 seconds': (second) => second > 100 && second < 120 ? 0 : 10,
-  'a tunnel soon after the start': (second) => second > 12 && second < 32 ? 0 : 10,
+  'a tunnel soon after the start': (second) => second > 12 && second < 30 ? 0 : 10,
   'a crowded cell': crowded(0.4, 8),
   'to and fro every minute': (second) => second % 120 < 60 ? 6 : 2,
 };

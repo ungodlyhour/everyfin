@@ -16,7 +16,7 @@ class ClientIdentity {
 }
 
 class ApiRequest {
-  const ApiRequest({required this.method, required this.uri, required this.headers, this.body});
+  const ApiRequest({required this.method, required this.uri, required this.headers, this.body, this.onBytes});
 
   final String method;
   final Uri uri;
@@ -24,6 +24,9 @@ class ApiRequest {
 
   /// Sent as JSON, unless it is [PlainText].
   final Object? body;
+
+  /// For an answer that nobody reads: told how many bytes of it have just come, until it says that they are enough.
+  final bool Function(int count)? onBytes;
 }
 
 /// For the few requests that want a text as it is.
@@ -191,6 +194,10 @@ class JellyfinClient {
   Future<Object?> send(String method, String path, {Map<String, Object?> query = const {}, Object? body}) =>
       sendWhenReady(method, path, query: query, body: () => body);
 
+  /// Has the server send what nobody reads, and tells [onBytes] how much of it comes, until that says it is enough.
+  Future<void> drain(String path, {Map<String, Object?> query = const {}, required bool Function(int count) onBytes}) =>
+      sendWhenReady('GET', path, query: query, body: () => null, onBytes: onBytes);
+
   /// Build the body just before each attempt, including after waiting for a new address.
   /// Throw from [body] if the request is no longer allowed.
   Future<Object?> sendWhenReady(
@@ -198,13 +205,20 @@ class JellyfinClient {
     String path, {
     Map<String, Object?> query = const {},
     required Object? Function() body,
+    bool Function(int count)? onBytes,
   }) async {
     final isRepeatable = _questions.contains(method) || _harmless.any(path.endsWith);
     var attempts = 0;
     final response = await route.reach(isRepeatable: isRepeatable, () async {
       final attempt = ++attempts;
       final response = await transport.send(
-        ApiRequest(method: method, uri: resolve(path, query), headers: {'Authorization': authorization}, body: body()),
+        ApiRequest(
+          method: method,
+          uri: resolve(path, query),
+          headers: {'Authorization': authorization},
+          body: body(),
+          onBytes: onBytes,
+        ),
       );
       if (attempt < attempts) {
         unawaited(_giveBack(response.body));

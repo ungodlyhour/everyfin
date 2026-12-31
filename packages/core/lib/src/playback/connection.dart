@@ -10,6 +10,7 @@ import '../realtime/server_events.dart';
 import 'custom_quality.dart';
 import 'line_judge.dart';
 import 'quality.dart';
+import 'speed_meter.dart';
 
 /// The most bits per second a video may take: what someone chose, or else what the line can carry. Where that is judged
 /// again and again while it plays, [automatic] is as far as it may go up.
@@ -183,38 +184,45 @@ class Connection {
       return _measured;
     }
 
-    final now = _now();
-    final speed = await measureSpeed();
+    final speed = await _test(briefSpeedTest);
     final usable = speed == null ? null : (speed * usableSpeed).round();
     if (here == _notePlace()) {
-      _measuredUntil = now.add(speedTestLifetime);
-      _measured = usable;
+      _note(usable);
     }
     return usable;
   }
 
-  /// How many bits per second the server gets here right now. Null when it did not answer.
+  void _note(int? usable) {
+    _measured = usable;
+    _measuredUntil = _now().add(speedTestLifetime);
+  }
+
+  /// How many bits per second the server gets here right now, for somebody who wants to know. Videos go by it from then on.
+  /// Null when the server did not answer.
   Future<int?> measureSpeed() async {
-    int? speed;
-    try {
-      for (final (:size, :enough) in speedTests) {
-        speed = await _time(size);
-        if (speed < enough) {
-          break;
-        }
-      }
-    } on Exception catch (error) {
-      _logger.debug('Speed test stopped: $error');
+    final here = _notePlace();
+    final speed = await _test(isCostly ? briefSpeedTest : thoroughSpeedTest);
+    if (speed != null && here == _notePlace()) {
+      _note((speed * usableSpeed).round());
     }
     return speed;
   }
 
-  /// A line too slow to finish in time is as fast as what it could at most have carried.
-  Future<int> _time(int size) async {
-    final startedAt = _now();
-    final download = _client.send('GET', '/Playback/BitrateTest', query: {'size': size});
-    await download.timeout(speedTestLimit, onTimeout: () => null);
-    final spent = min(_now().difference(startedAt).inMicroseconds, speedTestLimit.inMicroseconds);
-    return size * 8 * Duration.microsecondsPerSecond ~/ max(1, spent);
+  Future<int?> _test(SpeedTest test) async {
+    final meter = SpeedMeter(test, now: _now);
+    var isOver = false;
+    try {
+      await _client
+          .drain('/Playback/BitrateTest', query: {'size': test.size}, onBytes: (count) => isOver || meter.add(count))
+          .timeout(test.limit);
+    } on TimeoutException {
+      _logger.debug('Speed test ran out of time');
+    } on Exception catch (error) {
+      _logger.debug('Speed test stopped: $error');
+      return null;
+    } finally {
+      isOver = true;
+    }
+    return meter.speed;
   }
 }

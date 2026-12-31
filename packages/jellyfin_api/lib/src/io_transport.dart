@@ -76,10 +76,18 @@ class IoTransport implements ApiTransport {
     if (response.headers.date case final DateTime date) {
       onDate?.call(date);
     }
-    final builder = BytesBuilder(copy: false);
-    await response.forEach(builder.add);
-    final bytes = builder.takeBytes();
     final statusCode = response.statusCode;
+    final onBytes = statusCode == HttpStatus.ok ? request.onBytes : null;
+    final builder = BytesBuilder(copy: false);
+    // Leaving early hangs up, so that no more comes.
+    await for (final piece in response) {
+      if (onBytes == null) {
+        builder.add(piece);
+      } else if (onBytes(piece.length)) {
+        break;
+      }
+    }
+    final bytes = builder.takeBytes();
     final mimeType = response.headers.contentType?.mimeType;
     final landed = response.redirects.fold(request.uri, (uri, redirect) => uri.resolveUri(redirect.location));
     final redirectedTo = response.redirects.isEmpty ? null : landed;

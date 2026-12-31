@@ -169,6 +169,7 @@ export 'src/playback/seek_previews.dart';
 export 'src/playback/shown_ranges.dart';
 export 'src/playback/sleep_timer.dart';
 export 'src/playback/sound_session.dart';
+export 'src/playback/speed_meter.dart';
 export 'src/playback/still_watching.dart';
 export 'src/playback/stream_facts.dart';
 export 'src/playback/styled/font_face.dart';

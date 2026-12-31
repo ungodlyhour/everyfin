@@ -1643,10 +1643,7 @@ void main() {
       final ctx = TestContext();
       ctx.server.answers
         ..['GET /System/Endpoint'] = {'IsInNetwork': false}
-        ..['GET /Playback/BitrateTest'] = () {
-          ctx.now = ctx.now.add(const Duration(seconds: 1));
-          return null;
-        };
+        ..['GET /Playback/BitrateTest'] = () => download(8000000, pass: (time) => ctx.now = ctx.now.add(time));
 
       await ctx.sut.play(BaseItemDto(newItem('e1')));
 

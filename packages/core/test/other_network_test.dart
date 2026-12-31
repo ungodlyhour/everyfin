@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart' show download;
 import 'music_playback_test.dart' show newSong;
 import 'queue_player_test.dart' show TestContext, newItem;
 
@@ -134,10 +135,8 @@ void main() {
     test('is not tried out along a free line while it comes in, only once it does not', () async {
       final ctx = TestContext();
       await ctx.play();
-      ctx.server.answers['GET /Playback/BitrateTest'] = () {
-        ctx.now = ctx.now.add(const Duration(seconds: 1));
-        return null;
-      };
+      ctx.server.answers['GET /Playback/BitrateTest'] = () =>
+          download(8000000, pass: (time) => ctx.now = ctx.now.add(time));
 
       await ctx.goTo(_cafe);
       expect((ctx.player.sessions.length, ctx.speedTests.length), (1, 0));
