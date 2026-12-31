@@ -7,14 +7,24 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://meet.everyfin.org; base-uri 'none'; form-action 'none'">
 <style>
   html { height: 100%; background: #0a0c12; color: #eef1f8; font: 18px/1.5 system-ui, sans-serif }
   body { min-height: 100%; margin: 0; padding: 32px; box-sizing: border-box; display: grid; place-content: center }
   main { max-width: 26em }
   main[hidden] { display: none }
   h1 { font-size: 1.6em; margin: 0 0 .5em }
+  h2 { font-size: 1.05em; margin: 2em 0 .5em }
   p { margin: 0 0 1em; color: #a7afc4 }
+  a { color: inherit }
+  form { display: grid; gap: 12px }
+  form + p { margin-top: 1em }
+  input, button, .button { box-sizing: border-box; width: 100%; min-height: 54px; padding: 12px 18px; border-radius: 12px; font: inherit }
+  input { border: 2px solid #3a4258; background: #161a25; color: inherit }
+  input:focus-visible, button:focus-visible, .button:focus-visible { outline: 3px solid #eef1f8; outline-offset: 2px }
+  button, .button { display: block; border: 0; background: #eef1f8; color: #0a0c12; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer }
+  .button { background: #262d3f; color: inherit }
+  button:disabled { opacity: .5 }
 </style>
 </head>
 <body>
@@ -22,12 +32,32 @@
   Where the QR code leads that Everyfin shows on a TV: https://everyfin.org/in#<server>?code=<six digits>&…
   Android can open the app directly through .well-known/assetlinks.json, an iPhone or iPad through
   .well-known/apple-app-site-association. Whoever comes here goes straight on to the page of the server for the number.
-  What stands behind the # never leaves the browser. This page keeps nothing, sends nothing and asks nobody.
+  What stands behind the # never leaves the browser, and this page keeps nothing.
+
+  A TV that knows no server yet shows https://everyfin.org/in#new?key=…. Whoever has no Everyfin on this phone can type the
+  address of their server here. It goes to the TV through https://meet.everyfin.org, sealed with the key from the code, as
+  packages/core/lib/src/accounts/letter_key.dart does it. Nothing else is ever sent from here.
 -->
 <main id="help" hidden>
   <h1>This is where the code of a TV leads</h1>
   <p>Everyfin shows a QR code when a TV is to be signed in. Scan that code, and this page takes you to your server.</p>
   <p>Or enter the six digits beside it: in Jellyfin, choose your profile and then Quick Connect.</p>
+</main>
+<main id="new" hidden>
+  <h1>Tell <span class="tv">the TV</span> where your server is</h1>
+  <p>Everyfin on this phone does that for you, and signs you in there too.</p>
+  <a class="button" href="https://everyfin.org/">Get Everyfin</a>
+  <h2>Or type it here</h2>
+  <form>
+    <label for="address">The address of your Jellyfin server</label>
+    <input id="address" type="text" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="192.168.1.20:8096" required>
+    <button>Send to <span class="tv">the TV</span></button>
+  </form>
+  <p id="said" role="status"></p>
+</main>
+<main id="there" role="status" hidden>
+  <h1><span class="tv">The TV</span> knows your server now</h1>
+  <p>Go on there. It shows how to sign in.</p>
 </main>
 <noscript>
   <p>Enter the six digits that stand beside the code: in Jellyfin, choose your profile and then Quick Connect.</p>
@@ -64,7 +94,74 @@
     }
   }
 
-  document.getElementById('help').hidden = goOn();
+  function findNew(text) {
+    for (const read of [text, (() => { try { return decodeURIComponent(text); } catch (_) { return ''; } })()]) {
+      const facts = read.startsWith('new?') ? new URLSearchParams(read.slice(4)) : null;
+      if (facts && /^[\w-]{22}$/.test(facts.get('key') || '')) {
+        return { key: facts.get('key'), name: facts.get('on') };
+      }
+    }
+    return null;
+  }
+
+  const bytesOf = (text) => new TextEncoder().encode(text);
+
+  async function prove(key, text) {
+    const ready = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await crypto.subtle.sign('HMAC', ready, text));
+  }
+
+  // The name under which the TV waits, and what only the TV can read.
+  async function seal(key, text) {
+    const shared = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (sign) => sign.charCodeAt(0));
+    const name = [...(await prove(shared, bytesOf('name'))).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const [hiding, sealing] = [await prove(shared, bytesOf('hide')), await prove(shared, bytesOf('seal'))];
+    const plain = bytesOf(text);
+    const body = new Uint8Array(16 + Math.ceil(plain.length / 1024) * 1024).fill(0x20);
+    crypto.getRandomValues(body.subarray(0, 16));
+    body.set(plain, 16);
+    for (let start = 16, count = 0; start < body.length; start += 32, count++) {
+      const noise = await prove(hiding, new Uint8Array([...body.subarray(0, 16), 0, 0, count >> 8, count & 255]));
+      body.subarray(start, start + 32).forEach((byte, i, part) => { part[i] = byte ^ noise[i]; });
+    }
+    return { name, letter: new Uint8Array([...body, ...(await prove(sealing, body))]) };
+  }
+
+  function offer({ key, name }) {
+    const [form, said] = [document.querySelector('form'), document.getElementById('said')];
+    if (name) {
+      document.querySelectorAll('.tv').forEach((place) => { place.textContent = name; });
+    }
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      const tv = name || 'The TV';
+      button.disabled = true;
+      said.textContent = 'Sending…';
+      try {
+        const address = document.getElementById('address').value.trim();
+        const { name: place, letter } = await seal(key, JSON.stringify({ address }));
+        const { status } = await fetch('https://meet.everyfin.org/' + place, { method: 'POST', body: letter });
+        const isThere = status === 204;
+        said.textContent = isThere ? '' : tv + ' does not answer. It may show another code by now: scan that one.';
+        document.getElementById('new').hidden = isThere;
+        document.getElementById('there').hidden = !isThere;
+      } catch (_) {
+        said.textContent = 'That did not work. Is this phone online?';
+      }
+      button.disabled = false;
+    };
+  }
+
+  // Another code in the same tab only changes what is behind the #.
+  addEventListener('hashchange', () => location.reload());
+
+  const found = findNew(location.hash.slice(1));
+  if (found) {
+    offer(found);
+  }
+  document.getElementById('new').hidden = !found;
+  document.getElementById('help').hidden = !!found || goOn();
 </script>
 </body>
 </html>

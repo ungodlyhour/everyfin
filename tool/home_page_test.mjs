@@ -152,6 +152,7 @@ const places = {
   'everyfin.org': 'This site',
   'github.com': 'GitHub',
   'image.tmdb.org': 'TMDB',
+  'meet.everyfin.org': 'Our meeting point',
   'www.youtube.com': 'YouTube',
   // Only to know them when a server names them.
   'youtube-nocookie.com': 'YouTube',

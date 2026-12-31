@@ -8,7 +8,7 @@
 - `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `hello@everyfin.org`.
 - `404.html`: what stands at an address that does not exist.
 - `copy.js`: gives the address of the plugin on the start page a button that copies it. Without it, one press on the address still marks all of it.
-- `in.html`, at `/in`: where the QR code of a TV leads. Where the camera opens the app directly the browser never sees it. Otherwise the page goes straight on to the server.
+- `in.html`, at `/in`: where the QR code of a TV leads. Where the camera opens the app directly the browser never sees it. Otherwise the page goes straight on to the server. For a TV that knows no server yet it asks for the address, and sends that to the TV through the meeting point (folder `meet`), sealed.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
 - `.well-known/apple-app-site-association` names the team and app for iPhone and iPad. Only `/in` with something behind the `#` opens the app. The file has no extension. `_headers` gives it the type `application/json`.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
