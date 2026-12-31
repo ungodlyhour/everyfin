@@ -54,6 +54,7 @@ part 'live_strip.dart';
 part 'live_tv.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
+part 'narrowing.dart';
 part 'now_playing.dart';
 part 'people.dart';
 part 'place_library.dart';

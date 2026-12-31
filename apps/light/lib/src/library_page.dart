@@ -53,7 +53,7 @@ extension Libraries on App {
   }
 }
 
-class _LibraryList {
+class _LibraryList with _Narrowing {
   _LibraryList(
     this.app,
     this.session,
@@ -85,6 +85,7 @@ class _LibraryList {
       ? null
       : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
   late ItemQuery query = settings?.restore(base) ?? base;
+  @override
   late final filters = session.library.filterOptions(base);
   late bool wide = settings?.isWide ?? _isWideAtFirst;
   late bool titles = settings?.hasTitles.value ?? true;
@@ -122,6 +123,23 @@ class _LibraryList {
     show();
   }
 
+  @override
+  List<FilterGroup> get filterGroups => query.filterGroups;
+
+  @override
+  FilterChoices get choices => query.choices;
+
+  @override
+  void narrow(FilterChoices choices) => _narrow(query.copyWith(choices: choices));
+
+  @override
+  void reset() => _narrow(query.copyWith(choices: const FilterChoices(), startsWith: () => null));
+
+  void _narrow(ItemQuery next) {
+    settings?.saveChoices(next);
+    change(next);
+  }
+
   void change(ItemQuery next) {
     query = next;
     grid.index = 0;
@@ -130,7 +148,9 @@ class _LibraryList {
   }
 
   bool gathering = false;
+  @override
   late _Options menu;
+  @override
   late Page page;
   late web.HTMLElement count;
   void show() {
