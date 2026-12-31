@@ -22,6 +22,7 @@ extension Find on App {
 
     void show() {
       final page = open('search', back);
+      if (session.usesSimpleHome) page.root.classList.add('bare');
       final field = add(page.root, 'field');
       final keyboard = add(page.root, 'keyboard');
       final note = add(page.root, 'empty');
@@ -146,7 +147,8 @@ extension Find on App {
               )
               .toList();
           if (items == null || items.isEmpty) continue;
-          rows.add(Titles.fromShelf(session, shelf, items));
+          final titles = Titles.fromShelf(session, shelf, items);
+          rows.add(session.usesSimpleHome ? titles.enlarged : titles);
         }
         results?.dispose();
         results = null;

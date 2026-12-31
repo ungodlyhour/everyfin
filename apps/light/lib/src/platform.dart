@@ -11,6 +11,7 @@ import 'package:web/web.dart' as web;
 
 import 'network.dart';
 import 'player_parts.dart';
+import 'presses.dart';
 import 'words.dart';
 
 extension type _Application(JSObject _) implements JSObject {
@@ -40,6 +41,9 @@ class LightPlatform {
     BaseItemKind.playlist,
     BaseItemKind.studio,
   };
+
+  /// What has a page to look at or read, and nothing to play.
+  static const looks = <BaseItemKind>{};
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {
     ShelfKind.continueWatching ||
@@ -60,6 +64,7 @@ class LightPlatform {
   void exit() => _application().exit();
 
   final clock = AppClock(BrowserClock());
+  late final presses = Presses(clock);
 
   /// Since the app has started, whoever was here.
   late final log = Journal(also: _Console())

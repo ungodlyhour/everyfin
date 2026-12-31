@@ -8,6 +8,7 @@ import 'package:jellyfin_api/web.dart';
 import 'package:web/web.dart' as web;
 
 import 'library_session.dart';
+import 'look.dart' show delay;
 import 'platform.dart';
 import 'words.dart';
 
@@ -34,7 +35,8 @@ class Session {
 
   LastPlayed? played;
   Future<void>? refreshingHome;
-  bool hidden = false;
+  final isHidden = Observable(false);
+  bool get hidden => isHidden.value;
 
   void watched() {
     played = player.lastPlayed.value;
@@ -99,6 +101,33 @@ class Session {
     );
     return sendReport(client, text);
   }
+
+  late final simple = SimpleHome(
+    client: client,
+    plugin: plugin,
+    account: account,
+    profile: profile,
+    store: platform.store,
+    isKnown: _known,
+    now: platform.clock.now,
+  );
+  late final follower = SimpleFollower(
+    home: simple,
+    plugin: plugin,
+    events: events,
+    findPlayer: () => player,
+    profile: profile,
+    pause: delay('reactionTime'),
+  );
+  bool get usesSimpleHome => follower.isSimple.value;
+  late final board = SimpleBoard(
+    home: simple,
+    plugin: plugin,
+    profile: profile,
+    isWanted: () => usesSimpleHome && _known(),
+    isPressing: () => platform.presses.isOn,
+    pause: delay('reactionTime'),
+  );
 
   late final debugInformation = DebugInformation(
     plugin: plugin,
@@ -176,8 +205,13 @@ class Session {
     });
   }
 
-  Future<List<Shelf>> loadHome() async {
+  /// Gives back a channel that was on when the TV ended the app.
+  void returnLeft() {
     if (_kept?.readLeft() != null) playback.returnLeft();
+  }
+
+  Future<List<Shelf>> loadHome() async {
+    returnLeft();
     if (home.shelves.failure != null) {
       await home.shelves.load();
     } else {
@@ -253,6 +287,7 @@ class Session {
   QueuePlayer? _player;
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
+  bool get isAnythingOn => _player?.isIdle == false;
   QueuePlayer get player => _player ??= QueuePlayer(
     playback: playback,
     queue: _queue,
@@ -299,6 +334,11 @@ class Session {
 
   Future<void> stop() => endPlayer(player, close: false);
 
+  /// While nothing plays, Stop is about what somebody has only asked for so far, also from afar.
+  void callOff(ControlRequest request) {
+    if (request case ControlPress(button: ControlButton.stop) when _player?.isIdle == true) unawaited(stop());
+  }
+
   void suspend() {
     _suspending ??= player.suspend().whenComplete(() => _suspending = null);
   }
@@ -313,6 +353,8 @@ class Session {
 
   Future<void> _close() async {
     _stopViews?.call();
+    follower.stop();
+    board.close();
     debugInformation.close();
     _signIn.close();
     names.stop();

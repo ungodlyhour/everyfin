@@ -17,9 +17,12 @@ node $line apps/light/test/watch_pages.mjs &
 watch=$!
 node $line apps/light/test/entry.mjs &
 entry=$!
+node $line apps/light/test/simple.mjs &
+simple=$!
 status=0
 node $line apps/light/test/pages.mjs || status=$?
 wait "$find" || status=$?
 wait "$watch" || status=$?
 wait "$entry" || status=$?
+wait "$simple" || status=$?
 exit "$status"

@@ -142,6 +142,7 @@ class _Settings {
 
   void show() {
     final page = app.open('settings', back);
+    if (session.usesSimpleHome) add(page.root, 'above type-title', t('settings'));
     final window = add(page.root, 'setting-names');
     final list = add(window, 'setting-list');
     final pane = add(page.root, 'setting-pane');
@@ -187,12 +188,17 @@ class _Settings {
     }
 
     open();
-    final stop = session.debugInformation.until.listen((_) {
-      if (!sheet.panel.open) sheet.draw();
-    });
+    void redraw(Object? _) => sheet.panel.open ? null : sheet.draw();
+    final stops = [
+      session.debugInformation.until.listen(redraw),
+      session.plugin.offer(PluginFeature.simple).listen(redraw),
+      session.plugin.offer(PluginFeature.care).listen(redraw),
+    ];
     page.leave = () {
       calm?.cancel();
-      stop();
+      for (final stop in stops) {
+        stop();
+      }
     };
     light();
     if (row != null) enter();
@@ -382,6 +388,7 @@ class _Settings {
   ];
 
   List<_Group> _home(_PlayingOptions panel) => [
+    _group(_simpleOptions(this)),
     _group([
       _option(
         t('home_rows'),

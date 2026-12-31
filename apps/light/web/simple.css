@@ -1,0 +1,108 @@
+/* The simple home page: large places, buttons and words. What the remote is on has a ring around it. */
+.large { position: relative; border-radius: var(--largeRadius); }
+.large.selected::after, .large-card.selected .large::after {
+  content: ""; position: absolute; z-index: 1;
+  top: calc(0px - var(--largeOut)); right: calc(0px - var(--largeOut)); bottom: calc(0px - var(--largeOut)); left: calc(0px - var(--largeOut));
+  border: var(--largeRing) solid var(--focus); border-radius: var(--largeOutside);
+}
+.six {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+  padding: var(--placesEdge) var(--gutter);
+}
+.six-head { flex: none; height: var(--placesHead); display: flex; align-items: center; white-space: nowrap; }
+.six-greeting { flex: 0 1 auto; min-width: 0; }
+.six-today { flex: 1; min-width: 0; text-align: right; }
+.six-greeting, .six-today, .six-question, .six-name, .six-note, .six-others, .large-title, .large-button .word, .type-cardName, .type-cardNote {
+  overflow: hidden; text-overflow: ellipsis;
+}
+.six-greeting.selected { overflow: visible; }
+.six-head .type-hour { flex: none; margin: 0 var(--headSpace); }
+.six-grid {
+  flex: 1; min-height: 0; display: grid; grid-gap: var(--placesGap);
+  grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.six-picture, .large-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; overflow: hidden; background: var(--surfaceRaised); }
+.six-frame, .six-logo, .six-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.six-logo { top: calc(100% * var(--logoAboveShare)); right: calc(100% * var(--logoSideShare)); bottom: calc(100% * var(--logoBelowShare)); left: calc(100% * var(--logoSideShare)); }
+.six-logo .art, .large-frame.whole .art { object-fit: contain; padding: var(--wholeInset); }
+.six-shade { background: var(--placeShade); }
+.six-digit {
+  --digit: calc(var(--placeDigit) * var(--scale)); flex: none; width: var(--digit); height: var(--digit); border-radius: calc(var(--digit) / 4);
+  background: var(--scrim); text-align: center; font: var(--large-fontWeight) calc(var(--digit) * var(--digitShare))/var(--digit) var(--typeface), sans-serif;
+}
+.six-picture .six-digit { position: absolute; top: calc(var(--placeInset) * var(--scale)); left: calc(var(--placeInset) * var(--scale)); }
+.six-about {
+  position: absolute; left: calc(var(--placeSide) * var(--scale)); right: calc(var(--placeInset) * var(--scale)); bottom: calc(var(--placeInset) * var(--scale));
+  white-space: nowrap;
+}
+.six-name { font: var(--place-fontWeight) var(--nameSize)/var(--place-height) var(--typeface), sans-serif; }
+.six-note { flex: 1; min-width: 0; font: var(--placeNote-fontWeight) var(--noteSize)/var(--placeNote-height) var(--typeface), sans-serif; }
+.six-line { display: flex; align-items: center; }
+.six-line, .six-line ~ .six-note { margin-top: calc(var(--placeLines) * var(--scale)); }
+.six-words { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.six-face {
+  --face: calc(var(--placeFace) * var(--scale)); position: relative; flex: none; width: var(--face); height: var(--face); margin-right: calc(var(--placeFaceGap) * var(--scale));
+  border-radius: 50%; overflow: hidden; background: var(--people-4); text-align: center;
+  font: var(--large-fontWeight) calc(var(--face) * var(--faceShare))/var(--face) var(--typeface), sans-serif;
+}
+.six-else {
+  flex: none; margin-top: var(--placesGap); height: var(--elseHigh); padding: 0 var(--elsePad); display: flex; align-items: center;
+  background: var(--surfaceRaised); white-space: nowrap;
+}
+.six-else .six-digit { --digit: var(--elseDigit); }
+.six-else > * + * { margin-left: var(--elseGap); }
+.six-others { flex: 1; min-width: 0; }
+.six-else .chevron { flex: none; font-size: var(--otherIcon-fontSize); color: var(--text); }
+.keeping { top: 50%; right: auto; bottom: auto; left: 50%; width: 100%; height: 100%; max-width: var(--keepingBox-w); max-height: var(--keepingBox-h); transform: translate(-50%, -50%); padding-top: var(--titleTop); }
+.six-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.six-room { flex: none; margin-top: var(--placesGap); height: var(--keepingFoot); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simple ~ .music-strip, .simple-title ~ .music-strip, .large-list ~ .music-strip { top: var(--smallGap); bottom: auto; }
+
+.large-row { display: flex; align-items: center; }
+.large-clip { min-width: 0; }
+.large-clip.closed { flex: 1; overflow: hidden; }
+.large-line { display: flex; width: max-content; min-width: 0; position: relative; }
+.moving-row .large-line, .moving-row > .track { transition: transform var(--scrollDuration) cubic-bezier(.215,.61,.355,1); }
+.closed .large-line { padding: var(--largeOut); }
+.large-button {
+  flex: none; display: flex; align-items: center; height: var(--largeHigh); padding: 0 var(--largePad); background: var(--surfaceRaised); color: var(--text); white-space: nowrap;
+  font: var(--large-fontWeight) var(--large-fontSize)/var(--large-height) var(--typeface), sans-serif;
+}
+.large-button + .large-button, .large-clip + .large-button { margin-left: var(--largeGap); }
+.large-button .glyph { font-size: calc(var(--large-fontSize) * var(--iconShare)); }
+.large-button .glyph + .word { margin-left: var(--largeIconGap); }
+.compact .large-button { padding: 0 var(--compactPad); font-size: var(--compact-fontSize); }
+.compact .large-button .glyph { font-size: calc(var(--compact-fontSize) * var(--iconShare)); }
+.choices .large-button.selected, .choices:not(.lit) .large-button:first-child, .tabs .large-button.on { background: var(--focus); color: var(--onFocus); }
+.tabs .large-button { height: var(--tabHigh); padding: 0 var(--compactPad); font-size: var(--tab-fontSize); }
+.tabs .large-button + .large-button, .tabs .large-clip + .large-button { margin-left: var(--tabGap); }
+.tabs .large-button .glyph { font-size: calc(var(--tab-fontSize) * var(--iconShare)); }
+.tabs .large-button.quiet .glyph { font-size: calc(var(--quietTab-fontSize) * var(--iconShare)); }
+.large-failure { position: absolute; top: 50%; left: 50%; max-width: 100%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+.large-failure .glyph.error { font-size: var(--errorSign); color: var(--textMuted); }
+.large-failure > * + * { margin-top: var(--errorGap); }
+.large-failure .type-heading { text-align: center; }
+.looking { position: absolute; left: 0; right: 0; top: calc(50% + var(--corner)); text-align: center; }
+
+.large-list { display: flex; flex-direction: column; height: 100%; padding-top: var(--titleTop); }
+.large-list > .large-row, .large-title { flex: none; margin: 0 var(--gutter); }
+.large-row + .large-title { margin-top: var(--wholeTop); }
+.large-title { margin-bottom: var(--wholeBelow); white-space: nowrap; }
+.large-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.large-area > .track { margin: var(--gridTop) 0 0 var(--gutter); }
+.large-area:not(.moving-row) > .track { transition: none; }
+.large-card { position: absolute; white-space: nowrap; }
+.large-card > .large { margin-bottom: var(--largeBelow); }
+.large-frame { display: flex; align-items: center; justify-content: center; }
+.large-frame > .glyph { font-size: var(--missing-fontSize); color: var(--textMuted); }
+.type-cardName, .type-cardNote { overflow: hidden; }
+
+.asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
+.question { width: var(--questionWidth); padding: var(--questionTop) var(--questionInset); border-radius: var(--questionRadius); background: var(--surface); text-align: center; }
+.question-detail { margin-top: var(--questionGap); }
+.question-answers { display: flex; justify-content: center; margin-top: var(--questionActions); }
+.question-answers .button + .button { margin-left: var(--buttonGap); }
+.who .avatar { flex: none; width: var(--inList); height: var(--inList); line-height: var(--inList); }
+.who .glyph:not(.chevron) { width: var(--inList); text-align: center; }
+.above { position: absolute; left: var(--gutter); top: var(--aboveTop); }
+.search.bare { --topBar: var(--titleTop); }

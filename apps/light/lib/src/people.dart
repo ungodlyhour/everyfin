@@ -32,7 +32,7 @@ extension People on App {
 
     if (over != null) {
       final active = session!;
-      bar!.focused = false;
+      bar?.focused = false;
       final head = add(root, 'person-head type-title', active.account.userName);
       tool(add(head, 'button glyph settings'), () => settings(active, back));
       final rows = add(root, 'person-actions');
@@ -121,8 +121,10 @@ extension People on App {
       if (over == null) return back();
       root.remove();
       page.press = previous;
-      bar!.enter();
-      bar.under = saved;
+      if (bar != null) {
+        bar.enter();
+        bar.under = saved;
+      }
       page.whenBrowsing?.call();
     }
 
@@ -151,21 +153,29 @@ extension People on App {
         address(again, all.isEmpty ? '' : accounts.addressesOf(all.first.serverId)!.address.toString());
       } else if (over != null && account.id == accounts.active.value?.id) {
         close();
-      } else if (account.isSignedOut) {
-        final url = accounts.addressesOf(account.serverId)!.address;
-        load(
-          () => platform.connector.connect(url.toString()),
-          (server) => signIn(server, again, name: account.userName),
-          again,
-        );
       } else {
-        _checked(account, again, () async {
-          final waiting = open('loading', () {});
-          await accounts.activate(account);
-          if (waiting.active) await begin();
-        });
+        _switchTo(account, again);
       }
     };
+  }
+
+  void _switchTo(Account account, Action back) {
+    if (account.isSignedOut) {
+      final url = accounts.addressesOf(account.serverId)!.address;
+      unawaited(
+        load(
+          () => platform.connector.connect(url.toString()),
+          (server) => signIn(server, back, name: account.userName),
+          back,
+        ),
+      );
+      return;
+    }
+    _checked(account, back, () async {
+      final waiting = open('loading', () {});
+      await accounts.activate(account);
+      if (waiting.active) await begin();
+    });
   }
 
   void _checked(Account account, Action back, Action proceed) {

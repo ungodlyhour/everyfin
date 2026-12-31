@@ -32,7 +32,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
   const server = new Server(recorded, { readFile: async () => null, placeOf: file => file });
   const live = sample ? null : liveServer(recorded, server);
   server.people[0].password = 'films';
-  const state = { live, approved: false, requests: [], queries: [], reports: [] };
+  const state = { live, people: server.people, approved: false, requests: [], queries: [], reports: [] };
   const http = createServer(async (request, response) => {
     const { pathname: path, search } = new URL(request.url, 'http://localhost');
     const send = (status, content, type = 'application/json') => {
@@ -95,7 +95,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
       return json({ Id: 'settings', CustomPrefs: { settings: JSON.stringify(state.followed) } });
     }
     if (live?.answer(path, search, body, json, send)) return;
-    if (reply?.({ path, search, body, send, json, server })) return;
+    if (reply?.({ method: request.method, headers: request.headers, path, search, body, send, json, server })) return;
     if (path === '/report') {
       state.reports.push(body);
       console.log(JSON.stringify(body));
@@ -153,6 +153,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
     if (answer.file) return send(200, readFileSync(join('site/try', answer.file)), 'image/webp');
     send(answer.status, JSON.stringify(answer.json));
   });
+  state.http = http;
   await new Promise(resolve => http.listen(port, '127.0.0.1', resolve));
   state.origin = 'http://127.0.0.1:' + http.address().port;
   state.close = () => { http.close(); http.closeAllConnections(); };

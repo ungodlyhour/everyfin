@@ -1042,7 +1042,125 @@ def light(data):
     for name, (colours, stops) in zip(("side", "down"), re.findall(r"colors: \[(.*?)\],\s*stops: \[(.*?)\]", fade)[:2], strict=True):
         for i, (c, stop) in enumerate(zip(colours.split(", "), stops.split(", "), strict=True)):
             data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
+    simple_home(data)
     return data
+
+
+def on_tv(text):
+    """The same source with what it decides by the size of the screen decided for a TV."""
+    for test in ("room.isAmple", "wide", "large"):
+        text = re.sub(r"\b" + re.escape(test) + r"\s*\?\s*(\([^()]*\)|[\w.']+)\s*:", r"\1 :", text)
+    return text
+
+
+def fade(text, palette, start, direction=""):
+    """A gradient of the client from [start] on, as the stylesheet has them."""
+    colours, stops = re.search(r"colors: (?:const )?\[(.*?)\],\s*stops: (?:const )?\[(.*?)\]", text[text.index(start):], re.S).groups()
+    colours = re.findall(r"Color\((0x[0-9A-F]{8})|Palette\.(\w+)", colours)
+    points = [f"{colour(f'Color({code})', palette) if code else palette[name]} {float(stop) * 100:g}%"
+              for (code, name), stop in zip(colours, stops.split(","), strict=True)]
+    return f"linear-gradient({direction}{', '.join(points)})"
+
+
+def simple_home(data):
+    """The large places, buttons and words of the simple home page."""
+    sizes, palette, styles = data["sizes"], data["palette"], data["styles"]
+    pages = {name: on_tv((CLIENT / "screens/simple_home" / (name + ".dart")).read_text())
+             for name in ("large_buttons", "places", "everything")}
+
+    def find(page, pattern, what):
+        found = re.search(pattern, pages[page])
+        if not found:
+            raise ValueError(f"Cannot read {what} in {page}.dart.")
+        # Shares have no unit, so they come in tenths.
+        return round(10 * float(found[1])) if "." in found[1] else int(found[1])
+
+    palette["quiet"] = colour(re.search(r"const light = (Color\(0x\w+\))", pages["large_buttons"])[1], palette)
+    for name, page, pattern in (
+        ("largeRadius", "large_buttons", r"radius = small \? \d+\.0 : (\d+)"),
+        ("largeRing", "large_buttons", r"width: small \? \d+ : (\d+)"),
+        ("largeOut", "large_buttons", r"left: small \? -\d+ : -(\d+)"),
+        ("largeHigh", "large_buttons", r"height = \(widget.tabs \? \d+\.0 : (\d+)\.0\)"),
+        ("largeGap", "large_buttons", r"widget.tabs\s+\? \d+\.0\s+: (\d+)\.0;\s+final buttonHeight"),
+        ("largePad", "large_buttons", r"widget.tabs \|\| compact\s+\? \d+\s+: (\d+)"),
+        ("largeIconGap", "large_buttons", r"spacing: tight \? \d+ : (\d+)"),
+        ("compactPad", "large_buttons", r"widget.tabs \|\| compact\s+\? (\d+)"),
+        ("tabHigh", "large_buttons", r"height = \(widget.tabs \? (\d+)\.0"),
+        ("tabGap", "large_buttons", r"widget.tabs\s+\? (\d+)\.0\s+: \d+\.0;\s+final buttonHeight"),
+        ("tabShare", "large_buttons", r"bounds.maxWidth \* \.(\d+)"),
+        ("compactBelow", "large_buttons", r"width < (\d+)"),
+        ("placesGap", "places", r"final gap = (\d+)\.0 :"),
+        ("placesHead", "places", r"final header = (\d+)\.0 :"),
+        ("placesEdge", "places", r"bottom: (\d+) :"),
+        ("headSpace", "places", r"spacing: (\d+) : \d+,\s+children: \[\s+Expanded\(\s+child: Align"),
+        ("elseHigh", "places", r"height: (\d+) : 46"),
+        ("elsePad", "places", r"symmetric\(horizontal: (\d+)\)"),
+        ("elseGap", "places", r"spacing: (\d+) : \d+,\s+children: \[\s+_digit"),
+        ("elseDigit", "places", r"_digit\(0, (\d+) :"),
+        ("placeHigh", "places", r"min\(h / (\d+), w"),
+        ("placeWide", "places", r"min\(h / \d+, w / (\d+)\)"),
+        ("placeLeast", "places", r"clamp\(\.(\d+), 1"),
+        ("placeInset", "places", r"inset = (\d+) \* scale"),
+        ("placeName", "places", r"scale \* (\d+)\);\s+final note"),
+        ("leastName", "places", r"font = max\((\d+)\."),
+        ("placeNote", "places", r"note = max\(\d+\.0, scale \* (\d+)"),
+        ("leastNote", "places", r"note = max\((\d+)\."),
+        ("placeDigit", "places", r"_digit\(number, (\d+) \* scale"),
+        ("placeSide", "places", r"start: (\d+) \* scale"),
+        ("placeLines", "places", r"spacing: (\d+) \* scale,\s+children: \[\s+line\(title"),
+        ("placeFace", "places", r"_portrait\(place, (\d+) \* scale"),
+        ("placeFaceGap", "places", r"spacing: (\d+) \* scale,\s+children: \[\s+if \(place.isNew"),
+        ("wordsFrom", "places", r"words != null && h >= (\d+)"),
+        ("moreWordsFrom", "places", r"h >= (\d+) && words != null \? 2"),
+        ("keepingFoot", "places", r"height: (\d+) : 34"),
+        ("largeColumns", "everything", r"uprightPhone\(context\) \? \d+ : (\d+)"),
+        ("largeApart", "everything", r"final gap = (\d+)\.0 :"),
+        ("largeShape", "everything", r"size: Size\(wide, wide / (1\.\d)\)"),
+        ("largeLabel", "everything", r"labelHeight: \((\d+) :"),
+        ("largeBelow", "everything", r"SizedBox\(height: (\d+) :"),
+        ("wholeTop", "everything", r"top: hasTabs \? \((\d+) :"),
+        ("wholeBelow", "everything", r"bottom: (\d+) :"),
+        ("logoSide", "places", r"fromLTRB\(w \* \.(\d+)"),
+        ("logoAbove", "places", r"fromLTRB\(w \* \.\d+, h \* \.(\d+)"),
+        ("logoBelow", "places", r"w \* \.\d+, h \* \.(\d+)\)"),
+    ):
+        sizes[name] = find(page, pattern, name)
+    palette["placeShade"] = fade(pages["places"], palette, "const DecoratedBox(")
+    box = re.search(r"maxWidth: (\d+), maxHeight: (\d+)", pages["places"])
+    sizes["keepingBox"] = dict(w=int(box[1]), h=int(box[2]))
+    sizes["wholeInset"] = measurement(CLIENT, "components/artwork_image", r"width < _smallest \? 0 : (\d+)\)", "space around a logo")
+    sizes["aboveTop"] = measurement(CLIENT, "screens/under_title", r"top: \(room.isAmple \? (\d+) :", "name of a page")
+    sizes["tones"] = len(palette["people"])
+    data["durations"]["reactionTime"] = measurement(CLIENT, "constants", r"const reactionTime = Duration\(milliseconds: (\d+)\);", "time after a press")
+    sizes["largeOutside"] = sizes["largeRadius"] + sizes["largeOut"]
+    height = float(re.search(r"height: ([\d.]+),\s+color: color", pages["large_buttons"])[1])
+
+    def words(size, weight=700, color=palette["text"]):
+        return dict(styles["title"], fontSize=size, fontWeight=weight, height=height, color=color)
+
+    styles.update(
+        large=words(find("large_buttons", r"\(widget.tabs \? \d+\.0 : (\d+)\.0\)", "large button")),
+        compact=words(find("large_buttons", r": compact\s+\? min\((\d+)", "compact button")),
+        tab=words(find("large_buttons", r"\(widget.tabs \? (\d+)\.0 :", "tab")),
+        quietTab=words(find("large_buttons", r"action.isQuiet\s+\? min\((\d+)", "quiet tab")),
+        whole=words(find("everything", r"line\(widget.title, (\d+) :", "title of a list"), 500, palette["quiet"]),
+        cardName=words(find("everything", r"line\(item.name \?\? '', (\d+) :", "name of a large card")),
+        cardNote=words(find("everything", r"line\(detail, (\d+) :", "line of a large card"), 500, palette["quiet"]),
+        asked=words(find("places", r"\}\),\s+(\d+) :", "question where to keep it")),
+        room=words(find("places", r": '',\s+(\d+) :", "what makes room"), 500),
+        greeting=words(find("places", r"words,\s+(\d+) :", "greeting")),
+        today=words(find("places", r"formatDay\(now\),\s+(\d+) :", "date"), 500, palette["quiet"]),
+        hour=words(find("places", r"formatTime\(now\),\s+(\d+) :", "clock")),
+        otherwise=words(find("places", r"line\(t\('simple_else'\), (\d+) :", "everything else")),
+        others=words(find("places", r"t\('simple_else_detail'\), (\d+)", "what else there is"), 500, palette["quiet"]),
+        otherIcon=dict(styles["icon"], fontSize=find("places", r"AppIcons.chevron, size: (\d+) :", "arrow of everything else")),
+        place=words(sizes["placeName"]),
+        placeNote=words(sizes["placeNote"], 500),
+    )
+    digit = float(re.search(r"largeText\(size \* ([\d.]+)\)", pages["places"])[1])
+    palette.update({name + "Share": sizes[name] / 100 for name in ("logoSide", "logoAbove", "logoBelow")})
+    palette.update(digitShare=digit, iconShare=float(re.search(r"size: font \* ([\d.]+)", pages["large_buttons"])[1]),
+                   faceShare=float(re.search(r"size \* ([\d.]+)\)\),\s+\),\s+\),\s+\),", pages["places"])[1]))
 
 
 def example_sky():

@@ -35,7 +35,8 @@ extension Accounts on App {
       });
       next.debugInformation.start();
       next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
-      home(next);
+      follow(next);
+      first(next);
     } else if (accounts.all.value.isNotEmpty) {
       people(askExit);
     } else {

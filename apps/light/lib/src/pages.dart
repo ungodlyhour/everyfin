@@ -9,6 +9,7 @@ import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:core/quality_words.dart' show describeQuality;
+import 'package:core/simple_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
 import 'package:core/web.dart';
@@ -16,6 +17,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart' show PageEnd, WebSocketConnector;
 import 'package:web/web.dart' as web;
 
+import 'every_minute.dart';
 import 'library_grid.dart';
 import 'live_rules.dart';
 import 'look.dart';
@@ -33,6 +35,7 @@ part 'collection.dart';
 part 'details.dart';
 part 'entry.dart';
 part 'favorites.dart';
+part 'find_server.dart';
 part 'home.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
@@ -54,10 +57,17 @@ part 'places.dart';
 part 'playing_options.dart';
 part 'playlist.dart';
 part 'programme.dart';
+part 'question.dart';
 part 'recordings.dart';
 part 'search_page.dart';
 part 'settings.dart';
 part 'screensaver.dart';
+part 'simple_buttons.dart';
+part 'simple_home.dart';
+part 'simple_list.dart';
+part 'simple_places.dart';
+part 'simple_settings.dart';
+part 'simple_stage.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
@@ -109,6 +119,7 @@ class App {
   MusicStrip? music;
   late final saver = _Saver(this);
   Places? places;
+  _SimpleStart? simpleStart;
 
   bool away = false;
   int absences = 0;
@@ -145,6 +156,7 @@ class App {
     });
     keys.presses.listen((request) {
       if (noticePress()) return;
+      session?.callOff(request);
       if (music case final strip? when strip.visible) {
         strip.control(request);
       } else {
@@ -155,6 +167,7 @@ class App {
       'keydown',
       ((web.KeyboardEvent event) {
         final code = event.keyCode;
+        platform.presses.down(code);
         final key = Key.of(code);
         final typing = web.document.activeElement?.tagName == 'INPUT';
         if (key == null && !typing) {
@@ -187,7 +200,7 @@ class App {
         if (page.handleBar(key)) return;
         if (key == Key.ok &&
             page.hold != null &&
-            page.focus?.matches('.card, .live-row, .live-cell, .station, .planned') == true) {
+            page.focus?.matches('.card, .large-card, .live-row, .live-cell, .station, .planned') == true) {
           page.beginHold();
           return;
         }
@@ -198,6 +211,7 @@ class App {
     web.document.addEventListener(
       'keyup',
       ((web.KeyboardEvent event) {
+        platform.presses.up(event.keyCode);
         if (Key.of(event.keyCode) case final key?) {
           if (music?.selected == true) {
             music?._playing?.release(key);
@@ -215,7 +229,8 @@ class App {
       if (hidden == away) return;
       away = hidden;
       saver.idle.isInSight = !hidden;
-      session?.hidden = hidden;
+      platform.presses.forget();
+      session?.isHidden.value = hidden;
       if (hidden) {
         absences++;
         accounts.leave(Absence.outOfSight);
