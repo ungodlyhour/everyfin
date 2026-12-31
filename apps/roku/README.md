@@ -274,9 +274,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,Connect,SignIn,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Choices,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Debug}.brs \
-  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours}.brs apps/roku/test/session.brs
+  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

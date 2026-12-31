@@ -22,6 +22,7 @@ sub main()
     entryChecks()
     qrChecks()
     journalChecks()
+    letterChecks()
     neighbourChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
@@ -1845,6 +1846,42 @@ sub journalChecks()
     ]}
     check(describeFile({file:file,heard:1,shown:3}) = "mkv, hevc Main 10 3840x2160 HDR10, sound dts 5.1, subtitles subrip, because of AudioCodecNotSupported,Subtitle","a file in one line")
     check(describeFile({file:{}}) = "","one without facts says nothing")
+end sub
+
+sub letterChecks()
+    example = parseJson(readAsciiFile("pkg:/conformance/letter.json"))
+    key = CreateObject("roByteArray")
+    key.fromBase64String(example.key + "==")
+    letter = CreateObject("roByteArray")
+    letter.fromBase64String(example.letter)
+    check(letterName(key) = example.name,"both sides meet at the same place")
+    check(openLetter(key,letter) = example.text,"a letter of the other clients can be read")
+    letter[40] = differing(letter[40],1)
+    check(openLetter(key,letter) = "","one that was changed is none")
+    letter[40] = differing(letter[40],1)
+    check(openLetter(newKey(),letter) = "" and openLetter(key,bytesOf(letter,0,47)) = "","another key or half a letter opens nothing")
+    first = newKey()
+    check(first.count() = 16 and first.toHexString() <> newKey().toHexString(),"each key is a new one")
+    check(entryAddress(key,"device-1",["192.168.1.5:50000","10.0.0.5:50000"]) = "https://everyfin.org/in#new?key=" + example.key + "&id=device-1&by=192.168.1.5:50000,10.0.0.5:50000&on=Roku","the code says who the TV is and where")
+    check(instr(1,entryAddress(key,"device-1",[]),"by=") = 0 and qrCode(entryAddress(key,"123e4567-e89b-12d3-a456-426655440000",["192.168.100.200:50000","172.16.100.200:50000"])) <> invalid,"the longest one is still a QR code")
+    check(homeAddresses({a:"203.0.113.5",b:"10.0.0.5",c:"192.168.1.5",d:"172.32.0.1",e:"172.16.0.1"}).join(" ") = "192.168.1.5 10.0.0.5","only addresses at home are in it, two at most")
+    check(homeAddresses({}).count() = 0,"without a network there is none")
+
+    crlf = chr(13) + chr(10)
+    head = "POST /" + example.name + " HTTP/1.1" + crlf + "Host: x" + crlf + "Content-Length: 5" + crlf + crlf
+    whole = textBytes(head + "abcde")
+    found = postedLetter(whole,whole.count(),example.name)
+    check(found.status = 200 and bytesOf(whole,found.start,found.count).toAsciiString() = "abcde","a posted letter is found")
+    check(postedLetter(whole,whole.count()-1,example.name).status = 100 and postedLetter(whole,20,example.name).status = 100,"half of it waits for the rest")
+    for each wrong in [head.replace("POST","GET"),head.replace(example.name,"0"),head.replace("Content-Length: 5","Content-Length: 99999"),head.replace("Content-Length: 5","X: 5"),head.replace("Host",chr(200))]
+        bytes = textBytes(wrong)
+        check(postedLetter(bytes,bytes.count(),example.name).status = 404,"nothing else is taken")
+    end for
+
+    word = entryWord(formatJson({serverId:"s",addresses:["http://a:8096/","javascript:x",7],secrets:["one","",invalid]}).replace("serverid","serverId"))
+    check(word.serverId = "s" and word.addresses.join(" ") = "http://a:8096" and word.secrets.join(" ") = "one","what a phone says is looked through")
+    check(entryWord("{" + chr(34) + "address" + chr(34) + ":" + chr(34) + "typed" + chr(34) + "}").address = "typed","it may be an address only")
+    check(entryWord("") = invalid and entryWord("{}") = invalid and entryWord("[]") = invalid,"or nothing that this TV knows")
 end sub
 
 sub neighbourChecks()

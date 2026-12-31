@@ -146,7 +146,7 @@ function completePlan(data as object) as boolean
 end function
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "songMark" or kind = "entryChange" or kind = "neighbour" or kind = "looked" then return true
+    if kind = "songMark" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
     if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
@@ -163,9 +163,9 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "software" then return usableText(data.version)
     if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
-    if kind = "probe" then return usableText(data.id) and usableText(data.version)
+    if kind = "probe" or kind = "entryServer" then return usableText(data.id) and usableText(data.version)
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
-    if kind = "poll" then return data.authenticated <> invalid
+    if kind = "poll" or kind = "entryState" then return data.authenticated <> invalid
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
@@ -176,7 +176,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
     if kind = "timerState" or kind = "timerOptions" or kind = "rule" then return usableText(data.id)
     if kind = "plan" then return completePlan(data)
-    if kind = "signIn" then return validCard(data.user) and usableText(data.accessToken)
+    if kind = "signIn" or kind = "entryIn" then return validCard(data.user) and usableText(data.accessToken)
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "entryRight" then return data.canEdit <> invalid

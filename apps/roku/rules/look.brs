@@ -60,6 +60,13 @@ function clientLook() as object
             "questionTop": 40
             "questionGap": 14
             "questionActions": 30
+            "entryLeft": 110
+            "entryTop": 44
+            "entrySpace": 70
+            "entryGap": 26
+            "entryInset": 28
+            "entryCode": 230
+            "serverSide": 450
             "face": 150
             "faceGap": 44
             "faceWords": 80

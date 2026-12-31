@@ -84,6 +84,8 @@ sub savedPeople(ok as boolean)
     if change.resumeAction <> invalid
         m.person = personIndex(m.people,change.account)
         choosePerson(change.resumeAction)
+    else if change.entry <> invalid
+        saveNext(change.entry)
     else if change.managed = true
         if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
         showPeople()

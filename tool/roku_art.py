@@ -108,7 +108,7 @@ def pictures():
             round(scale * sizes["questionWidth"]), round(scale * sizes["questionWidth"] / 4),
             scale * sizes["questionRadius"], 0, rgb("surface"), None)
         for key, width, high in (("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
-                                 *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow"))):
+                                 *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow", "serverSide"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
                 scale * sizes["radius"], 0, white, None)
@@ -134,7 +134,7 @@ def pictures():
         for key, radius in (("songCover", "radius"), ("songSide", "radius"), ("albumCover", "radius"), ("songPicture", "songRadius")):
             w = round(scale * sizes[key])
             art[f"images/mask-{key}-{suffix}.png"] = rounded(w, w, scale * sizes[radius], 0, white, None)
-        for key in ("signInCode", "aboutCode"):
+        for key in ("signInCode", "aboutCode", "entryCode"):
             w = round(scale * sizes[key])
             art[f"images/{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
         art[f"images/tmdb-{suffix}.png"] = tmdb_logo(round(scale * sizes["logoWide"]))

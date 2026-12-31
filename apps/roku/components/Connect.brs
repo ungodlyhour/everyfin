@@ -1,11 +1,20 @@
 ' Where somebody new begins: on which server. As ConnectScreen in the client, and it looks for those at home while it is there.
 sub showServers(message = "" as string)
-    if m.choose = invalid then m.choose = {index:0, found:[], serial:0}
+    if m.choose = invalid then m.choose = {index:0, found:[], serial:0, letters:0}
     m.choose.message = message
     m.choose.connecting = false
     m.choose.moved = false
+    m.entry = invalid
     lookForServers()
+    waitForPhone()
     drawServers()
+end sub
+
+' Each letter of a phone takes a code of its own.
+sub waitForPhone()
+    m.choose.letters++
+    m.choose.code = invalid
+    m.top.request = {kind:"letters", turn:m.turn, index:m.choose.letters, device:m.boot.device}
 end sub
 
 sub lookForServers()
@@ -17,14 +26,40 @@ end sub
 sub drawServers()
     newPage("servers")
     s = m.s
+    row = "serverRow"
     x = (s.canvas.w - s.serverRow) / 2
     y = s.serversTop
+    gap = s.serversGap
+    ' Until it is known that no phone can come here, there is room for the code.
+    if m.choose.code = invalid or m.choose.code <> ""
+        row = "serverSide"
+        x = s.entryLeft
+        gap = s.entryTop
+    end if
     label(m.page, m.words.connect_title, x, y - s.smallGap, s.serverRow, m.t.display)
-    y += m.t.display.height * m.t.display.fontSize + s.serversGap
-    m.choose.status = label(m.page, "", x, y, s.serverRow, m.t.body)
+    y += m.t.display.height * m.t.display.fontSize + gap
+    if row = "serverSide"
+        drawEntry(x, y)
+        x = s.canvas.w - s.entryLeft - s.serverSide
+    end if
+    m.choose.status = label(m.page, "", x, y, s[row], m.t.body)
     y += s.serverStatus + s.serverSpace
-    m.choose.list = newOptions(m.page, x, y, "serverRow", s.serverRow, s.optionHeight)
+    m.choose.list = newOptions(m.page, x, y, row, s[row], s.optionHeight)
     paintServers()
+end sub
+
+' With it a phone brings the server and the people.
+sub drawEntry(x as float, y as float)
+    s = m.s
+    width = s.canvas.w - 2 * s.entryLeft - s.entrySpace - s.serverSide
+    label(m.page, m.words.entry_title, x, y, width, m.t.heading)
+    y += m.t.heading.fontSize * m.t.heading.height + s.entryGap
+    if m.choose.code = invalid then return
+    drawQr(m.page, x, y, "entryCode", m.choose.code)
+    help = m.words.entry_help
+    if not m.choose.canMeet then help = m.words.entry_help_at_home
+    offset = s.entryCode + s.entryInset
+    drawParagraphs(m.page, [help.replace("{app}", "Everyfin")], x + offset, y, width - offset)
 end sub
 
 sub paintServers()
@@ -128,6 +163,7 @@ sub connectFailed(message as string)
         m.choose.connecting = false
         m.choose.message = message
         paintServers()
+        if m.choose.code = invalid then waitForPhone()
     else
         addressPage(message)
     end if
@@ -156,4 +192,96 @@ sub chooseServer(reply as object)
         end if
     end for
     connectFailed(m.problem)
+end sub
+
+sub letterReply(reply as object)
+    c = m.choose
+    if m.pageName <> "servers" or c = invalid or reply.index <> c.letters then return
+    if reply.kind = "entryCode"
+        c.code = reply.data.address
+        c.canMeet = reply.data.canMeet
+        drawServers()
+        return
+    end if
+    c.code = invalid
+    if reply.data.address <> invalid
+        connectTo(reply.data.address)
+        return
+    end if
+    m.turn++
+    m.candidates = reply.data.addresses
+    m.entry = {word:reply.data, left:m.candidates.count(), approved:[], people:[]}
+    c.connecting = true
+    paintServers()
+    for i = 0 to m.candidates.count() - 1
+        ask("entryServer", "/System/Info/Public", invalid, i)
+    end for
+end sub
+
+' As enterWithAnswer in the client: finds the server, then lets in everybody who was chosen on the phone.
+sub entryReply(reply as object, ok as boolean)
+    entry = m.entry
+    if entry = invalid then return
+    data = reply.data
+    if reply.kind = "entryIn"
+        if ok then entry.people.push(newAccount(data))
+        if ok and reply.index = 0 then entry.watcher = entry.people[0]
+        letNextIn()
+        return
+    end if
+    entry.left--
+    if reply.kind = "entryState"
+        if ok and data.authenticated = true then entry.approved.push(reply.index)
+        if entry.left = 0
+            entry.approved.sort()
+            entry.asked = 0
+            letNextIn()
+        end if
+    else if ok and data.id = entry.word.serverId and serverProblem(reply.status, data, m.words) = ""
+        ' What the other addresses say comes too late now.
+        m.turn++
+        m.server = m.candidates[reply.index]
+        m.serverName = data.serverName
+        m.serverId = data.id
+        entry.left = entry.word.secrets.count()
+        if entry.left = 0 then startDoor()
+        for i = 0 to entry.word.secrets.count() - 1
+            ask("entryState", "/QuickConnect/Connect?secret=", invalid, i)
+        end for
+    else if entry.left = 0
+        connectFailed(m.words.error_server_unreachable)
+    end if
+end sub
+
+' One after the other, as the server keeps only the last sign-in of somebody who comes twice.
+sub letNextIn()
+    entry = m.entry
+    if entry.asked < entry.approved.count()
+        index = entry.approved[entry.asked]
+        entry.asked++
+        ask("entryIn", "/Users/AuthenticateWithQuickConnect", {Secret:entry.word.secrets[index]}, index)
+        return
+    end if
+    m.entry = invalid
+    if entry.people.count() = 0
+        connectFailed(m.words.guests_none_in)
+        return
+    end if
+    m.door = {proof:true}
+    entry.isComplete = entry.watcher <> invalid and entry.people.count() = entry.approved.count()
+    entry.word = invalid
+    saveNext(entry)
+end sub
+
+sub saveNext(entry as object)
+    account = entry.people.shift()
+    if account <> invalid
+        savePeople({account:account, login:true, entry:entry})
+    else if entry.watcher = invalid
+        showPeople()
+        notify(m.words.sibling_watcher)
+    else
+        signedIn(m.people[personIndex(m.people, entry.watcher)])
+        if not entry.isComplete then notify(m.words.guests_some_in)
+    end if
 end sub

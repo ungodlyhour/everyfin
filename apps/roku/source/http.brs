@@ -53,7 +53,7 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
         call.timer = request.timer
         call.auth = request.auth
     end if
-    if request.kind = "probe" then call.timeout = 3500
+    if request.kind = "probe" or request.kind = "entryServer" then call.timeout = 3500
     if request.kind = "liveList" then call.url = request.url
     call.sent = started
     call.sentAt = request.sentAt

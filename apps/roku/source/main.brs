@@ -24,7 +24,7 @@ sub main()
     closing = invalid
     while true
         timeout = 0
-        if delivery.look <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid then timeout = 100
+        if delivery.look <> invalid or delivery.post <> invalid or delivery.parting <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid then timeout = 100
         event = wait(timeout, port)
         if type(event) = "roSGScreenEvent" and event.isScreenClosed()
             closing = CreateObject("roTimespan")
@@ -46,6 +46,9 @@ sub main()
                 lookAround(delivery, request, port)
             else if request.kind = "lookEnd"
                 endLook(delivery)
+                endLetters(delivery)
+            else if request.kind = "letters"
+                waitForLetters(delivery, request, port)
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
             else if request.kind = "preferences"
@@ -65,6 +68,14 @@ sub main()
             if delivery.look <> invalid
                 heard = heardNeighbour(delivery.look, event.getSocketID())
                 if heard <> invalid and scene <> invalid then scene.reply = heard
+            end if
+            if delivery.post <> invalid
+                word = heardLine(delivery.post, event.getSocketID(), delivery.post.clock.totalMilliseconds())
+                if word <> invalid then bringLetter(scene, delivery, {kind:"entry", index:delivery.post.index, status:200, data:word})
+            end if
+        else if type(event) = "roWebSocketEvent"
+            if delivery.post <> invalid
+                bringLetter(scene, delivery, heardMeeting(delivery.post, event.getSocketId(), event.getType(), event.getInfo(), delivery.post.clock.totalMilliseconds()))
             end if
         else if type(event) = "roUrlEvent"
             key = event.getSourceIdentity().toStr()
@@ -90,8 +101,11 @@ sub main()
                 if scene <> invalid then scene.reply = heard
             end if
         end if
+        endParting(delivery)
+        if delivery.post <> invalid then bringLetter(scene, delivery, tendLetters(delivery.post, delivery.post.clock.totalMilliseconds()))
         if closing <> invalid
             endLook(delivery)
+            endLetters(delivery)
             closePlayback(delivery)
             closeTuner(delivery)
         end if

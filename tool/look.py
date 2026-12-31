@@ -173,6 +173,19 @@ def read(client=CLIENT):
     )
     people = "screens/people_screen"
     door = "screens/sign_in_screen"
+    connect = "screens/connect_screen"
+    code_share = measure(connect, r"flex: (\d+),\s+child: StayAwake", "width of the code for a phone")
+    list_share = measure(connect, r"Expanded\(flex: (\d+), child: _buildList", "width of the servers beside it")
+    sizes.update(
+        entryLeft=measure(connect, r"EdgeInsets.fromLTRB\((\d+), \d+, \d+, \d+\)", "left inset"),
+        entryTop=measure(connect, r"TextStyles.display\),\s+const SizedBox\(height: (\d+)\),\s+Expanded\(\s+child: Row", "space above the code"),
+        entrySpace=measure(connect, r"const SizedBox\(width: (\d+)\),\s+Expanded\(flex", "space beside the servers"),
+        entryGap=measure(connect, r"spacing: (\d+),\s+children: \[\s+Text\(t\('entry_title'\)", "space below its title"),
+        entryInset=measure(connect, r"spacing: (\d+),\s+children: \[\s+SizedBox.square", "space beside the code"),
+        entryCode=measure(connect, r"QrView\('\$\{code.getAddress\(\)\}', size: (\d+)\)", "code for a phone"),
+    )
+    sizes["serverSide"] = round((sizes["canvas"]["w"] - 2 * sizes["entryLeft"] - sizes["entrySpace"])
+                                * list_share / (code_share + list_share))
     play = "components/play_picture"
     card = "components/item_card"
     sizes.update(
@@ -181,11 +194,11 @@ def read(client=CLIENT):
         faceWords=measure(people, r"static const wordsHeight = (\d+)\.0;", "name height"),
         peopleGap=measure(people, r"const Flexible\(child: SizedBox\(height: (\d+)\)\)", "people spacing"),
         addSize=measure(people, r"Icon\(AppIcons.add, size: (\d+),", "add icon"),
-        serversTop=measure("screens/connect_screen", r"const SizedBox\(height: (\d+)\),\s+Text\(t\('connect_title'\)", "servers title"),
-        serversGap=measure("screens/connect_screen", r"TextStyles.display\),\s+const SizedBox\(height: (\d+)\),\s+Expanded\(child: _buildList", "space above the servers"),
-        serverStatus=measure("screens/connect_screen", r"SizedBox\(height: (\d+), child: _status", "line above the servers"),
-        serverSpace=measure("screens/connect_screen", r"child: _status\(\)\),\s+const SizedBox\(height: (\d+)\)", "space below that line"),
-        serverRow=measure("screens/connect_screen", r"PageColumn\(\s+width: (\d+),", "list of servers"),
+        serversTop=measure(connect, r"const SizedBox\(height: (\d+)\),\s+Text\(t\('connect_title'\)", "servers title"),
+        serversGap=measure(connect, r"TextStyles.display\),\s+const SizedBox\(height: (\d+)\),\s+Expanded\(child: _buildList", "space above the servers"),
+        serverStatus=measure(connect, r"SizedBox\(height: (\d+), child: _status", "line above the servers"),
+        serverSpace=measure(connect, r"child: _status\(\)\),\s+const SizedBox\(height: (\d+)\)", "space below that line"),
+        serverRow=measure(connect, r"PageColumn\(\s+width: (\d+),", "list of servers"),
         signInLeft=measure(door, r"const EdgeInsets.fromLTRB\((\d+),", "left inset"),
         signInTop=measure(door, r"const EdgeInsets.fromLTRB\(\d+, (\d+),", "top inset"),
         codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),

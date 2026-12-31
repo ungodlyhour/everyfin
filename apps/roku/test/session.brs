@@ -77,6 +77,7 @@ sub main()
     doorChecks()
     debugChecks()
     connectChecks()
+    entryChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2600,13 +2601,127 @@ sub addressPage(message = "" as string)
     m.said = message
 end sub
 
+sub givesCode(address as string, canMeet = true as boolean)
+    m.top.reply = {kind:"entryCode",turn:0,status:200,index:m.choose.letters,data:{address:address,canMeet:canMeet}}
+    onReply()
+end sub
+
+sub brings(word as object)
+    m.top.reply = {kind:"entry",turn:0,status:200,index:m.choose.letters,data:word}
+    onReply()
+end sub
+
+' Everybody whose number was approved, then what became of each.
+sub letsIn(approved as object, refused = [] as object)
+    turn = m.turn
+    for i = 0 to approved.count() - 1
+        m.top.reply = {kind:"entryState",turn:turn,status:200,index:i,data:{authenticated:approved[i]}}
+        onReply()
+    end for
+    while m.entry <> invalid
+        index = m.entry.approved[m.entry.asked - 1]
+        status = 200
+        data = {accessToken:"t" + index.toStr(),user:{id:"u" + index.toStr(),name:"Person " + index.toStr()}}
+        if index < refused.count() and refused[index]
+            status = 401
+            data = invalid
+        end if
+        m.top.reply = {kind:"entryIn",turn:m.turn,status:status,index:index,data:data}
+        onReply()
+    end while
+    while m.change <> invalid
+        m.top.reply = {kind:"remember",turn:m.turn,status:204}
+        onReply()
+    end while
+end sub
+
+sub openEntry(secrets as object)
+    signIn()
+    givesCode("https://everyfin.org/in#new")
+    brings({serverId:"k",addresses:["http://away:8096","http://home:8096"],secrets:secrets})
+end sub
+
+sub findsServer()
+    m.top.reply = {kind:"entryServer",turn:m.turn,status:200,index:1,data:{id:"k",version:"12.4.0",serverName:"Home",startupWizardCompleted:true}}
+    onReply()
+end sub
+
+sub entryChecks()
+    people = m.people
+    persist = m.persist
+    m.persist = true
+    m.launched = true
+    m.dialogOpen = false
+    m.notice = invalid
+    m.people = []
+    signIn()
+    check(m.choose.code = invalid and m.choose.list.width = m.s.serverSide,"there is room for the code from the beginning")
+    givesCode("")
+    check(m.choose.list.width = m.s.serverRow,"without a way for a phone the servers have the page")
+    givesCode("https://everyfin.org/in#new")
+    check(m.choose.list.width = m.s.serverSide and instr(1,m.paragraphs[0],"type the address") > 0,"the code comes when there is one")
+    givesCode("https://everyfin.org/in#new",false)
+    check(m.pageName = "servers" and instr(1,m.paragraphs[0],"type the address") = 0,"a Roku that a phone without the app cannot reach does not promise it")
+    letters = m.choose.letters
+    brings({address:"typed.example"})
+    check(m.top.request.kind = "probe" and m.address = "typed.example" and m.choose.status.text = "Connecting…","an address from a phone is as if typed here")
+    m.top.request = {}
+    brings({address:"twice.example"})
+    connectFailed("no")
+    check(m.top.request.kind = "letters" and m.choose.letters = letters + 1,"when that does not work there is another code")
+
+    openEntry(["a","b","c"])
+    check(asked() = "http://home:8096/System/Info/Public" and m.top.request.kind = "entryServer","every address is asked")
+    m.top.reply = {kind:"entryServer",turn:m.turn,status:200,index:0,data:{id:"other",version:"12.4.0",serverName:"Other",startupWizardCompleted:true}}
+    onReply()
+    check(m.choose.status.text = "Connecting…" and m.entry.left = 1,"another server at one of them is none")
+    findsServer()
+    check(m.server = "http://home:8096" and m.serverName = "Home" and m.entry.left = 3 and m.top.request.kind = invalid,"the right one is asked who may be in, and no secret stays behind")
+    letsIn([true,false,true])
+    check(m.people.count() = 2 and m.people[0].userId = "u0" and m.people[1].userId = "u2" and m.current.userId = "u0" and m.token = "t0","all who were chosen are in, and the first one watches")
+    check(m.notice = invalid and m.people[1].token = "t2" and m.people[0].serverId = "k","nobody is missing")
+
+    m.people = []
+    openEntry(["a","b"])
+    findsServer()
+    letsIn([true,true],[false,true])
+    check(m.people.count() = 1 and m.current.userId = "u0" and m.notice <> invalid,"it says when somebody is missing")
+    endNotice()
+    m.people = [{userId:"u1",name:"Before",server:"http://old:8096",serverId:"k",pin:"p",salt:"s"}]
+    openEntry(["a","b"])
+    findsServer()
+    letsIn([true,true],[true,false])
+    check(m.pageName = "people" and m.people.count() = 1 and m.people[0].pin = "p" and m.people[0].token = "t1" and m.notice <> invalid,"without the first one somebody is chosen, and a PIN stays")
+    endNotice()
+
+    m.people = []
+    openEntry(["a"])
+    findsServer()
+    letsIn([false])
+    check(m.pageName = "servers" and m.choose.status.text = m.words.guests_none_in and m.top.request.kind = "letters","nobody at all is another try")
+    openEntry([])
+    findsServer()
+    check(m.top.request.kind = "code" and m.server = "http://home:8096","without a number somebody signs in here")
+    openEntry(["a"])
+    for i = 0 to 1
+        m.top.reply = {kind:"entryServer",turn:m.turn,status:0,index:i}
+        onReply()
+    end for
+    check(m.choose.status.text = m.words.error_server_unreachable,"a server that is away says so")
+    brings({serverId:"k",addresses:["http://home:8096"],secrets:[]})
+    serversKey("back")
+    check(m.top.request.kind = "exit","Back leaves")
+    m.people = people
+    m.persist = persist
+end sub
+
 sub connectChecks()
     m.look = clientLook()
     m.people = [{userId:"a",name:"A",server:"http://known:8096",serverId:"k",serverName:"Known"},{userId:"b",name:"B",server:"http://known:8096",serverId:"k",serverName:"Known"}]
     m.choose = invalid
     m.dialogOpen = true
     signIn()
-    check(m.pageName = "servers" and m.top.request.kind = "look" and serverNames() = "Known Enter an address","the first page has the servers somebody is on, and looks for others")
+    check(m.pageName = "servers" and m.top.request.kind = "letters" and serverNames() = "Known Enter an address","the first page has the servers somebody is on, and looks for others")
     check(instr(1,m.choose.status.text,"Looking for servers") = 1,"it says that it looks")
     neighbour("k","Known")
     neighbour("n","New")

@@ -8,12 +8,23 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
         request.dial = extra.dial
         request.timer = extra.timer
     end if
-    if kind = "probe" then request.url = m.candidates[index] + path
+    if kind = "probe" or kind = "entryServer" then request.url = m.candidates[index] + path
     if kind = "poll" then request.secret = m.secret
+    if kind = "entryState" then request.secret = m.entry.word.secrets[index]
     m.top.request = request
     ' The port already owns the event. Do not leave credentials in the scene.
-    if kind = "signIn" or kind = "poll" then m.top.request = {}
+    if kind = "signIn" or kind = "poll" or kind = "entryState" or kind = "entryIn" then m.top.request = {}
 end sub
+
+function newAccount(data as object) as object
+    account = {server:m.server, token:data.accessToken, userId:data.user.id, serverId:m.serverId}
+    if knownServer(data.user) then account.serverId = data.user.serverId
+    if knownServer(data) then account.serverId = data.serverId
+    account.name = data.user.name
+    account.serverName = m.serverName
+    account.face = data.user.primaryImageTag
+    return account
+end function
 
 sub pollCode()
     if m.pageName = "code" and m.secret <> invalid then ask("poll", "/QuickConnect/Connect?secret=")
@@ -171,6 +182,10 @@ sub onReply()
         neighbourReply(reply)
         return
     end if
+    if kind = "entryCode" or kind = "entry"
+        letterReply(reply)
+        return
+    end if
     if kind = "about" or kind = "debug"
         if kind = "about" then aboutReply(reply,ok) else debugReply(reply,ok)
         return
@@ -273,6 +288,8 @@ sub onReply()
         savedPeople(ok)
     else if kind = "probe"
         chooseServer(reply)
+    else if kind = "entryServer" or kind = "entryState" or kind = "entryIn"
+        entryReply(reply,ok)
     else if kind = "public" or kind = "code" or kind = "poll"
         doorReply(reply,ok)
     else if kind = "signIn" and not ok
@@ -364,12 +381,7 @@ sub onReply()
         '@trial recordError(kind, reply.status)
         trouble(m.words.page_failed)
     else if kind = "signIn"
-        account = {server:m.server, token:data.accessToken, userId:data.user.id, serverId:m.serverId}
-        if knownServer(data.user) then account.serverId = data.user.serverId
-        if knownServer(data) then account.serverId = data.serverId
-        account.name = data.user.name
-        account.serverName = m.serverName
-        account.face = data.user.primaryImageTag
+        account = newAccount(data)
         if m.persist
             savePeople({account:account,login:true})
         else
