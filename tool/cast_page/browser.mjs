@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const sleep = (time) => new Promise((done) => setTimeout(done, time));
-const flags = ['--headless', '--no-sandbox', '--mute-audio', '--disable-gpu', '--no-first-run', '--hide-scrollbars'];
+// Their profiles are thrown away, so none of them needs the store for passwords of whoever runs them. They wait for it if it is locked.
+const flags = ['--headless', '--no-sandbox', '--mute-audio', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--password-store=basic'];
 /** So much of what it has said last is worth reading. */
 const SAID = 600;
 /** In milliseconds. Nothing here takes so long, so the browser hangs. */
