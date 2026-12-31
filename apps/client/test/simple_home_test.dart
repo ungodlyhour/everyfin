@@ -1639,6 +1639,62 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a channel left for the start page of the TV can be carried on with', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start();
+    await ctx.press([LogicalKeyboardKey.digit2]);
+    PlaybackPhase phase() => ctx.session.player.playback.state.value.phase;
+    expect(phase(), PlaybackPhase.playing);
+
+    hideApp(tester);
+    await ctx.settle();
+    showApp(tester);
+    await ctx.settle();
+    expect(phase(), PlaybackPhase.paused);
+    expect(find.text('Carry on'), findsOneWidget);
+    await home.shot('live-tv-paused');
+    await ctx.press([select]);
+
+    expect(phase(), PlaybackPhase.playing);
+    expect(find.byType(SimpleControls), findsNothing);
+    await ctx.press([select]);
+    expect(find.text('Carry on'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a channel paused from another device has the remote on Carry on', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start();
+    await ctx.press([LogicalKeyboardKey.digit2, select, right]);
+    await ctx.session.player.pause();
+    await ctx.settle();
+
+    await ctx.press([select]);
+
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a tap on the picture carries on with a paused channel', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start(phone: _phone);
+    await ctx.press([LogicalKeyboardKey.digit2]);
+    await ctx.session.player.pause();
+    await ctx.settle();
+    expect(find.text('Carry on'), findsOneWidget);
+
+    await tester.tapAt(const Offset(195, 300));
+    await ctx.settle();
+
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+    expect(find.byType(SimpleControls), findsNothing);
+    await ctx.finish();
+  });
+
   for (final (name, size) in [
     ('phone', _phone),
     ('sideways', const Size(844, 390)),

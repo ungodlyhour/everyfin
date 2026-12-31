@@ -775,7 +775,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _simpleSelect() {
     if (!_isReady || _isCovered) return;
     if (_isScrubbing) return _scrubber.confirm();
-    if (_hasControls) return _live.isOn ? _hideControls() : _resume();
+    if (_hasControls) return _live.isOn && _phase != PlaybackPhase.paused ? _hideControls() : _resume();
     _showControls(_buttons);
     if (!_live.isOn) unawaited(_player.pause());
   }

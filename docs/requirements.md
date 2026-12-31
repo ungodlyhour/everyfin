@@ -997,9 +997,9 @@ People who sit together in front of one device, each signed in on it, get films 
 
 ### SIM-4: while it plays
 
-- OK or pause shows the time left and buttons for Carry on, Subtitles, Start again and Home. Subtitles start in the person's language, off, on or large as set for the page. A change here is for this video. Left and right move between the buttons. With the buttons hidden they jump in the film. On live TV there are just Subtitles and Home, and up and down change channels. Back goes home, including when a helper started the video.
+- OK or pause shows the time left and buttons for Carry on, Subtitles, Start again and Home. Subtitles start in the person's language, off, on or large as set for the page. A change here is for this video. Left and right move between the buttons. With the buttons hidden they jump in the film. On live TV there are just Subtitles and Home, and up and down change channels. A channel that is paused, as it is after a visit to the TV's start page, has Carry on as well. Back goes home, including when a helper started the video.
 
-**Check:** start a film halfway through, jump, pause, change the subtitles and start again. With the screen reader on in a browser, pause and go from Carry on to Home with three presses of Right. Go home and start a series. Check the skip offer, the next episode and the question after long watching. Change channels and go home with Back.
+**Check:** start a film halfway through, jump, pause, change the subtitles and start again. With the screen reader on in a browser, pause and go from Carry on to Home with three presses of Right. Go home and start a series. Check the skip offer, the next episode and the question after long watching. Change channels, visit the TV's start page, carry on and go home with Back.
 
 ## Titles and lists
 

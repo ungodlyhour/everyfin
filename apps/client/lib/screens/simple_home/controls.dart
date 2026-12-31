@@ -43,6 +43,7 @@ class SimpleControls extends StatelessWidget {
     final room = Room.of(context);
     final wide = room.isAmple;
     final title = session.watch.channel.value ?? player.state.value.item;
+    final canCarryOn = !live || playback.state.value.phase == PlaybackPhase.paused;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -109,11 +110,12 @@ class SimpleControls extends StatelessWidget {
               if (!seeking) ...[
                 SizedBox(height: wide ? 46 : 16),
                 LargeButtons(
+                  key: ValueKey(canCarryOn),
                   focusNode: buttons,
                   autofocus: false,
                   verticalKeys: !live,
                   actions: [
-                    if (!live) RowAction(label: t('simple_carry'), icon: AppIcons.play, onSelect: onResume),
+                    if (canCarryOn) RowAction(label: t('simple_carry'), icon: AppIcons.play, onSelect: onResume),
                     RowAction(label: t('subtitles'), onSelect: onSubtitles),
                     if (!live)
                       RowAction(
