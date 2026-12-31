@@ -208,6 +208,7 @@ sub detailsChecks()
     item.sourceId = "long"
     check(textsOf(fileBadges(item, words)).join("|") = "720p|H.264|AAC Stereo|MP4 · 485 kbps", "badges describe the cut that will play")
     badgeRules(words)
+    trackRules(words)
     item.genreItems = [{name:"A",id:"a"},{name:"B",id:"b"}]
     item.studios = [{name:"C",id:"c"}]
     groups = sharedQueries(item)
@@ -336,6 +337,51 @@ sub badgeRules(words as object)
     check(textsOf(fileBadges(item,words))[0] = "Dolby Digital 6 channels" and textsOf(fileBadges(item,words))[1] = "1 subtitle","six channels can be arranged in two ways")
     check(soundLayout({channels:1},words) = "Mono" and soundLayout({channelLayout:"stereo"},words) = "Stereo" and soundLayout({},words) = "","the layout begins with a large letter")
     check(codecName("mpeg2video") = "MPEG-2" and codecName("av1") = "AV1","a codec is called what people call it")
+end sub
+
+function newTrack(kind as string, facts as object, index = 1 as integer) as object
+    track = {type:kind, index:index, codec:"subrip"}
+    if kind = "Audio" then track.append({codec:"ac3", channelLayout:"5.1", channels:6})
+    track.append(facts)
+    return track
+end function
+
+function trackNamesOf(tracks as object, words as object) as string
+    names = []
+    for each entry in namedTracks({mediaStreams:tracks}, tracks[0].type, words)
+        names.push(entry.name)
+    end for
+    return names.join(" | ")
+end function
+
+' The cases of packages/core/test/track_names_test.dart.
+sub trackRules(words as object)
+    check(shortLanguage("ger") = "de" and shortLanguage("de-AT") = "de" and shortLanguage("und") = "" and shortLanguage("xyz") = "xyz","one code for a language")
+    english = {language:"eng", localizedLanguage:"English"}
+    for each kind in [["","English"],["English","English"],["ENG","English"],["English (SDH)","English, for the hard of hearing"],["SDH","English, for the hard of hearing"],["English [Forced]","English, forced"],["English subtitles (SRT)","English"],["Track 2","English"],["For the hard of hearing","English, for the hard of hearing"],["2nd version","English, 2nd version"],["English Commentary","English Commentary"],["Forced (signs only)","English, Forced (signs only)"],["  ","English"]]
+        facts = {title:kind[0]}
+        facts.append(english)
+        said = trackNamesOf([newTrack("Subtitle",facts)],words)
+        check(said = kind[1],"the title '" + kind[0] + "' makes it " + kind[1] + ", not " + said)
+    end for
+    for each title in ["DTS-HD MA 5.1","Dolby Atmos","AC-3 5.1 @ 640 kbps","5.1ch 24bit","E-AC-3","Surround","DD+ 5.1","Stereo"]
+        facts = {title:title}
+        facts.append(english)
+        check(trackNamesOf([newTrack("Audio",facts)],words) = "English, 5.1","the title '" + title + "' says nothing more")
+    end for
+    for each kind in [["Subtitle",{},"Unknown language"],["Subtitle",{title:"Signs and songs"},"Signs and songs"],["Audio",{},"5.1"],["Subtitle",{language:"ger",localizedLanguage:"German",title:"Deutsch"},"German"],["Subtitle",{language:"jpn",localizedLanguage:"Japanese",title:"日本語"},"Japanese"],["Subtitle",{language:"eng",displayTitle:"English - SUBRIP - External"},"English"],["Subtitle",{language:"spa",displayTitle:"Spanish; Castilian - SUBRIP"},"Spanish"],["Subtitle",{language:"ger",title:"Deutsch",displayTitle:"Deutsch - German - SUBRIP"},"German"],["Subtitle",{language:"eng",title:"English SDH",displayTitle:"English SDH - SUBRIP"},"English, for the hard of hearing"],["Audio",{language:"fre",title:"Commentary",displayTitle:"Commentary - French - DTS - 5.1"},"French, Commentary, 5.1"],["Audio",{language:"fre"},"Français, 5.1"],["Audio",{language:"xyz"},"Xyz, 5.1"]]
+        said = trackNamesOf([newTrack(kind[0],kind[1])],words)
+        check(said = kind[2],"a track is called " + kind[2] + ", not " + said)
+    end for
+    subtitles = [newTrack("Subtitle",english,5),newTrack("Subtitle",{language:"ger",localizedLanguage:"German"},4),newTrack("Subtitle",english,3)]
+    for each more in [{isForced:true,index:2},{isExternal:true,index:0}]
+        track = newTrack("Subtitle",english)
+        track.append(more)
+        subtitles.push(track)
+    end for
+    check(trackNamesOf(subtitles,words) = "English, forced | English | German | English (2) | English (3)","those that would be called the same are counted in the order of the list")
+    sounds = [newTrack("Audio",english),newTrack("Audio",{language:"eng",localizedLanguage:"English",channelLayout:"stereo"},2),newTrack("Audio",{},3)]
+    check(trackNamesOf(sounds,words) = "English, 5.1 | English, stereo | Unknown language, 5.1","sounds are told apart by where they come from")
 end sub
 
 sub collectionRules(words as object)

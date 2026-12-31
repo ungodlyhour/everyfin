@@ -11,6 +11,8 @@ import struct
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "apps/client/lib"
 OUTPUT = ROOT / "apps/roku/rules/look.brs"
+CODES = ROOT / "packages/core/lib/src/language/language_codes.dart"
+LANGUAGES = ROOT / "apps/roku/rules/languages.brs"
 FONTS = ROOT / "tool/fonts"
 
 
@@ -514,6 +516,19 @@ def brs(data):
     return "\n".join([*lines, "    }", "end function", ""])
 
 
+def languages(source):
+    """What files call a language, and what it calls itself."""
+    lines = ["' Made by tool/look.py from language_codes.dart in the core. Change that first."]
+    for name, table in (("languageCodes", "_short"), ("ownLanguages", "ownLanguageNames")):
+        body = re.search(r"const " + table + r" = \{(.*?)\n\};", source, re.S)
+        pairs = re.findall(r"'([^']+)': '([^']+)'", body[1]) if body else []
+        if not pairs:
+            raise ValueError(f"Cannot find {table}.")
+        lines += [f"function {name}() as object", "    return {",
+                  *(f'        "{key}": {json.dumps(value, ensure_ascii=False)}' for key, value in pairs), "    }", "end function", ""]
+    return "\n".join(lines)
+
+
 def light(data):
     """The DOM and the window of cards use the same logical pixels."""
     sizes = data["sizes"]
@@ -754,10 +769,11 @@ if __name__ == "__main__":
             sample = re.search(r"_usualName = '(.+?)'", painter)[1]
             print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample,
                                   letters=json.loads(plain.replace("'", '"')))))
-        elif args.check:
-            if not OUTPUT.exists() or OUTPUT.read_bytes() != brs(data).encode():
-                sys.exit("The Roku look is out of date. Run python3 tool/look.py.")
         else:
-            OUTPUT.write_bytes(brs(data).encode())
+            for path, text in ((OUTPUT, brs(data)), (LANGUAGES, languages(CODES.read_text()))):
+                if not args.check:
+                    path.write_bytes(text.encode())
+                elif not path.exists() or path.read_bytes() != text.encode():
+                    sys.exit(f"{path.name} of the Roku is out of date. Run python3 tool/look.py.")
     except (KeyError, ValueError) as error:
         sys.exit(f"Cannot translate the client theme. {error}")

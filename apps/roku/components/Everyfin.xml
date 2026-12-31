@@ -21,6 +21,8 @@
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Player.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/languages.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/tracks.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/badges.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/facts.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/details.brs"/>
