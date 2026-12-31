@@ -1,6 +1,6 @@
 ' Same string values and per-setting UTC milliseconds as FollowingSettings.
 function settingDefaults() as object
-    return {backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
+    return {audio_language_2:"", audio_language_3:"", audio_language_4:"", subtitle_language_2:"", subtitle_language_3:"", subtitle_language_4:"", backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
         segment_commercial:"none", segment_intro:"ask", segment_outro:"ask", segment_preview:"none", segment_recap:"none", still_watching:"long"}
 end function
 

@@ -22,6 +22,7 @@ sub choicesReply(reply as object, ok as boolean)
     merged = setting(m.current,"merged_next_up")
     pins = setting(m.current,"pinned_rows")
     exchangeChoices(m.current,reply.data)
+    renewWishes()
     if before <> formatJson(m.current.settings) and m.current.settings.count() > 0
         cacheChoices()
         if m.pageName = "home" and m.backdrop <> invalid
@@ -52,6 +53,7 @@ sub saveChoice(key as string,value as string)
         stamp = CreateObject("roDateTime")
         setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
         if key = "merged_next_up" then m.refresh = true
+        renewWishes()
         readChoices()
     end if
     cacheChoices()

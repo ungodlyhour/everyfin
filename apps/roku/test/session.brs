@@ -94,6 +94,7 @@ sub main()
     cardMendChecks()
     playingChecks()
     introChecks()
+    playbackPageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -3183,6 +3184,72 @@ sub introChecks()
     m.pageName = "home"
     m.item = invalid
     m.playItem = invalid
+end sub
+
+function settingNamed(name as string) as object
+    for each row in m.options.rows
+        if row.name = name then return row
+    end for
+    return {}
+end function
+
+' OK on a row of the settings, and on a choice in the menu that opens.
+sub sets(name as string, choice = "" as string)
+    for i = 0 to m.options.rows.count()-1
+        if m.options.rows[i].name = name then m.options.index = i
+    end for
+    settingsKey("OK")
+    if choice = "" then return
+    for i = 0 to m.menu.choices.count()-1
+        if m.menu.choices[i].name = choice then m.menu.index = i
+    end for
+    settingsKey("OK")
+end sub
+
+sub playbackPageChecks()
+    blankSession()
+    m.sync = {serial:7}
+    m.boot = {device:"test",version:"1"}
+    m.memory = {kept:{},keptId:"u"}
+    m.current = {userId:"a",name:"One",serverId:"s"}
+    m.user = "a"
+    m.languages = invalid
+    data = configurationFixture()
+    data.policy = {enableUserPreferenceAccess:true}
+    data.configuration.audioLanguagePreference = "ger"
+    knowPerson(data)
+    m.options = {page:"main",plugin:false,index:3,trail:[],busy:false,failed:false,rows:[],subjects:[]}
+    settingsPage({key:"playback",name:"Playback"})
+    check(m.top.request.document = "configuration" and m.options.busy = false,"what is known already can be changed at once")
+    check(settingNamed("Preferred audio language").detail = "ger","a language has its code")
+    onReplyOf("cultures",[{threeLetterISOLanguageName:"ger",displayName:"German"},{threeLetterISOLanguageName:"eng",displayName:"English"}],7)
+    check(settingNamed("Preferred audio language").detail = "German","until the server has told its name")
+    sets("Play the next episode by itself")
+    check(m.menu = invalid and m.top.request.edit.name = "EnableNextEpisodeAutoPlay" and m.top.request.edit.value = false,"yes and no change without a menu")
+    m.options.busy = false
+    sets("Offer the next episode before the end")
+    check(setting(m.current,"offer_next") = "off" and settingNamed("Offer the next episode before the end").detail = "Off","those of our own at once")
+    sets("Ask whether I'm still watching","After 60 minutes")
+    check(setting(m.current,"still_watching") = "short","a time can be chosen")
+    sets("Skip back","5 seconds")
+    check(m.memory.kept.skipBackLength = "5000" and m.top.request.document = "sections" and m.top.request.edit.name = "skipBackLength","how far a press goes is for all apps")
+    sets("Preferred audio language","Original language")
+    check(m.top.request.edit.name = "AudioLanguagePreference" and m.top.request.edit.value = "OriginalLanguage","so is the language")
+    m.options.busy = false
+    sets("Other audio languages")
+    check(m.options.page = "audio_languages" and m.options.text.instr("German") > 0 and m.options.rows.count() = 3,"the others have a page")
+    sets("Second language","English")
+    check(setting(m.current,"audio_language_2") = "eng" and m.wishes.audio.languages.join(" ") = "de en","which counts for the next video")
+    settingsKey("back")
+    check(m.options.page = "playback" and m.options.text = invalid and settingNamed("Other audio languages").detail = "English","and says so on the page before")
+    sets("Skipping parts of a video")
+    sets("Credits","Skip")
+    check(setting(m.current,"segment_outro") = "skip","every part has its own choice")
+    settingsKey("back")
+    m.mayChange = false
+    drawSettings()
+    check(settingNamed("Play the next episode by itself").count() = 0 and settingNamed("Offer the next episode before the end").count() > 0,"who may not change their profile keeps the rest")
+    m.pageName = "home"
 end sub
 
 function sixMinutes() as integer

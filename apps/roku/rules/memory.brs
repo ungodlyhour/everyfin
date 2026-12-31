@@ -109,24 +109,6 @@ sub keepSeriesTracks(person as object, seriesId as string, chosen as object)
     person.tracks = tracks
 end sub
 
-' What the profile on the server says about sounds and subtitles, and whether the next episode starts by itself.
-function trackWishes(configuration = invalid as dynamic) as object
-    wishes = {audio:{isKept:true, languages:[]}, subtitles:{isKept:true, languages:[]}, goesOn:true}
-    if not isMap(configuration) then return wishes
-    wishes.goesOn = configuration.enableNextEpisodeAutoPlay <> false
-    wishes.audio.isKept = configuration.rememberAudioSelections <> false
-    wishes.subtitles.isKept = configuration.rememberSubtitleSelections <> false
-    wishes.audio.languages = languageWishes(configuration.audioLanguagePreference)
-    wishes.subtitles.languages = languageWishes(configuration.subtitleLanguagePreference)
-    return wishes
-end function
-
-function languageWishes(first as dynamic) as object
-    code = shortLanguage(first)
-    if code = "" then return []
-    return [code]
-end function
-
 ' A film can have thirty of them. So those in the languages of whoever watches come first.
 function ownFirst(tracks as object, languages as object) as object
     first = []

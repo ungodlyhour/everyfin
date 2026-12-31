@@ -52,6 +52,8 @@ sub signedIn(account as object)
     m.sync = {serial:m.turn}
     m.options = invalid
     m.chosen = invalid
+    m.profile = invalid
+    m.languages = invalid
     m.wishes = trackWishes()
     beginJournal()
     if m.persist = true then readChoices()
@@ -217,6 +219,10 @@ sub onReply()
     end if
     if kind = "kept"
         keptReply(reply,ok)
+        return
+    end if
+    if kind = "cultures"
+        languagesReply(reply,ok)
         return
     end if
     if kind = "wishes"

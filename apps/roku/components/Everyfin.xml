@@ -33,6 +33,7 @@
   <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Choices.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/memory.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/wishes.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Memory.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/text.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/actions.brs"/>

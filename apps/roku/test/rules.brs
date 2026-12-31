@@ -194,6 +194,7 @@ sub main()
     seriesChecks()
     playerChecks()
     choicesChecks()
+    wishChecks()
     offerChecks()
     chapterChecks()
     libraryChecks()
@@ -720,6 +721,78 @@ sub chapterChecks()
     nameParts(offers,[{name:"Intro",startPositionTicks:0},{name:"Story",startPositionTicks:600000000},{name:"Credits",startPositionTicks:26400000000#}],2700,true)
     check(offers.parts.count() = 2 and offers.parts[0].first = 30 and offers.parts[1].guessed,"chapters only fill in what the server did not find")
     check(offered(offers,2640,{settings:{segment_outro:["skip",1&]}}) = "skip Outro","what only a name says is never passed over unasked")
+end sub
+
+' Tracks written as "ger", "ger forced", "ger default external" and so on. Sounds have numbers from 0, subtitles from 10.
+function spokenVersion(audio as object, subtitles as object, shown = invalid as dynamic) as object
+    streams = []
+    for each kind in ["Audio","Subtitle"]
+        all = audio
+        if kind = "Subtitle" then all = subtitles
+        for i = 0 to all.count()-1
+            entry = all[i]
+            track = {type:kind,index:i,language:entry.split(" ")[0],isDefault:instr(1,entry,"default") > 0,isForced:instr(1,entry,"forced") > 0,isExternal:instr(1,entry,"external") > 0}
+            if kind = "Subtitle" then track.index += 10
+            if instr(1,entry,"commentary") > 0 then track.title = "Commentary"
+            streams.push(track)
+        end for
+    end for
+    return {mediaStreams:streams,defaultAudioStreamIndex:0,defaultSubtitleStreamIndex:shown}
+end function
+
+function numberText(value as dynamic) as string
+    if value = invalid then return "server"
+    return value.toStr()
+end function
+
+sub wishChecks()
+    check(languageWishes("ger",["eng","","fre"]).join(" ") = "de en fr" and languageWishes("deu",["ger","eng"]).join(" ") = "de en","each language once, however it is written")
+    check(languageWishes(invalid,["eng"]).count() = 0 and languageWishes("",["eng"]).count() = 0 and languageWishes("OriginalLanguage",["eng"]).count() = 0,"no others without a first one")
+    for each rule in [[["jpn","eng","ger"],"server"],[["jpn","fre","eng"],"2"],[["jpn","fre"],"1"],[["eng","eng default"],"1"],[["jpn","eng commentary","fre"],"2"],[["jpn","eng commentary"],"1"],[["jpn","ita"],"server"]]
+        check(numberText(wishedSound(spokenVersion(rule[0],[]),["de","en","fr"])) = rule[1],"the sound of "+rule[0].join(", "))
+    end for
+    check(wishedSound(spokenVersion(["jpn","eng"],[]),[]) = invalid,"nothing better is known without a wish")
+    rules = [
+        ["Always","jpn",["ita","fre","eng"],"12"],["Always","jpn",["eng forced","fre"],"11"],["Always","jpn",["ita","fre forced"],"11"]
+        ["Always","jpn",["eng default","eng external"],"11"],["Always","jpn",["ita"],"-1"],["Smart","jpn",["fre","eng"],"11"]
+        ["Smart","eng",["eng"],"-1"],["Smart","eng",["fre"],"-1"],["Smart","fre",["eng"],"10"],["Smart","ger",["eng","eng forced"],"11"]
+        ["Smart","eng",["und","und forced"],"11"],["Smart","jpn",["ita forced"],"-1"],["OnlyForced","jpn",["eng","fre forced"],"11"]
+        ["OnlyForced","jpn",["und forced","eng forced"],"11"],["Default","jpn",["eng","fre default","eng default"],"12"]
+        ["Default","jpn",["eng default","fre external"],"11"],["Default","jpn",["eng","eng forced"],"11"],["Default","jpn",["eng","fre"],"server"]
+        ["Default","jpn",["ita default","eng"],"server"],["None","jpn",["eng default"],"-1"]
+    ]
+    for each rule in rules
+        found = wishedSubtitle(spokenVersion([rule[1]],rule[2]),["de","en","fr"],rule[0],0)
+        check(numberText(found) = rule[3],rule[0]+" with "+rule[2].join(", ")+" in "+rule[1])
+    end for
+    check(wishedSubtitle(spokenVersion(["jpn"],["ger","ger"],11),["de","en"],"Always",0) = invalid,"the server's choice stands in the first language")
+    version = spokenVersion(["jpn","eng"],["eng"],10)
+    check(wishedSubtitle(version,["en"],"Smart",0) = invalid and wishedSubtitle(version,["en"],"Smart",1) = -1,"it goes by what is heard")
+
+    who = {settings:{audio_language_2:["eng",1&]}}
+    wishes = trackWishes({audioLanguagePreference:"ger",subtitleLanguagePreference:"ger",subtitleMode:"Smart"},who)
+    picked = {}
+    wishTracks(picked,{id:"a"},spokenVersion(["jpn","eng"],["ger"]),wishes)
+    check(picked.audio = 1 and picked.subtitle = 10,"what nobody chose follows the languages")
+    picked = {audio:0}
+    wishTracks(picked,{id:"a"},spokenVersion(["jpn","eng"],[]),wishes)
+    check(picked.audio = 0,"what somebody chose stays")
+    picked = {}
+    wishTracks(picked,{id:"a",userData:{lastPlayedDate:"2026"}},spokenVersion(["jpn","eng"],["ger"]),wishes)
+    check(picked.count() = 0,"what was seen before is as the server remembers it")
+
+    languages = languageList([{threeLetterISOLanguageName:"ger",displayName:"German"},{displayName:"None"},{threeLetterISOLanguageName:"eng",displayName:"English"},{threeLetterISOLanguageName:"cat",displayName:"Catalan"}])
+    fixed = [{value:"",name:"No preference"}]
+    names = []
+    for each choice in languageChoices(fixed,languages,["deu",invalid])
+        names.push(choice.name)
+    end for
+    check(names.join(" ") = "No preference German Catalan English","the likely languages come first, the others by name")
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    row = otherLanguageRows("ger","audio",who,languages,words)[0]
+    check(row.detail = "English" and row.text.instr("without audio in German") > 0,"the others say what they are for")
+    check(otherLanguageRows(invalid,"audio",who,languages,words).count() = 0,"without a first language there are none")
+    check(otherLanguagePage("audio",who,invalid,words)[0].detail = "eng","a language keeps its code until its name is known")
 end sub
 
 sub choicesChecks()

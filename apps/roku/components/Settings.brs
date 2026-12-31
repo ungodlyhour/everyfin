@@ -24,6 +24,7 @@ sub drawSettings()
     if o.page = "about" then o.sharing = sharingWords()
     o.mayChange = m.mayChange = true
     o.kept = m.memory.kept
+    o.languages = m.languages
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
@@ -40,6 +41,10 @@ function settingsHead(x as float) as float
     y = s.settingsTop
     label(m.page,name,x,y,s.optionWidth,m.t.title)
     y += m.t.title.height*m.t.title.fontSize
+    if o.text <> invalid
+        y += s.settingsGap
+        y += drawParagraphs(m.page,[o.text],x,y,s.optionWidth)
+    end if
     about = aboutWords(o.page,m.words,m.boot.version,capabilities(m.info))
     if about <> invalid
         for each detail in about.details
@@ -74,12 +79,14 @@ end sub
 
 sub settingsPage(row as object)
     o = m.options
-    o.trail.push({page:o.page,name:o.name,index:o.index})
+    o.trail.push({page:o.page,name:o.name,index:o.index,text:o.text})
+    o.text = row.text
     o.page = row.key
     o.name = row.name
     o.index = 0
     o.failed = false
     m.turn++
+    if o.page = "playback" or o.page = "subtitles" then askLanguages()
     if o.page = "rows" or o.page = "libraries" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" or o.page = "playback" then fetchOptions()
     drawSettings()
 end sub
@@ -102,6 +109,10 @@ sub chooseSetting(row as object)
         saveOption(row,"")
     else if row.choices = invalid
         settingsPage(row)
+    else if row.language = true
+        openMenu(row.name,languagesFor(row))
+        m.menu.setting = row
+        pickLanguage()
     else if row.turns
         ' Yes and no need no menu.
         useSetting(row,row.choices[1-row.index].value)
@@ -109,6 +120,40 @@ sub chooseSetting(row as object)
         openMenu(row.name,row.choices,row.index)
         m.menu.setting = row
     end if
+end sub
+
+sub askLanguages()
+    if m.languages <> invalid or m.sync = invalid then return
+    ask("cultures","/Localization/Cultures",invalid,m.sync.serial)
+end sub
+
+sub languagesReply(reply as object, ok as boolean)
+    if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
+    m.languages = languageList(reply.data)
+    if m.pageName <> "settings" then return
+    if m.menu = invalid
+        drawSettings()
+    else if m.menu.setting <> invalid and m.menu.setting.language = true
+        m.menu.choices = languagesFor(m.menu.setting)
+        pickLanguage()
+    end if
+end sub
+
+function languagesFor(row as object) as object
+    likely = [m.locale]
+    if m.profile <> invalid then likely = [m.profile.audioLanguagePreference,m.profile.subtitleLanguagePreference,m.locale]
+    return languageChoices(row.choices,m.languages,likely)
+end function
+
+' The remote starts on the one in force.
+sub pickLanguage()
+    menu = m.menu
+    menu.selected = 0
+    for i = 0 to menu.choices.count()-1
+        if menu.choices[i].value = menu.setting.value then menu.selected = i
+    end for
+    menu.index = menu.selected
+    paintMenu()
 end sub
 
 sub useSetting(row as object, value as string)

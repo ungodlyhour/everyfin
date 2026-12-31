@@ -12,15 +12,21 @@ sub wishesReply(reply as object, ok as boolean)
 end sub
 
 sub knowPerson(data as object)
-    asked = m.wishes.askedFor
-    m.wishes = trackWishes(data.configuration)
-    m.wishes.askedFor = asked
+    m.profile = data.configuration
+    renewWishes()
     m.configuration = invalid
     if completeConfiguration(data) then m.configuration = data.configuration
     policy = data.policy
     m.mayChange = isMap(policy) and (policy.isAdministrator = true or policy.enableUserPreferenceAccess = true)
     m.administers = isMap(policy) and policy.isAdministrator = true
     m.collects = m.administers or (isMap(policy) and policy.enableCollectionManagement = true)
+end sub
+
+' Some of it is kept with our own settings.
+sub renewWishes()
+    asked = m.wishes.askedFor
+    m.wishes = trackWishes(m.profile,m.current)
+    m.wishes.askedFor = asked
 end sub
 
 ' What was chosen for a series counts more than what was chosen just now in something else.
@@ -34,6 +40,7 @@ end function
 sub recallTracks(item as object)
     if item.picked <> invalid or not playable(item) then return
     picked = recalledTracks(chosenFor(item),fileOf(item),m.wishes)
+    wishTracks(picked,item,fileOf(item),m.wishes)
     if picked.count() > 0 then item.picked = picked
 end sub
 

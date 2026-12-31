@@ -91,7 +91,7 @@ function licences() as object
     return [{name:"Figtree",file:"figtree"},{name:"Material Icons",file:"apache-2.0"}]
 end function
 
-function choiceRow(key as string, icon as string, name as string, value as string, choices as object) as object
+function choiceRow(key as string, icon as dynamic, name as string, value as string, choices as object) as object
     row = {key:key,icon:icon,name:name,choices:choices,value:value,detail:value,index:0}
     for i = 0 to choices.count()-1
         if choices[i].value = value
@@ -141,6 +141,79 @@ function skipLength(kept as dynamic, name as string, usual as integer) as intege
     return usual
 end function
 
+' The languages the server knows, by name. As getAll in languages.dart.
+function languageList(answer as dynamic) as object
+    all = []
+    for each culture in itemsOf(answer)
+        if not isMap(culture) or not usableText(culture.threeLetterISOLanguageName) then continue for
+        name = culture.displayName
+        if not usableText(name) then name = culture.threeLetterISOLanguageName
+        all.push({value:culture.threeLetterISOLanguageName,name:name})
+    end for
+    all.sortBy("name")
+    return all
+end function
+
+' There are hundreds, so the likely ones come first.
+function languageChoices(fixed as object, languages as dynamic, likely as object) as object
+    first = []
+    others = []
+    for each language in itemsOf(languages)
+        isLikely = false
+        for each code in likely
+            if usableText(code) and shortLanguage(code) = shortLanguage(language.value) then isLikely = true
+        end for
+        if isLikely then first.push(language) else others.push(language)
+    end for
+    choices = []
+    choices.append(fixed)
+    choices.append(first)
+    choices.append(others)
+    return choices
+end function
+
+function nameOfLanguage(code as string, languages as dynamic) as string
+    for each language in itemsOf(languages)
+        if language.value = code then return language.name
+    end for
+    return code
+end function
+
+' Until the server has told their names there are only codes.
+function languageRow(row as object, languages as dynamic) as object
+    row.icon = "language"
+    row.language = true
+    if row.value <> "" and row.detail = row.value then row.detail = nameOfLanguage(row.value,languages)
+    return row
+end function
+
+' Leads to those that are looked for when a video does not have the first one. None as long as that is no language of its own.
+function otherLanguageRows(first as dynamic, kind as string, who as object, languages as dynamic, words as object) as object
+    if languageWishes(first).count() = 0 then return []
+    names = []
+    for each code in otherLanguages(who,kind)
+        if code <> "" then names.push(nameOfLanguage(code,languages))
+    end for
+    row = {key:kind+"_languages",icon:"language",name:words.other_audio_languages,detail:words.no_preference,text:words.other_audio_languages_text}
+    if kind = "subtitle"
+        row.name = words.other_subtitle_languages
+        row.text = words.other_subtitle_languages_text
+    end if
+    if names.count() > 0 then row.detail = names.join(", ")
+    row.text = row.text.replace("{language}",nameOfLanguage(first,languages))
+    return [row]
+end function
+
+function otherLanguagePage(kind as string, who as object, languages as dynamic, words as object) as object
+    rows = []
+    captions = [words.second_language,words.third_language,words.fourth_language]
+    for i = 0 to 2
+        key = kind+"_language_"+(i+2).toStr()
+        rows.push(languageRow(choiceRow(key,invalid,captions[i],setting(who,key),[{value:"",name:words.no_preference}]),languages))
+    end for
+    return rows
+end function
+
 function skipRows(kept as object, words as object) as object
     lengths = []
     for each length in ["5","10","15","20","25","30"]
@@ -172,6 +245,17 @@ function playbackRows(o as object, who as object, words as object, flags as obje
     rows.push(choiceRow("still_watching","visibility",words.ask_still_watching,setting(who,"still_watching"),limits))
     rows.push(choiceRow("cinema_mode","movie",words.cinema_mode,setting(who,"cinema_mode"),flags))
     rows.push({key:"skipping",icon:"schedule",name:words.skipping})
+    if o.configuration <> invalid
+        if o.mayChange
+            fixed = [{value:"",name:words.no_preference},{value:"OriginalLanguage",name:words.original_language}]
+            rows.push(languageRow(fieldRow("AudioLanguagePreference",invalid,words.audio_language,o.configuration,fixed),o.languages))
+        end if
+        rows.append(otherLanguageRows(o.configuration.audioLanguagePreference,"audio",who,o.languages,words))
+        if o.mayChange
+            rows.push(fieldRow("PlayDefaultAudioTrack","audio",words.play_default_audio,o.configuration,flags))
+            rows.push(fieldRow("RememberAudioSelections","audio",words.remember_audio,o.configuration,flags))
+        end if
+    end if
     if isMap(o.kept) then rows.append(skipRows(o.kept,words))
     row = choiceRow("pause_step_back","pause",words.pause_step_back,setting(who,"pause_step_back"),flags)
     row.detail += "  ·  "+words.pause_step_back_about.replace("{time}",words.seconds_other.replace("{count}","10"))
@@ -220,6 +304,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
     end if
     if o.page = "playback" then return playbackRows(o,who,words,flags)
     if o.page = "skipping" then return skippingRows(who,words)
+    if o.page = "audio_languages" or o.page = "subtitle_languages" then return otherLanguagePage(o.page.split("_")[0],who,o.languages,words)
     if o.page = "music"
         rates = []
         for each rate in ["128","192","320"]
@@ -282,7 +367,12 @@ function settingsRows(o as object, who as object, libraries as object, words as 
                 {value:"OnlyForced",name:words.subtitle_mode_forced}
                 {value:"None",name:words.subtitle_mode_none}
             ]
-            if o.mayChange then rows.push(fieldRow("SubtitleMode","subtitles",words.subtitle_mode,o.configuration,modes))
+            if o.mayChange
+                rows.push(fieldRow("SubtitleMode","subtitles",words.subtitle_mode,o.configuration,modes))
+                rows.push(languageRow(fieldRow("SubtitleLanguagePreference",invalid,words.subtitle_language,o.configuration,[{value:"",name:words.no_preference}]),o.languages))
+            end if
+            rows.append(otherLanguageRows(o.configuration.subtitleLanguagePreference,"subtitle",who,o.languages,words))
+            if o.mayChange then rows.push(fieldRow("RememberSubtitleSelections","replay",words.remember_subtitles,o.configuration,flags))
         end if
     end if
     return rows
