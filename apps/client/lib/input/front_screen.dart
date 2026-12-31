@@ -130,3 +130,25 @@ class _FrontScreenState extends State<FrontScreen> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// Around a menu or a question that nobody can answer before they have read it. A press right after it has come was for what
+/// stood there before, such as the second half of a double press.
+class ReadFirst extends StatefulWidget {
+  const ReadFirst({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ReadFirst> createState() => _ReadFirstState();
+}
+
+class _ReadFirstState extends State<ReadFirst> {
+  @override
+  void initState() {
+    super.initState();
+    FrontScreen.noteChange(context, (_) => true);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

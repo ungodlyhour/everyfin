@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../input/front_screen.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'detail_text.dart';
@@ -16,15 +17,18 @@ import 'way_back.dart';
 
 /// Asks something over whatever is on screen. Returns null when dismissed. With [onBack], Back is an answer too,
 /// and null means that the app itself took the question away, such as when [until] completes. One about something that
-/// [isOutside] our library goes as soon as this person may not see that any more. The remote starts on the first answer.
+/// [isOutside] our library goes as soon as this person may not see that any more. The remote starts on the first answer. Where
+/// that would do harm to whoever has not read the question yet, it [isReadFirst].
 Future<T?> askQuestion<T>(
   BuildContext context, {
   required String title,
   required List<(String label, T value)> answers,
   String? detail,
+  Widget? sign,
   T? onBack,
   Future<void>? until,
   bool isOutside = false,
+  bool isReadFirst = false,
 }) => showOver<T>(context, until: until, (context) {
   final question = PopScope(
     canPop: onBack == null,
@@ -32,6 +36,7 @@ Future<T?> askQuestion<T>(
     child: QuestionPanel(
       title: title,
       detail: detail,
+      sign: sign,
       below: ButtonRow(
         kind: RowKind.choices,
         isAutofocused: true,
@@ -42,7 +47,8 @@ Future<T?> askQuestion<T>(
       ),
     ),
   );
-  return isOutside ? OutsideGate(child: question) : question;
+  final whole = isReadFirst ? ReadFirst(child: question) : question;
+  return isOutside ? OutsideGate(child: whole) : whole;
 });
 
 /// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it or [until] completes.

@@ -2,6 +2,8 @@ export 'src/accounts/account.dart';
 export 'src/accounts/device_request.dart';
 export 'src/accounts/entry.dart';
 export 'src/accounts/entry_code.dart';
+export 'src/accounts/entry_pair.dart';
+export 'src/accounts/entry_visit.dart';
 export 'src/accounts/entry_wait.dart';
 export 'src/accounts/following_settings.dart';
 export 'src/accounts/known_addresses.dart';

@@ -93,14 +93,17 @@ abstract interface class ServerDiscovery {
   Stream<DiscoveredServer> search();
 }
 
+/// Returns what to write back, which can be nothing at all, or null for a letter that it cannot read.
+typedef LetterReader = Uint8List? Function(Uint8List letter);
+
 /// Where another device at home puts a letter for this one, without anybody in between.
 abstract interface class LetterBoxes {
-  /// Waits for letters at an address that ends with [name]. [onLetter] says whether it can read one. Throws a
-  /// [LetterBoxFailed] where the device does not let the app do so.
-  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter});
+  /// Waits for letters at an address that ends with [name]. Throws a [LetterBoxFailed] where the device does not let the app do
+  /// so.
+  Future<LetterBox> open(String name, {required LetterReader onLetter});
 
-  /// Whether somebody at [address] has taken the [letter], and could read it.
-  Future<bool> deliver(Uri address, Uint8List letter);
+  /// What somebody at [address] has written back who could read the [letter]. Null when nobody could.
+  Future<Uint8List?> deliver(Uri address, Uint8List letter);
 }
 
 abstract interface class LetterBox {

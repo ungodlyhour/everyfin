@@ -69,7 +69,8 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   late final CodeReader? _reader = ServicesScope.of(context).platform.codeReader;
   String _message = '';
 
-  /// What was read last, for as long as it stays in front of the camera.
+  /// What was read last, for as long as it stays in front of the camera. Of a device that was turned away it is the ID, because
+  /// that shows one new code after the other.
   String? _seen;
   Timer? _forgetting;
 
@@ -89,15 +90,15 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
 
   /// The camera says the same again and again.
   void _onRead(String text) {
-    final isNew = text != _seen;
-    _see(text);
+    final isNew = _seen == null || text != _seen && EntryCode.tryParse(text)?.deviceId != _seen;
+    _see(isNew ? text : _seen!);
     if (isNew) {
       unawaited(_letGuestsIn(text));
     }
   }
 
-  void _see(String text) {
-    _seen = text;
+  void _see(String seen) {
+    _seen = seen;
     _forgetting?.cancel();
     _forgetting = Timer(sameCodeDuration, () => _seen = null);
   }
@@ -106,7 +107,8 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   Future<void> _letGuestsIn(String text) async {
     if (EntryCode.tryParse(text) case final EntryCode code) {
       final newcomer = DeviceNewcomer(ServicesScope.of(context), code);
-      return _leaveOnce(await letDeviceIn(context, newcomer, wantedId: _person?.id), text);
+      final isAnyoneIn = await letDeviceIn(context, newcomer, wantedId: _person?.id);
+      return _leaveOnce(isAnyoneIn, newcomer.isTurnedAway ? code.deviceId : text);
     }
 
     final request = DeviceRequest.tryParse(text);
@@ -130,7 +132,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     _leaveOnce(isAnyoneIn, text);
   }
 
-  void _leaveOnce(bool isAnyoneIn, String text) {
+  void _leaveOnce(bool isAnyoneIn, String seen) {
     if (!mounted) {
       return;
     }
@@ -140,7 +142,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     }
 
     // They went back, and still hold the camera in front of it.
-    _see(text);
+    _see(seen);
   }
 
   void _onChanged(String code) {

@@ -7,7 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// The boxes of all devices at home, by their addresses, and our meeting point on the web.
 class FakeLetterBoxes implements LetterBoxes, ApiSocketConnector {
-  final boxes = <Uri, bool Function(Uint8List letter)>{};
+  final boxes = <Uri, LetterReader>{};
 
   /// Who waits at the meeting point, by the address there.
   final met = <Uri, _FakeLine>{};
@@ -17,6 +17,9 @@ class FakeLetterBoxes implements LetterBoxes, ApiSocketConnector {
   LetterBoxFailed? failure;
   bool hasMeeting = false;
 
+  /// How many letters went by way of the meeting point.
+  int handedOn = 0;
+
   /// How often whoever waits there asks whether the line is still good.
   Duration? ping;
 
@@ -24,7 +27,7 @@ class FakeLetterBoxes implements LetterBoxes, ApiSocketConnector {
   final silent = <String>{};
 
   @override
-  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter}) async {
+  Future<LetterBox> open(String name, {required LetterReader onLetter}) async {
     if (failure case final LetterBoxFailed failure) {
       throw failure;
     }
@@ -35,11 +38,16 @@ class FakeLetterBoxes implements LetterBoxes, ApiSocketConnector {
   }
 
   @override
-  Future<bool> deliver(Uri address, Uint8List letter) async => switch (met[address]) {
-    final _FakeLine line => await line.handOn(letter),
-    null when silent.contains(address.host) => await Completer<bool>().future,
-    null => boxes[address]?.call(letter) ?? false,
+  Future<Uint8List?> deliver(Uri address, Uint8List letter) async => switch (met[address]) {
+    final _FakeLine line => await _handOn(line, letter),
+    null when silent.contains(address.host) => await Completer<Uint8List?>().future,
+    null => boxes[address]?.call(letter),
   };
+
+  Future<Uint8List?> _handOn(_FakeLine line, Uint8List letter) {
+    handedOn++;
+    return line.handOn(letter);
+  }
 
   @override
   Future<ApiSocket> connect(Uri uri, Map<String, String> headers, {Duration? ping}) async {
@@ -76,9 +84,9 @@ class _FakeLine implements ApiSocket {
 
   final void Function() _onClose;
   final _incoming = StreamController<Object?>();
-  final _answers = <String, Completer<bool>>{};
+  final _answers = <String, Completer<Uint8List?>>{};
 
-  Future<bool> handOn(Uint8List letter) {
+  Future<Uint8List?> handOn(Uint8List letter) {
     final id = 'letter ${_answers.length}';
     _incoming.add({'id': id, 'letter': base64.encode(letter)});
     return (_answers[id] = Completer()).future;
@@ -93,7 +101,8 @@ class _FakeLine implements ApiSocket {
   @override
   void send(Object message) {
     final {'id': Object? id, 'isRead': Object? isRead} = message as Map<String, Object?>;
-    _answers[id]!.complete(isRead == true);
+    final letter = message['letter'] as String? ?? '';
+    _answers[id]!.complete(isRead == true ? base64Decode(letter) : null);
   }
 
   @override
@@ -101,4 +110,26 @@ class _FakeLine implements ApiSocket {
     _onClose();
     unawaited(_incoming.close());
   }
+}
+
+/// A phone that has read the [code], after somebody has seen the same number on both. Returns its visit.
+Future<EntryVisit> visit(EntryCode code, {required FakeLetterBoxes boxes}) async {
+  final visit = (await EntryVisit.begin(code, boxes: boxes))!;
+  await visit.tell(const EntryMatch(isSame: true));
+  return visit;
+}
+
+/// What our page on the web says with the key of the [code], and hears.
+Future<EntryWord?> sayAsPage(LetterKey key, EntryWord word, {required FakeLetterBoxes boxes, String? place}) async {
+  final address = Uri.parse('$meetingAddress/${place ?? key.name}');
+  final answer = await boxes.deliver(address, key.seal(word.toText()));
+  return answer == null || answer.isEmpty ? null : EntryWord.tryParse(key.back.open(answer)!);
+}
+
+/// Our page on the web after somebody has seen the same number there and on the device with the [code]. Returns their key.
+Future<LetterKey> meetAsPage(LetterKey code, {required FakeLetterBoxes boxes}) async {
+  final half = LetterKey.draw();
+  final answer = await sayAsPage(code, EntryPromise(EntryPair.promise(code, half)), boxes: boxes);
+  await sayAsPage(code, EntryHalf(half), boxes: boxes);
+  return EntryPair(code, ofPhone: half, ofDevice: (answer! as EntryHalf).half).key;
 }

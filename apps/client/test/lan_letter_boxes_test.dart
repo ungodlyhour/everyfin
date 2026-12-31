@@ -10,14 +10,14 @@ void main() {
   final letter = Uint8List.fromList([1, 2, 3]);
   late LetterBox box;
 
-  Future<void> open({List<String> own = const ['192.168.1.5'], bool isReadable = true}) async {
+  Future<void> open({List<String> own = const ['192.168.1.5'], List<int>? answer = const []}) async {
     heard.clear();
     final sut = LanLetterBoxes(findOwn: () async => [for (final address in own) InternetAddress(address)]);
     box = await sut.open(
       'name',
       onLetter: (letter) {
         heard.add(letter);
-        return isReadable;
+        return answer == null ? null : Uint8List.fromList(answer);
       },
     );
     addTearDown(box.close);
@@ -31,22 +31,34 @@ void main() {
   test('takes a letter to the box at its address', () async {
     await open();
 
-    expect(await sut.deliver(here('/name'), letter), isTrue);
+    expect(await sut.deliver(here('/name'), letter), isEmpty);
     expect(heard, [letter]);
   });
 
-  test('says so when the letter cannot be read there', () async {
-    await open(isReadable: false);
+  test('brings back what was written there', () async {
+    await open(answer: [4, 5]);
 
-    expect(await sut.deliver(here('/name'), letter), isFalse);
+    expect(await sut.deliver(here('/name'), letter), [4, 5]);
+  });
+
+  test('takes no answer that is longer than a letter', () async {
+    await open(answer: Uint8List(20000));
+
+    expect(await sut.deliver(here('/name'), letter), isNull);
+  });
+
+  test('says so when the letter cannot be read there', () async {
+    await open(answer: null);
+
+    expect(await sut.deliver(here('/name'), letter), isNull);
   });
 
   test('takes nothing at another address, nothing empty and nothing long', () async {
     await open();
 
-    expect(await sut.deliver(here('/other'), letter), isFalse);
-    expect(await sut.deliver(here('/name'), Uint8List(0)), isFalse);
-    expect(await sut.deliver(here('/name'), Uint8List(20000)), isFalse);
+    expect(await sut.deliver(here('/other'), letter), isNull);
+    expect(await sut.deliver(here('/name'), Uint8List(0)), isNull);
+    expect(await sut.deliver(here('/name'), Uint8List(20000)), isNull);
     expect(heard, isEmpty);
   });
 
@@ -55,7 +67,7 @@ void main() {
     box.close();
     await pumpEventQueue();
 
-    expect(await sut.deliver(here('/name'), letter), isFalse);
+    expect(await sut.deliver(here('/name'), letter), isNull);
   });
 
   test('is only where a phone at home is, the likeliest network first', () async {

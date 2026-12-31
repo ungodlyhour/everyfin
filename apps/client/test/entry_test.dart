@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:client/app.dart';
 import 'package:client/components/qr_view.dart';
+import 'package:client/constants.dart';
+import 'package:client/screens/connect_screen.dart';
+import 'package:client/screens/entry.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_letter_boxes.dart';
 import '../../../packages/core/test/quick_connect_server.dart';
@@ -17,7 +22,9 @@ import 'harness.dart';
 const _title = 'With your phone';
 const _sheet = 'Sign in Bedroom TV';
 const _silent = "Bedroom TV didn't answer";
-const _afar = 'Is Bedroom TV in front of you?';
+const _question = 'Is this number on the screen you scanned?';
+const _outdated = 'Bedroom TV needs a newer version of Everyfin';
+const _away = "Can't reach your server";
 
 /// A TV that is on no server yet, in the same home as the phone.
 class _Tv {
@@ -28,7 +35,9 @@ class _Tv {
       boxes: boxes,
       meeting: boxes,
       logger: MemoryLogger(),
+      now: DateTime.now,
       onAnswer: (word, _) => answers.add(word as EntryAnswer),
+      onOutdated: () {},
     );
   }
 
@@ -40,6 +49,11 @@ class _Tv {
     await _wait.start();
     return '${_wait.code.value!.getAddress()}';
   }
+
+  /// What stands there now.
+  String? get code => _wait.code.value == null ? null : '${_wait.code.value!.getAddress()}';
+
+  EntryVisitor? get visitor => _wait.visitor.value;
 
   /// One that got no answer waits for ever otherwise.
   void leave() => _wait.stop();
@@ -57,6 +71,34 @@ Future<TestContext> _startTv(WidgetTester tester, {required FakeLetterBoxes boxe
 
 EntryCode _codeOn(WidgetTester tester) => EntryCode.tryParse(tester.widget<QrView>(find.byType(QrView)).address)!;
 
+/// Opens the [code] of a TV on the phone, where somebody sees the same number.
+Future<void> _agree(GuestContext ctx, String code) async {
+  ctx.platform.links.open!(code);
+  await ctx.settle();
+  await ctx.tap('Yes');
+}
+
+/// Taps twice where [text] stands, whatever is there the second time.
+Future<void> _tapTwice(GuestContext ctx, String text, {required Duration gap}) async {
+  final place = ctx.tester.getCenter(find.text(text));
+  await ctx.fingers.tap(place);
+  for (var i = 0; i < 10; i++) {
+    await ctx.tester.pump(gap ~/ 10);
+  }
+  await ctx.fingers.tap(place);
+  await ctx.settleMessages();
+  await ctx.settle();
+}
+
+/// Over how many lines the number goes that is on screen.
+int _linesOfNumber(WidgetTester tester) {
+  final words = find.descendant(of: find.byType(PairNumber), matching: find.byType(RichText));
+  final digits = tester
+      .renderObject<RenderParagraph>(words)
+      .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 4));
+  return {for (final digit in digits) digit.top}.length;
+}
+
 EntryAnswer _answer({List<String> secrets = const []}) =>
     EntryAnswer(serverId: 's1', addresses: [Uri.parse('http://server')], secrets: secrets);
 
@@ -67,6 +109,12 @@ void main() {
       final ctx = await GuestContext.withGuests(tester, here: ['amy', 'ben'], letterBoxes: tv.boxes);
       ctx.platform.links.open!(await tv.show());
       await ctx.settle();
+      expect(find.text(_question), findsOneWidget);
+      expect(find.text(tv.visitor!.number), findsOneWidget);
+      await ctx.shoot('entry_number');
+
+      await ctx.tap('Yes');
+      expect(tv.visitor!.isSure, isTrue);
       expect(find.text(_sheet), findsOneWidget);
       expect(tv.answers, isEmpty);
 
@@ -90,6 +138,7 @@ void main() {
 
       ctx.camera.show(code);
       await ctx.settle();
+      await ctx.tap('Yes');
       await ctx.tap('Sign in as Amy');
 
       expect(tv.answers, hasLength(1));
@@ -100,15 +149,93 @@ void main() {
     testWidgets('tells it nothing when nobody is chosen', (tester) async {
       final tv = _Tv();
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
-      ctx.platform.links.open!(await tv.show());
-      await ctx.settle();
+      await _agree(ctx, await tv.show());
 
       await tester.binding.handlePopRoute();
       await ctx.settle();
 
       expect(tv.answers, isEmpty);
       expect(ctx.door.approved, isEmpty);
+      expect(tv.visitor, isNull, reason: 'It waits for nobody then');
       tv.leave();
+      await ctx.finish();
+    });
+
+    for (final (name, answer, end) in <(String, Object, Future<void> Function(GuestContext))>[
+      ('does not answer', const ServerUnreachable('Away'), (_) async {}),
+      ('wants a password and nobody goes on', 401, (ctx) => ctx.tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets('has the TV wait no longer when the server $name', (tester) async {
+        final tv = _Tv();
+        final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+        ctx.server.answers['POST /QuickConnect/Initiate'] = answer;
+        await _agree(ctx, await tv.show());
+
+        await end(ctx);
+        await ctx.settle();
+
+        expect(find.text(_sheet), findsNothing);
+        expect(tv.visitor, isNull);
+        tv.leave();
+        await ctx.finish();
+      });
+    }
+
+    for (final (name, begin) in <(String, Future<void> Function(GuestContext, String))>[
+      (
+        'asks for the number',
+        (ctx, code) async {
+          ctx.platform.links.open!(code);
+          await ctx.settle();
+        },
+      ),
+      ('asks who is to be in', _agree),
+    ]) {
+      testWidgets('begins anew where the same code is read again while it $name', (tester) async {
+        final tv = _Tv();
+        final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+        final code = await tv.show();
+        await begin(ctx, code);
+        final before = tv.visitor!.number;
+
+        ctx.platform.links.open!(code);
+        await ctx.settle();
+        await ctx.settle();
+
+        expect(find.text(_silent), findsNothing);
+        expect(find.text(_question), findsOneWidget);
+        expect(tv.visitor!.number, isNot(before));
+        expect(tv.code, code, reason: 'It stays good for another phone');
+        expect(find.text(tv.visitor!.number), findsOneWidget);
+        await ctx.tap('Yes');
+        await ctx.tap('Sign in as Amy');
+        expect(tv.answers, hasLength(1));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('begins anew where the same code is read again while the server gives out its numbers', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+      final give = ctx.server.answers['POST /QuickConnect/Initiate']! as Object? Function(ApiRequest);
+      final isAwake = Completer<void>();
+      ctx.server.answers['POST /QuickConnect/Initiate'] = (ApiRequest request) =>
+          isAwake.future.then((_) => give(request));
+      final code = await tv.show();
+      await _agree(ctx, code);
+
+      ctx.platform.links.open!(code);
+      await ctx.settle();
+      isAwake.complete();
+      await ctx.settleMessages();
+      await ctx.settle();
+
+      expect(find.text(_sheet), findsNothing);
+      expect(find.text(_question), findsOneWidget);
+      await ctx.tap('Yes');
+      await ctx.tap('Sign in as Amy');
+      expect(tv.answers, hasLength(1));
+      expect(find.text(_sheet), findsNothing);
       await ctx.finish();
     });
 
@@ -116,19 +243,30 @@ void main() {
       final tv = _Tv();
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
       final code = await tv.show();
-      tv.boxes
+      final met = {...tv.boxes.met};
+      void goSilent() => tv.boxes
         ..silent.add('192.168.1.5')
         ..met.clear();
+      void comeBack() => tv.boxes
+        ..silent.clear()
+        ..met.addAll(met);
+      goSilent();
       ctx.platform.links.open!(code);
-      await ctx.settle();
+      await ctx.settle(letterLimit);
+      await ctx.settle(letterLimit);
+      expect(find.text(_silent), findsOneWidget);
+
+      comeBack();
+      await ctx.tap('Try again');
+      await ctx.tap('Yes');
+      goSilent();
       await ctx.tap('Sign in as Amy');
-      await ctx.settle(letterLimitAtHome);
-      await ctx.tap('Continue');
+      await ctx.settle(letterLimit);
       await ctx.settle(letterLimit);
       expect(find.text(_silent), findsOneWidget);
       expect(find.text('Amy is signed in on Bedroom TV'), findsNothing);
 
-      tv.boxes.silent.clear();
+      comeBack();
       await ctx.tap('Try again');
 
       expect(tv.answers, hasLength(1));
@@ -136,38 +274,218 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('sends nobody anything over the internet before somebody says that the TV is in front of them', (
-      tester,
-    ) async {
+    testWidgets('goes by the meeting point where it cannot get to the TV by itself', (tester) async {
       final tv = _Tv();
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
-      ctx.platform.links.open!(await tv.show());
+      final code = await tv.show();
       tv.boxes.boxes.clear();
-      await ctx.settle();
 
+      await _agree(ctx, code);
       await ctx.tap('Sign in as Amy');
-      expect(find.text(_afar), findsOneWidget);
-      expect(tv.answers, isEmpty);
-      await ctx.shoot('entry_afar');
-      await ctx.tap('Continue');
 
       expect(tv.answers, hasLength(1));
       expect(find.text('Amy is signed in on Bedroom TV'), findsOneWidget);
       await ctx.finish();
     });
 
-    testWidgets('tells it nothing when it is not in front of them', (tester) async {
+    for (final (name, leave) in <(String, Future<void> Function(GuestContext))>[
+      ('shows another number', (ctx) => ctx.tap('No')),
+      ('is not worth an answer', (ctx) => ctx.tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets('tells a TV nothing that $name', (tester) async {
+        final tv = _Tv();
+        final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+        final code = await tv.show();
+        ctx.platform.links.open!(code);
+        await ctx.settle();
+
+        await leave(ctx);
+        await ctx.settle();
+
+        expect(tv.answers, isEmpty);
+        expect(tv.visitor, isNull);
+        expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
+        expect(find.textContaining('Bedroom TV'), findsNothing);
+        expect(await tv.show(), isNot(code));
+        tv.leave();
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('asks for a newer version on a TV that shows no number, and tells it nothing', (tester) async {
       final tv = _Tv();
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
-      ctx.platform.links.open!(await tv.show());
-      tv.boxes.boxes.clear();
+      ctx.platform.links.open!((await tv.show()).replaceFirst('&v=2', ''));
       await ctx.settle();
+
+      expect(find.text(_outdated), findsOneWidget);
+      await ctx.tap('OK');
+
+      expect(tv.visitor, isNull);
+      expect(find.text(_sheet), findsNothing);
+      tv.leave();
+      await ctx.finish();
+    });
+
+    testWidgets('asks nobody for a newer version any more once it has read another code', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+      final code = await tv.show();
+      ctx.platform.links.open!(code.replaceFirst('&v=2', ''));
+      await ctx.settle();
+      expect(find.text(_outdated), findsOneWidget);
+
+      ctx.platform.links.open!(code);
+      await ctx.settle();
+
+      expect(find.text(_outdated), findsNothing);
+      expect(find.text(_question), findsOneWidget);
+      tv.leave();
+      await ctx.finish();
+    });
+
+    testWidgets('says no more that the server was away once it has read another code', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+      final give = ctx.server.answers['POST /QuickConnect/Initiate'];
+      ctx.server.answers['POST /QuickConnect/Initiate'] = const ServerUnreachable('Away');
+      await _agree(ctx, await tv.show());
+      expect(find.text(_away), findsOneWidget);
+
+      ctx.server.answers['POST /QuickConnect/Initiate'] = give;
+      await _agree(ctx, tv.code!);
       await ctx.tap('Sign in as Amy');
 
-      await ctx.tap('Cancel');
+      expect(tv.answers, hasLength(1));
+      expect(find.text(_away), findsNothing);
+      await ctx.finish();
+    });
 
-      expect(tv.answers, isEmpty);
-      expect(find.textContaining('Bedroom TV'), findsNothing);
+    testWidgets('asks without the name in the code, which can be part of a trick', (tester) async {
+      final tv = _Tv(device: 'this phone');
+      final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+      ctx.platform.links.open!(await tv.show());
+      await ctx.settle();
+
+      expect(find.text(_question), findsOneWidget);
+      expect(find.textContaining('this phone'), findsNothing);
+      tv.leave();
+      await ctx.finish();
+    });
+
+    for (final (name, leave) in <(String, Future<void> Function(GuestContext))>[
+      ('No', (ctx) => ctx.tap('No')),
+      ('Back', (ctx) => ctx.tester.binding.handlePopRoute()),
+      (
+        'Yes and Back',
+        (ctx) async {
+          await ctx.tap('Yes');
+          await ctx.tester.binding.handlePopRoute();
+        },
+      ),
+    ]) {
+      testWidgets('asks once about a TV that stays before its camera after $name, and shows new codes', (tester) async {
+        final tv = _Tv();
+        final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+        unawaited(Navigator.of(ctx.home).push(screenRoute<void>(const ApproveDeviceScreen())));
+        await ctx.settle();
+        final code = await tv.show();
+        ctx.camera.show(code);
+        await ctx.settle();
+
+        await leave(ctx);
+        await ctx.settle();
+        expect(tv.code, isNot(code));
+        for (var i = 0; i < 5; i++) {
+          ctx.camera.show(tv.code!);
+          await ctx.settle();
+        }
+        expect(find.text(_question), findsNothing);
+        expect(tv.visitor, isNull);
+
+        await ctx.settle(sameCodeDuration);
+        ctx.camera.show(tv.code!);
+        await ctx.settle();
+        expect(find.text(_question), findsOneWidget);
+        tv.leave();
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('lets nobody in with the second half of a double press on Yes', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(tester, here: ['amy', 'ben'], letterBoxes: tv.boxes);
+      ctx.platform.links.open!(await tv.show());
+      await ctx.settle();
+
+      await _tapTwice(ctx, 'Yes', gap: const Duration(milliseconds: 250));
+
+      expect(ctx.door.approved, isEmpty);
+      expect(find.text(_sheet), findsOneWidget);
+      await ctx.tap('Sign in as Amy');
+      expect(tv.answers, hasLength(1));
+      await ctx.finish();
+    });
+
+    for (final (name, answer, said) in <(String, Object, String)>[
+      ('wants a password', 401, 'Home lets nobody in without their password'),
+      ('is away', const ServerUnreachable('Away'), _away),
+    ]) {
+      testWidgets('still says that the server $name after a double press on Yes', (tester) async {
+        final tv = _Tv();
+        final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+        ctx.server.answers['POST /QuickConnect/Initiate'] = answer;
+        ctx.platform.links.open!(await tv.show());
+        await ctx.settle();
+
+        await _tapTwice(ctx, 'Yes', gap: const Duration(milliseconds: 250));
+
+        expect(find.text(said), findsOneWidget);
+        expect(tv.answers, isEmpty);
+        tv.leave();
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('believes nobody who has pressed twice to try again, and has not seen the number', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
+      final code = await tv.show();
+      final box = {...tv.boxes.boxes};
+      final met = {...tv.boxes.met};
+      tv.boxes
+        ..boxes.clear()
+        ..met.clear();
+      ctx.platform.links.open!(code);
+      await ctx.settle();
+      expect(find.text(_silent), findsOneWidget);
+
+      tv.boxes
+        ..boxes.addAll(box)
+        ..met.addAll(met);
+      await _tapTwice(ctx, 'Try again', gap: const Duration(milliseconds: 250));
+
+      expect(find.text(_question), findsOneWidget);
+      expect(tv.visitor!.isSure, isFalse);
+      tv.leave();
+      await ctx.finish();
+    });
+
+    testWidgets('has all four digits in one line above the answers, with large texts on a small phone', (tester) async {
+      final tv = _Tv();
+      final ctx = await GuestContext.withGuests(
+        tester,
+        letterBoxes: tv.boxes,
+        phone: const Size(320, 568),
+        textScale: 2,
+        edges: const EdgeInsets.only(top: 20),
+      );
+      ctx.platform.links.open!(await tv.show());
+      await ctx.settle();
+      await ctx.shoot('entry_number_large');
+
+      expect(_linesOfNumber(tester), 1);
+      expect(tester.getRect(find.text(tv.visitor!.number)).bottom, lessThan(tester.getRect(find.text('Yes')).top));
       tv.leave();
       await ctx.finish();
     });
@@ -176,21 +494,21 @@ void main() {
       final [first, second] = [_Tv(), _Tv(device: 'Kitchen TV')];
       final ctx = await GuestContext.withGuests(tester, letterBoxes: first.boxes);
       ctx.platform.links.open!(await first.show());
-      first.boxes.boxes.clear();
       await ctx.settle();
-      await ctx.tap('Sign in as Amy');
-      expect(find.text(_afar), findsOneWidget);
+      expect(find.text(_question), findsOneWidget);
 
-      ctx.platform.links.open!(await second.show());
-      await ctx.settle();
-      expect(find.text(_afar), findsNothing);
+      second.boxes.addresses = const ['192.168.1.6:1'];
+      final other = await second.show();
+      first.boxes.boxes.addAll(second.boxes.boxes);
+      await _agree(ctx, other);
+      expect(find.text(_question), findsNothing);
       expect(find.text('Sign in Kitchen TV'), findsOneWidget);
-      ctx.platform.links.open!(await first.show());
-      await ctx.settle();
+      await _agree(ctx, await first.show());
 
       expect(find.text('Sign in Kitchen TV'), findsNothing);
       expect(find.text(_sheet), findsOneWidget);
       expect(first.answers, isEmpty);
+      expect(second.visitor, isNull, reason: 'It waits for nobody then');
       first.leave();
       second.leave();
       await ctx.finish();
@@ -207,6 +525,7 @@ void main() {
 
       ctx.camera.show(code);
       await ctx.settle();
+      await ctx.tap('Yes');
 
       expect(find.text('Sign in as Ben'), findsOneWidget);
       tv.leave();
@@ -217,8 +536,7 @@ void main() {
       final tv = _Tv();
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
       ctx.server.answers['POST /QuickConnect/Initiate'] = 401;
-      ctx.platform.links.open!(await tv.show());
-      await ctx.settle();
+      await _agree(ctx, await tv.show());
 
       await ctx.tap('Continue');
 
@@ -229,8 +547,7 @@ void main() {
     testWidgets('has a name for a TV without one', (tester) async {
       final tv = _Tv(device: '');
       final ctx = await GuestContext.withGuests(tester, letterBoxes: tv.boxes);
-      ctx.platform.links.open!(await tv.show());
-      await ctx.settle();
+      await _agree(ctx, await tv.show());
 
       expect(find.text('Sign in the other device'), findsOneWidget);
       tv.leave();
@@ -248,7 +565,15 @@ void main() {
       final [amy, ben] = [door.giveCode(), door.giveCode()];
       door.approved.addAll({amy: 'amy', ben: 'ben'});
 
-      unawaited(sendHome(_codeOn(tester), _answer(secrets: ['secret of $amy', 'secret of $ben']), boxes: boxes));
+      final phone = (await EntryVisit.begin(_codeOn(tester), boxes: boxes))!;
+      await ctx.settle();
+      expect(find.text(phone.number), findsOneWidget);
+      expect(find.byType(QrView), findsOneWidget);
+      await ctx.shoot('connect_with_number');
+      await phone.tell(const EntryMatch(isSame: true));
+      await ctx.settle();
+      expect(find.text('Go on with your phone.'), findsOneWidget);
+      unawaited(phone.tell(_answer(secrets: ['secret of $amy', 'secret of $ben'])));
       await ctx.settle();
       await ctx.settle();
 
@@ -266,7 +591,7 @@ void main() {
       final ctx = await _startTv(tester, boxes: boxes);
       final before = _codeOn(tester);
 
-      unawaited(sendHome(before, _answer(), boxes: boxes));
+      unawaited((await visit(before, boxes: boxes)).tell(_answer()));
       await ctx.settle();
       await ctx.settle();
       expect(find.byType(SignInScreen), findsOneWidget);
@@ -277,21 +602,92 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('goes to the address that was typed on a phone, or says what is wrong with it', (tester) async {
+    testWidgets('shows a new code when the phone has another number', (tester) async {
       final boxes = FakeLetterBoxes();
       final ctx = await _startTv(tester, boxes: boxes);
-      Future<void> type(String address) async {
-        final letter = _codeOn(tester).key.seal(EntryAddress(address).toText());
-        expect(await boxes.deliver(boxes.boxes.keys.single, letter), isTrue);
-        await ctx.settle();
-        await ctx.settle();
-      }
+      final before = _codeOn(tester);
+      final phone = (await EntryVisit.begin(before, boxes: boxes))!;
 
-      await type('not an address');
-      expect(find.text("That address doesn't look right"), findsOneWidget);
+      await phone.tell(const EntryMatch(isSame: false));
+      await ctx.settle();
 
-      await type('http://server');
-      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.text(phone.number), findsNothing);
+      expect(_codeOn(tester).key.name, isNot(before.key.name));
+      await ctx.finish();
+    });
+
+    for (final (window, zoom) in const [
+      (null, 125),
+      (null, 150),
+      (Size(1280, 800), 125),
+      (Size(1280, 800), 150),
+      (Size(1100, 700), 100),
+      (Size(1024, 768), 100),
+      (Size(900, 700), 100),
+      (Size(800, 600), 100),
+      (Size(640, 600), 100),
+    ]) {
+      testWidgets('has all of the number in one line on ${window ?? 'a TV'} at $zoom %', (tester) async {
+        final boxes = FakeLetterBoxes()..hasMeeting = true;
+        final ctx = TestContext(tester, const {})..letterBoxes = boxes;
+        DevicePreferences(ctx.platform.store).zoom.value = zoom;
+        PersonPreferences(ctx.platform.store, 's1/u1').zoom.value = zoom;
+        await ctx.start(window: window);
+        unawaited(
+          Navigator.of(ctx.tester.element(find.byType(HomeShell))).push(screenRoute<void>(const ConnectScreen())),
+        );
+        await ctx.settle();
+        await ctx.shoot('connect_${window?.width.round()}_$zoom');
+
+        await EntryVisit.begin(_codeOn(tester), boxes: boxes);
+        await ctx.settle();
+        await ctx.shoot('connect_number_${window?.width.round()}_$zoom');
+
+        expect(_linesOfNumber(tester), 1);
+        expect(tester.getSize(find.byType(PairNumber)).width, greaterThan(80));
+        final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+        expect(tester.getRect(find.textContaining('Does your phone show')).bottom, lessThan(screen.height));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('keeps the screensaver away from a number that has just come', (tester) async {
+      final boxes = FakeLetterBoxes();
+      final ctx = await _startTv(tester, boxes: boxes);
+      await tester.pump(readingLimit - const Duration(seconds: 20));
+
+      final phone = (await EntryVisit.begin(_codeOn(tester), boxes: boxes))!;
+      await ctx.settle(const Duration(minutes: 1));
+
+      expect(find.text(phone.number), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has the list alone when the network has gone with the code', (tester) async {
+      final boxes = FakeLetterBoxes();
+      final ctx = await _startTv(tester, boxes: boxes);
+      final phone = (await EntryVisit.begin(_codeOn(tester), boxes: boxes))!;
+
+      boxes.failure = const LetterBoxFailed('No network');
+      await phone.tell(const EntryMatch(isSame: false));
+      await ctx.settle();
+      expect(find.text(_title), findsNothing);
+
+      boxes.failure = null;
+      await ctx.settle(waitAgainDelay);
+      expect(find.byType(QrView), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('asks for a newer version on a phone that shows no number', (tester) async {
+      final boxes = FakeLetterBoxes();
+      final ctx = await _startTv(tester, boxes: boxes);
+
+      expect(await boxes.deliver(boxes.boxes.keys.single, _codeOn(tester).key.seal(_answer().toText())), isNull);
+      await ctx.settle();
+
+      expect(find.text('Update Everyfin on your phone, and scan the code again.'), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
       await ctx.finish();
     });
 
@@ -301,12 +697,11 @@ void main() {
       final boxes = FakeLetterBoxes()..hasMeeting = true;
       final ctx = await _startTv(tester, boxes: boxes, door: QuickConnectServer());
       ctx.server.answers['GET /QuickConnect/Enabled'] = true;
-      final key = _codeOn(tester).key;
-      final words = await hearAsPage(key, boxes: boxes);
+      final code = _codeOn(tester).key;
+      final page = await meetAsPage(code, boxes: boxes);
+      final words = await hearAsPage(page, boxes: boxes);
 
-      unawaited(
-        boxes.deliver(Uri.parse('$meetingAddress/${key.name}'), key.seal(const EntryAddress('http://server').toText())),
-      );
+      unawaited(sayAsPage(page, const EntryAddress('http://server'), boxes: boxes, place: code.name));
       await ctx.settle();
       await ctx.settle();
 
@@ -316,28 +711,28 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('has the page ask again after an address without a server, with the key of the new code', (
-      tester,
-    ) async {
+    testWidgets('says what is wrong with an address, and has the page ask again under the new code', (tester) async {
       final boxes = FakeLetterBoxes()..hasMeeting = true;
       final ctx = await _startTv(tester, boxes: boxes, door: QuickConnectServer());
       ctx.server.answers['GET /QuickConnect/Enabled'] = true;
-      Future<List<Map<String, Object?>>> type(String address, LetterKey key) async {
-        final words = await hearAsPage(key, boxes: boxes);
-        final letter = key.seal(EntryAddress(address).toText());
-        unawaited(boxes.deliver(Uri.parse('$meetingAddress/${key.name}'), letter));
+      final page = await meetAsPage(_codeOn(tester).key, boxes: boxes);
+      Future<List<Map<String, Object?>>> type(String address, String place) async {
+        final words = await hearAsPage(page, boxes: boxes);
+        unawaited(sayAsPage(page, EntryAddress(address), boxes: boxes, place: place));
         await ctx.settle();
         await ctx.settle();
         return words;
       }
 
-      final wrong = await type('not an address', _codeOn(tester).key);
+      final wrong = await type('not an address', _codeOn(tester).key.name);
+      expect(find.text("That address doesn't look right"), findsOneWidget);
       expect(wrong, [
-        {'key': '${_codeOn(tester).key}'},
+        {'place': _codeOn(tester).key.name},
       ]);
 
-      final right = await type('http://server', LetterKey.tryParse(wrong.single['key']! as String)!);
+      final right = await type('http://server', wrong.single['place']! as String);
       expect(right.single.keys, ['link']);
+      expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.finish();
     });
 
@@ -369,10 +764,11 @@ void main() {
     });
 
     testWidgets('waits for nobody when it went out of sight while it tried an address', (tester) async {
-      final boxes = FakeLetterBoxes();
+      final boxes = FakeLetterBoxes()..hasMeeting = true;
       final ctx = await _startTv(tester, boxes: boxes);
-      final letter = _codeOn(tester).key.seal(const EntryAddress('not an address').toText());
-      await boxes.deliver(boxes.boxes.keys.single, letter);
+      final code = _codeOn(tester).key;
+      final page = await meetAsPage(code, boxes: boxes);
+      await sayAsPage(page, const EntryAddress('not an address'), boxes: boxes, place: code.name);
       hideApp(tester);
       await ctx.settle();
       expect(boxes.boxes, isEmpty);

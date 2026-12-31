@@ -17,6 +17,7 @@ import '../components/single_stop.dart';
 import '../components/toasts.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
@@ -73,7 +74,7 @@ Future<List<Account>> chooseGuests(
     logger: services.logger,
     wantedId: wantedId,
   );
-  await Navigator.of(context).push(OverRoute<void>((_) => _GuestSheet(letting), from: context));
+  await Navigator.of(context).push(OverRoute<void>((_) => ReadFirst(child: _GuestSheet(letting)), from: context));
   return letting.arrived;
 }
 

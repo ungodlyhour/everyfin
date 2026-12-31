@@ -16,12 +16,21 @@ Future<bool> confirm(
   required String yes,
   String? detail,
   bool isGrave = false,
+  bool isReadFirst = false,
   Future<void>? until,
 }) async {
   final answers = [(yes, true), (t('cancel'), false)];
   // The remote starts on the first one, so what cannot be undone comes second.
   final ordered = isGrave ? [...answers.reversed] : answers;
-  return await askQuestion(context, title: question, detail: detail, answers: ordered, until: until) ?? false;
+  return await askQuestion(
+        context,
+        title: question,
+        detail: detail,
+        answers: ordered,
+        until: until,
+        isReadFirst: isReadFirst,
+      ) ??
+      false;
 }
 
 /// Says something that is worth reading before going on.

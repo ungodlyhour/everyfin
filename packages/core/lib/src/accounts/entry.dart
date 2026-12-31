@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import 'device_request.dart';
+import 'entry_pair.dart';
+import 'letter_key.dart';
 
 /// What an app that is on no server yet and one with people in it say to each other, so that these let somebody in there. On one
 /// phone it is that for the screen of a car and the usual one, and the system lets nobody else say or hear any of it, see
@@ -39,6 +42,12 @@ sealed class EntryWord {
           secrets: [...secrets.whereType<String>()],
         ),
       {'address': final String address} => EntryAddress(address),
+      {'promise': final String promise} => EntryPromise(promise),
+      {'half': final String half} => switch (LetterKey.tryParse(half)) {
+        final LetterKey half => EntryHalf(half.bytes),
+        null => null,
+      },
+      {'isSame': final bool isSame} => EntryMatch(isSame: isSame),
       _ => null,
     };
   }
@@ -94,6 +103,36 @@ class EntryAddress extends EntryWord {
 
   @override
   Map<String, Object> _toJson() => {'address': address};
+}
+
+/// With this a phone begins that has read a code, see [EntryPair].
+class EntryPromise extends EntryWord {
+  const EntryPromise(this.promise);
+
+  final String promise;
+
+  @override
+  Map<String, Object> _toJson() => {'promise': promise};
+}
+
+/// What one of the two has drawn, first the device and then the phone. After that both have the number.
+class EntryHalf extends EntryWord {
+  const EntryHalf(this.half);
+
+  final Uint8List half;
+
+  @override
+  Map<String, Object> _toJson() => {'half': '${LetterKey(half)}'};
+}
+
+/// Whether somebody sees the same number on both.
+class EntryMatch extends EntryWord {
+  const EntryMatch({required this.isSame});
+
+  final bool isSame;
+
+  @override
+  Map<String, Object> _toJson() => {'isSame': isSame};
 }
 
 /// Has the server of [client] wait for the device that has asked the [question], as a TV does for itself when it shows a code. The

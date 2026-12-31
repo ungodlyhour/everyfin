@@ -43,6 +43,13 @@ const addressesInCode = 2;
 const letterLimit = Duration(seconds: 4);
 const letterLimitAtHome = Duration(milliseconds: 2500);
 
+/// How often phones can begin to say who they are with the same code. Each time somebody between two devices has one try to get
+/// the same number for both of them.
+const mostGreetings = 5;
+
+/// How long a phone can go on after both have shown the number. The server forgets its own numbers for a sign-in as soon.
+const pairLimit = Duration(minutes: 10);
+
 /// The networks that homes use, the likeliest first. That of Docker comes last.
 final homeNetworks = [RegExp(r'^192\.168\.'), RegExp(r'^10\.'), RegExp(r'^172\.(1[6-9]|2\d|3[01])\.')];
 

@@ -17,7 +17,7 @@ class LanLetterBoxes implements LetterBoxes {
   ];
 
   @override
-  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter}) async {
+  Future<LetterBox> open(String name, {required LetterReader onLetter}) async {
     try {
       final own = await _find();
       final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
@@ -33,7 +33,7 @@ class LanLetterBoxes implements LetterBoxes {
     }
   }
 
-  static Future<void> _answer(HttpRequest request, String name, bool Function(Uint8List letter) onLetter) async {
+  static Future<void> _answer(HttpRequest request, String name, LetterReader onLetter) async {
     final isLetter =
         request.method == 'POST' &&
         request.uri.path == '/$name' &&
@@ -43,22 +43,43 @@ class LanLetterBoxes implements LetterBoxes {
     if (isLetter) {
       await request.forEach(letter.add);
     }
-    request.response.statusCode = isLetter && onLetter(letter.takeBytes()) ? HttpStatus.noContent : HttpStatus.notFound;
+    final answer = isLetter ? onLetter(letter.takeBytes()) : null;
+    final hasWords = answer != null && answer.isNotEmpty;
+    request.response
+      ..statusCode = switch (answer) {
+        null => HttpStatus.notFound,
+        _ when hasWords => HttpStatus.ok,
+        _ => HttpStatus.noContent,
+      }
+      ..contentLength = hasWords ? answer.length : 0;
+    if (hasWords) {
+      request.response.add(answer);
+    }
     await request.response.close();
   }
 
   @override
-  Future<bool> deliver(Uri address, Uint8List letter) async {
+  Future<Uint8List?> deliver(Uri address, Uint8List letter) async {
     final client = HttpClient()..connectionTimeout = letterLimit;
     try {
       final request = await client.postUrl(address);
       request
         ..contentLength = letter.length
         ..add(letter);
-      final answer = await request.close();
-      return answer.statusCode == HttpStatus.noContent;
+      final response = await request.close();
+      final answer = BytesBuilder(copy: false);
+      await for (final part in response) {
+        answer.add(part);
+        if (answer.length > _mostBytes) {
+          return null;
+        }
+      }
+      return switch (response.statusCode) {
+        HttpStatus.ok || HttpStatus.noContent => answer.takeBytes(),
+        _ => null,
+      };
     } on IOException {
-      return false;
+      return null;
     } finally {
       client.close();
     }

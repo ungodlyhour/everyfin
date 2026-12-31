@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -13,6 +14,7 @@ import '../components/sight_listener.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
 import '../components/step_page.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -60,6 +62,11 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
+  static const _codeSize = 230.0;
+
+  /// Between the code and the words about it.
+  static const _codeSpace = 28.0;
+
   /// By their ID.
   final _servers = <String, DiscoveredServer>{};
   late final Services _services = ServicesScope.of(context);
@@ -77,11 +84,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
       boxes: _services.platform.isNear ? null : boxes,
       meeting: _services.socketConnector,
       logger: _services.logger,
+      now: _services.clock.steadyNow,
       onAnswer: (word, key) => unawaited(_enter(word, key)),
+      onOutdated: () =>
+          _services.toasts.show(Toast(t('entry_outdated_phone', {'app': appName}), subject: 'outdated phone')),
     ),
     _ => null,
   };
-  late final void Function()? _stopCode;
+  late final List<void Function()> _stops;
 
   /// Whether there is room for a code, which only goes once it is clear that there is none.
   late bool _hasCode = _phone != null;
@@ -96,8 +106,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   String? _message;
   String _lastTyped = '';
 
-  /// Where somebody has typed an address on a phone without the app.
+  /// Where somebody has typed an address on a phone without the app, and the key that this device shares with it.
   EntryPage? _page;
+  LetterKey? _friend;
 
   /// Whether no server was there, and the page is to hear so with the next code.
   bool _isPageWrong = false;
@@ -109,7 +120,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
   void initState() {
     super.initState();
     _sight = SightListener(_services.platform, onHide: _rest, onShow: _look);
-    _stopCode = _phone?.code.listen(_onCode);
+    _stops = [
+      if (_phone case final EntryWait phone) ...[
+        phone.code.listen(_onCode),
+        phone.visitor.listen(_onVisitor),
+        phone.hasWay.listen((hasWay) => setState(() => _hasCode = hasWay)),
+      ],
+    ];
     _askAround();
   }
 
@@ -123,7 +140,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   void dispose() {
     _sight.dispose();
-    _stopCode?.call();
+    for (final stop in _stops) {
+      stop();
+    }
     _phone?.stop();
     _page?.stop();
     _restSearch();
@@ -142,28 +161,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final isWanted = _isShown && _sight.isInSight && !_isEntering;
     if (isWanted != _isWaiting) {
       _isWaiting = isWanted;
-      isWanted ? unawaited(_showCode()) : _phone?.stop();
+      isWanted ? unawaited(_phone?.start(friend: _isPageWrong ? _friend : null)) : _phone?.stop();
     }
   }
 
   void _onCode(EntryCode? code) {
-    if (code == null) {
-      return;
-    }
-
-    if (_isPageWrong) {
+    if (code != null && _isPageWrong) {
       _isPageWrong = false;
       _page?.askAgain(code.key);
     }
-    if (!_hasCode) {
-      setState(() => _hasCode = true);
-    }
   }
 
-  Future<void> _showCode() async {
-    final hasWay = await _phone?.start() ?? false;
-    if (mounted && !hasWay && _hasCode) {
-      setState(() => _hasCode = false);
+  /// Somebody stands before this with a phone, and has to read the number.
+  void _onVisitor(EntryVisitor? visitor) {
+    if (visitor != null) {
+      _services.idle.touch();
     }
   }
 
@@ -220,11 +232,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
     _waitForPhone();
     _comeBack();
     _page?.stop();
+    _friend = key;
     _page = word is EntryAddress ? EntryPage(key, boxes: _services.letterBoxes!) : null;
     await switch (word) {
       EntryAddress(:final address) => _connect(_lastTyped = address, page: _page),
       final EntryAnswer answer => enterWithAnswer(context, answer),
-      EntryQuestion() => Future<void>.value(),
+      _ => Future<void>.value(),
     };
     if (!_isPageWrong) {
       _page?.stop();
@@ -347,7 +360,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
     color: Palette.background,
     child: _hasCode
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(110, 90, 110, 40),
+            padding: Room.of(context).isWide
+                ? const EdgeInsets.fromLTRB(110, 90, 110, 40)
+                : Room.marginsOf(context, top: 90, bottom: 40),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -383,29 +398,54 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
   );
 
-  Widget _buildCode() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 26,
-    children: [
-      Text(t('entry_title'), style: TextStyles.heading),
-      Row(
+  /// The code gives way where there is little room, so that the words beside it always have as much.
+  Widget _buildCode() => LayoutBuilder(
+    builder: (context, room) {
+      final size = min(_codeSize, (room.maxWidth - _codeSpace) / 2);
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 28,
+        spacing: 26,
         children: [
-          SizedBox.square(
-            dimension: 230,
-            child: Observe(
-              _phone!.code,
-              builder: (context, code) =>
-                  code == null ? const SizedBox.shrink() : QrView('${code.getAddress()}', size: 230),
-            ),
-          ),
-          Expanded(
-            child: Text(t('entry_help', {'app': appName}), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+          Text(t('entry_title'), style: TextStyles.heading),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: _codeSpace,
+            children: [
+              SizedBox.square(
+                dimension: size,
+                child: Observe(
+                  _phone!.code,
+                  builder: (context, code) =>
+                      code == null ? const SizedBox.shrink() : QrView('${code.getAddress()}', size: size),
+                ),
+              ),
+              Expanded(
+                child: Observe(
+                  _phone.visitor,
+                  builder: (context, visitor) => switch (visitor) {
+                    null => Text(
+                      t('entry_help', {'app': appName}),
+                      style: TextStyles.body.copyWith(color: Palette.textMuted),
+                    ),
+                    (:final number, :final isSure) => Semantics(
+                      liveRegion: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 14,
+                        children: [
+                          PairNumber(number),
+                          Text(t(isSure ? 'entry_go_on' : 'entry_compare'), style: TextStyles.body),
+                        ],
+                      ),
+                    ),
+                  },
+                ),
+              ),
+            ],
           ),
         ],
-      ),
-    ],
+      );
+    },
   );
 
   /// Keeps its focus when the code beside it comes or goes.

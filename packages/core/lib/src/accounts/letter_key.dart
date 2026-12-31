@@ -12,7 +12,7 @@ import 'package:cast/cast.dart' show Digest;
 class LetterKey {
   LetterKey(this.bytes) : assert(bytes.length == length, 'Not a key');
 
-  factory LetterKey.random() => LetterKey(_draw(length));
+  factory LetterKey.random() => LetterKey(draw());
 
   /// Null when [text] is no key.
   static LetterKey? tryParse(String text) {
@@ -25,7 +25,7 @@ class LetterKey {
   }
 
   static const length = 16;
-  static const _nonceLength = 16;
+  static const _nonceLength = length;
   static const _sealLength = 32;
   static const _blockLength = 64;
 
@@ -45,12 +45,16 @@ class LetterKey {
   /// For what the other one writes back. Nobody can pass off a letter of one direction as one of the other.
   late final LetterKey back = LetterKey(Uint8List.sublistView(_hmac(bytes, utf8.encode('back')), 0, length));
 
+  /// What only somebody with this key can make of [text], and nothing else is the same.
+  Uint8List prove(String purpose, List<int> text) =>
+      _hmac(bytes, Uint8List.fromList([...utf8.encode(purpose), ...text]));
+
   Uint8List seal(String text) {
     final plain = utf8.encode(text);
     final padded = Uint8List((plain.length / _step).ceil() * _step)
       ..fillRange(0, (plain.length / _step).ceil() * _step, 0x20)
       ..setAll(0, plain);
-    final nonce = _draw(_nonceLength);
+    final nonce = draw();
     final body = Uint8List.fromList([...nonce, ..._hide(padded, nonce)]);
     return Uint8List.fromList([...body, ..._hmac(_sealing, body)]);
   }
@@ -97,9 +101,10 @@ class LetterKey {
     return Digest.sha256.of(Uint8List.fromList([...mix(0x5c), ...inner]));
   }
 
-  static Uint8List _draw(int count) {
+  /// As many bytes as a key has, that nobody can guess.
+  static Uint8List draw() {
     final random = Random.secure();
-    return Uint8List.fromList([for (var i = 0; i < count; i++) random.nextInt(256)]);
+    return Uint8List.fromList([for (var i = 0; i < length; i++) random.nextInt(256)]);
   }
 
   @override

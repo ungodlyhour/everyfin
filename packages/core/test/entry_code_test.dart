@@ -20,6 +20,21 @@ void main() {
       }
     });
 
+    test('knows a device whose version shows no number', () {
+      final shown = '${newCode().getAddress()}';
+
+      expect(EntryCode.tryParse(shown)!.isOutdated, isFalse);
+      expect(EntryCode.tryParse(shown.replaceFirst('&v=2', ''))!.isOutdated, isTrue);
+      expect(EntryCode.tryParse(shown.replaceFirst('&v=2', '&v=3'))!.isOutdated, isFalse);
+    });
+
+    test('has a short name, also where somebody has written the code by hand', () {
+      final long = 'The TV in the kitchen 📺📺📺';
+      final shown = '${newCode(device: 'x').getAddress()}'.replaceFirst('on=x', 'on=${Uri.encodeQueryComponent(long)}');
+
+      expect(EntryCode.tryParse(shown)!.device, 'The TV in the kitchen 📺📺');
+    });
+
     test('says everything behind the #, where no browser sends it on', () {
       final address = newCode().getAddress();
 

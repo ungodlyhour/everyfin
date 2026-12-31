@@ -4,7 +4,13 @@ import 'letter_key.dart';
 /// What the QR code of a device says that is on no server yet: who it is, and where a phone can hand it the answer. Only a phone
 /// that has seen the code can write one that the device can read.
 class EntryCode {
-  const EntryCode({required this.key, required this.deviceId, required this.device, this.addresses = const []});
+  const EntryCode({
+    required this.key,
+    required this.deviceId,
+    required this.device,
+    this.addresses = const [],
+    this.isOutdated = false,
+  });
 
   final LetterKey key;
 
@@ -17,8 +23,12 @@ class EntryCode {
   /// Where it listens at home, as host and port.
   final List<String> addresses;
 
+  /// Whether the device has a version that shows no number, see `EntryPair`. A phone tells it nothing.
+  final bool isOutdated;
+
   static final _doorstep = Uri.parse(doorstepAddress);
   static const _sign = 'new';
+  static const _version = 2;
   static const _longestName = 24;
   static final _isId = RegExp(r'^[\w-]{1,64}$');
   static final _shape = RegExp(r'^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$');
@@ -26,12 +36,12 @@ class EntryCode {
 
   /// Our page, which has any phone open the app that is on it. Behind a # no browser sends any of it to anyone.
   Uri getAddress() {
-    final name = String.fromCharCodes(device.runes.take(_longestName));
     final facts = [
       'key=$key',
       'id=$deviceId',
+      'v=$_version',
       if (addresses.isNotEmpty) 'by=${addresses.take(addressesInCode).join(',')}',
-      'on=${Uri.encodeQueryComponent(name)}',
+      'on=${Uri.encodeQueryComponent(_shorten(device))}',
     ].join('&');
     return Uri.parse('$_doorstep#$_sign?$facts');
   }
@@ -51,10 +61,14 @@ class EntryCode {
         : EntryCode(
             key: key,
             deviceId: id,
-            device: facts!['on'] ?? '',
+            device: _shorten(facts!['on'] ?? ''),
             addresses: [...?facts['by']?.split(',').where(_isAtHome).take(addressesInCode)],
+            isOutdated: (int.tryParse(facts['v'] ?? '') ?? 1) < _version,
           );
   }
+
+  /// Also what was read: anybody can make a code, and a question about it has to stay in sight.
+  static String _shorten(String name) => String.fromCharCodes(name.runes.take(_longestName));
 
   /// Anybody can print a code, and a phone sends nothing to any other place because of one.
   static bool _isAtHome(String address) {
