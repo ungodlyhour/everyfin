@@ -2262,6 +2262,45 @@ sub unnotedRules()
         reportSettled(away,204,8000)
     end while
     check(formatJson(said) = "[true,true,false]","what failed is not said after the new start")
+    ' Noted again once the server has forgotten the title, which is when it goes away.
+    for each moment in ["while it fails","after it failed"]
+        away = {reports:[],sending:false}
+        takeBackPlayback(away,{steps:takingBack(way,"f",marks)})
+        for i = 1 to 2
+            nextReport(away,0)
+            reportSettled(away,204,0)
+        end for
+        nextReport(away,0)
+        if moment = "after it failed" then reportSettled(away,503,0)
+        rememberPlayback(away,{kind:"progress",path:"",url:"base/Sessions/Playing",body:{itemId:"f"}})
+        if moment = "while it fails" then reportSettled(away,503,0)
+        said = []
+        while nextReport(away,8000) <> invalid
+            said.push(away.active.url)
+            reportSettled(away,204,8000)
+        end while
+        check(said.count() = 2 and said[0].startsWith("base/UserItems/f/UserData"),"it hears what it knew before, " + moment)
+    end for
+    d = {steps:takingBack(way,"f",marks)}
+    for i = 1 to 2
+        tunerAnswer(d,nextStep(d,0),204,invalid,0)
+    end for
+    tunerAnswer(d,nextStep(d,0),503,invalid,0)
+    tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"f"}})
+    check(d.steps.count() = 1 and nextStep(d,10).url.startsWith("base/UserItems/f/UserData"),"a running recording as well")
+    ' Noted again, and then not, before the server has heard of it.
+    for each hears in [false,true]
+        d = {steps:takingBack(way,"f",serverMarks({userData:{playCount:2,lastPlayedDate:"then"}}))}
+        d.tuner = {index:1,item:"f",start:{},left:false}
+        tunerAnswer(d,nextStep(d,0),204,invalid,0)
+        step_ = nextStep(d,0)
+        tunerMessage(d,{kind:"livePulse",index:1,body:{itemId:"f"}})
+        tunerAnswer(d,step_,503,invalid,0)
+        check(d.steps.count() = 0,"what failed is not said to a server that is to know it")
+        if hears then tunerAnswer(d,{kind:"livePulse",index:1,sentAt:1},204,invalid,1)
+        tunerMessage(d,{kind:"liveQuiet",item:"f",told:false,steps:takingBack(way,"f",invalid)})
+        check((d.steps.count() = 1) = not hears,"but it was not forgotten")
+    end for
     ' An outage of five minutes.
     away = {reports:[],sending:false}
     takeBackPlayback(away,{steps:takingBack(way,"f",marks)})

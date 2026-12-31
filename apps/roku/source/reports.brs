@@ -76,7 +76,7 @@ function reportSettled(delivery as object, status as integer, now as integer) as
         if later < 0 or delivery.closing = true then return true
         for each other in delivery.reports
             ' It is noted again, and that comes after this.
-            if other.path <> "/Marks" and isMap(other.body) and other.body.itemId = request.item then return true
+            if request.follows <> true and other.path <> "/Marks" and isMap(other.body) and other.body.itemId = request.item then return true
         end for
         request.dueAt = now + later
         delivery.reports.unshift(request)
@@ -106,16 +106,20 @@ function nextStepIn(one as object, status as integer) as integer
     return 200 * 2 ^ tried
 end function
 
-' Whoever wants a title noted again needs nothing taken back that the server has not heard of yet.
+' Whoever wants a title noted again needs nothing taken back that the server has not heard of yet. Once it has forgotten a title,
+' it still has to hear what it knew before.
 function stepsWithout(steps as object, item as dynamic) as object
     tried = false
+    isWhole = false
     kept = []
     for each one in steps
         if one.path <> "/Marks" or one.item <> item
             kept.push(one)
-        else if one.attempt <> invalid
-            tried = true
+            continue for
         end if
+        if one.attempt <> invalid then tried = true
+        if one.follows = true and not isWhole then kept.push(one)
+        isWhole = one.method = "DELETE"
     end for
     if tried then return kept
     return steps

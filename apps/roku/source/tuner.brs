@@ -6,7 +6,11 @@ sub tunerMessage(d as object, request as object)
         quietTuner(d,request)
         return
     end if
-    if (request.kind = "liveStart" or request.kind = "livePulse") and request.quiet <> true and isMap(request.body) then d.steps = stepsWithout(itemsOf(d.steps),request.body.itemId)
+    if (request.kind = "liveStart" or request.kind = "livePulse") and request.quiet <> true and isMap(request.body)
+        steps = stepsWithout(itemsOf(d.steps),request.body.itemId)
+        if steps.count() < itemsOf(d.steps).count() then d.owed = request.body.itemId
+        d.steps = steps
+    end if
     if request.kind = "liveOpen"
         d.wanted = request
         if lease <> invalid then lease.left = true
@@ -33,7 +37,9 @@ end sub
 ' Nobody is to know any more what is on. The server may know it from the last time it was opened, too.
 sub quietTuner(d as object, request as object)
     lease = d.tuner
-    told = request.told = true
+    ' What was left out the last time counts as well, when the server has heard nothing new since.
+    told = request.told = true or (d.owed <> invalid and d.owed = request.item)
+    d.owed = invalid
     if lease <> invalid and lease.item = request.item
         if lease.start <> invalid then lease.start.quiet = true
         if lease.told = true then told = true
@@ -265,7 +271,11 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
         one = d.stepping
         d.stepping = invalid
         later = nextStepIn(one,status)
-        if later < 0 or d.closing = true or isNamedAgain(d.tuner,one.item) then return false
+        if later < 0 or d.closing = true then return false
+        if one.follows <> true and isNamedAgain(d.tuner,one.item)
+            d.owed = one.item
+            return false
+        end if
         one.dueAt = now+later/1000
         d.steps.unshift(one)
         return false
@@ -273,6 +283,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
     lease = d.tuner
     if lease = invalid or lease.index <> call.index then return false
     ok = status >= 200 and status < 300
+    if ok and (kind = "liveStart" or kind = "livePulse") then d.owed = invalid
     if kind = "endConversion" or kind = "lateEnd"
         lease.ending = false
         if kind = "endConversion" then lease.endFailed = not ok

@@ -39,6 +39,8 @@ function takingBack(way as object, id as string, marks as dynamic) as object
         ' Nothing else makes the server forget the day.
         if marks.LastPlayedDate = invalid then steps.push({url:way.server + "/UserPlayedItems/" + id + "?userId=" + way.user, body:{}, method:"DELETE"})
         steps.push({url:way.server + "/UserItems/" + id + "/UserData?userId=" + way.user, body:marks})
+        ' From the one to the other the server knows nothing any more.
+        steps.peek().follows = steps.count() = 3
     end if
     for each one in steps
         one.kind = "progress"
