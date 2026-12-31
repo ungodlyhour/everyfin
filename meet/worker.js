@@ -11,10 +11,18 @@ const mostBytes = 16 * 1024;
 const answerLimit = 3000;
 // Whoever still waits after this long is asked to come again, with a new name.
 const waitLimit = 60 * 60 * 1000;
-// The page for phones without the app posts letters too.
-const page = { 'Access-Control-Allow-Origin': 'https://everyfin.org' };
+// The page for phones without the app posts letters too, and so do the pages that are an app on a TV.
+// Nobody knows what somebody has written into an answer, so no browser may take it for a page of this place.
+const headers = {
+  'Access-Control-Allow-Origin': '*',
+  'Content-Type': 'application/octet-stream',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+};
+// How a device that is a page makes sure that the line stays.
+const beat = '{}';
 
-const say = (status) => new Response(null, { status, headers: page });
+const say = (status, letter = null) => new Response(letter, { status, headers });
 
 export default {
   async fetch(request, { MEETINGS, LIMIT }) {
@@ -42,6 +50,8 @@ export class Meeting {
     this.state = state;
     // Who waits for the answer to a letter, by the ID that it has on its way.
     this.answers = new Map();
+    // Nobody has to wake up for that.
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(beat, beat));
   }
 
   async fetch(request) {
@@ -68,11 +78,12 @@ export class Meeting {
     const id = crypto.randomUUID();
     const answer = new Promise((tell) => {
       this.answers.set(id, tell);
-      setTimeout(() => tell(false), answerLimit);
+      setTimeout(tell, answerLimit);
     });
     try {
       device.send(JSON.stringify({ id, letter: btoa(String.fromCharCode(...letter)) }));
-      return say((await answer) ? 204 : 404);
+      const written = await answer;
+      return written ? say(written.length ? 200 : 204, written.length ? written : null) : say(404);
     } catch {
       return say(404);
     } finally {
@@ -82,8 +93,9 @@ export class Meeting {
 
   webSocketMessage(_, message) {
     try {
-      const { id, isRead } = JSON.parse(message);
-      this.answers.get(id)?.(isRead === true);
+      const { id, isRead, letter = '' } = JSON.parse(message);
+      const written = Uint8Array.from(atob(letter), (sign) => sign.charCodeAt(0));
+      this.answers.get(id)?.(isRead === true && written.length <= mostBytes ? written : null);
     } catch {
       // Nothing that a device of ours says.
     }

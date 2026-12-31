@@ -30,7 +30,7 @@ const newName = () => (++count).toString(16).padStart(32, '0');
 const post = (path, body, from = `192.0.2.${count}`) =>
   fetch(new URL(path, address), { method: 'POST', body, headers: { 'CF-Connecting-IP': from } });
 
-async function wait(name, { answer = true } = {}) {
+async function wait(name, { answer = true, reply } = {}) {
   const line = new WebSocket(new URL(name, address).href.replace('http', 'ws'));
   const heard = [];
   line.onmessage = ({ data }) => {
@@ -38,7 +38,7 @@ async function wait(name, { answer = true } = {}) {
     heard.push(Buffer.from(letter, 'base64'));
     const isRead = typeof answer === 'function' ? answer(heard.length) : answer;
     if (isRead !== null) {
-      line.send(JSON.stringify({ id, isRead }));
+      line.send(JSON.stringify({ id, isRead, letter: reply }));
     }
   };
   await new Promise((done, fail) => Object.assign(line, { onopen: done, onerror: fail }));
@@ -52,8 +52,50 @@ test('hands a letter to whoever waits for it, and says that it was read', async 
   const answer = await post(name, letter);
 
   assert.equal(answer.status, 204);
-  assert.equal(answer.headers.get('Access-Control-Allow-Origin'), 'https://everyfin.org');
+  assert.equal(answer.headers.get('Access-Control-Allow-Origin'), '*');
   assert.deepEqual(heard.map((one) => [...one]), [[...letter]]);
+  line.close();
+});
+
+test('brings back what was written there', async () => {
+  const name = newName();
+  const { line } = await wait(name, { reply: Buffer.from([9, 0, 255]).toString('base64') });
+
+  const answer = await post(name, letter);
+
+  assert.equal(answer.status, 200);
+  assert.deepEqual([...new Uint8Array(await answer.arrayBuffer())], [9, 0, 255]);
+  line.close();
+});
+
+test('is never a page, whatever somebody has written into an answer', async () => {
+  const name = newName();
+  const { line } = await wait(name, { reply: Buffer.from('<script>alert(1)</script>').toString('base64') });
+
+  const { headers } = await post(name, letter);
+
+  assert.equal(headers.get('Content-Type'), 'application/octet-stream');
+  assert.equal(headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.match(headers.get('Content-Security-Policy'), /sandbox/);
+  line.close();
+});
+
+test('hands on nothing long, and nothing of what could not be read', async () => {
+  for (const [answer, bytes] of [[true, 17000], [false, 3]]) {
+    const name = newName();
+    const { line } = await wait(name, { answer, reply: Buffer.alloc(bytes).toString('base64') });
+
+    assert.equal((await post(name, letter)).status, 404);
+    line.close();
+  }
+});
+
+test('answers a device that makes sure of its line', async () => {
+  const line = new WebSocket(new URL(newName(), address).href.replace('http', 'ws'));
+  const answer = new Promise((done) => { line.onmessage = ({ data }) => done(data); });
+  line.onopen = () => line.send('{}');
+
+  assert.equal(await answer, '{}');
   line.close();
 });
 
