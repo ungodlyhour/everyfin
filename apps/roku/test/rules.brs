@@ -17,6 +17,7 @@ sub main()
     tunerChecks()
     unnotedRules()
     queueRules()
+    twoServerRules()
     quietChannelChecks()
     growingChecks()
     planChecks()
@@ -2046,6 +2047,32 @@ sub growingChecks()
         end if
         checkedReturns(d,"no recording tuner during "+stage)
     end for
+end sub
+
+' A server that is away holds up nothing that another one has to hear.
+sub twoServerRules()
+    marks = {PlaybackPositionTicks:0,PlayCount:0,Played:false}
+    away = takingBack({server:"http://away",user:"a",auth:"A"},"one",marks)
+    here = takingBack({server:"http://here",user:"b",auth:"B"},"two",marks)
+    delivery = {reports:[],sending:false,clock:CreateObject("roTimespan")}
+    takeBackPlayback(delivery,{steps:away})
+    request = nextReport(delivery,100000)
+    check(request.url.startsWith("http://away"),"the first one goes first")
+    reportSettled(delivery,0,100000)
+    takeBackPlayback(delivery,{steps:here})
+    request = nextReport(delivery,100001)
+    check(request <> invalid and request.url.startsWith("http://here"),"while it waits the other server hears its steps")
+    reportSettled(delivery,204,100002)
+    request = nextReport(delivery,100003)
+    check(request = invalid or request.url.startsWith("http://here"),"one after the other")
+
+    d = {steps:[]}
+    d.steps.append(takingBack({server:"http://away",user:"a",auth:"A"},"one",invalid))
+    d.steps.append(takingBack({server:"http://here",user:"b",auth:"B"},"two",marks))
+    one = nextStep(d,0)
+    tunerAnswer(d,one,0,invalid,8)
+    one = nextStep(d,8)
+    check(one <> invalid and one.url.startsWith("http://here"),"also for channels")
 end sub
 
 sub queueRules()

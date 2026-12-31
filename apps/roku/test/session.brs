@@ -7316,7 +7316,175 @@ sub stayingChecks()
     check(watching() = "home, Ann","and goes on")
     showPeople()
     check(watching() = "people, nobody","until they look at everybody again")
+    comingBackChecks()
+    peoplePageChecks()
     m.people = []
+end sub
+
+' The page to sign in, opened by whoever is watching.
+sub goesToDoor()
+    household()
+    m.memory = {kept:{}}
+    onKeyEvent("options",true)
+    picks("Add someone")
+    m.choose.index = 0
+    onKeyEvent("OK",true)
+    onReplyOf("probe",{id:"one",version:"10.11.0",serverName:"Home",startupWizardCompleted:true})
+    for i = 0 to 5
+        onReplyOf("code",{code:"12345" + i.toStr(),secret:"s" + i.toStr()},i)
+    end for
+    people = []
+    for each person in [["a","Ann"],["b","Bo"],["c","Cleo"],["z","Zoe"]]
+        people.push({id:person[0],name:person[1],hasPassword:false})
+    end for
+    onReplyOf("public",people)
+end sub
+
+sub entersAs(index as integer)
+    goesToDoor()
+    m.door.index = index
+    onKeyEvent("OK",true)
+end sub
+
+sub hearsSignIn(turn as integer, id as string, name as string)
+    m.top.reply = {kind:"signIn",turn:turn,status:200,index:0,data:{accessToken:"new",user:{id:id,name:name,serverId:"one"}}}
+    onReply()
+end sub
+
+sub hearsFilms()
+    onReplyOf("home",{rows:[{kind:"films",items:[{id:"n",name:"New",type:"Movie"}]}]})
+end sub
+
+function tokensHere() as string
+    tokens = []
+    for each person in m.people
+        tokens.push(person.token)
+    end for
+    return tokens.join(" ")
+end function
+
+sub refusedWith(kind as string, token as string)
+    m.top.reply = {kind:kind,turn:m.turn,status:401,index:0,auth:authorization(token)}
+    onReply()
+end sub
+
+' A server ends the sign-in from before as soon as somebody signs in again on the same TV.
+sub comingBackChecks()
+    entersAs(2)
+    check(m.pageName = "loading","somebody without a password comes in at once")
+    hearsSignIn(m.turn,"c","Cleo")
+    check(m.pageName = "pin","whoever has a PIN here is asked for it")
+    onKeyEvent("back",true)
+    check(tokensHere() = "tb ta new","and Back keeps their new sign-in, as the old one is over")
+
+    entersAs(0)
+    before = m.turn
+    onKeyEvent("back",true)
+    check(m.pageName = "servers" and m.leaving <> invalid,"Back while a sign-in is on its way")
+    hearsSignIn(before,"a","Ann")
+    onKeyEvent("back",true)
+    check(tokensHere() = "tb new tc" and m.token = "new" and watching() = "loading, Ann","keeps the answer for whoever is known here")
+
+    entersAs(3)
+    before = m.turn
+    songKeys("back back")
+    hearsFilms()
+    onKeyEvent("play",true)
+    check(m.top.request.kind = "title","meanwhile somebody opens a film")
+    hearsSignIn(before,"z","Zoe")
+    check(m.pageName = "loading" and m.retry.kind = "title" and m.people.count() = 3,"which still comes when a stranger is sent away")
+    entersAs(0)
+    before = m.turn
+    songKeys("back back")
+    hearsFilms()
+    onKeyEvent("play",true)
+    refusedWith("title","ta")
+    m.top.request = {}
+    hearsSignIn(before,"a","Ann")
+    check(m.top.request.kind = "title" and instr(1,m.top.request.auth,"new") > 0,"what was refused meanwhile is asked for again")
+
+    ' A question from before the new sign-in, refused after it.
+    household()
+    openTitle("n",false)
+    onReplyOf("title",{id:"n",name:"New",type:"Movie",userData:{}})
+    m.token = "new"
+    m.current.token = "new"
+    refusedWith("similar","ta")
+    check(watching() = "title, Ann" and m.people.count() = 3,"an old refusal is about the old sign-in")
+    openTitle("n",false)
+    m.top.request = {}
+    refusedWith("title","ta")
+    check(watching() = "loading, Ann" and m.top.request.kind = "title","and a page that waits is asked for again")
+    refusedWith("title","new")
+    check(m.current = invalid,"a refusal of the present one still signs out")
+
+    ' People who cannot be saved.
+    entersAs(0)
+    hearsSignIn(m.turn,"a","Ann")
+    savedPeople(false)
+    onKeyEvent("back",true)
+    check(m.token = "new" and tokensHere() = "tb new tc","after a failure whoever was here goes on with the new sign-in")
+end sub
+
+' What is known about somebody stays so while they look at the pages for people.
+sub peoplePageChecks()
+    household()
+    m.features = {limits:{minutes:60}}
+    m.mayChange = true
+    m.profile = {subtitleLanguagePreference:"dan"}
+    openSearch()
+    check(not mayUnnote(),"with a limit nothing goes unnoted")
+    usePerson({value:"add"})
+    onKeyEvent("back",true)
+    check(m.pageName = "search" and not mayUnnote() and m.mayChange and m.profile.subtitleLanguagePreference = "dan","neither after a look at the servers")
+
+    household()
+    m.mayChange = true
+    m.options = {page:"profile",name:"Ann",index:0,trail:[{}],busy:false,failed:false}
+    m.pageName = "settings"
+    chosenInProfile({key:"people"})
+    songKeys("right right OK")
+    check(m.pageName = "servers","somebody else is added from the settings")
+    onKeyEvent("back",true)
+    check(watching() = "people, Ann","and Back leads to everybody")
+    onKeyEvent("back",true)
+    check(m.pageName = "settings" and m.mayChange,"and to the settings")
+
+    for each way in ["pin","add","remove","cancel"]
+        household()
+        showPeople()
+        ann = {userId:"a",name:"Ann",server:"http://home",serverId:"one",token:"ta",pin:"p",salt:"s"}
+        m.change = {managed:true,account:ann,people:[m.people[0],ann,m.people[2]]}
+        savedPeople(true)
+        if way = "pin"
+            songKeys("left down OK")
+            check(m.pageName = "pin","somebody sets a PIN for another one")
+            onKeyEvent("back",true)
+        else if way = "add"
+            songKeys("right right OK back")
+        else if way = "cancel"
+            songKeys("left down right OK")
+            check(m.pageName = "remove","or thinks of removing them")
+            onKeyEvent("back",true)
+        else
+            savePeople({remove:0})
+            savedPeople(true)
+            check(m.people.count() = 2,"or does")
+        end if
+        check(watching() = "people, Ann","whoever has a PIN is not asked for it on the way back")
+        onKeyEvent("back",true)
+        check(watching() = "home, Ann","and goes on")
+    end for
+
+    ' A page whose content did not come.
+    household()
+    openTitle("x",false)
+    onReplyOf("title",{id:"x",type:"BoxSet",name:"X",userData:{}})
+    m.top.reply = {kind:"contents",turn:m.turn,status:500,index:-1}
+    onReply()
+    check(m.pageName = "error","a collection can fail")
+    onKeyEvent("back",true)
+    check(m.pageName = "home","and Back leads away from it")
 end sub
 
 sub goesToAlbum()

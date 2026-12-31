@@ -225,12 +225,12 @@ sub onReply()
         return
     end if
     if kind = "farewell" then return
-    if m.leaving <> invalid and reply.turn = m.leaving.turn and (kind = "guest" or kind = "entryIn")
+    if m.leaving <> invalid and reply.turn = m.leaving.turn and (kind = "guest" or kind = "entryIn" or kind = "signIn")
         origin = m.leaving
         m.leaving = invalid
         if ok then leaveGuests([newAccount(data,origin)],false)
         ' What was asked with the sign-in from before is not answered any more.
-        if m.current <> invalid and m.pageName = "loading" then loadHome()
+        if m.current <> invalid and m.pageName = "loading" and origin.refused = true then askAnew()
         return
     end if
     if kind = "joinLists" or kind = "joinRight"
@@ -424,7 +424,10 @@ sub onReply()
         end if
     else if reply.status = 401 and m.leaving <> invalid
         ' The sign-in that is on its way has ended this one.
-    else if reply.status = 401 and m.token <> "" and reply.off <> true
+        m.leaving.refused = true
+    else if reply.status = 401 and isOutdated(reply) and m.pageName = "loading"
+        askAnew()
+    else if reply.status = 401 and m.token <> "" and reply.off <> true and not isOutdated(reply)
         index = personIndex(m.people, m.current)
         forgetAccount()
         if m.persist and index >= 0
@@ -557,6 +560,17 @@ sub onReply()
     else
         pageFailed(reply.status)
     end if
+end sub
+
+' Whoever is watching has signed in anew since this was asked, which has ended the sign-in from before.
+function isOutdated(reply as object) as boolean
+    return reply.auth <> invalid and reply.auth <> authorization()
+end function
+
+' What a page that is loading waits for was refused, or is of no use any more.
+sub askAnew()
+    if m.playItem = invalid and m.retry = invalid then m.details = invalid
+    tryAgain()
 end sub
 
 sub finishTitle()

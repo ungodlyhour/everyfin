@@ -140,6 +140,7 @@ end sub
 
 sub submitLogin(password as string)
     m.turn++
+    m.signing = m.turn
     m.door.proof = password <> ""
     waiting()
     ask("signIn","/Users/AuthenticateByName",{Username:m.door.username,Pw:password})

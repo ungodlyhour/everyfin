@@ -87,7 +87,7 @@ function pinKey(key as string) as boolean
         if gate.fromHere = true
             leavePeople()
         else
-            showPeople()
+            backToPeople()
         end if
         return true
     end if

@@ -250,12 +250,15 @@ function pressKey(key as string) as boolean
             showPeople()
             return true
         end if
+        if m.pageName = "loading" and m.signing = m.turn then leaveGuests([],true)
         m.turn++
         inVideo = m.playItem <> invalid
         forgetQueue()
         if m.pageName = "loading" and not inVideo and m.rows.count() > 0
             leaveTitle()
         else if m.item = invalid and m.trail.count() > 0
+            leaveTitle()
+        else if m.pageName = "error" and not inVideo and m.item <> invalid and m.details = invalid
             leaveTitle()
         else if m.item <> invalid
             returnToTitle()

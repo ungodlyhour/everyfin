@@ -58,12 +58,11 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     end if
     call = {
         transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000
-        kind: request.kind, turn: request.turn, index: request.index, dial:request.dial
+        kind: request.kind, turn: request.turn, index: request.index, dial:request.dial, auth:request.auth
     }
     if request.recording <> invalid then call.recording = request.recording
     if request.kind = "timerDefaults"
         call.timer = request.timer
-        call.auth = request.auth
     end if
     if request.kind = "probe" or request.kind = "entryServer" then call.timeout = 3500
     ' The server may have to read a whole film for them first.
@@ -108,5 +107,5 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
     end if
     if scene = invalid then return
     if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)
-    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong, off: call.off}
+    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong, off: call.off, auth: call.auth}
 end sub

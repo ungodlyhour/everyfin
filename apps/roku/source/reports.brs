@@ -43,18 +43,25 @@ function nextReport(delivery as object, now as integer) as dynamic
     queue = delivery.reports
     if delivery.sending or queue.count() = 0 then return invalid
     if delivery.retryAt <> invalid and now < delivery.retryAt then return invalid
-    at = 0
-    if queue[0].dueAt <> invalid and now < queue[0].dueAt and delivery.closing <> true
-        ' What plays goes on meanwhile.
-        while at < queue.count() and queue[at].path = "/Marks"
-            at++
-        end while
-        if at = queue.count() then return invalid
-    end if
+    ' What plays goes on while a server is away, and so does what another one has to hear.
+    at = firstDue(queue, now, delivery.closing = true)
+    if at < 0 then return invalid
     delivery.sending = true
     delivery.active = queue[at]
     queue.delete(at)
     return delivery.active
+end function
+
+' The first that has to wait for nothing. The steps for one server stay in their order.
+function firstDue(queue as object, now as double, isClosing as boolean) as integer
+    waiting = {}
+    for at = 0 to queue.count() - 1
+        one = queue[at]
+        if one.server = invalid then return at
+        if waiting[one.server] = invalid and (isClosing or one.dueAt = invalid or now >= one.dueAt) then return at
+        waiting[one.server] = true
+    end for
+    return -1
 end function
 
 ' Keep the same stop in front of any new play. A permanent refusal cannot improve by waiting.

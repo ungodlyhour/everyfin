@@ -159,7 +159,6 @@ end function
 
 ' Somebody goes back while others were let in already, or are about to be.
 sub leaveGuests(people as object, isEntering as boolean)
-    m.leaving = invalid
     if isEntering then m.leaving = {turn:m.turn, server:m.server, serverId:m.serverId, serverName:m.serverName}
     isChanged = false
     for each person in people
@@ -298,6 +297,6 @@ sub addLate()
         m.top.request = {kind:"preferences", turn:m.turn, people:m.people}
         if m.late.known[account.userId] = invalid then notify(m.words.guests_late.replace("{name}",account.name))
         m.late.known[account.userId] = true
-        if m.pageName = "people" then showPeople()
+        if m.pageName = "people" then backToPeople()
     end while
 end sub

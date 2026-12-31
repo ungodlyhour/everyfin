@@ -45,6 +45,7 @@ function takingBack(way as object, id as string, marks as dynamic) as object
         one.path = "/Marks"
         one.auth = way.auth
         one.item = id
+        one.server = way.server
     end for
     return steps
 end function

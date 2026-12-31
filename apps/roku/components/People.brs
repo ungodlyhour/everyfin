@@ -35,6 +35,8 @@ sub savePeople(change as object)
             account = identityFor(change.pending,account)
             if change.login = true and account.pin <> invalid and m.door <> invalid and not m.door.proof
                 m.change = invalid
+                ' The server has ended the sign-in that they had here, whether they know the PIN or not.
+                keepSignIn(account)
                 choosePerson("login",account)
                 return
             end if
@@ -54,6 +56,13 @@ sub savePeople(change as object)
     else
         savedPeople(true)
     end if
+end sub
+
+sub keepSignIn(account as object)
+    index = personIndex(m.people,account)
+    if index < 0 then return
+    m.people[index].token = account.token
+    m.top.request = {kind:"preferences", turn:m.turn, people:m.people}
 end sub
 
 ' The server forgets this device for whoever is not here any more, if it can be reached.
@@ -97,14 +106,13 @@ sub savedPeople(ok as boolean)
         saveNext(change.entry)
     else if change.managed = true
         if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
-        ' Whoever has just set a PIN is still here.
-        listPeople(personIndex(m.people,m.current))
+        backToPeople()
     else if change.account <> invalid
         signedIn(change.account)
     else if change.expired = true
         trouble(m.words.error_signed_out)
     else
-        showPeople()
+        backToPeople()
     end if
 end sub
 
@@ -112,6 +120,11 @@ sub showPeople()
     index = personIndex(m.people,m.current)
     if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
     listPeople(index)
+end sub
+
+' To the page that was open already. Whoever has just set a PIN is still here.
+sub backToPeople()
+    listPeople(personIndex(m.people,m.current))
 end sub
 
 sub listPeople(index as integer)
@@ -243,7 +256,12 @@ end sub
 
 sub addPerson()
     cameFrom = invalid
-    if m.current <> invalid then cameFrom = {account:m.current, policy:m.policy, unnoted:m.unnoted, page:m.pageName, find:m.find, sleep:m.sleep, libraries:m.libraries, rows:m.rows}
+    if m.current <> invalid
+        cameFrom = {account:m.current, known:{}, behind:m.peopleBehind, unnoted:m.unnoted, page:m.pageName, find:m.find, sleep:m.sleep, libraries:m.libraries, rows:m.rows}
+        for each key in ["policy","features","profile","configuration","languages","wishes","mayChange","administers","collects","converts","convertsSound","away"]
+            cameFrom.known[key] = m[key]
+        end for
+    end if
     forgetAccount()
     if m.address = "" and m.people.count() > 0 then m.address = m.people[0].server
     signIn()
@@ -308,12 +326,13 @@ end sub
 sub leaveChange()
     change = m.change
     m.change = invalid
+    if change.login = true then keepSignIn(change.account)
     if change.fromHere = true
         leavePeople()
     else if m.cameFrom <> invalid
         stayHere()
     else
-        showPeople()
+        backToPeople()
     end if
 end sub
 
@@ -327,7 +346,7 @@ sub stayHere()
         return
     end if
     signedIn(m.people[index])
-    m.policy = was.policy
+    m.append(was.known)
     setUnnoted(was.unnoted)
     m.sleep = was.sleep
     if was.page <> "people" and was.find = invalid then return
@@ -338,7 +357,8 @@ sub stayHere()
     m.refresh = true
     m.find = was.find
     if was.page = "people"
-        showPeople()
+        backToPeople()
+        m.peopleBehind = was.behind
         m.person = m.people.count()
         refreshPeople()
     else
@@ -349,7 +369,7 @@ end sub
 function peopleKey(key as string) as boolean
     if m.pageName = "remove"
         if key = "back" or (key = "OK" and m.selected = 0)
-            showPeople()
+            backToPeople()
         else if key = "OK"
             savePeople({remove:m.person})
         else if key = "left" or key = "right"

@@ -46,8 +46,10 @@ end sub
 ' One after the other, also when nothing is open any more, and before anything else opens.
 function nextStep(d as object, now as double) as dynamic
     steps = itemsOf(d.steps)
-    if steps.count() = 0 or (steps[0].dueAt <> invalid and now < steps[0].dueAt and d.closing <> true) then return invalid
-    d.stepping = d.steps.shift()
+    at = firstDue(steps,now,d.closing = true)
+    if at < 0 then return invalid
+    d.stepping = steps[at]
+    d.steps.delete(at)
     d.stepping.kind = "liveStep"
     d.stepping.index = 0
     return d.stepping
