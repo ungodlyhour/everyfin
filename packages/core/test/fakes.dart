@@ -76,13 +76,16 @@ class FakeServer implements ApiTransport {
   }
 }
 
-/// A download that a line brings with [speed] bits per second, a piece each time that [pass] moves the clock.
-Stream<int> download(int speed, {required void Function(Duration time) pass, int pieces = 400}) async* {
+/// A download that a line brings with [speed] bits per second, a piece each time that [pass] moves the clock. A generator
+/// would move it for the next piece before the last one has arrived, once it is compiled to JavaScript.
+Stream<int> download(int speed, {required void Function(Duration time) pass, int pieces = 400}) {
   const time = Duration(milliseconds: 25);
-  for (var i = 0; i < pieces; i++) {
-    pass(time);
-    yield speed * time.inMilliseconds ~/ 8000;
-  }
+  return Stream.fromIterable(
+    Iterable.generate(pieces, (_) {
+      pass(time);
+      return speed * time.inMilliseconds ~/ 8000;
+    }),
+  );
 }
 
 /// Serves files by the end of their address, and remembers which parts were asked for.
