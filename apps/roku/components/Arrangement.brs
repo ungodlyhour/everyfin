@@ -23,7 +23,7 @@ sub arrangementReply(reply as object, ok as boolean)
         end for
         numberViews(o)
     end if
-    if m.menu = invalid then drawSettings()
+    if m.menu = invalid then drawSettings() else o.stale = true
 end sub
 
 ' What was drawn is known by its number.

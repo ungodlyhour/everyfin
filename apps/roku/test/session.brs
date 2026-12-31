@@ -113,6 +113,7 @@ sub main()
     seasonPageChecks()
     screensaverChecks()
     songOverScreenChecks()
+    lostChangeChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -4148,7 +4149,7 @@ sub keptListChecks()
     keepList("-_view","Thumb")
     check(m.top.request.document = "sections" and m.top.request.edit.name = "l-movies-_view" and m.top.request.edit.value = "Thumb" and m.top.request.edit.id = "usersettings","the server hears of it")
     m.top.request = {}
-    m.top.reply = {kind:"sections",turn:m.turn,status:200,index:5,data:prefs,edited:true,quiet:true}
+    m.top.reply = {kind:"sections",turn:m.turn,status:200,index:5,data:prefs,edited:true,quiet:true,edit:{key:"custom",name:"l-movies-_view",value:"Thumb"}}
     onReply()
     check(m.top.request.kind = invalid,"and nothing else happens")
     m.memory = {}
@@ -6167,6 +6168,112 @@ sub songOverScreenChecks()
     m.tv = invalid
     m.waking = invalid
     m.seen = CreateObject("roTimespan")
+    blankSession()
+end sub
+
+function rowNames() as string
+    names = []
+    for each row in m.options.rows
+        names.push(row.name)
+    end for
+    return names.join(", ")
+end function
+
+' What happens to a change that the server has not taken.
+sub lostChangeChecks()
+    blankSession()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.sync = {serial:7}
+    m.languages = invalid
+    m.memory = {}
+    data = {id:"u",client:"emby",showBackdrop:true,showSidebar:false,rememberIndexing:false,rememberSorting:false,primaryImageHeight:250,primaryImageWidth:250,sortBy:"SortName",sortOrder:"Ascending",scrollDirection:"Horizontal",customPrefs:{skipBackLength:"20000"}}
+    onReplyOf("kept",data,7)
+    keepShared("skipBackLength","5000")
+    first = m.top.request.edit
+    keepShared("skipBackLength","15000")
+    second = m.top.request.edit
+    sharedLost(first)
+    check(m.memory.kept.skipBackLength = "15000","the later change is still under way")
+    sharedLost(second)
+    check(m.memory.kept.skipBackLength = "20000","when both are lost there is what the server has")
+    keepShared("skipBackLength","5000")
+    m.top.reply = {kind:"sections",turn:0,status:200,index:7,edited:true,quiet:true,data:data,edit:m.top.request.edit}
+    onReply()
+    keepShared("skipBackLength","15000")
+    sharedLost(m.top.request.edit)
+    check(m.memory.kept.skipBackLength = "5000","which is what it took last")
+
+    data = configurationFixture()
+    data.policy = {enableUserPreferenceAccess:true,enableVideoPlaybackTranscoding:false,enableAudioPlaybackTranscoding:true}
+    knowPerson(data)
+    visits("playback")
+    m.options.busy = false
+    sets("Skip back","15 seconds")
+    edit = m.top.request.edit
+    sets("Skip forward")
+    m.notice = invalid
+    m.top.reply = {kind:"sections",turn:0,status:502,index:7,edited:true,quiet:true,edit:edit}
+    onReply()
+    check(m.menu <> invalid and m.notice <> invalid,"a menu that is open stays, with a message")
+    settingsKey("back")
+    check(m.menu = invalid and settingNamed("Skip back").chosen = "5 seconds","and the row behind it is right")
+    m.notice = invalid
+
+    visits("music")
+    check(rowNames().instr(m.words.music_quality) >= 0,"whoever may have sounds converted, but no videos, can choose the quality of music")
+    data.policy.enableVideoPlaybackTranscoding = true
+    data.policy.enableAudioPlaybackTranscoding = false
+    knowPerson(data)
+    drawSettings()
+    check(rowNames().instr(m.words.music_quality) < 0,"and the other way round there is nothing to choose")
+    visits("playback")
+    sets(m.words.converting)
+    check(m.options.page = "converting" and m.options.text.instr("your server converts it") > 0 and m.options.text.instr("{device}") < 0,"what the server makes is explained")
+
+    ' A pinned row that moves.
+    m.persist = false
+    savePinned([{id:"c",name:"Mine",type:"BoxSet",above:3}])
+    m.options = {page:"rows",name:"Rows",index:0,trail:[{}],busy:false,failed:false,sections:{id:"display",customPrefs:{}}}
+    drawSettings()
+    sets("Mine",m.words.home_place_top)
+    check(pinnedRows(m.current)[0].above = 0,"a pinned row can go to the top")
+
+    ' An answer that comes while the remote goes on along the names.
+    m.languages = invalid
+    enterSettings()
+    settingsKey("down")
+    while m.options.subjects[m.options.place].key <> "playback"
+        settingsKey("down")
+    end while
+    settingsCalm()
+    settingsKey("down")
+    onReplyOf("cultures",[{threeLetterISOLanguageName:"ger",displayName:"German"}],7)
+    check(m.options.place <> m.options.open and m.options.calm.control = "start","the page of the name that the remote is on still comes")
+
+    ' Hiding a library fails, and then Back.
+    data.policy = {isAdministrator:true}
+    knowPerson(data)
+    visits("home")
+    sets(m.words.libraries_arrange)
+    views = {items:[{id:"f",name:"Films",type:"CollectionFolder"},{id:"s",name:"Series",type:"CollectionFolder"}]}
+    onReplyOf("arrangement",views)
+    settingsKey("OK")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:502,index:7,edited:true}
+    onReply()
+    check(m.options.rows[0].key = "retry","what failed can be tried again")
+    m.top.request = {}
+    settingsKey("back")
+    check(m.options.page = "libraries" and m.top.request.document = "configuration","the page before asks again for what it needs")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data}
+    onReply()
+    m.options.carried = {first:1,last:1}
+    drawSettings()
+    settingsKey("up")
+    settingsKey("OK")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data,edited:true,refused:true,arranged:true}
+    onReply()
+    onReplyOf("arrangement",views)
+    check(m.options.views[0].id = "f" and m.menu <> invalid and m.menu.title = m.words.page_failed,"a library that the server has not moved goes back")
     blankSession()
 end sub
 

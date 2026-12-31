@@ -370,7 +370,7 @@ function playbackRows(o as object, who as object, words as object, flags as obje
         for each line in [{key:"max_bitrate", name:words.quality_home}, {key:"max_bitrate_away", name:words.quality_away}]
             files.push(hereRow(line.key, line.name, o.here, qualityChoices(words, o.bounds.qualitySteps, hereSetting(o.here, line.key))))
         end for
-        files.push({key:"converting", leadsOn:true, name:words.converting, detail:onThisTv(words.converting_about,words)})
+        files.push({key:"converting", leadsOn:true, name:words.converting, detail:onThisTv(words.converting_about,words), text:onThisTv(words.converting_text,words)})
     end if
     files.push({key:"formats", leadsOn:true, name:onThisTv(words.device_formats,words), detail:words.device_formats_about})
     addGroup(rows,words.quality,files)
@@ -577,7 +577,7 @@ function settingsRows(o as object, who as object, words as object) as object
     else if page = "music"
         sound = []
         ' Songs come as MP3, which has no more than this.
-        if o.converts <> false then sound.push(hereRow("max_music_bitrate",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000)))
+        if o.convertsSound <> false then sound.push(hereRow("max_music_bitrate",words.music_quality,o.here,qualityChoices(words,o.bounds.musicQualitySteps,hereSetting(o.here,"max_music_bitrate"),320000)))
         sound.push(choiceRow("lyrics",words.lyrics_shown,setting(who,"lyrics"),flags))
         addGroup(rows,"",sound)
     else if page = "screensaver"

@@ -2522,8 +2522,9 @@ sub qualityChecks()
     end for
     check(names.join(" ") = "As in the file 4K 1080p 720p 480p 360p" and codesOf(rows[2].choices) = " h264 hevc" and codesOf(rows[5].choices) = " aac ac3 eac3","what the server makes can be chosen among what plays")
     o.page = "music"
+    o.convertsSound = false
     check(settingsRows(o,{},words).count() = 1 and settingsRows(o,{},words)[0].isOn,"the lyrics can be left out")
-    o.converts = true
+    o.convertsSound = true
     check(codesOf(settingsRows(o,{},words)[0].choices) = "none automatic 256000 192000 128000 96000 64000" and songRate("none") = "320000" and songRate("96000") = "96000","a song has no more than its MP3")
     formats = deviceFormats(facts,words)
     check(formats.videos.count() = 2 and formats.videos[1].text = "Up to 3840 × 2160  ·  10 bits  ·  HDR" and formats.sounds = "AAC  ·  AC3  ·  EAC3  ·  MP3","what the TV can play stands in words")

@@ -47,6 +47,7 @@ sub signedIn(account as object)
     m.administers = false
     m.mayChange = false
     m.converts = invalid
+    m.convertsSound = invalid
     m.away = invalid
     m.line = invalid
     m.testing = invalid
@@ -284,7 +285,7 @@ sub onReply()
     if kind = "choices" or kind = "configuration" or kind = "sections"
         if m.sync = invalid or reply.index <> m.sync.serial then return
         if reply.quiet = true
-            if not ok or reply.refused = true then sharedLost(reply.edit)
+            if ok and reply.refused <> true then sharedTaken(reply.edit) else sharedLost(reply.edit)
             return
         end if
         if kind = "choices"

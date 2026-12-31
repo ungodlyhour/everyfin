@@ -128,6 +128,7 @@ sub settingsReply(reply as object,ok as boolean)
             o.sections = reply.data
         end if
     end if
+    if reply.refused = true and o.page = "libraries" then askViews()
     drawSettings()
     if reply.refused = true then openMenu(m.words.page_failed,[])
 end sub

@@ -134,18 +134,28 @@ end sub
 
 sub keepShared(name as string, value as string)
     if not isMap(m.memory.kept) then return
-    before = m.memory.kept[name]
     m.memory.kept[name] = value
     if name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
-    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value,before:before})
+    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value})
 end sub
 
-' The server has not taken it, so what was there before still holds.
+sub sharedTaken(edit as object)
+    if isMap(m.memory.taken) then m.memory.taken[edit.name] = edit.value
+end sub
+
+' The server has not taken it, so what it took last still holds.
 sub sharedLost(edit as object)
     if not isMap(m.memory.kept) or m.memory.kept[edit.name] = invalid or m.memory.kept[edit.name] <> edit.value then return
-    if edit.before = invalid then m.memory.kept.delete(edit.name) else m.memory.kept[edit.name] = edit.before
+    before = invalid
+    if isMap(m.memory.taken) then before = m.memory.taken[edit.name]
+    if before = invalid then m.memory.kept.delete(edit.name) else m.memory.kept[edit.name] = before
     if edit.name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
-    if m.pageName <> "settings" or m.menu <> invalid then return
+    if m.pageName <> "settings" then return
+    if m.menu <> invalid
+        m.options.stale = true
+        notify(m.words.page_failed)
+        return
+    end if
     drawSettings()
     openMenu(m.words.page_failed,[])
 end sub
@@ -153,6 +163,8 @@ end sub
 sub keptReply(reply as object, ok as boolean)
     if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
     m.memory.kept = reply.data.customPrefs
+    m.memory.taken = {}
+    m.memory.taken.append(m.memory.kept)
     m.memory.keptId = reply.data.id
     if showsEpisodes(m.memory.kept) and m.pageName = "home" and m.shelves <> invalid
         bindAgain(m.shelves)

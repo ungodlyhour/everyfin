@@ -25,6 +25,7 @@ sub knowPerson(data as object)
     if completeConfiguration(data) then m.configuration = data.configuration
     policy = data.policy
     m.converts = not isMap(policy) or policy.enableVideoPlaybackTranscoding <> false
+    m.convertsSound = not isMap(policy) or policy.enableAudioPlaybackTranscoding <> false
     m.mayChange = isMap(policy) and (policy.isAdministrator = true or policy.enableUserPreferenceAccess = true)
     m.administers = isMap(policy) and policy.isAdministrator = true
     m.collects = m.administers or (isMap(policy) and policy.enableCollectionManagement = true)

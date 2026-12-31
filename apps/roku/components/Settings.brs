@@ -32,12 +32,17 @@ sub askForPage()
     if o.page = "playback" or o.page = "subtitles" then askLanguages()
     if o.page = "libraries" then askViews()
     if o.page = "combine" then askFolders()
-    if o.page = "display" or o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
+    if asksForOptions(o.page) then fetchOptions()
 end sub
+
+function asksForOptions(page as string) as boolean
+    return page = "display" or page = "rows" or page = "libraries" or page = "combine" or page = "home" or page = "subtitles" or page = "playback"
+end function
 
 sub drawSettings()
     newPage("settings")
     o = m.options
+    o.stale = false
     o.names = invalid
     o.calm = invalid
     if isBeside()
@@ -71,6 +76,7 @@ sub drawNames()
     o.calm = m.page.createChild("Timer")
     o.calm.duration = s.namesCalm/1000
     o.calm.observeField("fire","settingsCalm")
+    if o.open <> o.place then o.calm.control = "start"
 end sub
 
 ' Whoever goes through the names sees a page once they stay on it.
@@ -100,6 +106,7 @@ sub drawPane()
     o.mayChange = m.mayChange = true
     o.account = {administers:m.administers = true, face:m.face, count:m.people.count()}
     o.converts = m.converts <> false
+    o.convertsSound = m.convertsSound <> false
     o.here = m.here
     o.bounds = m.look.limits
     o.facts = capabilities(m.info)
@@ -351,7 +358,7 @@ sub pickLanguage()
     paintMenu()
 end sub
 
-sub useSetting(row as object, value as string)
+sub useSetting(row as object, value as dynamic)
     if row.key = "section" or row.key = "field" or row.key = "listed"
         saveOption(row,value)
         return
@@ -375,24 +382,31 @@ sub settingsBack()
     o.failed = false
     o.busy = false
     o.configuration = m.configuration
+    ' After a change that failed nothing is known any more.
+    if o.configuration = invalid and asksForOptions(o.page) then fetchOptions()
 end sub
+
+function settingsMenuKey(key as string) as boolean
+    if questionKey(key) then return true
+    if key <> "OK" then return menuKey(key)
+    menu = m.menu
+    closeMenu()
+    if menu.answers <> invalid
+        profileAnswered(menu.action,menu.index)
+        return true
+    end if
+    row = menu.setting
+    if row <> invalid and row.value <> menu.choices[menu.index].value then useSetting(row,menu.choices[menu.index].value)
+    return true
+end function
 
 function settingsKey(key as string) as boolean
     o = m.options
     if m.menu <> invalid
-        if questionKey(key) then return true
-        if key = "OK"
-            menu = m.menu
-            closeMenu()
-            if menu.answers <> invalid
-                profileAnswered(menu.action,menu.index)
-                return true
-            end if
-            row = menu.setting
-            if row <> invalid and row.value <> menu.choices[menu.index].value then useSetting(row,menu.choices[menu.index].value)
-            return true
-        end if
-        return menuKey(key)
+        used = settingsMenuKey(key)
+        ' Something behind the menu may be another by now.
+        if m.menu = invalid and m.pageName = "settings" and m.options.stale = true then drawSettings()
+        return used
     end if
     if librariesKey(key) then return true
     if isBeside() and o.side then return namesKey(key)
