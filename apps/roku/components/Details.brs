@@ -340,7 +340,8 @@ sub runAction(key as string)
         choices = []
         if m.detailsView.hasStory then choices.push({name:m.words.about_title, key:"about"})
         if fileBadges(m.item, m.words).count() > 0 then choices.push({name:m.words.media_info, key:"file"})
-        openMenu(m.words.more, choices)
+        if canPin(m.item) then choices.push(pinChoice(m.item))
+        openMenu(m.item.name, choices)
     else
         markTitle(m.item, key)
     end if

@@ -239,8 +239,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             m.opened = CreateObject("roTimespan")
             row = m.rows[m.row]
             chosen = row.items[row.column]
-            if chosen.type = "Program"
-                enterLive(0,chosen,key = "play")
+            if chosen.type = "Program" or chosen.type = "Audio"
+                openRelated(chosen,key = "play")
             else
                 openTitle(homeTitle(chosen, row.kind, key = "play"), key = "play")
             end if

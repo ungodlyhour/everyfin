@@ -80,7 +80,10 @@ function settingsKey(key as string) as boolean
             row = menu.setting
             if row <> invalid and row.value <> menu.choices[menu.index].value
                 value = menu.choices[menu.index].value
-                if row.key = "section" or row.key = "subtitleMode" or row.key = "latest"
+                if row.key = "pinned"
+                    movePinned(row.pin,value)
+                    drawSettings()
+                else if row.key = "section" or row.key = "subtitleMode" or row.key = "latest"
                     saveOption(row,value)
                 else
                     saveChoice(row.key,value)

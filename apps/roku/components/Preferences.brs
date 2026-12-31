@@ -20,6 +20,7 @@ sub choicesReply(reply as object, ok as boolean)
     if not ok or m.current = invalid or m.change <> invalid then return
     before = formatJson(m.current.settings)
     merged = setting(m.current,"merged_next_up")
+    pins = setting(m.current,"pinned_rows")
     exchangeChoices(m.current,reply.data)
     if before <> formatJson(m.current.settings) and m.current.settings.count() > 0
         cacheChoices()
@@ -33,6 +34,10 @@ sub choicesReply(reply as object, ok as boolean)
             m.time.visible = setting(m.current,"clock_shown") = "on"
         end if
         if m.pageName = "settings" and m.menu = invalid then drawSettings()
+        if pins <> setting(m.current,"pinned_rows") and m.rows.count() > 0
+            fetchPinned()
+            placePinned()
+        end if
         if merged <> setting(m.current,"merged_next_up") and m.rows.count() > 0
             m.refresh = true
             refreshAfterStop()

@@ -128,6 +128,8 @@ end sub
 sub useRows(lists as object, complete = true as boolean)
     rows = homeRows(lists, m.headings)
     if setting(m.current,"merged_next_up") = "on" then rows = watchingRows(rows,m.words.keep_watching)
+    if complete and m.pins <> invalid and m.pins.user = m.user then rows = withPinned(rows,pinnedRows(m.current),m.pins.answers,m.pins.sections)
+    if complete then fetchPinned()
     m.refresh = not complete
     if complete then m.parts = invalid
     if rows.count() = 0
@@ -259,6 +261,10 @@ sub onReply()
             m.awaitingLibraries = false
             useRows([])
         end if
+        return
+    end if
+    if kind = "pin" or kind = "pinned" or kind = "pinSections"
+        pinReply(reply,ok)
         return
     end if
     if reply.turn <> m.turn then return

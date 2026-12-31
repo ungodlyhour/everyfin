@@ -1,6 +1,6 @@
 ' Same string values and per-setting UTC milliseconds as FollowingSettings.
 function settingDefaults() as object
-    return {backdrops:"on", clock_shown:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", resume_step_back:"0", segment_intro:"ask"}
+    return {backdrops:"on", clock_shown:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", pinned_rows:"[]", resume_step_back:"0", segment_intro:"ask"}
 end function
 
 function timedChoice(pair as dynamic) as boolean

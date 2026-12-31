@@ -217,7 +217,6 @@ sub paintMenu()
 end sub
 
 sub showAbout(file as boolean)
-    s = m.s
     title = m.words.about_title
     item = m.item
     if m.pageName = "video" then item = m.playItem
@@ -229,6 +228,12 @@ sub showAbout(file as boolean)
             if track.displayTitle <> invalid then paragraphs.push(track.displayTitle)
         end for
     end if
+    tellInPanel(title, paragraphs)
+end sub
+
+' Words to read in the panel of the menus. It scrolls where they are more than it has room for.
+sub tellInPanel(title as string, paragraphs as object)
+    s = m.s
     openMenu(title, [])
     menu = m.menu
     lines = []
@@ -271,6 +276,8 @@ function menuKey(key as string) as boolean
         if selected <> invalid
             if selected.pick <> invalid
                 useChoice(selected)
+            else if selected.pinning = true
+                togglePin(m.item)
             else if selected.entry <> invalid
                 useSong(selected,menu.about)
             else if selected.key <> invalid

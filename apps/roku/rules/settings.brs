@@ -130,9 +130,13 @@ function settingsRows(o as object, who as object, libraries as object, words as 
             {value:"nextup",name:words.next_up}
             {value:"latestmedia",name:words.home_row_latest}
         ]
-        for i = 0 to sectionDefaults().count()-1
-            row = choiceRow("section","look",words.home_row.replace("{number}",(i+1).toStr()),sectionAt(o.sections,i),options)
-            row.slot = i
+        for each entry in wholeOrder(pinnedRows(who))
+            if entry.pin <> invalid
+                rows.push(pinnedRow(entry.pin,who,o.sections,options,words))
+                continue for
+            end if
+            row = choiceRow("section","look",words.home_row.replace("{number}",(entry.slot+1).toStr()),sectionAt(o.sections,entry.slot),options)
+            row.slot = entry.slot
             rows.push(row)
         end for
     else if o.configuration <> invalid

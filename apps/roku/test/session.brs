@@ -70,6 +70,7 @@ sub main()
     rowPageChecks()
     songListChecks()
     titleChoiceChecks()
+    pinnedChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1834,6 +1835,73 @@ function lined() as string
     return ids.join(" ")
 end function
 
+function homeTitles() as string
+    names = []
+    for each row in m.rows
+        names.push(row.title)
+    end for
+    return names.join(" ")
+end function
+
+' The answers to these count on every page, so they have a number of their own.
+sub pinAnswer(kind as string, place as integer, data as dynamic, status = 200 as integer)
+    m.top.reply = {kind:kind,turn:-1,status:status,index:m.pins.serial*100+place,data:data}
+    onReply()
+end sub
+
+sub pinnedChecks()
+    m.item = invalid
+    m.details = invalid
+    m.grid = invalid
+    m.tv = invalid
+    m.pins = invalid
+    m.menu = invalid
+    m.libraries = []
+    m.plugin = true
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    pins = [{id:"set",type:"BoxSet",name:"Old name",above:0},{id:"gone",type:"Playlist",name:"Gone",above:10},{id:"g",type:"Genre",name:"Drama",above:10}]
+    signedIn({server:"server",userId:"two",token:"test",serverId:"s",settings:{pinned_rows:[formatJson(pins),5&]}})
+    m.headings = {next_up:"Next"}
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[{kind:"next_up",items:[{id:"n",type:"Episode",name:"N"}]}]})
+    check(homeTitles() = "Next" and m.pins.rows.count() = 3 and m.top.request.kind = "pin","Home is there before anything that was pinned")
+    pinAnswer("pinSections",0,{customPrefs:{}})
+    pinAnswer("pin",0,{id:"set",name:"New name"})
+    check(m.top.request.kind = "pinned" and asked().instr("parentId=set") > 0,"only of what is still there the server is asked what is in it")
+    pinAnswer("pinned",0,{items:[{id:"f",type:"Movie",name:"F"}]})
+    check(homeTitles() = "New name Next" and m.row = 1,"a row that comes in above leaves the highlight where it is")
+    pinAnswer("pin",1,invalid,404)
+    check(pinAt(pinnedRows(m.current),"gone") = -1 and pinnedRows(m.current).count() = 2,"what was deleted is forgotten")
+    m.pageName = "title"
+    pinAnswer("pin",2,{id:"g",name:"Drama"})
+    pinAnswer("pinned",2,{items:[{id:"a",type:"Movie",name:"A"},{id:"b",type:"Series",name:"B"}]})
+    check(homeTitles() = "New name Next Drama" and m.pageName = "title","an answer that comes while a title is open waits on Home")
+    m.pageName = "home"
+    m.refresh = true
+    refreshAfterStop()
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[{kind:"next_up",items:[{id:"o",type:"Episode",name:"O"}]}]})
+    check(homeTitles() = "New name Next Drama","they stay where they are while Home is asked again")
+    check(m.top.request.kind = "pin" and asked().instr("/Items/set?") > 0,"a genre keeps what it had")
+    before = m.pins.serial
+    pinAnswer("pinned",-100,{items:[]})
+    check(homeTitles() = "New name Next Drama" and m.pins.serial = before,"an answer from before that is too late")
+    togglePin({id:"g",type:"Genre",name:"Drama"})
+    check(homeTitles() = "New name Next" and pinnedRows(m.current).count() = 1,"what is taken away goes at once")
+    togglePin({id:"p",type:"Playlist",name:"P"})
+    check(pinnedRows(m.current).count() = 2 and pinnedRows(m.current)[1].above = 10 and m.menu.lines[0] = m.words.home_pinned,"something new goes to the bottom, and the page says so")
+    m.menu = invalid
+    pinAnswer("pin",1,{id:"p",name:"P"})
+    pinAnswer("pinned",1,{items:[{id:"s",type:"Audio",name:"S"}]})
+    check(homeTitles() = "New name Next P" and m.rows[2].shape = "square","and is there when Home comes back")
+    movePinned("p",-1)
+    check(homeTitles() = "P New name Next","it goes where the settings put it")
+    movePinned("set","remove")
+    check(homeTitles() = "P Next","or away")
+    m.current = {userId:"three"}
+    m.user = "three"
+    pinAnswer("pinned",0,{items:[]})
+    check(homeTitles() = "P Next","nobody gets what somebody else has pinned")
+end sub
+
 function tracksFixture() as object
     return [{type:"Video",index:0,codec:"h264"},{type:"Audio",index:1,language:"eng",localizedLanguage:"English",codec:"aac",channels:2},
         {type:"Audio",index:2,language:"ger",localizedLanguage:"German",codec:"aac",channels:2},{type:"Subtitle",index:3,language:"eng",localizedLanguage:"English",codec:"srt",isTextSubtitleStream:true},
@@ -1930,7 +1998,7 @@ sub collectionChecks()
     openCollection(heldFixture("Movie MusicAlbum Episode Movie"))
     rows = m.details.rows
     check(m.pageName = "title" and rows.count() = 3 and rows[0].title = m.words.films and rows[1].shape = "wide" and rows[2].shape = "square","a collection has a row for each kind")
-    check(buttonKeys() = "play shuffle watched favorite","and the buttons of a title")
+    check(buttonKeys() = "play shuffle watched favorite more","and the buttons of a title")
     titleKeys("down right down down OK")
     check(instr(1,asked(),"/Items/1?") > 0 and m.trail.count() = 1,"a card opens its page")
     leaveTitle()
@@ -1967,7 +2035,7 @@ sub collectionChecks()
     leaveTitle()
 
     openCollection([])
-    check(m.details.rows.count() = 0 and buttonKeys() = "favorite","an empty one offers nothing to play")
+    check(m.details.rows.count() = 0 and buttonKeys() = "favorite more","an empty one offers nothing to play")
     titleKeys("down play")
     check(m.details.section = 0 and m.details.shuffling <> true,"and nothing below the buttons")
     leaveTitle()

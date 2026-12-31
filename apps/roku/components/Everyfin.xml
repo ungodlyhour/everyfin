@@ -30,6 +30,8 @@
   <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Choices.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Related.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/pinned.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Pinned.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/collection.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Collection.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/series.brs"/>

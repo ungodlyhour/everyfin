@@ -254,7 +254,7 @@ sub useEntry(page as object, action as string)
     else if action = "more"
         heart = {entry:"favorite",name:m.words.favorite_add,icon:"favoriteBorder"}
         if m.item.userData.isFavorite = true then heart = {entry:"favorite",name:m.words.favorite_remove,icon:"favorite"}
-        openMenu(m.item.name,[heart])
+        openMenu(m.item.name,[heart,pinChoice(m.item)])
     else if action = "favorite"
         markTitle(m.item,"favorite")
     else if action = "play"

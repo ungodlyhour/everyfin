@@ -157,7 +157,8 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "sections" then return isMap(data) and completePreferences(data,"emby")
     if kind = "mark" or kind = "videoMark" or kind = "recordMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
-    if kind = "offered" then return true
+    if kind = "offered" or kind = "pinSections" then return true
+    if kind = "pin" then return usableText(data.id)
     if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
     if kind = "poll" then return data.authenticated <> invalid
@@ -177,7 +178,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "entryRight" then return data.canEdit <> invalid
     if kind = "library" or kind = "entries" or kind = "contents" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
     if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
-    if kind = "lineup" or kind = "inside" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example"
+    if kind = "lineup" or kind = "inside" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example" or kind = "pinned"
         return type(data.items) = "roArray"
     end if
     if kind = "title"

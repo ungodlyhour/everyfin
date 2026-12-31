@@ -210,6 +210,7 @@ sub detailsChecks()
     badgeRules(words)
     trackRules(words)
     choiceRules(words)
+    pinnedRules(words)
     item.genreItems = [{name:"A",id:"a"},{name:"B",id:"b"}]
     item.studios = [{name:"C",id:"c"}]
     groups = sharedQueries(item)
@@ -429,10 +430,57 @@ sub choiceRules(words as object)
     check(twins[1].detail = "SRT" and twins[2].name = "English (2)" and twins[2].detail = "ASS","only those that are called the same say how they are made")
 end sub
 
+function orderOf(rows as object) as string
+    names = []
+    for each entry in wholeOrder(rows)
+        if entry.pin <> invalid then names.push(entry.pin.name) else names.push(entry.slot.toStr())
+    end for
+    return names.join(" ")
+end function
+
+function shownOrder(rows as object) as string
+    names = []
+    for each row in rows
+        names.push(row.title)
+    end for
+    return names.join(" ")
+end function
+
+' The cases of packages/core/test/home_rows_test.dart.
+sub pinnedRules(words as object)
+    who = {settings:{pinned_rows:[formatJson([{id:"a",type:"BoxSet",name:"A",above:1},{id:"b",type:"Genre",name:"B",above:99},{id:"",type:"Genre",name:"C",above:1},3]),1]}}
+    rows = pinnedRows(who)
+    check(orderOf(rows) = "0 A 1 2 3 4 5 6 7 8 9 B","what was pinned stands between the rows of the official apps, and broken ones are left out")
+    check(pinnedRows({}).count() = 0 and pinnedRows({settings:{pinned_rows:[formatJson({a:1}),1]}}).count() = 0,"nobody has anything there at first")
+    more = pinned(rows,{id:"p",name:"P",type:"Playlist"})
+    check(orderOf(more) = "0 A 1 2 3 4 5 6 7 8 9 B P" and orderOf(pinned(more,{id:"a",name:"A",type:"BoxSet"})) = "0 1 2 3 4 5 6 7 8 9 B P A","a new one goes to the bottom, once only")
+    check(orderOf(movedPin(more,"p",-1)) = "P 0 A 1 2 3 4 5 6 7 8 9 B" and orderOf(movedPin(more,"p",0)) = "0 P A 1 2 3 4 5 6 7 8 9 B" and orderOf(movedPin(more,"a",10)) = "0 1 2 3 4 5 6 7 8 9 B A P","one can go to the top or under any other")
+    check(orderOf(unpinned(more,"b")) = "0 A 1 2 3 4 5 6 7 8 9 P" and pinAt(more,"b") = 1 and pinAt(more,"x") = -1,"or away")
+    check(canPin({type:"BoxSet"}) and canPin({type:"MusicGenre"}) and not canPin({type:"Movie"}) and not canPin({type:"Series"}),"only what holds others can be pinned")
+    home = [{title:"W",kind:"continue_watching"},{title:"N",kind:"next_up"},{title:"F",kind:"latest_in"},{title:"S",kind:"latest_in"}]
+    film = {id:"1",name:"1",type:"Movie"}
+    song = {id:"2",name:"2",type:"Audio"}
+    pins = [{id:"a",type:"BoxSet",name:"A",above:0},{id:"b",type:"Playlist",name:"B",above:3},{id:"c",type:"Genre",name:"C",above:10},{id:"d",type:"Genre",name:"D",above:10}]
+    shown = withPinned(home,pins,{a:[film],b:[song,{id:"3",name:"3",type:"Photo"}],c:[film]},invalid)
+    check(shownOrder(shown) = "A W B N F S C","each has its place, and one that has not answered or is empty has none")
+    check(shown[0].shape = "poster" and shown[2].shape = "square" and shown[2].items.count() = 1,"its shape goes by what is in it, and what cannot be opened stays out")
+    check(shownOrder(withPinned(shown,pins,{a:[film]},invalid)) = "A W N F S","done again there are no two of them")
+    swapped = {customPrefs:{homesection1:"nextup",homesection5:"resume"}}
+    check(shownOrder(withPinned([home[1],home[0],home[2]],[{id:"a",type:"BoxSet",name:"A",above:2}],{a:[film]},swapped)) = "N A W F","the places are those of the arrangement of the official apps")
+    check(pinnedPath(pins[1],"u").startsWith("/Playlists/b/Items?userId=u") and has(pinnedPath(pins[0],"u"),"parentId=a") and has(pinnedPath(pins[2],"u"),"genreIds=c&sortBy=Random&limit=12") and has(pinnedPath({id:"m",type:"MusicGenre"},"u"),"includeItemTypes=MusicAlbum"),"each kind has a question of its own")
+    row = pinnedRow({id:"a",type:"BoxSet",name:"A"},who,{customPrefs:{}},[{value:"none",name:"Nothing"},{value:"resume",name:"Continue watching"},{value:"nextup",name:"Next up"}],words)
+    names = []
+    for each choice in row.choices
+        names.push(choice.name)
+    end for
+    check(names.join("|") = "At the top|Under Continue watching|Under Next up|Under B|Remove from the home screen" and row.detail = "Collection","the settings say where it can go")
+    check(row.choices[2].value = 5 and orderOf(movedPin(rows,"a",row.choices[2].value)) = "0 1 2 3 4 5 A 6 7 8 9 B","and it goes there")
+end sub
+
 sub collectionRules(words as object)
     set = {id:"set",name:"Set",type:"BoxSet",productionYear:2008,childCount:23,runTimeTicks:480000000}
     check(titleLine(set,words) = "2008 | 23 items","a collection says how much is in it instead of how long it takes")
-    check(titleActions(set,words).count() = 1 and titleActions(set,words,set).count() = 4,"an empty one can only be a favourite")
+    check(titleActions(set,words).count() = 2 and titleActions(set,words,set).count() = 5,"an empty one can only be a favourite or go on Home")
     check(contentsPath("a","u",0,500).endsWith("startIndex=0&limit=500") and not has(contentsPath("a","u",0,500),"sortBy"),"the order is that of its maker")
     items = [{id:"1",type:"BoxSet"},{id:"2",type:"Trailer"},{id:"3",type:"Video"},{id:"4",type:"Movie"},{id:"5",type:"Playlist"},{id:"6",type:"MusicAlbum"}]
     rows = contentRows(items,words)

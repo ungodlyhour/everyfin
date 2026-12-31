@@ -71,7 +71,7 @@ function titleActions(item as object, words as object, target = invalid as dynam
     end if
     if not empty then actions.push({key:"watched", icon:tick, label:words.watched})
     actions.push({key:"favorite", icon:heart, label:words.favorite})
-    if aboutLines(item, words).count() > 0 or fileBadges(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
+    if canPin(item) or aboutLines(item, words).count() > 0 or fileBadges(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
     return actions
 end function
 
