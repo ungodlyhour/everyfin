@@ -37,6 +37,9 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
       const pictured = recorded.items.find(item => item.Name === 'Llamigos');
       recorded.items.push({ Id: 'album', Name: 'Family photos', SortName: 'family photos', Type: 'PhotoAlbum', ChildCount: 18, IsFolder: true,
         ParentId: films[0].ParentId, ImageTags: pictured.ImageTags, Pictures: pictured.Pictures });
+      for (const [Name, ParentId] of [['Beach', 'album'], ['Garden', 'album'], ['Lighthouse', 'folder']])
+        recorded.items.push({ Id: Name.toLowerCase(), Name, SortName: Name.toLowerCase(), Type: 'Photo', MediaType: 'Photo', ParentId,
+          ImageTags: pictured.ImageTags, Pictures: pictured.Pictures });
       const all = [...recorded.items, ...recorded.channels];
       titles = name => all.find(item => item.Name === name);
     },

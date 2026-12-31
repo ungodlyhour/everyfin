@@ -45,9 +45,6 @@ class LightPlatform {
     BaseItemKind.photoAlbum,
     BaseItemKind.musicVideo,
   };
-
-  /// What has a page to look at or read, and nothing to play.
-  static const looks = <BaseItemKind>{};
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {
     ShelfKind.continueWatching ||

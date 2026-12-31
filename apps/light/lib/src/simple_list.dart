@@ -323,9 +323,8 @@ class _Everything extends _LargeList {
   List<SimpleLibrary> _kinds = [];
   SimpleLibrary? _kind;
 
-  /// Pictures and books wait for pages of their own.
-  static bool _canShow(SimpleLibrary kind) =>
-      kind != SimpleLibrary.photos && kind != SimpleLibrary.books || kind.kinds.any(LightPlatform.looks.contains);
+  /// Books wait for a page of their own.
+  static bool _canShow(SimpleLibrary kind) => kind != SimpleLibrary.books;
 
   static String _iconOf(SimpleLibrary kind) => switch (kind) {
     SimpleLibrary.films || SimpleLibrary.videos || SimpleLibrary.musicVideos => 'movie',

@@ -140,7 +140,8 @@ async function checkEverything() {
   await see('.large-card');
   assert.equal(await text('.large-title'), 'All films, from A to Z');
   assert.equal(await text('.large-button.selected'), 'Films');
-  assert.ok(!(await all('.large-button')).includes('Photos'), 'What cannot be opened here is not offered');
+  assert.ok((await all('.large-button')).includes('Photos'), String(await all('.large-button')));
+  assert.ok(!(await all('.large-button')).includes('Books'), 'What cannot be opened here is not offered');
   await press('Down', 'Right');
   assert.match(await text('.large-card.selected'), /^Charge\s+4 minutes$/);
   await press('Down', 'Down', 'Down', 'Down', 'Down');

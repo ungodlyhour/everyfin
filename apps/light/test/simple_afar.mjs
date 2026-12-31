@@ -24,7 +24,7 @@ let album, song, mixed;
 
 const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: '(' + television + ')(true);' + it.signIn(['Alex', 'Sam']) });
 const { see, gone, press, run, wait, text, all, says, rest } = handsOn(page);
-/** What the sample library has none of: a list of films and songs, and a folder of pictures. */
+/** What the sample library has none of: a list of films and songs, a folder of pictures, and a book. */
 function addTitles() {
   const { items } = it.answers.library;
   album = [...items.values()].find(item => item.Type === 'MusicAlbum');
@@ -32,6 +32,7 @@ function addTitles() {
   mixed = [titles('Charge'), song, titles('Coffee Run')];
   items.set('mixed', { Id: 'mixed', Name: 'A bit of everything', SortName: 'mixed', Type: 'Playlist', MediaType: 'Unknown', IsFolder: true, ChildCount: 3 });
   items.set('folder', { ...items.get('album'), Id: 'folder', Name: 'Holidays', SortName: 'holidays', Type: 'Folder' });
+  items.set('book', { Id: 'book', Name: 'A Long Walk', SortName: 'a long walk', Type: 'Book', MediaType: 'Book' });
 }
 
 const names = () => all('.six-name');
@@ -73,22 +74,37 @@ async function checkStop() {
   await see('.six .selected');
 }
 
-/** There is no page for pictures here, so nothing has to make room for them. */
+/** Pictures take the place of a film, and a folder opens as one album. */
 async function checkPictures() {
   await press(1);
   await state('playing');
   const before = await opens();
   ask({ Id: 'album' });
+  await see('.photo-page');
+  await gone('.simple-watch');
+  await wait(async () => (await text('.photo-line .type-heading')) === 'Beach');
+  assert.equal(await text('.photo-line .type-label'), '1 of 2');
+  assert.deepEqual([await run('tv.state'), await opens()], ['none', before], 'The film is over');
+  await press('Escape');
+  await see('.six .selected');
+  await put(2, 'folder', 'Holidays');
+  await press(2);
+  await wait(async () => (await text('.photo-line .type-heading')) === 'Lighthouse');
+  await press('Escape');
+  await see('.six .selected');
+}
+
+/** There is no page to read on, so nothing has to make room for a book. */
+async function checkBook() {
+  await press(1);
+  await state('playing');
+  const before = await opens();
+  ask({ Id: 'book' });
   await says("Everyfin can't do that");
   await see('.simple-watch');
   assert.deepEqual([await run('tv.state'), await opens()], ['playing', before], 'The film goes on');
   await press('Escape');
   await see('.six .selected');
-  await put(2, 'folder', 'Holidays');
-  const asked = it.server.requests.length;
-  await press(2);
-  await says("Everyfin can't do that");
-  assert.ok(!it.server.requests.slice(asked).includes('/Items'), 'What cannot be opened is not asked for');
 }
 
 /** An album takes the place of a film, with the page of what plays, as if somebody had pressed it on a place. */

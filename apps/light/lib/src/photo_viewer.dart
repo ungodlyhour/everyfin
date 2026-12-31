@@ -5,6 +5,14 @@ extension OnePhoto on App {
   void photo(Session session, BaseItemDto item, Action back) =>
       _PhotoViewer(this, session, back, first: item, load: () => session.photos.reelAround(item)).open();
 
+  /// All that an album or a folder holds, with what lies further inside.
+  void photosIn(Session session, BaseItemDto folder, Action back) => _PhotoViewer(
+    this,
+    session,
+    back,
+    load: () => session.photos.reelOf(session.photos.query(parentId: folder.id, isRecursive: true)),
+  ).open();
+
   /// What the camera wrote down about a picture, beside it.
   void photoInfo(Session session, BaseItemDto item) => _PhotoInfo(current!, session, item);
 }

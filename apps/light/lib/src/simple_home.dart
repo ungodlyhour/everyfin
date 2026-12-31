@@ -19,29 +19,28 @@ extension SimpleHomePage on App {
     if (session case final active?) first(active);
   }
 
-  /// Pictures and books need a page to look at.
-  bool canOpenPlace(SimplePlace place) => switch (place.action) {
-    SimpleAction.photos => LightPlatform.looks.contains(BaseItemKind.photoAlbum),
-    SimpleAction.book => LightPlatform.looks.contains(BaseItemKind.book),
-    _ => true,
-  };
+  /// There is no page to read on.
+  bool canOpenPlace(SimplePlace place) => place.action != SimpleAction.book;
 
   /// Starts what a place holds, and says why if that did not work. Returns whether it did.
-  Future<bool> startPlace(Session session, SimplePlace place, Action back) async =>
-      canOpenPlace(place) ? startTitle(session, place.start!, back, from: place.position) : _refuse();
+  Future<bool> startPlace(Session session, SimplePlace place, Action back) async {
+    if (place.action != SimpleAction.photos) return startTitle(session, place.start!, back, from: place.position);
+    photosIn(session, place.start!, back);
+    return true;
+  }
 
   bool _refuse() {
     _notice(current!, t('cast_impossible', {'name': appName}));
     return false;
   }
 
-  /// Starts exactly the item that was shown: startTitle in the client. Only pictures and books have a page before that.
+  /// Starts exactly the item that was shown: startTitle in the client.
   Future<bool> startTitle(Session session, BaseItemDto item, Action back, {Duration? from}) async {
-    if (LightPlatform.looks.contains(item.type)) {
-      fullTitle(session, item, back);
+    if (item.type == BaseItemKind.photoAlbum) {
+      photosIn(session, item, back);
       return true;
     }
-    if (item.type == BaseItemKind.photoAlbum || item.type == BaseItemKind.book) return _refuse();
+    if (item.type == BaseItemKind.book) return _refuse();
     if (!session.profile.canPlayMedia) {
       _notice(current!, t('error_not_allowed'));
       return false;
