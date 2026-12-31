@@ -309,7 +309,10 @@ void main() {
 
       expect(focusedSong(tester), 'Song 14');
       final row = find.byWidgetPredicate((widget) => widget is SongRow && widget.isFocused);
-      expect(tester.getRect(row).bottom, lessThanOrEqualTo(tester.view.physicalSize.height / tester.view.devicePixelRatio));
+      expect(
+        tester.getRect(row).bottom,
+        lessThanOrEqualTo(tester.view.physicalSize.height / tester.view.devicePixelRatio),
+      );
       await ctx.finish();
     });
 
