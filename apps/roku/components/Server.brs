@@ -13,7 +13,7 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "entryState" then request.secret = m.entry.word.secrets[index]
     m.top.request = request
     ' The port already owns the event. Do not leave credentials in the scene.
-    if kind = "signIn" or kind = "poll" or kind = "guest" or kind = "entryState" or kind = "entryIn" then m.top.request = {}
+    if kind = "signIn" or kind = "poll" or kind = "guest" or kind = "redeem" or kind = "entryState" or kind = "entryIn" then m.top.request = {}
 end sub
 
 ' The place is where they signed in: its server, the ID and the name of that.
@@ -293,6 +293,8 @@ sub onReply()
         entryReply(reply,ok)
     else if kind = "public" or kind = "code" or kind = "poll" or kind = "guest"
         doorReply(reply,ok)
+    else if kind = "forgot" or kind = "redeem"
+        resetReply(reply,ok)
     else if kind = "signIn" and not ok
         if m.door <> invalid
             signInFailed(reply.status)

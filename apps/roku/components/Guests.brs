@@ -40,6 +40,11 @@ sub pollCode()
     door = m.door
     if m.pageName <> "code" or door = invalid then return
     if door.busy = true then return
+    ' Whoever comes would take away what somebody reads.
+    if m.menu <> invalid
+        m.poll.control = "start"
+        return
+    end if
     if door.leaving = true
         enterGuests()
     else

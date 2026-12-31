@@ -18,7 +18,8 @@ sub doorReply(reply as object, ok as boolean)
                 if validCard(person) then door.people.push(person)
             end for
         end if
-        door.people.push({name:m.words.another_person})
+        door.people.push({name:m.words.another_person, icon:"add"})
+        door.people.push({name:m.words.password_forgotten, icon:"password"})
         if door.code <> invalid then showDoor()
     end if
 end sub
@@ -64,7 +65,7 @@ sub showDoor()
     while y + s.optionHeight < s.canvas.h - s.titleTop and door.choices.count() < door.people.count()
         b = capsule(m.page,x,y,width,s.optionHeight - s.overlap,s.radius,"focus")
         b.quiet = true
-        b.glyph = label(b.group,chr(m.icons.add),s.optionInset + (s.listFace - s.icon) / 2,(s.optionHeight - s.overlap - s.icon) / 2,s.icon,m.t.icon)
+        b.glyph = label(b.group,"",s.optionInset + (s.listFace - s.icon) / 2,(s.optionHeight - s.overlap - s.icon) / 2,s.icon,m.t.icon)
         mask = place(b.group,"MaskGroup",s.optionInset,(s.optionHeight - s.overlap - s.listFace) / 2)
         mask.maskUri = "pkg:/images/mask-listFace-" + m.density + ".png"
         b.initial = drawInitial(mask,0,0,s.listFace)
@@ -102,6 +103,7 @@ sub refreshDoor()
         b.caption.text = person.name
         b.face.visible = person.primaryImageTag <> invalid
         b.glyph.visible = person.id = invalid
+        if person.id = invalid then b.glyph.text = chr(m.icons[person.icon])
         b.initial.ground.visible = person.id <> invalid
         b.initial.letter.visible = person.id <> invalid
         if person.id <> invalid then showInitial(b.initial, m.serverId, person.id, person.name)
@@ -123,8 +125,12 @@ end sub
 sub credentialTyped(key as string, text as string)
     if key = "password"
         submitLogin(text)
+    else if key = "pin"
+        redeemPin(text)
     else if text.trim() = ""
         resumeDoor()
+    else if key = "forgotten"
+        askForReset(text.trim())
     else
         m.door.username = text.trim()
         askForPassword()
@@ -147,7 +153,9 @@ end sub
 
 function signInKey(key as string) as boolean
     door = m.door
-    if key = "back"
+    if m.menu <> invalid
+        doorMenuKey(key)
+    else if key = "back"
         signIn()
     else if door.goOn <> invalid
         if key = "OK"
@@ -159,7 +167,9 @@ function signInKey(key as string) as boolean
         door.username = person.name
         if person.id = invalid
             m.turn++
-            askFor({key:"username", title:m.words.username})
+            wanted = "username"
+            if person.icon = "password" then wanted = "forgotten"
+            askFor({key:wanted, title:m.words.username})
         else if person.hasPassword = false
             submitLogin("")
         else

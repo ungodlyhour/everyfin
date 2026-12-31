@@ -80,7 +80,7 @@ sub main()
     entryChecks()
     guestChecks()
     typingChecks()
-    questionChecks()
+    resetChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2787,7 +2787,52 @@ sub typingChecks()
     m.door = invalid
 end sub
 
-sub questionChecks()
+sub forgets(name as string)
+    m.pageName = ""
+    startDoor()
+    for i = 0 to 5
+        onReplyOf("code",{code:"12345" + i.toStr(),secret:"s"},i)
+    end for
+    onReplyOf("public",[])
+    typeKeys(["down","OK"])
+    m.typing.text = name
+    typeKeys(["play"])
+end sub
+
+sub resetChecks()
+    forgets("Zoë ")
+    check(m.pageName = "loading" and m.top.request.kind = "forgot" and m.top.request.body.enteredUsername = "Zoë","somebody without their password says who they are")
+    onReplyOf("forgot",{action:"PinCode",pinFile:"/config/reset.json"})
+    check(m.pageName = "typing" and m.typing.key = "pin","they type the PIN that the server has written down")
+    m.typing.text = "a1-b2 c3"
+    typeKeys(["play"])
+    check(m.door.pin = "A1B2C3" and m.top.request.kind = invalid,"as the server has written it, and it does not stay behind")
+    m.top.reply = {kind:"redeem",turn:m.turn,status:404,index:0}
+    onReply()
+    check(m.pageName = "typing" and m.typing.key = "pin","a wrong one can be typed again")
+    m.typing.text = "A1B2C3"
+    typeKeys(["play"])
+    onReplyOf("redeem",{success:true})
+    check(m.pageName = "code" and m.menu.answers.count() = 1 and m.menu.action = "reset","it says that this is the password now")
+    pollCode()
+    check(m.door.busy <> true and m.poll.control = "start","nobody comes in the way while that is read")
+    typeKeys(["OK"])
+    check(m.menu = invalid and m.pageName = "loading" and m.door.proof and m.door.pin = invalid,"and signs them in with it")
+    forgets("Zoë")
+    onReplyOf("forgot",{action:"ContactAdmin"})
+    check(m.pageName = "code" and m.menu.action = "","or whom to ask")
+    typeKeys(["back"])
+    check(m.menu = invalid and m.pageName = "code","after which the page is there again")
+    forgets("Zoë")
+    m.top.reply = {kind:"forgot",turn:m.turn,status:403,index:0}
+    onReply()
+    check(m.menu <> invalid,"a server may not allow it")
+    typeKeys(["OK"])
+    forgets("Zoë")
+    onReplyOf("forgot",invalid)
+    check(m.pageName = "code" and m.menu = invalid and m.door.message = m.words.page_failed,"anything else is a failure")
+    m.door = invalid
+
     askQuestion("Title","",["No","Yes"],"test")
     check(m.menu.answers[0].caption.color = m.c.onFocus and m.menu.answers[1].caption.color = m.c.text,"the first answer is lit")
     check(questionKey("right") and m.menu.index = 1 and m.menu.answers[1].caption.color = m.c.onFocus and m.menu.answers[0].caption.color = m.c.text,"then the one beside it")
