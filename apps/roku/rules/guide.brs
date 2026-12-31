@@ -101,7 +101,9 @@ end function
 
 ' The order somebody chose for dates, or that of the country of the TV as long as it speaks English. language.dart.
 function dateOrder(wish as string, region as dynamic) as string
-    if wish <> "automatic" then return wish
+    for each order in ["dayFirst","monthFirst","yearFirst"]
+        if wish = order then return order
+    end for
     if usableText(region)
         parts = ucase(region.replace("-","_")).split("_")
         for each country in ["CA","PH","US"]

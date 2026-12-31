@@ -56,7 +56,15 @@ end sub
 sub askOwnServer(kind as string, path as string, body = invalid as dynamic, extra = invalid as dynamic)
     m.turn++
     waiting()
+    m.asksOwn = m.turn
     ask(kind,path,body,0,extra)
+end sub
+
+' Back while the server thinks about it. What was typed goes with that.
+sub leaveOwn()
+    m.turn++
+    m.own = invalid
+    drawSettings()
 end sub
 
 ' One line after the other. What was typed never stays on the page.
@@ -255,6 +263,8 @@ sub approvalReply(reply as object, ok as boolean)
     view.pad.digits = ""
     if ok and reply.data = true
         askQuestion(m.words.approved,m.words.approved_detail.replace("{name}",m.guest.name),[m.words.ok])
+    else if reply.off = true
+        view.message.text = m.words.approve_off
     else if ok or reply.status = 404 or reply.status = 500
         view.message.text = m.words.approve_unknown
     else

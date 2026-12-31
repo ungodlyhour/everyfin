@@ -155,7 +155,8 @@ function completePlan(data as object) as boolean
 end function
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "ownPassword" or kind = "ownPicture" or kind = "ownApproval" or kind = "ownApprove" then return true
+    if kind = "ownPassword" or kind = "ownPicture" then return true
+    if kind = "ownApproval" or kind = "ownApprove" then return isYesOrNo(data)
     if kind = "ownPeople" then return type(data) = "roArray"
     if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"

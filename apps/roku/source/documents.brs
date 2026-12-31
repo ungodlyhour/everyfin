@@ -198,5 +198,5 @@ function documentAnswer(d as object,status as integer,data as dynamic) as dynami
         return invalid
     end if
     d.documents.shift()
-    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused,quiet:job.edit <> invalid and job.edit.key = "custom",arranged:isArranged(job.edit)}
+    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused,quiet:job.edit <> invalid and job.edit.key = "custom",arranged:isArranged(job.edit),edit:job.edit}
 end function

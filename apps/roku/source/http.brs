@@ -36,7 +36,7 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     if request.tag <> invalid then url += transfer.escape(request.tag)
     transfer.setUrl(url)
     ' With the same status a proxy says that nobody may change a password.
-    if request.kind = "ownPassword" then transfer.retainBodyOnError(true)
+    if request.kind = "ownPassword" or request.kind = "ownApprove" then transfer.retainBodyOnError(true)
     method = sendingMethod(request)
     if method <> "GET" then transfer.setRequest(method)
     if request.auth <> invalid then transfer.addHeader("Authorization", request.auth)
@@ -108,5 +108,5 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
     end if
     if scene = invalid then return
     if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)
-    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong}
+    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer, wrong: call.wrong, off: call.off}
 end sub

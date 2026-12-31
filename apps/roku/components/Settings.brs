@@ -86,6 +86,9 @@ sub drawPane()
     o = m.options
     s = m.s
     if isBeside() and o.pane.getChildCount() > 0 then o.pane.removeChildrenIndex(o.pane.getChildCount(),0)
+    held = invalid
+    if o.shown = o.page and o.rows <> invalid then held = o.rows[o.index]
+    o.shown = o.page
     o.list = invalid
     o.agenda = invalid
     o.rows = []
@@ -127,6 +130,7 @@ sub drawPane()
         o.list = newCards(o.pane,x,y,s.optionWidth)
     end if
     o.rows = settingsRows(o,m.current,m.words)
+    if held <> invalid then o.index = placeOfRow(o.rows,held,o.index)
     if o.index >= o.rows.count() then o.index = 0
     if o.page = "combine" and o.folders <> invalid and o.folders.count() = 0
         label(o.list.sheet,m.words.libraries_combine_none,0,o.list.head,s.optionWidth,m.t.heading)

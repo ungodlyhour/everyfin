@@ -102,6 +102,8 @@ sub main()
                     end if
                 end if
                 if call.kind = "ownPassword" and status = 403 then call.wrong = instr(1,event.getString(),"Invalid user or password entered.") > 0
+                ' With the same number a server says that nobody is signed in any more.
+                if call.kind = "ownApprove" and status = 401 then call.off = instr(1,lcase(event.getString()),"quick connect is disabled") > 0
                 deliver(scene, delivery, call, status, answer)
             end if
         end if

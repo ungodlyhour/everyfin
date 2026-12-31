@@ -134,9 +134,20 @@ end sub
 
 sub keepShared(name as string, value as string)
     if not isMap(m.memory.kept) then return
+    before = m.memory.kept[name]
     m.memory.kept[name] = value
     if name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
-    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value})
+    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value,before:before})
+end sub
+
+' The server has not taken it, so what was there before still holds.
+sub sharedLost(edit as object)
+    if not isMap(m.memory.kept) or m.memory.kept[edit.name] = invalid or m.memory.kept[edit.name] <> edit.value then return
+    if edit.before = invalid then m.memory.kept.delete(edit.name) else m.memory.kept[edit.name] = edit.before
+    if edit.name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
+    if m.pageName <> "settings" or m.menu <> invalid then return
+    drawSettings()
+    openMenu(m.words.page_failed,[])
 end sub
 
 sub keptReply(reply as object, ok as boolean)

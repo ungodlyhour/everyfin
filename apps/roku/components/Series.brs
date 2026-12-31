@@ -91,8 +91,8 @@ sub acceptSeason(items as object, index as integer)
         page.episodes = titleRow("episodes_in_season", m.words.episodes, "wide", items)
         page.episodes.column = episodeIndex(items, invalid, true)
         page.rows = [page.episodes]
-        page.target = invalid
-        if playable(items[page.episodes.column]) then page.target = items[page.episodes.column]
+        page.target = items[page.episodes.column]
+        if not playable(page.target) then page.target = firstPlayable(items)
         page.inList = items.count() > 0
         displayShow()
         return

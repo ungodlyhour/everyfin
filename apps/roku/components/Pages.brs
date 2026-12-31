@@ -56,12 +56,12 @@ sub write(node as object, words as string)
     end if
     if key = font.id then return
     if m.fonts[key] = invalid and right(key,1) = "+"
-        m.fonts[key] = letteringOf(key,"figtree",m.fonts[own].size)
+        m.fonts[key] = letteringOf(key,"figtree",font.size)
     else if m.fonts[key] = invalid
         name = "font:MediumSystemFont"
         if val(own) > 500 then name = "font:MediumBoldSystemFont"
         node.font = name
-        node.font.size = m.fonts[own].size
+        node.font.size = font.size
         node.font.id = key
         m.fonts[key] = node.font
     end if

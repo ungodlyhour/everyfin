@@ -278,7 +278,11 @@ sub onReply()
         return
     end if
     if kind = "choices" or kind = "configuration" or kind = "sections"
-        if m.sync = invalid or reply.index <> m.sync.serial or reply.quiet = true then return
+        if m.sync = invalid or reply.index <> m.sync.serial then return
+        if reply.quiet = true
+            if not ok or reply.refused = true then sharedLost(reply.edit)
+            return
+        end if
         if kind = "choices"
             choicesReply(reply,ok)
         else
@@ -394,7 +398,7 @@ sub onReply()
         else
             pageFailed(reply.status)
         end if
-    else if reply.status = 401 and m.token <> ""
+    else if reply.status = 401 and m.token <> "" and reply.off <> true
         index = personIndex(m.people, m.current)
         forgetAccount()
         if m.persist and index >= 0

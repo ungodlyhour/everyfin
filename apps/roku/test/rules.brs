@@ -551,6 +551,7 @@ sub pictureChecks()
     part = {id:"e",type:"Episode",imageTags:{primary:"own"},seriesId:"s",seriesPrimaryImageTag:"poster",parentThumbItemId:"s",parentThumbImageTag:"thumb",parentBackdropItemId:"s",parentBackdropImageTags:["wall"]}
     check(pictureOf(part) = path("s","Primary","poster"),"an episode among posters has that of its series")
     check(pictureOf(part,"wide") = path("e","Primary","own"),"on a wide card it has its own")
+    check(pictureOf({id:"x"},"wide") = "","what does not say what it is has no picture")
     check(pictureOf(part,"series") = path("s","Thumb","thumb"),"where that could give something away it has a picture of the series")
     check(pictureOf(part,"wall") = path("s","Backdrop","wall"),"behind the page stands that of the series")
     part.delete("parentthumbimagetag")
@@ -1445,6 +1446,8 @@ sub dateChecks()
     check(textWidth("Wide words",style) <> usual,"each typeface has widths of its own")
     check(letterFile("Sh" + chr(333) + "gun","pkg:/fonts/atkinson-400.ttf",400) = "pkg:/fonts/figtree-400.ttf" and letterFile("Alien","pkg:/fonts/atkinson-400.ttf",400) = "pkg:/fonts/atkinson-400.ttf","so do those within a line of many looks")
     m.readable = invalid
+    check(dateOrder("yearFirst","en_US") = "yearFirst" and dateOrder("something new","en_US") = "monthFirst","what another version has chosen is no order here")
+    check(not acceptAnswer("ownApprove",{}) and acceptAnswer("ownApproval",false),"an answer of yes or no is one of the two")
 
     o = {page:"display",here:{},kept:{},mayChange:true,configuration:{displayMissingEpisodes:false},today:"2026-12-31T08:00:00Z"}
     who = {settings:{}}

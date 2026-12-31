@@ -490,6 +490,22 @@ function sectionRows(o as object, who as object, words as object) as object
 end function
 
 ' Everything on the page that is open, from the top. Without what the server has to say there is less of it.
+' Where a row of the page went that has others now, such as after the server refused a change. "Try again" is what is left to
+' do when it has gone.
+function placeOfRow(rows as object, row as dynamic, index as integer) as integer
+    if row <> invalid
+        for i = 0 to rows.count()-1
+            if settingMark(rows[i]) = settingMark(row) then return i
+        end for
+    end if
+    if rows.count() > 0 and rows.peek().key = "retry" then return rows.count()-1
+    return intAtLeast(lesser(index,rows.count()-1),0)
+end function
+
+function settingMark(row as object) as string
+    return formatJson([row.key,row.field,row.shared,row.here,row.slot,row.pin,row.listed,row.file])
+end function
+
 function settingsRows(o as object, who as object, words as object) as object
     flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
     if o.failed = true

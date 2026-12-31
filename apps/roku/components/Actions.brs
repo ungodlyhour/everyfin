@@ -228,6 +228,10 @@ end sub
 
 ' The cards on the page have other marks now.
 sub repaintCards()
+    if m.pageName = "title" and m.item.type = "Season"
+        refreshSeason()
+        return
+    end if
     shelves = invalid
     if m.pageName = "home" then shelves = m.shelves
     if m.pageName = "search" then shelves = m.keyboardView.shelves

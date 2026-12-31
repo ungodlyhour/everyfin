@@ -223,6 +223,10 @@ function pressKey(key as string) as boolean
     if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)
     if key = "back"
         m.retry = invalid
+        if m.pageName = "loading" and m.asksOwn = m.turn
+            leaveOwn()
+            return true
+        end if
         if m.pageName = "empty"
             showPeople()
             return true

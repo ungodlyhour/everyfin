@@ -114,7 +114,7 @@ function pictureOf(item as object, shape = "poster" as string) as string
     thumb = picturePath(item.id,"Thumb",own.thumb)
     inherited = picturePath(item.parentThumbItemId,"Thumb",item.parentThumbImageTag)
     if item.type = "Episode" and shape = "series" then return firstText([inherited,behind,mine,thumb])
-    if item.type = "Episode" or item.type = "Video" or left(item.type,5) = "Photo" then return firstText([mine,thumb,inherited,behind])
+    if item.type = "Episode" or item.type = "Video" or (usableText(item.type) and left(item.type,5) = "Photo") then return firstText([mine,thumb,inherited,behind])
     return firstText([thumb,inherited,behind,mine])
 end function
 

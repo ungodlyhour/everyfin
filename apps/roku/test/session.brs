@@ -3575,8 +3575,24 @@ sub playbackPageChecks()
     check(setting(m.current,"still_watching") = "short","a time can be chosen")
     sets("Skip back","5 seconds")
     check(m.memory.kept.skipBackLength = "5000" and m.top.request.document = "sections" and m.top.request.edit.name = "skipBackLength","how far a press goes is for all apps")
+    edit = m.top.request.edit
+    m.top.reply = {kind:"sections",turn:0,status:502,index:7,edited:true,quiet:true,edit:edit}
+    onReply()
+    check(m.memory.kept.skipBackLength = invalid and settingNamed("Skip back").chosen = "10 seconds" and m.menu.title = m.words.page_failed,"what the server has not taken goes back, and the page says so")
+    settingsKey("back")
+    sets("Skip back","5 seconds")
+    sets("Skip back","15 seconds")
+    m.top.reply = {kind:"sections",turn:0,status:200,index:7,edited:true,quiet:true,refused:true,edit:edit}
+    onReply()
+    check(m.memory.kept.skipBackLength = "15000" and m.menu = invalid,"an earlier one changes nothing any more")
     sets("Preferred audio language","Original language")
     check(m.top.request.edit.name = "AudioLanguagePreference" and m.top.request.edit.value = "OriginalLanguage","so is the language")
+    settingNamed("Preferred audio language")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:502,index:7,edited:true}
+    onReply()
+    check(m.options.rows[m.options.index].key = "retry","after a change that failed the remote is on Try again")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data}
+    onReply()
     m.options.busy = false
     sets("Other audio languages")
     check(m.options.page = "audio_languages" and m.options.text.instr("German") > 0 and m.options.rows.count() = 3,"the others have a page")
@@ -5826,6 +5842,14 @@ sub profilePageChecks()
     check(m.pageName = "typing" and m.typing.key = "owncurrent","a wrong one is asked for once more")
     textTyped("owncurrent","older")
     check(m.pageName = "loading" and m.own.current = "older" and m.own.next = "new","the new one is still known")
+    late = m.turn
+    onKeyEvent("back",true)
+    check(m.pageName = "settings" and m.options.page = "profile" and m.own = invalid,"Back leads to the page, and nothing that was typed stays")
+    m.top.reply = {kind:"ownPassword",turn:late,status:204,index:0}
+    onReply()
+    check(m.pageName = "settings" and m.menu = invalid,"a late answer opens nothing")
+    m.own = {current:"older",next:"new"}
+    sendPassword()
     m.top.reply = {kind:"ownPassword",turn:m.turn,status:204,index:0}
     onReply()
     check(m.pageName = "settings" and m.menu.title = invalid and m.menu.answers.count() = 1 and m.own = invalid,"then it is changed")
@@ -5900,6 +5924,9 @@ sub profilePageChecks()
     m.top.reply = {kind:"ownApprove",turn:m.turn,status:404,index:0}
     onReply()
     check(m.approval.message.text = m.words.approve_unknown and m.approval.pad.digits = "","a wrong code can be typed again")
+    m.top.reply = {kind:"ownApprove",turn:m.turn,status:401,index:0,off:true}
+    onReply()
+    check(m.pageName = "approve" and m.approval.message.text = m.words.approve_off and m.token <> "","a server that lets no device in this way signs nobody out")
     onKeyEvent("Lit_1",true)
     check(m.approval.message.text = "","without the words about the one before")
     onKeyEvent("back",true)
@@ -5984,6 +6011,17 @@ sub seasonPageChecks()
     check(m.pageName = "title" and buttonKeys() = "favorite more","on its page there is nothing to play")
     presses("play")
     check(m.pageName = "title","with no key either")
+
+    ' In the menu of an episode, over the page of its season.
+    opensSeason([fresh,seen])
+    serial = fresh.serial
+    openCardMenu(fresh)
+    picks("Mark as watched")
+    hears("cardMark")
+    marked = m.details.episodes.items[0]
+    check(marked.userData.played = true and marked.serial <> serial and m.details.agenda.entries[0].serial = marked.serial,"what is marked in the list is drawn anew")
+    opensSeason([gone,seen])
+    check(m.details.target.id = "e1" and buttonKeys() = "play shuffle watched more","a season watched to its end plays from the first one that is there")
 
     opensSeason([])
     check(m.details.inList = false and buttonKeys() = "watched more","a season without any says so")
