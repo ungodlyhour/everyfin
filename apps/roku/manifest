@@ -1,7 +1,7 @@
 title=Everyfin
-major_version=0
-minor_version=11
-build_version=0
+major_version=@major@
+minor_version=@minor@
+build_version=@build@
 ui_resolutions=hd,fhd
 mm_icon_focus_hd=pkg:/images/icon290.png
 mm_icon_focus_fhd=pkg:/images/icon540.png

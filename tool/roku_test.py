@@ -27,6 +27,10 @@ class Packages(unittest.TestCase):
             self.assertNotRegex(files.lower(), b"trial|measure|report\\.presses")
             self.assertEqual(files.count(b"/Users/AuthenticateByName"), 1)
             self.assertIn(b"m.keyboard.textEditBox.secureMode = secret", files)
+            version = re.search(r"^version: (\S+)$", (roku.ROOT / "apps/client/pubspec.yaml").read_text(), re.M)[1]
+            manifest = app.read("manifest").decode()
+            self.assertEqual(".".join(re.findall(r"^\w+_version=(\d+)$", manifest, re.M)), version)
+            self.assertNotIn("@", manifest)
             words = json.loads(app.read("words.json"))
             self.assertIn("sign_in_code_title", words)
             self.assertIn("about", words)

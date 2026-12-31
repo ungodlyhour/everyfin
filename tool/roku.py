@@ -63,7 +63,10 @@ def package(measure="", account=None):
     for font in look.FONTS.iterdir():
         if font.suffix in (".ttf", ".otf", ".txt"):
             files["fonts/" + font.name] = font.read_bytes()
-    files["manifest"] = files["manifest"].replace(b"@background@", look.read()["palette"]["background"].encode())
+    version = re.search(r"^version: (\d+)\.(\d+)\.(\d+)$", (ROOT / "apps/client/pubspec.yaml").read_text(), re.M)
+    values = dict(zip(("major", "minor", "build"), version.groups()), background=look.read()["palette"]["background"])
+    for name, value in values.items():
+        files["manifest"] = files["manifest"].replace(f"@{name}@".encode(), value.encode())
     files.update(roku_art.pictures())
     files["images/start.png"] = (client / "webos/meta/start.png").read_bytes()
     output = io.BytesIO()
