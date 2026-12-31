@@ -323,6 +323,7 @@ sub factRules(words as object)
     card = {id:"a",name:"A",type:"Episode",parentIndexNumber:1,indexNumber:2,productionYear:2019,runTimeTicks:24000000000&,communityRating:8.1,criticRating:80,mediaStreams:[video]}
     check(textsOf(cardFacts(card,words)).join(" | ") = "S1 E2 | 2019 | 40m | 8.1 | 4K | Dolby Vision","a card has the year and no critics")
     check(textsOf(cardFacts({id:"s",name:"S",type:"Series",productionYear:2013,runTimeTicks:24000000000&},words)).join(" | ") = "2013","how long an episode takes says nothing of a series")
+    check(textsOf(cardFacts({id:"f",name:"F",type:"Movie",productionYear:2019,width:1280,height:720},words)).join(" | ") = "2019 | 720p","the plugin only says how large a picture is")
 end sub
 
 sub badgeRules(words as object)

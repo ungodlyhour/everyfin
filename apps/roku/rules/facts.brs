@@ -87,7 +87,10 @@ function cardFacts(item as object, words as object) as object
     if playable(item) and hasRuntime(item) then facts.push(shortFact(durationText(item.runTimeTicks, words)))
     addKnown(facts, item.officialRating)
     addRatings(facts, item, words)
-    addPicture(facts, firstVideo(item), words)
+    video = firstVideo(item)
+    ' The plugin says only how large the picture is.
+    if video = invalid and item.width <> invalid then video = {width:item.width, height:item.height}
+    addPicture(facts, video, words)
     return facts
 end function
 
