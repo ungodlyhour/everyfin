@@ -7,6 +7,7 @@ import 'package:client/screens/music/album_screen.dart';
 import 'package:client/screens/music/artist_screen.dart';
 import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
+import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
@@ -295,6 +296,20 @@ void main() {
 
       expect(ctx.session.music.song.value?.id, 's2');
       expect(ctx.session.player.queue.state.value.entries, hasLength(3));
+      await ctx.finish();
+    });
+
+    testWidgets('its last song is in sight with everything larger', (tester) async {
+      final ctx = await _start(tester, MusicServer(songs: 14));
+      ctx.session.preferences.zoom.value = 125;
+      await ctx.settle();
+      openItem(tester.element(find.byType(ItemCard).first), BaseItemDto(newAlbum(1)));
+      await ctx.settle();
+      await ctx.press([for (var i = 0; i < 6; i++) right, for (var i = 0; i < 13; i++) down]);
+
+      expect(focusedSong(tester), 'Song 14');
+      final row = find.byWidgetPredicate((widget) => widget is SongRow && widget.isFocused);
+      expect(tester.getRect(row).bottom, lessThanOrEqualTo(tester.view.physicalSize.height / tester.view.devicePixelRatio));
       await ctx.finish();
     });
 

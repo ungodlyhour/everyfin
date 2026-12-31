@@ -205,7 +205,8 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
           _ => SectionColumn(
             peek: _peek,
             sections: [
-              Section(id: 'album', height: _height, builder: _buildAlbum),
+              // The last song has to be in sight on a low page as well.
+              Section(id: 'album', height: min(_height, MediaQuery.heightOf(context)), builder: _buildAlbum),
               ..._related(),
             ],
           ),
