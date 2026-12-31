@@ -129,6 +129,9 @@ class Session {
     pause: delay('reactionTime'),
   );
 
+  int simpleTrack(MediaSourceInfo source, SimpleSubtitles choice) =>
+      choice.track(source, chosen: profile.subtitleLanguage.value, local: reading.value.local.language);
+
   late final debugInformation = DebugInformation(
     plugin: plugin,
     client: client,
@@ -302,6 +305,8 @@ class Session {
   );
 
   late final playback = Playback(
+    initialSubtitle: (source) =>
+        !usesSimpleHome || board.page == null ? null : simpleTrack(source, board.page!.subtitles),
     client: client,
     player: platform.playing.player,
     relay: platform.playing.lists,

@@ -10,6 +10,9 @@ class _Captions {
 
   final web.HTMLElement area;
 
+  /// How large the words are. Without it that is up to the person.
+  double? share;
+
   void style(PersonPreferences person) {
     original = person.subtitleColor.value == SubtitleColor.original;
     final background = switch (person.subtitleBackground.value) {
@@ -20,7 +23,7 @@ class _Captions {
     final color = person.subtitleColor.value;
     area.className = 'captions ${person.subtitleEdge.value.name}';
     area.style
-      ..fontSize = 'calc(var(--subtitle-fontSize) * var(--growth) * ${person.subtitleSize.value / 100})'
+      ..fontSize = 'calc(var(--subtitle-fontSize) * var(--growth) * ${share ?? person.subtitleSize.value / 100})'
       ..fontWeight = person.isSubtitleBold.value ? 'var(--subtitle-fontWeight)' : 'var(--body-fontWeight)'
       ..color = color == SubtitleColor.original || color == SubtitleColor.white
           ? 'var(--focus)'

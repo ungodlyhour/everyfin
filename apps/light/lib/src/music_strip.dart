@@ -3,7 +3,8 @@ part of 'pages.dart';
 class MusicStrip {
   MusicStrip(this.app, this.session) : page = app.current! {
     _stops = [
-      session.listening.song.listen((_) => changed()),
+      session.listening.song.listen((_) => _onSong()),
+      session.listening.starts.listen((_) => _onStart()),
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
     ];
@@ -19,14 +20,36 @@ class MusicStrip {
   web.HTMLElement? _saved;
   NowPlaying? _playing;
   int? _opening;
+
+  /// The request that the last song came with.
+  int? _asked;
   bool _selected = false;
   bool get selected => _selected;
   Duration get now => app.platform.clock.steady;
   late final rest = MusicRest(now);
   BaseItemDto? get song => session.listening.song.value;
-  bool get visible => song != null && page.root.className != 'watch';
+  bool get _isAtVideo => page.root.classList.contains('watch');
+  bool get visible => song != null && !_isAtVideo;
+
+  /// A video that was on has to be out of the way first: SessionHost in the client.
+  void _onStart() {
+    if (!_isAtVideo) return;
+    page.back();
+    open();
+  }
+
+  /// A list can go on with a video, which has a page of its own. Whoever asks for one has brought the page for it.
+  void _onSong() {
+    final player = session.player;
+    final isSameList = _asked == player.asked.value;
+    if (song != null) _asked = player.asked.value;
+    if (song != null || !isSameList || !player.hasVideo || _isAtVideo) return changed();
+    app._screen(session, app.startAgain).start((_) async => true);
+  }
 
   void attach(Page next) {
+    // What was being loaded has come, below the page of what plays.
+    final isInFront = _playing != null && page.root.className == 'loading';
     _opening = null;
     _playing?.dispose();
     page = next;
@@ -35,6 +58,7 @@ class MusicStrip {
     _playing = null;
     _bar = _black = null;
     changed();
+    if (isInFront) open();
   }
 
   void changed() {

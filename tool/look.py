@@ -1066,7 +1066,7 @@ def simple_home(data):
     """The large places, buttons and words of the simple home page."""
     sizes, palette, styles = data["sizes"], data["palette"], data["styles"]
     pages = {name: on_tv((CLIENT / "screens/simple_home" / (name + ".dart")).read_text())
-             for name in ("large_buttons", "places", "everything", "title")}
+             for name in ("large_buttons", "places", "everything", "title", "controls")}
 
     def find(page, pattern, what):
         found = re.search(pattern, pages[page])
@@ -1125,6 +1125,13 @@ def simple_home(data):
         ("titleGap", "title", r"spacing: (\d+) : 8"),
         ("titleButtons", "title", r"SizedBox\(height: (\d+)\),\s+LargeButtons"),
         ("storyLines", "title", r"maxLines: (\d+) :"),
+        ("playingTop", "controls", r"top: (\d+) : 16"),
+        ("playingFoot", "controls", r"bottom: (\d+) : 14"),
+        ("hourGap", "controls", r"spacing: (\d+),\s+children: \[\s+Expanded\(child: line\(title"),
+        ("lineRound", "controls", r"BorderRadius\.circular\((\d+)\)"),
+        ("lineHigh", "controls", r"Container\(height: (\d+) :"),
+        ("lineGap", "controls", r"spacing: (\d+) : 6"),
+        ("playingButtons", "controls", r"SizedBox\(height: (\d+) : 16\)"),
         ("logoSide", "places", r"fromLTRB\(w \* \.(\d+)"),
         ("logoAbove", "places", r"fromLTRB\(w \* \.\d+, h \* \.(\d+)"),
         ("logoBelow", "places", r"w \* \.\d+, h \* \.(\d+)\)"),
@@ -1133,6 +1140,11 @@ def simple_home(data):
     palette["placeShade"] = fade(pages["places"], palette, "const DecoratedBox(")
     palette["titleSide"] = fade(pages["title"], palette, "gradient: LinearGradient(\n              begin: AlignmentDirectional", "to right, ")
     palette["titleDown"] = fade(pages["title"], palette, "const DecoratedBox(")
+    palette["playingShade"] = fade(pages["controls"], palette, "child: DecoratedBox(")
+    palette["lineAhead"] = colour(re.search(r"color: const (Color\(0x\w+\)),\s+child: Align", pages["controls"])[1], palette)
+    sizes["playingHigh"] = measurement(CLIENT, "screens/player_screen", r"_ when _simple =>\s+Room\.of\(context\)\.isAmple\s+\? (\d+)", "room for the large buttons over a film")
+    subtitles = (CLIENT / "screens/player/subtitle_view.dart").read_text()
+    sizes["largeSubtitles"] = round(100 * float(re.search(r"largeSubtitleScale = ([\d.]+);", subtitles)[1]))
     box = re.search(r"maxWidth: (\d+), maxHeight: (\d+)", pages["places"])
     sizes["keepingBox"] = dict(w=int(box[1]), h=int(box[2]))
     sizes["wholeInset"] = measurement(CLIENT, "components/artwork_image", r"width < _smallest \? 0 : (\d+)\)", "space around a logo")
@@ -1157,6 +1169,9 @@ def simple_home(data):
         simpleFacts=words(find("title", r"line\(facts, (\d+) :", "facts of a large title"), 500, palette["quiet"]),
         simpleStory=dict(words(find("title", r"style: largeText\((\d+) :", "story of a large title"), 500),
                          height=float(re.search(r"copyWith\(height: ([\d.]+)\)", pages["title"])[1])),
+        playing=words(find("controls", r"line\(title\?\.name \?\? '', (\d+) :", "name of what plays")),
+        playingHour=words(find("controls", r"line\(formatTime\(now\), (\d+) :", "time over what plays")),
+        playingLeft=words(find("controls", r": formatClock\(at\),\s+(\d+) :", "what is left of it"), 500),
         asked=words(find("places", r"\}\),\s+(\d+) :", "question where to keep it")),
         room=words(find("places", r": '',\s+(\d+) :", "what makes room"), 500),
         greeting=words(find("places", r"words,\s+(\d+) :", "greeting")),

@@ -1,4 +1,4 @@
-const keys = { PageUp: 33, PageDown: 34, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40, MediaPlayPause: 179, MediaStop: 178 };
+const keys = { PageUp: 33, PageDown: 34, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40, MediaPlayPause: 179, MediaStop: 178, MediaTrackNext: 176, MediaTrackPrevious: 177 };
 for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 
 /** A remote for the [page] of a browser, and eyes for what is on it. */
@@ -29,6 +29,7 @@ export function handsOn(page) {
     press,
     wait,
     down: name => send('keyDown', name),
+    repeat: name => send('keyDown', name, { autoRepeat: true }),
     up: name => send('keyUp', name),
     async type(text) {
       for (const key of text) {

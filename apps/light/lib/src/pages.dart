@@ -69,6 +69,7 @@ part 'simple_places.dart';
 part 'simple_settings.dart';
 part 'simple_stage.dart';
 part 'simple_title.dart';
+part 'simple_watch.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';

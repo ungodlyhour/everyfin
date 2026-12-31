@@ -1,17 +1,22 @@
 part of 'pages.dart';
 
 class _LiveDial {
-  _LiveDial(this.live);
+  _LiveDial(this.page, this.session, {required this.isWatching, required this.tune, this.goTo, this.closed});
 
-  final _LivePage live;
-  Page get page => live.page;
-  ChannelDial get dial => live.session.dial;
+  final Page page;
+  final Session session;
+
+  /// Whether a number turns the channel on. Else the list goes to it.
+  final bool Function() isWatching;
+  final void Function(BaseItemDto channel) tune;
+  final void Function(BaseItemDto channel)? goTo;
+  final Action? closed;
+  ChannelDial get dial => session.dial;
   web.HTMLElement? box;
   web.HTMLElement? previous;
   late web.HTMLElement text, choice;
   Action? cancel;
   bool get open => box != null;
-  bool get watch => live.listing == null || keys != null && !live.listing!.guideMode;
   Remote? keys;
   final buttons = <web.HTMLElement>[];
 
@@ -28,7 +33,7 @@ class _LiveDial {
     _begin();
     keys = Remote([3, 3, 3, 3]);
     final grid = add(box!, 'live-pad');
-    final confirm = watch ? t('watch') : t('go_to');
+    final confirm = isWatching() ? t('watch') : t('go_to');
     for (final label in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', confirm]) {
       buttons.add(add(grid, 'button', label));
     }
@@ -41,14 +46,9 @@ class _LiveDial {
     final opened = box;
     dial.open(digit, goesByItself: keys == null).then((channel) {
       if (opened != box) return;
-      final tune = watch;
+      final use = isWatching() ? tune : goTo;
       close();
-      if (channel == null) return;
-      if (tune) {
-        live.tune(channel);
-      } else {
-        live.listing?.goTo(channel);
-      }
+      if (channel != null) use?.call(channel);
     });
   }
 
@@ -58,7 +58,7 @@ class _LiveDial {
     choice.textContent = '';
     if (state.channel case final channel?) {
       if (channel.channelLogo case final art?)
-        picture(add(choice, 'station-icon'), art, live.session, pixels(size('channelLogo')), pixels(size('logoLine')));
+        picture(add(choice, 'station-icon'), art, session, pixels(size('channelLogo')), pixels(size('logoLine')));
       add(choice, 'station-name', describeChannel(channel));
       final matches = state.matches!;
       if (matches.length > 1) {
@@ -114,7 +114,6 @@ class _LiveDial {
     keys = null;
     page.select(previous);
     previous = null;
-    live.listing?.draw();
-    if (live.listing == null) live.strip?.show(select: live.strip?.button);
+    closed?.call();
   }
 }

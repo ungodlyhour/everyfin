@@ -1,0 +1,179 @@
+// What a helper starts on the TV of somebody with the simple home page, over whatever is on, and music there.
+import assert from 'node:assert/strict';
+import { openBrowser } from '../../../tool/cast_page/browser.mjs';
+import { serveSimple } from './simple_server.mjs';
+import { handsOn } from './hands.mjs';
+import { television } from './watch_tv.mjs';
+
+const REQUEST = '0'.repeat(31) + '1';
+
+/** While it is held, the server does not say yet what there is to start. */
+let held = null;
+const it = await serveSimple(process.env.LIGHT_BUILD, {
+  reply({ path, json }) {
+    if (path === '/Playlists/mixed/Items') return json({ Items: mixed, TotalRecordCount: mixed.length }), true;
+    if (!held || !path.startsWith('/everyfin/api/simple/1/start/')) return false;
+    const title = path.split('/').pop();
+    held.then(() => json({ title, start: title, version: null }));
+    return true;
+  },
+});
+const { titles, place } = it;
+const me = it.server.people[0].Id;
+let album, song, mixed;
+
+const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: '(' + television + ')(true);' + it.signIn(['Alex', 'Sam']) });
+const { see, gone, press, run, wait, text, all, says, rest } = handsOn(page);
+/** What the sample library has none of: a list of films and songs, and a folder of pictures. */
+function addTitles() {
+  const { items } = it.answers.library;
+  album = [...items.values()].find(item => item.Type === 'MusicAlbum');
+  song = [...items.values()].find(item => item.Type === 'Audio' && item.AlbumId === album.Id);
+  mixed = [titles('Charge'), song, titles('Coffee Run')];
+  items.set('mixed', { Id: 'mixed', Name: 'A bit of everything', SortName: 'mixed', Type: 'Playlist', MediaType: 'Unknown', IsFolder: true, ChildCount: 3 });
+  items.set('folder', { ...items.get('album'), Id: 'folder', Name: 'Holidays', SortName: 'holidays', Type: 'Folder' });
+}
+
+const names = () => all('.six-name');
+const state = expected => wait(`tv.state === '${expected}'`);
+const opens = () => run('tv.opens.length');
+const plays = item => wait(`(tv.opens.slice(-1)[0] || '').includes('${item.Id}')`);
+const ask = title => {
+  it.taken = null;
+  it.wish = title.Id;
+  it.tell('simple-ready', REQUEST);
+};
+const put = async (number, id, name) => {
+  it.pageOf(me).places[number - 1] = place(id);
+  it.pageOf(me).rev++;
+  it.tell('simple');
+  await wait(async () => (await names())[number - 1] === name);
+};
+/** Whoever presses Stop does not want what somebody has only just asked for either. */
+async function checkStop() {
+  let answer;
+  held = new Promise(done => { answer = done; });
+  ask(titles('Charge'));
+  await wait(() => it.server.requests.some(path => path.includes('/start/')));
+  await press('MediaStop');
+  held = null;
+  answer();
+  await rest(1500);
+  await see('.six .selected');
+  assert.equal(await opens(), 0, 'Stop is newer than what the helper wants');
+  ask(titles('Charge'));
+  await state('playing');
+  await press('Escape');
+  await see('.six .selected');
+}
+
+/** There is no page for pictures here, so nothing has to make room for them. */
+async function checkPictures() {
+  await press(1);
+  await state('playing');
+  const before = await opens();
+  ask({ Id: 'album' });
+  await says("Everyfin can't do that");
+  await see('.simple-watch');
+  assert.deepEqual([await run('tv.state'), await opens()], ['playing', before], 'The film goes on');
+  await press('Escape');
+  await see('.six .selected');
+  await put(2, 'folder', 'Holidays');
+  const asked = it.server.requests.length;
+  await press(2);
+  await says("Everyfin can't do that");
+  assert.ok(!it.server.requests.slice(asked).includes('/Items'), 'What cannot be opened is not asked for');
+}
+
+/** An album takes the place of a film, with the page of what plays, as if somebody had pressed it on a place. */
+async function checkAlbum() {
+  await press(1);
+  await state('playing');
+  ask(album);
+  await see('.listening');
+  await gone('.simple-watch');
+  await wait(async () => (await text('.record .heading')) === song.Name);
+  await plays(song);
+  await press('Escape');
+  await see('.six .selected');
+  await see('.music-strip');
+  await state('playing');
+  await press('MediaStop');
+  await gone('.music-strip');
+  await state('none');
+}
+
+/** A list can hold a film, a song and another film. Each has its own page. */
+async function checkMixed() {
+  await put(3, 'mixed', 'A bit of everything');
+  await press(3);
+  await plays(titles('Charge'));
+  await state('playing');
+  await press('MediaTrackNext');
+  await see('.listening');
+  await gone('.simple-watch');
+  await plays(song);
+  await press('MediaTrackNext');
+  await see('.simple-watch');
+  await gone('.listening');
+  await plays(titles('Coffee Run'));
+  await state('playing');
+  await press('Enter');
+  await wait(async () => (await text('.simple-name')) === 'Coffee Run');
+  await press('Escape');
+  await see('.six .selected');
+  await state('none');
+}
+
+/** The page of what plays stays, also when the one below has to be loaded first. */
+async function checkOrdinary() {
+  await run('visible(false)');
+  it.on = false;
+  await run('visible(true)');
+  await see('.home .card.selected');
+  await press('Enter');
+  await see('.detail .selected');
+  await press('Enter');
+  await state('playing');
+  await see('.watch');
+  ask(album);
+  await see('.listening');
+  await see('.detail');
+  await rest(300);
+  assert.equal(await text('.listening .record .heading'), song.Name);
+  await press('Escape');
+  await gone('.listening');
+  await see('.detail .selected');
+  await state('playing');
+  await press('Escape');
+  await see('.home .card.selected');
+  const row = () => run("document.querySelector('.home .card.selected').closest('.row').innerText");
+  for (let i = 0; i < 8 && !(await row()).startsWith('On now'); i++) await press('Down');
+  const before = await opens();
+  await press('Enter');
+  await wait(async () => await opens() > before);
+  await state('playing');
+  await rest(300);
+  await see('.live-tv');
+  await gone('.watch');
+}
+
+try {
+  await wait(async () => (await names())[0] === 'Spring');
+  await wait(() => it.lines.size > 0);
+  addTitles();
+  await checkStop();
+  await checkPictures();
+  await checkAlbum();
+  await checkMixed();
+  await checkOrdinary();
+  assert.deepEqual(await run('tv.invalid'), []);
+  console.log('What a helper starts comes over what is on, and Stop calls it off');
+} catch (error) {
+  if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/simple-afar-problem.png');
+  console.error(page.logged.slice(-6).join('\n'));
+  throw error;
+} finally {
+  await page.close();
+  it.server.close();
+}

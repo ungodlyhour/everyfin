@@ -29,6 +29,7 @@ extension LiveTvPages on App {
   void onAir(Session session, BaseItemDto item, Action back, {bool liveOnly = false}) {
     final show = Programme.of(item);
     if (show == null || !show.isOnAt(session.liveTv.now())) return programme(session, item.id!, back);
+    if (session.usesSimpleHome) return onAirSimply(session, show, back, liveOnly: liveOnly);
     load(() => session.liveTv.getChannel(show.channelId), (channel) {
       _LivePage(open('live-tv', back), session, fromCard: true).tune(channel, show: show, liveOnly: liveOnly);
     }, back);
@@ -155,7 +156,17 @@ class _LivePage {
     return guideStep * (guideWidth ~/ width).clamp(2, guideWidth);
   }
 
-  late final dial = _LiveDial(this);
+  late final _LiveDial dial = _LiveDial(
+    page,
+    session,
+    isWatching: () => listing == null || dial.keys != null && !listing!.guideMode,
+    tune: tune,
+    goTo: (channel) => listing?.goTo(channel),
+    closed: () {
+      listing?.draw();
+      if (listing == null) strip?.show(select: strip?.button);
+    },
+  );
   _Listing? listing;
   _LiveStrip? strip;
   bool wasGuide = false;

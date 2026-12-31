@@ -2,18 +2,22 @@ part of 'pages.dart';
 
 extension Watch on App {
   void watch(Session session, BaseItemDto target, Action back, {Duration? position}) {
-    _Watch(
-      open('watch', back),
+    _screen(
       session,
+      back,
     ).start((player) => player.play(target, from: player.getResumePoint(target, position ?? target.resumePosition)));
   }
 
   void watchAll(Session session, Lineup lineup, Action back, {required bool shuffle}) {
-    _Watch(
-      open('watch', back),
+    if (lineup.items.any((item) => item.isHeard)) music ??= MusicStrip(this, session);
+    _screen(
       session,
+      back,
     ).start((player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle));
   }
+
+  _Watch _screen(Session session, Action back) =>
+      session.usesSimpleHome ? _SimpleWatch.open(this, session, back) : _Watch(open('watch', back), session);
 }
 
 class _Watch {
@@ -24,7 +28,7 @@ class _Watch {
   QueuePlayer get player => session.player;
   Playback get playback => session.playback;
   late final mark = Scrubber(player: player, profile: session.profile, steady: () => session.platform.clock.steady);
-  late final controls = _Controls(page, session, mark);
+  late final controls = newBar();
   late final captions = _Captions(page.root, session.preferences);
   late final info = _Information(page.root, session);
   late final prompt = add(page.root, 'button offer');
@@ -40,6 +44,8 @@ class _Watch {
   bool get _next => player.state.value.phase == QueuePhase.upNext;
   bool get _busy => player.hasFailed || _next;
   bool get _winding => mark.target.value != null;
+
+  _WatchBar newBar() => _Controls(page, session, mark);
 
   void start(Future<bool> Function(QueuePlayer) play) {
     page
@@ -120,13 +126,14 @@ class _Watch {
     _update();
   }
 
-  Future<void> _stop() async {
+  /// Goes back to where it was started from, unless there is somewhere else to go.
+  Future<void> _stop([Action? leave]) async {
     if (_leaving || !page.active) return;
     _leaving = true;
     _tick?.cancel();
     mark.cancel();
     await session.stop();
-    if (page.active) page.back();
+    if (page.active) (leave ?? page.back)();
   }
 
   void _dispose() {
@@ -173,7 +180,7 @@ class _Watch {
           PlaybackProblem.unplayable when device is AvPlayer && device.frozeAtStart(_item ?? '') => t('cast_refused', {
             'name': queue.item?.name ?? t('video'),
           }),
-          _ => t('player_error_unplayable'),
+          _ => _unplayable,
         },
       };
       action.textContent = t('try_again');
@@ -198,6 +205,8 @@ class _Watch {
     _showOffer();
     info.update();
   }
+
+  String get _unplayable => t('player_error_unplayable');
 
   String _following(BaseItemDto? item, int? seconds, [bool asking = false]) => [
     if (asking)

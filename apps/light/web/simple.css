@@ -109,6 +109,23 @@
 .title-name { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-story { flex: none; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
 
+.simple-bar {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+  padding: var(--playingTop) var(--gutter) var(--playingFoot); background: var(--playingShade);
+}
+.simple-head { flex: none; margin-bottom: auto; display: flex; align-items: center; white-space: nowrap; }
+.simple-name { flex: 1; min-width: 0; margin-right: var(--hourGap); overflow: hidden; text-overflow: ellipsis; }
+.simple-rail { height: var(--lineHigh); border-radius: var(--lineRound); overflow: hidden; background: var(--lineAhead); }
+.simple-rail .elapsed { border-radius: 0; }
+.simple-left { margin-top: var(--lineGap); }
+.simple-bar .large-row { margin-top: var(--playingButtons); }
+.simple-offers { position: absolute; right: var(--gutter); bottom: var(--titleTop); display: flex; }
+.simple-offers .offer { position: static; }
+.simple-offers .button + .button { margin-left: var(--buttonGap); }
+.simple-watch.has-bar .simple-offers, .simple-watch.has-bar .captions, .simple-watch.winding .captions { bottom: var(--playingHigh); }
+.simple-watch.has-offer .captions { bottom: calc(var(--titleTop) + var(--topBar)); }
+.simple-watch.has-bar.has-offer .captions { bottom: calc(var(--playingHigh) + var(--topBar)); }
+
 .asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
 .question { width: var(--questionWidth); padding: var(--questionTop) var(--questionInset); border-radius: var(--questionRadius); background: var(--surface); text-align: center; }
 .question-detail { margin-top: var(--questionGap); }

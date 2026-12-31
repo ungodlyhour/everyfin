@@ -2,7 +2,32 @@ part of 'pages.dart';
 
 enum _Menu { live, audio, subtitles, shape, chapters, previous, next, heart, more }
 
-class _Controls {
+/// What stands over a film, and has the keys while somebody chooses something there.
+abstract interface class _WatchBar {
+  bool get visible;
+  bool get inMenu;
+  void show();
+  void hide();
+  void update(PlaybackState state);
+  void time();
+  void tick();
+  void notice(PlaybackNotice event);
+  void openMenu();
+  void closeMenu();
+  void press(Key key, {required bool repeat});
+  void dispose();
+}
+
+String? _describeNotice(PlaybackNotice event) => switch (event) {
+  PlaybackNotice.subtitlesFailed => t('player_notice_subtitles'),
+  PlaybackNotice.startMissed => t('player_notice_start'),
+  PlaybackNotice.pressMissing => t('player_notice_press'),
+  PlaybackNotice.qualityLowered => t('player_notice_quality'),
+  PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
+  _ => null,
+};
+
+class _Controls implements _WatchBar {
   _Controls(this.page, this.session, this.mark) {
     bar = add(page.root, 'transport')..concealed = true;
     final line = add(bar, 'watch-title');
@@ -32,9 +57,12 @@ class _Controls {
   _Menu? _menu;
   bool _saving = false;
   Timer? _notice;
+  @override
   bool get visible => !bar.concealed;
+  @override
   bool get inMenu => _menu != null;
 
+  @override
   void update(PlaybackState state) {
     final item = state.item;
     if (item != null) {
@@ -90,6 +118,7 @@ class _Controls {
     }
   }
 
+  @override
   void show() {
     if (visible) return;
     bar.concealed = false;
@@ -98,6 +127,7 @@ class _Controls {
     tick();
   }
 
+  @override
   void hide() {
     closeMenu();
     bar.concealed = true;
@@ -105,6 +135,7 @@ class _Controls {
     preview.clear();
   }
 
+  @override
   void time() {
     if (!visible) return;
     // Nothing moves under someone who is choosing.
@@ -141,23 +172,16 @@ class _Controls {
     );
   }
 
+  @override
   void tick() {
     if (!visible) return;
     if (playback.isPaused.value) time();
     if (_notice == null) _write(note, playback.subtitlesWaited >= subtitlePatience ? t('player_subtitles_wait') : '');
   }
 
+  @override
   void notice(PlaybackNotice event) {
-    final text = switch (event) {
-      PlaybackNotice.subtitlesFailed => t('player_notice_subtitles'),
-      PlaybackNotice.startMissed => t('player_notice_start'),
-      PlaybackNotice.pressMissing => t('player_notice_press'),
-      PlaybackNotice.qualityLowered => t('player_notice_quality'),
-      PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
-      _ => null,
-    };
-    if (text == null) return;
-    _say(text);
+    if (_describeNotice(event) case final text?) _say(text);
   }
 
   void _say(String text) {
@@ -169,6 +193,7 @@ class _Controls {
     });
   }
 
+  @override
   void openMenu() => _select(_buttons.keys.first);
 
   void _select(_Menu menu) {
@@ -182,6 +207,7 @@ class _Controls {
     if (_menu case final menu?) _select(menu);
   }
 
+  @override
   void closeMenu() {
     if (!inMenu) return;
     panel.clear();
@@ -207,6 +233,7 @@ class _Controls {
     }
   }
 
+  @override
   void press(Key key, {required bool repeat}) {
     final menu = _menu!;
     if (panel.open) {
@@ -242,6 +269,7 @@ class _Controls {
     }
   }
 
+  @override
   void dispose() {
     closeMenu();
     _notice?.cancel();
