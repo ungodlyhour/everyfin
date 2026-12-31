@@ -9,6 +9,9 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.playItem = m.item
     m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
+    m.playItem.likeVersion = m.versionBefore
+    m.versionBefore = invalid
+    followVersion(m.playItem)
     if queue = invalid then m.earliest = m.playItem.id
     m.marks = serverMarks(m.playItem)
     m.told = false
@@ -222,6 +225,7 @@ function recallsOther(answer as object) as boolean
     item = m.playItem
     if item.picked <> invalid or item.mediaSources <> invalid or type(answer.mediaSources) <> "roArray" or answer.mediaSources.count() = 0 then return false
     item.mediaSources = answer.mediaSources
+    followVersion(item)
     recallTracks(item, {}, chosenFor(item))
     if item.picked = invalid then return false
     source = fileOf(item)
@@ -448,7 +452,18 @@ sub endVideo()
     m.video = invalid
 end sub
 
+' An episode from a list only has its versions once the server has answered.
+sub followVersion(item as object)
+    version = sameVersion(item.likeVersion, itemsOf(item.mediaSources))
+    if version = invalid or sameSource(version.id, fileOf(item).id) then return
+    ' The numbers of its tracks were for the other file.
+    item.append({sourceId:version.id, picked:invalid})
+    recallTracks(item, {}, chosenFor(item))
+end sub
+
 sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
+    m.versionBefore = invalid
+    if following <> invalid then m.versionBefore = m.plan.file.name
     closeFilm(finished)
     if following <> invalid
         m.stepping = true

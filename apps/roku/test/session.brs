@@ -104,6 +104,7 @@ sub main()
     keptListChecks()
     leavingChecks()
     memoryChecks()
+    sameVersionChecks()
     afterDeletionChecks()
     cardMendChecks()
     playingChecks()
@@ -5600,6 +5601,60 @@ sub memoryChecks()
     m.chosen = invalid
     m.current = current
 end sub
+
+' The next episode comes in the version of the one before: _carryTracks in queue_player.dart.
+sub sameVersionChecks()
+    freshPage()
+    m.away = false
+    m.converts = true
+    m.chosen = invalid
+    m.wishes = trackWishes()
+    m.item = {id:"e1",type:"Episode",name:"E1",seriesId:"s",userData:{},mediaSources:twoVersions("e1"),sourceId:"e1-4k"}
+    startFilm(true)
+    if m.opening <> invalid then onReplyOf("intros",{items:[]})
+    onReplyOf("stream",{playSessionId:"one",mediaSources:twoVersions("e1")})
+    m.playing = true
+    onReplyOf("following",{items:[{id:"e1",name:"E1",type:"Episode",seriesId:"s"},{id:"e2",name:"E2",type:"Episode",seriesId:"s"},{id:"e3",name:"E3",type:"Episode",seriesId:"s"}]})
+    playVersion("e1-hd")
+    onReplyOf("stream",{playSessionId:"one",mediaSources:twoVersions("e1")})
+    m.playing = true
+    playerAction("next")
+    onReplyOf("stream",{playSessionId:"two",mediaSources:twoVersions("e2")})
+    check(m.pageName = "video" and m.playItem.id = "e2" and m.plan.source = "e2-hd","the next episode has the version that was chosen for this one")
+    m.playing = true
+    playVersion("e2-4k")
+    onReplyOf("stream",{playSessionId:"two",mediaSources:twoVersions("e2")})
+    m.playing = true
+    m.position = 0
+    playerAction("previous")
+    check(m.playItem.id = "e1" and m.top.request.body.mediaSourceId = "e1-4k","so has the one before it, whatever it had until then")
+    onReplyOf("stream",{playSessionId:"one",mediaSources:twoVersions("e1")})
+    m.playing = true
+    playerAction("next")
+    onReplyOf("stream",{playSessionId:"two",mediaSources:twoVersions("e2")})
+    m.playing = true
+    playerAction("next")
+    onReplyOf("stream",{playSessionId:"three",mediaSources:[sourceFixture("e3")]})
+    check(m.playItem.id = "e3" and m.plan.source = "e3","one without a choice plays what there is")
+    putVideoAway()
+    m.item = {id:"f",type:"Movie",name:"F",userData:{},mediaSources:twoVersions("f")}
+    startFilm(true)
+    if m.opening <> invalid then onReplyOf("intros",{items:[]})
+    onReplyOf("stream",{playSessionId:"f",mediaSources:twoVersions("f")})
+    check(m.plan.source = "f-4k","and what somebody starts by themselves has nothing of it")
+    putVideoAway()
+    blankSession()
+end sub
+
+function twoVersions(id as string) as object
+    sources = []
+    for each version in [["4k","4K"],["hd","1080p"]]
+        source = sourceFixture(id+"-"+version[0])
+        source.append({name:version[1],container:"mp4",supportsDirectPlay:true,mediaStreams:[{type:"Video",index:0,codec:"h264",width:1920,height:1080}]})
+        sources.push(source)
+    end for
+    return sources
+end function
 
 function menuNames() as string
     if m.menu = invalid then return ""

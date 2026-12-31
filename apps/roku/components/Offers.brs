@@ -288,6 +288,7 @@ end sub
 
 sub playAnnounced()
     m.stepping = true
+    m.versionBefore = m.plan.file.name
     startFilm(true, m.announced.item, m.queue)
 end sub
 

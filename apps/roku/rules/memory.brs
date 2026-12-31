@@ -62,6 +62,16 @@ function carriedTracks(plan as object, source as object) as object
     return carried
 end function
 
+' The version of the next video that goes by the same name, such as "4K": findSameVersion in track_memory.dart. Nothing where there
+' is no choice.
+function sameVersion(name as dynamic, versions as object) as dynamic
+    if not usableText(name) or versions.count() < 2 then return invalid
+    for each source in versions
+        if isMap(source) and usableText(source.name) and source.name = name then return source
+    end for
+    return invalid
+end function
+
 ' Whether nobody picked it for this file: it comes from the series, the settings or another version.
 function isRecalled(item as object, key as string) as boolean
     return isMap(item.recalled) and item.recalled[key] = true

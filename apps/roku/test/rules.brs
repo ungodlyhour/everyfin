@@ -2907,6 +2907,10 @@ sub memoryRuleChecks()
     carried = carriedTracks({file:before,heard:1,shown:-1},other)
     check(carried.audio = invalid and carried.subtitle = -1,"no subtitles stay none")
     check(carriedTracks({file:{mediaStreams:[]},heard:invalid,shown:-1},other).count() = 0,"unless there were none to choose from")
+    versions = [{id:"a",name:"4K"},{id:"b",name:"1080p"},{id:"c"}]
+    check(sameVersion("1080p",versions).id = "b","a version is known by its name")
+    check(sameVersion("Director's cut",versions) = invalid and sameVersion(invalid,versions) = invalid,"and none is taken for another")
+    check(sameVersion("4K",[versions[0]]) = invalid,"where there is only one there is nothing to choose")
     person = {}
     for i = 1 to 20
         keepSeriesTracks(person,"s"+i.toStr(),{audio:{p:i}})
