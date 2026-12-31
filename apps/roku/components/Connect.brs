@@ -123,7 +123,15 @@ end sub
 
 function serversKey(key as string) as boolean
     c = m.choose
+    if m.menu <> invalid
+        moveKey(key)
+        return true
+    end if
+    ' What a phone has begun can only be left.
+    if m.entry <> invalid and key <> "back" then return true
     if key = "back"
+        if m.entry <> invalid then leaveGuests(m.entry.people,m.entry.asked <> invalid)
+        m.entry = invalid
         m.turn++
         if m.people.count() > 0
             showPeople()
@@ -141,16 +149,42 @@ function serversKey(key as string) as boolean
         row = c.rows[c.index]
         c.moved = true
         if row.key = "typed"
+            m.turn++
             askFor({key:"address", title:m.words.server_address, text:c.typed, shortcuts:["https://","192.168.",".com",".net",".org",":8096"]})
         else
             connectTo(row.address)
+            if row.moved <> invalid then m.moved = row
         end if
     end if
     return true
 end function
 
+' A server that somebody here is on was heard at another address, and does not answer at the one that is known.
+sub moveKey(key as string)
+    if questionKey(key) and m.menu <> invalid then return
+    menu = m.menu
+    closeMenu()
+    drawServers()
+    if menu = invalid or menu.index <> 0 then return
+    connectTo(menu.cell.moved)
+    m.movedFrom = menu.cell
+end sub
+
+' Everybody on it moves along.
+sub movePeople()
+    from = m.movedFrom
+    m.movedFrom = invalid
+    if from = invalid or m.serverId <> from.id then return
+    for each person in m.people
+        if person.serverId = from.id and person.server = from.address then person.server = m.server
+    end for
+    m.top.request = {kind:"preferences", turn:m.turn, people:m.people}
+end sub
+
 sub connectTo(address as string)
     m.address = address
+    m.moved = invalid
+    m.movedFrom = invalid
     m.turn++
     m.candidates = addressCandidates(address)
     m.probes = {}
@@ -172,8 +206,12 @@ end sub
 sub connectFailed(message as string)
     m.choose.connecting = false
     m.choose.message = message
-    paintServers()
     if m.choose.code = invalid then waitForPhone()
+    drawServers()
+    if m.moved = invalid then return
+    title = m.words.server_moved.replace("{server}",m.moved.name)
+    askQuestion(title,m.words.server_moved_detail.replace("{address}",m.moved.moved),[m.words.server_moved_use,m.words.cancel],"moved",m.moved)
+    m.moved = invalid
 end sub
 
 sub chooseServer(reply as object)
@@ -194,6 +232,7 @@ sub chooseServer(reply as object)
             m.server = m.candidates[i]
             m.serverName = m.servers[i.toStr()]
             m.serverId = m.serverIds[i.toStr()]
+            movePeople()
             startDoor()
             return
         end if
@@ -207,12 +246,18 @@ sub letterReply(reply as object)
     if reply.kind = "entryCode"
         c.code = reply.data.address
         c.canMeet = reply.data.canMeet
-        drawServers()
+        if m.menu = invalid then drawServers()
         return
     end if
+    ' The code was good for that one letter.
     c.code = invalid
+    closeMenu()
+    m.moved = invalid
+    m.movedFrom = invalid
+    drawServers()
     if reply.data.address <> invalid
-        connectTo(reply.data.address)
+        c.typed = reply.data.address
+        connectTo(c.typed)
         return
     end if
     m.turn++
@@ -251,11 +296,16 @@ sub entryReply(reply as object, ok as boolean)
         m.serverName = data.serverName
         m.serverId = data.id
         entry.left = entry.word.secrets.count()
-        if entry.left = 0 then startDoor()
+        if entry.left = 0
+            m.entry = invalid
+            startDoor()
+            return
+        end if
         for i = 0 to entry.word.secrets.count() - 1
             ask("entryState", "/QuickConnect/Connect?secret=", invalid, i)
         end for
     else if entry.left = 0
+        m.entry = invalid
         connectFailed(m.words.error_server_unreachable)
     end if
 end sub

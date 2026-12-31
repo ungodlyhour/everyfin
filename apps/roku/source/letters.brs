@@ -110,10 +110,8 @@ function heardLine(post as object, id as integer, elapsed as integer) as dynamic
         if not post.socket.isReadable() then return invalid
         socket = post.socket.accept()
         if socket = invalid then return invalid
-        if post.lines.count() >= 8
-            socket.close()
-            return invalid
-        end if
+        ' Whoever only holds lines open keeps nobody else out.
+        if post.lines.count() >= 8 then dropLine(post, oldestLine(post.lines))
         socket.setMessagePort(post.port)
         socket.notifyReadable(true)
         bytes = CreateObject("roByteArray")
@@ -154,6 +152,14 @@ sub answerLine(post as object, id as string, status as string)
     post.lines[id].socket.sendStr(text + "Connection: close" + ending + ending)
     dropLine(post, id)
 end sub
+
+function oldestLine(lines as object) as string
+    oldest = ""
+    for each id in lines
+        if oldest = "" or lines[id].since < lines[oldest].since then oldest = id
+    end for
+    return oldest
+end function
 
 sub dropLine(post as object, id as string)
     post.lines[id].socket.close()

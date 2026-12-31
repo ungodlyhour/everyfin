@@ -2922,8 +2922,54 @@ sub leavingChecks()
     m.serverName = "Home"
     m.door = {numbers:[{account:{userId:"b",serverId:"k",server:"http://nas:8096",token:"new"}},{account:{userId:"c",serverId:"k",server:"http://nas:8096",token:"three"}}],goOn:{}}
     m.pageName = "code"
-    leaveGuests()
+    leaveGuests(guestsIn(m.door),false)
     check(namesOf(m.people) = "b:new" and m.top.request.kind = "preferences","whoever was let in and is here already stays signed in when somebody goes back")
+
+    openGuests()
+    pollCode()
+    signInKey("up")
+    m.turn++
+    resumeDoor()
+    pollCode()
+    check(m.door.asked = 2 and m.door.busy,"numbers are asked again after something else, even if an answer was on its way")
+    approves([false,true])
+    check(m.door.entering,"while somebody is let in")
+    turn = m.turn
+    signInKey("OK")
+    check(m.turn = turn and m.pageName = "code","OK waits")
+    m.people = [{userId:"b",name:"B",server:"http://nas:8096",serverId:"k",token:"two"}]
+    signInKey("back")
+    m.top.reply = {kind:"guest",turn:turn,status:200,index:1,data:{accessToken:"later",user:{id:"b",name:"B"}}}
+    onReply()
+    check(m.pageName = "servers" and namesOf(m.people) = "b:later" and m.leaving = invalid,"whoever goes back then keeps the sign-in that comes after that")
+
+    openGuests()
+    pollCode()
+    approves([],[true])
+    m.top.reply = {kind:"guest",turn:m.turn,status:403,index:0}
+    before = m.door.unsaid
+    m.door.approved = []
+    m.poll.control = ""
+    letGuestIn()
+    check(before = 6 and m.door.unsaid = 6 and m.poll.control = "start","new numbers are asked for once")
+
+    m.people = [{userId:"u0",name:"Before",server:"http://nas:8096",serverId:"k",token:"old"}]
+    openEntry(["a","b"])
+    findsServer()
+    turn = m.turn
+    for i = 0 to 1
+        m.top.reply = {kind:"entryState",turn:turn,status:200,index:i,data:{authenticated:true}}
+        onReply()
+    end for
+    m.top.reply = {kind:"entryIn",turn:turn,status:200,index:0,data:{accessToken:"new",user:{id:"u0",name:"Before"}}}
+    onReply()
+    serversKey("OK")
+    check(m.entry <> invalid and m.turn = turn,"nothing else begins while a phone brings people")
+    serversKey("back")
+    check(m.pageName = "people" and namesOf(m.people) = "u0:new" and m.entry = invalid,"Back keeps who was here already")
+    m.top.reply = {kind:"entryIn",turn:turn,status:200,index:1,data:{accessToken:"away",user:{id:"u1",name:"Other"}}}
+    onReply()
+    check(namesOf(m.people) = "u0:new" and m.pageName = "people","and nobody comes in after that")
     m.door = invalid
     m.people = people
     m.persist = persist
@@ -3016,6 +3062,7 @@ sub entryChecks()
     check(m.top.request.kind = "probe" and m.address = "typed.example" and m.choose.status.text = "Connecting…","an address from a phone is as if typed here")
     m.top.request = {}
     brings({address:"twice.example"})
+    check(m.choose.code = invalid and m.choose.typed = "twice.example","a code is good for one letter, and what was typed there stays")
     connectFailed("no")
     check(m.top.request.kind = "letters" and m.choose.letters = letters + 1,"when that does not work there is another code")
 
@@ -3057,6 +3104,11 @@ sub entryChecks()
         onReply()
     end for
     check(m.choose.status.text = m.words.error_server_unreachable,"a server that is away says so")
+    m.top.request = {}
+    serversKey("OK")
+    check(m.pageName = "typing","and another one can be typed")
+    typeKeys(["back"])
+    signIn()
     brings({serverId:"k",addresses:["http://home:8096"],secrets:[]})
     serversKey("back")
     check(m.top.request.kind = "exit","Back leaves")
@@ -3106,6 +3158,44 @@ sub connectChecks()
     check(m.typing.text = "not an address","what was typed is still there")
     onKeyEvent("back",true)
     check(m.pageName = "servers" and m.typing = invalid,"Back leads to the servers")
+    m.choose.index = 0
+    serversKey("OK")
+    turn = m.turn
+    m.choose.index = m.choose.rows.count() - 1
+    serversKey("OK")
+    m.top.reply = {kind:"probe",turn:turn,status:200,index:0,data:{id:"k",version:"12.4.0",serverName:"Known",startupWizardCompleted:true}}
+    onReply()
+    check(m.pageName = "typing","no earlier answer takes the keyboard away")
+    onKeyEvent("back",true)
+    silent = {kind:"probe",status:0,index:0}
+    m.choose.index = 0
+    serversKey("OK")
+    silent.turn = m.turn
+    m.top.reply = silent
+    onReply()
+    check(m.menu.title = invalid and m.menu.action = "moved" and m.menu.answers.count() = 2,"a server that was heard at another address is offered there")
+    serversKey("back")
+    check(m.menu = invalid and m.pageName = "servers" and m.people[0].server = "http://known:8096","nobody has to")
+    m.choose.index = 0
+    serversKey("OK")
+    silent.turn = m.turn
+    m.top.reply = silent
+    onReply()
+    serversKey("OK")
+    check(asked() = "http://k:8096/System/Info/Public","it is asked there")
+    onReplyOf("probe",{id:"other",version:"12.4.0",serverName:"Other",startupWizardCompleted:true})
+    check(m.people[0].server = "http://known:8096","another server at that address changes nothing")
+    signIn()
+    m.choose.index = 0
+    serversKey("OK")
+    silent.turn = m.turn
+    m.top.reply = silent
+    onReply()
+    serversKey("OK")
+    onReplyOf("probe",{id:"k",version:"12.4.0",serverName:"Known",startupWizardCompleted:true})
+    check(m.server = "http://k:8096" and m.people[0].server = "http://k:8096" and m.people[1].server = "http://k:8096","with an answer everybody on it moves along")
+    signIn()
+    check(m.choose.rows[0].moved = invalid,"then it is where it was heard")
     m.choose.found = []
     m.top.request = {}
     m.top.reply = {kind:"looked",turn:0,status:200,index:m.choose.serial}

@@ -47,13 +47,17 @@ function serverRows(people as object, found as object, words as object) as objec
         id = person.server
         if knownServer(person) then id = person.serverId
         if known[id] <> invalid then continue for
-        known[id] = true
         name = person.serverName
         if not usableText(name) then name = person.server
-        rows.push({key:"server", icon:"server", name:name, detail:person.server, address:person.server})
+        known[id] = {key:"server", icon:"server", name:name, detail:person.server, address:person.server, id:id}
+        rows.push(known[id])
     end for
     for each server in found
-        if known[server.id] = invalid then rows.push({key:"server", icon:"server", name:server.name, detail:server.address, address:server.address})
+        if known[server.id] = invalid
+            rows.push({key:"server", icon:"server", name:server.name, detail:server.address, address:server.address})
+        else if known[server.id].address <> server.address
+            known[server.id].moved = server.address
+        end if
     end for
     rows.push({key:"typed", icon:"add", name:words.connect_enter_address, detail:words.connect_enter_address_detail})
     return rows

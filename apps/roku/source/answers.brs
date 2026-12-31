@@ -46,6 +46,15 @@ sub replaceField(data as object,key as string,value as dynamic)
     end for
 end sub
 
+' Anybody in the network can answer as a server, and Roku ends an app that takes one type for another.
+sub keepUsable(data as object, key as string)
+    if data.lookupCI(key) <> invalid and not usableText(data.lookupCI(key)) then replaceField(data,key,invalid)
+end sub
+
+function isYesOrNo(value as dynamic) as boolean
+    return getInterface(value,"ifBoolean") <> invalid
+end function
+
 ' Keep optional metadata optional. Drop a broken child without shifting a
 ' paged collection or mistaking an empty success for a lost connection.
 sub cleanChildren(parent as object, field as string, required as string)
@@ -165,9 +174,13 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "software" then return usableText(data.version)
     if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
-    if kind = "probe" or kind = "entryServer" then return usableText(data.id) and usableText(data.version)
+    if kind = "probe" or kind = "entryServer"
+        keepUsable(data,"serverName")
+        if not isYesOrNo(data.startupWizardCompleted) then replaceField(data,"startupWizardCompleted",false)
+        return usableText(data.id) and usableText(data.version)
+    end if
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
-    if kind = "poll" or kind = "latePoll" or kind = "entryState" then return data.authenticated <> invalid
+    if kind = "poll" or kind = "latePoll" or kind = "entryState" then return isYesOrNo(data.authenticated)
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
@@ -178,7 +191,11 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
     if kind = "timerState" or kind = "timerOptions" or kind = "rule" then return usableText(data.id)
     if kind = "plan" then return completePlan(data)
-    if kind = "signIn" or kind = "guest" or kind = "lateIn" or kind = "entryIn" then return validCard(data.user) and usableText(data.accessToken)
+    if kind = "signIn" or kind = "guest" or kind = "lateIn" or kind = "entryIn"
+        if not validCard(data.user) then return false
+        keepUsable(data.user,"primaryImageTag")
+        return usableText(data.accessToken)
+    end if
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "entryRight" then return data.canEdit <> invalid

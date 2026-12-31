@@ -183,6 +183,12 @@ sub onReply()
         return
     end if
     if kind = "farewell" then return
+    if m.leaving <> invalid and reply.turn = m.leaving.turn and (kind = "guest" or kind = "entryIn")
+        origin = m.leaving
+        m.leaving = invalid
+        if ok then leaveGuests([newAccount(data,origin)],false)
+        return
+    end if
     if kind = "wishes"
         wishesReply(reply,ok)
         return

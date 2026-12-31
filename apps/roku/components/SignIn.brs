@@ -15,7 +15,9 @@ sub doorReply(reply as object, ok as boolean)
         door.people = []
         if ok
             for each person in itemsOf(reply.data)
-                if validCard(person) then door.people.push(person)
+                if not validCard(person) then continue for
+                keepUsable(person,"primaryImageTag")
+                door.people.push(person)
             end for
         end if
         door.people.push({name:m.words.another_person, icon:"add"})
@@ -156,8 +158,10 @@ function signInKey(key as string) as boolean
     if m.menu <> invalid
         doorMenuKey(key)
     else if key = "back"
-        leaveGuests()
+        leaveGuests(guestsIn(door),door.entering = true)
         signIn()
+    else if door.entering = true
+        return true
     else if door.goOn <> invalid
         if key = "OK"
             door.enough = true

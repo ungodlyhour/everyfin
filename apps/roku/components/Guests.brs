@@ -32,6 +32,9 @@ end sub
 
 ' What was left out while somebody typed is asked for again.
 sub resumeDoor()
+    ' The answers that were on their way are for an older turn.
+    m.door.busy = false
+    m.door.entering = false
     if m.door.unsaid > 0 then askForNumbers()
     showDoor()
 end sub
@@ -71,6 +74,7 @@ end sub
 sub guestReply(reply as object, ok as boolean)
     door = m.door
     number = door.numbers[reply.index]
+    if reply.kind = "guest" then door.entering = false
     if reply.kind = "poll"
         door.asked--
         if ok and reply.data.authenticated = true then door.approved.push(reply.index)
@@ -104,6 +108,7 @@ sub letGuestIn()
     door = m.door
     index = door.approved.shift()
     if index <> invalid
+        door.entering = true
         ask("guest","/Users/AuthenticateWithQuickConnect",{Secret:door.numbers[index].secret},index)
         return
     end if
@@ -117,7 +122,8 @@ sub letGuestIn()
     ' A phone uses the first number last.
     isLast = not door.numbers[0].open
     if people.count() = 0
-        if isLast then askForNumbers() else m.poll.control = "start"
+        ' New ones may be on their way already.
+        if isLast and door.unsaid = 0 then askForNumbers() else m.poll.control = "start"
         return
     end if
     if isLast or door.quiet.totalMilliseconds() >= 6000
@@ -147,10 +153,12 @@ function guestsIn(door as object) as object
     return people
 end function
 
-' Somebody goes back while others were let in already.
-sub leaveGuests()
+' Somebody goes back while others were let in already, or are about to be.
+sub leaveGuests(people as object, isEntering as boolean)
+    m.leaving = invalid
+    if isEntering then m.leaving = {turn:m.turn, server:m.server, serverId:m.serverId, serverName:m.serverName}
     isChanged = false
-    for each person in guestsIn(m.door)
+    for each person in people
         index = personIndex(m.people,person)
         if index < 0
             sendAway(person)

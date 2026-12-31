@@ -1160,6 +1160,13 @@ sub answerChecks()
     broken = {playSessionId:"p",mediaSources:[{liveStreamId:"mine"},{id:"later",liveStreamId:"other",transcodingUrl:"/other"}]}
     check(not acceptAnswer("liveOpen",broken),"a later source cannot replace the one with the acquired tuner")
     check(not acceptAnswer("stream",{mediaSources:[invalid,{}]}),"a stream without an ID is not opened")
+    for each value in [7,"",[],{},true]
+        server = {id:"a",version:"12.4.0",serverName:value,startupWizardCompleted:"yes"}
+        check(acceptAnswer("probe",server) and server.serverName = invalid and server.startupWizardCompleted = false,"what a stranger says about itself has the right type or is left out")
+        user = {user:{id:"a",name:"A",primaryImageTag:value},accessToken:"token"}
+        check(acceptAnswer("guest",user) and user.user.primaryImageTag = invalid,"so has a person")
+    end for
+    check(not acceptAnswer("poll",{authenticated:"yes"}) and acceptAnswer("poll",{authenticated:false}),"whether a number is approved is yes or no")
     check(not acceptAnswer("code",{code:"",secret:"secret"}),"an empty confirmation code cannot be shown")
 end sub
 
@@ -1901,6 +1908,7 @@ sub letterChecks()
     check(instr(1,entryAddress(key,"device-1",[]),"by=") = 0 and qrCode(entryAddress(key,"123e4567-e89b-12d3-a456-426655440000",["192.168.100.200:50000","172.16.100.200:50000"])) <> invalid,"the longest one is still a QR code")
     check(homeAddresses({a:"203.0.113.5",b:"10.0.0.5",c:"192.168.1.5",d:"172.32.0.1",e:"172.16.0.1"}).join(" ") = "192.168.1.5 10.0.0.5","only addresses at home are in it, two at most")
     check(homeAddresses({}).count() = 0,"without a network there is none")
+    check(oldestLine({a:{since:5},b:{since:2},c:{since:9}}) = "b","the line that is open for the longest makes way for a new one")
 
     crlf = chr(13) + chr(10)
     head = "POST /" + example.name + " HTTP/1.1" + crlf + "Host: x" + crlf + "Content-Length: 5" + crlf + crlf
