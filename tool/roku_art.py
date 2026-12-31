@@ -256,7 +256,7 @@ def pictures():
                 return *black, round(level)
             length = int(scale * (sizes["backdrop"][axis] + sizes["overlap"]))
             art[f"images/fade-{axis}-{suffix}.png"] = png(length if axis == "w" else 1, length if axis == "h" else 1, fade)
-        for shape in ("listFace", "poster", "square", "round", "wide", "portrait", "episode", "face", "avatar"):
+        for shape in ("listFace", "poster", "square", "round", "wide", "portrait", "face", "avatar"):
             size = sizes[shape] if isinstance(sizes[shape], dict) else dict.fromkeys(("w", "h"), sizes[shape])
             radius = size["w"] / 2 if shape in ("face", "avatar", "listFace", "round") else sizes["radius"]
             for active in (False, True):
@@ -274,7 +274,7 @@ def pictures():
         station = dict(inset=sizes["gridGap"], h=sizes["channelRow"] - sizes["channelGap"])
         for name, row in (("station-side", dict(station, w=sizes["channelPanel"] - 2 * sizes["titleTop"])),
                           ("station-list", dict(station, w=sizes["canvas"]["w"] - 2 * sizes["gutter"])),
-                          *((name, sizes[name]) for name in ("scheduleList", "ruleList", "channelList", "seriesList", "songList", "filmList", "libraryList")),
+                          *((name, sizes[name]) for name in ("scheduleList", "ruleList", "channelList", "seriesList", "songList", "filmList", "episodeList", "libraryList")),
                           *((name + "-lifted", sizes[name]) for name in ("songList", "filmList", "libraryList"))):
             art[f"images/{name}-{suffix}.png"] = rounded(
                 round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
@@ -296,7 +296,7 @@ def pictures():
                 round(scale * sizes[name]["w"]), round(scale * sizes[name]["h"]), scale * corner, 0, white, None)
         art[f"images/mask-rulePicture-{suffix}.png"] = rounded(
             round(scale * sizes["rulePicture"]), round(scale * sizes["ruleHeight"]), scale * sizes["badgeRadius"], 0, white, None)
-        for name, size in (("songEntry", dict.fromkeys(("w", "h"), sizes["songEntry"])), ("filmEntry", sizes["filmEntry"]), ("libraryEntry", sizes["libraryEntry"])):
+        for name, size in (("songEntry", dict.fromkeys(("w", "h"), sizes["songEntry"])), ("filmEntry", sizes["filmEntry"]), ("episode", sizes["episode"]), ("libraryEntry", sizes["libraryEntry"])):
             art[f"images/mask-{name}-{suffix}.png"] = rounded(
                 round(scale * size["w"]), round(scale * size["h"]), scale * sizes["rowRadius"], 0, white, None)
         radius = sizes["guideMark"]

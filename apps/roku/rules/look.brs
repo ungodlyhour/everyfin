@@ -371,6 +371,8 @@ function clientLook() as object
             "rowInset": 9
             "rowSpace": 18
             "rowRadius": 6
+            "tagInset": 8
+            "tagPad": 4
             "rowLine": 3
             "songEntry": 64
             "libraryEntry": {"w": 128, "h": 72}
@@ -395,6 +397,7 @@ function clientLook() as object
             "seriesList": {"x": 56.0, "w": 1168.0, "inset": 12, "extent": 96, "h": 86}
             "songList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 98, "h": 88}
             "filmList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 114, "h": 104}
+            "episodeList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 134, "h": 124}
             "libraryList": {"x": 300.0, "w": 680, "inset": 0, "extent": 106, "h": 96}
             "albumSongs": {"inset": 0, "extent": 58, "h": 54, "x": 446.0, "w": 794.0}
             "songRows": {"inset": 0, "extent": 58, "h": 54, "x": 40.0, "w": 1200.0}
@@ -438,6 +441,8 @@ function clientLook() as object
             "longTitle": {"color": "#F1F4F9", "height": 1.1, "fontSize": 34, "fontWeight": 700}
             "credit": {"color": "#9BA6B8", "height": 1.25, "fontSize": 16, "fontWeight": 500}
             "life": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
+            "tag": {"color": "#F1F4F9", "height": 1.25, "fontSize": 13, "fontWeight": 500}
+            "rowStory": {"color": "#9BA6B8", "height": 1.35, "fontSize": 15.0, "fontWeight": 400}
             "badge": {"color": "#F1F4F9", "height": 1.25, "fontSize": 15.0, "fontWeight": 600}
             "songTitle": {"color": "#F1F4F9", "height": 1.25, "fontSize": 26, "fontWeight": 700}
             "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}

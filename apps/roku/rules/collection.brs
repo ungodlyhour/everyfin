@@ -110,7 +110,7 @@ function insideCards(items as object, heard as boolean) as object
     for each item in items
         if heard
             if validCard(item) and item.type = "Audio" then cards.push(item)
-        else if playable(item) and item.isMissing <> true
+        else if playable(item)
             if item.type = "Episode" and item.parentIndexNumber = 0 then specials.push(item) else cards.push(item)
         end if
     end for

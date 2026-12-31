@@ -39,7 +39,7 @@ sub bindTile(tile as object, item as object, row as object)
         tile.spelled = invalid
     end if
     named = item.type = "All" or (item.type = "MusicGenre" and item.primary = invalid)
-    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "title") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and (row.shape <> "wide" or (item.type = "Studio" and item.imageTags.thumb = invalid))
+    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "title") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and (row.shape <> "wide" or ((item.type = "Studio" or item.type = "Episode") and item.imageTags.thumb = invalid))
     if item.folder = true or item.type = "Folder" then missing = true
     if named
         tile.poster.uri = ""
@@ -108,6 +108,7 @@ sub bindTile(tile as object, item as object, row as object)
         tile.mark.text = item.count.toStr()
         if item.count > s.maxCount then tile.mark.text = s.maxCount.toStr() + "+"
     end if
+    tagTile(tile, item)
     pct = elapsedShare(item)
     tile.bar.visible = pct > 0
     tile.progress.visible = tile.bar.visible
@@ -122,6 +123,25 @@ sub bindTile(tile as object, item as object, row as object)
     tile.active = invalid
     tile.shape = row.shape
     tile.kind = row.kind
+end sub
+
+' On the picture of an episode that there is not.
+sub tagTile(tile as object, item as object)
+    text = ""
+    if not onServer(item)
+        text = m.words.missing
+        if isToCome(item) then text = m.words.unaired
+    end if
+    if tile.tagged = text then return
+    tile.tagged = text
+    if tile.tag <> invalid then tile.art.removeChild(tile.tag)
+    tile.tag = invalid
+    if text = "" then return
+    s = m.s
+    line = m.t.tag.height * m.t.tag.fontSize
+    width = textWidth(text, m.t.tag) + 2 * s.tagInset
+    tile.tag = raisedBox(tile.art, s.lineInset, s.lineInset, width, line + 2 * s.tagPad, "scrim", s.radius / 2)
+    label(tile.tag, text, s.tagInset, s.tagPad, width, m.t.tag)
 end sub
 
 ' The way to all of a row, and a genre of music, which seldom has a picture. Their name is one.

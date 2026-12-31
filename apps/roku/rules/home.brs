@@ -1,5 +1,5 @@
 function playable(item as dynamic) as boolean
-    return validCard(item) and (item.type = "Movie" or item.type = "Episode" or item.type = "Recording" or item.type = "Video" or item.type = "MusicVideo")
+    return validCard(item) and onServer(item) and (item.type = "Movie" or item.type = "Episode" or item.type = "Recording" or item.type = "Video" or item.type = "MusicVideo")
 end function
 
 function homeRows(lists as object, headings as object) as object

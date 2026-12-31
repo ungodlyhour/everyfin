@@ -1,7 +1,7 @@
 ' What has a menu of its own when OK is held on its card.
 function hasCardMenu(card as dynamic) as boolean
     if not validCard(card) or card.folder = true then return false
-    if playable(card) or holdsTitles(card) then return true
+    if playable(card) or not onServer(card) or holdsTitles(card) then return true
     return card.type = "Audio" or card.type = "Genre" or card.type = "Studio" or card.type = "Person"
 end function
 

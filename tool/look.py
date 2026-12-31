@@ -535,6 +535,8 @@ def read(client=CLIENT):
         rowInset=measure("components/row_list", r"static const _padding = (\d+)\.0;", "picture row margin"),
         rowSpace=measure("components/row_list", r"spacing: isNarrow \? \d+ : (\d+),\n          children: \[\n            ClipRRect", "words beside a picture"),
         rowRadius=measure("components/row_list", r"ClipRRect\(\s+borderRadius: BorderRadius.circular\((\d+)\)", "corners of a picture in a row"),
+        tagInset=measure("components/item_card", r"class _Tag [\s\S]*?horizontal: (\d+), vertical: 4\)", "sign of a missing episode"),
+        tagPad=measure("components/item_card", r"class _Tag [\s\S]*?horizontal: 8, vertical: (\d+)\)", "sign of a missing episode"),
         rowLine=measure("components/row_list", r"spacing: isTight \? _tightGap : (\d+)", "lines beside a picture"),
         songEntry=measure("screens/details/playlist_screen", r"_square = Size.square\((\d+)", "song in a playlist"),
         libraryEntry=dict(w=measure("screens/settings/libraries_page", r"_picture = Size\((\d+), \d+\)", "picture of a library"),
@@ -569,7 +571,7 @@ def read(client=CLIENT):
                         h=sizes["ruleHeight"] + sizes["listExtra"] - sizes["pictureGap"]),
         **{name: dict(x=sizes["gutter"] + sizes["side"] + sizes["splitGap"], w=right - sizes["gutter"] - sizes["side"] - sizes["splitGap"], inset=0,
                       extent=high + sizes["listExtra"], h=high + sizes["listExtra"] - sizes["pictureGap"])
-           for name, high in (("songList", sizes["songEntry"]), ("filmList", sizes["filmEntry"]["h"]))},
+           for name, high in (("songList", sizes["songEntry"]), ("filmList", sizes["filmEntry"]["h"]), ("episodeList", sizes["episode"]["h"]))},
         libraryList=dict(x=(sizes["canvas"]["w"] - sizes["optionWidth"]) / 2, w=sizes["optionWidth"], inset=0,
                          extent=sizes["libraryEntry"]["h"] + sizes["listExtra"], h=sizes["libraryEntry"]["h"] + sizes["listExtra"] - sizes["pictureGap"]),
     )
@@ -640,6 +642,10 @@ def read(client=CLIENT):
     typefaces["longTitle"] = dict(typefaces["display"], fontSize=measure(head, r"display.copyWith\(fontSize: (\d+)\)", "long title"))
     typefaces["credit"] = dict(typefaces["small"], fontSize=measure(head, r"small.copyWith\(fontSize: (\d+)", "credits"))
     typefaces["life"] = dict(typefaces["small"], fontSize=measure("screens/details/person_screen", r"small.copyWith\(fontSize: (\d+)", "life of a person"))
+    typefaces["tag"] = dict(typefaces["small"], color=palette["text"],
+                             fontSize=measure("components/item_card", r"small.copyWith\(fontSize: (\d+), color: Palette.text\)\),\n  \);\n\}\n\nclass ProgressLine", "sign of a missing episode"))
+    typefaces["rowStory"] = dict(typefaces["small"], height=1.35,
+                                  fontWeight=measure("components/row_list", r"FontWeight.w(\d+), height: isTight \? 1\.25 : 1\.35", "what a row is about"))
     typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
     typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))

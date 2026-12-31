@@ -20,7 +20,7 @@ sub loadSeason(index as integer)
     page = m.details
     if page.loading = index then return
     page.loading = index
-    query = "?userId=" + m.user + "&isMissing=false&seasonId=" + page.seasons[index].id
+    query = "?userId=" + m.user + "&seasonId=" + page.seasons[index].id
     if m.item.type = "Season" then query += "&fields=Overview"
     ask("seasonEpisodes", "/Shows/" + page.seriesId + "/Episodes" + query, invalid, index)
 end sub
@@ -32,7 +32,7 @@ sub showReply(reply as object, ok as boolean)
         if page.loading <> reply.index then return
         page.loading = invalid
         if page.tabs <> invalid and page.tabs.column <> reply.index then return
-        episodes = episodesOf(reply.data, page.seriesId)
+        episodes = episodesOf(reply.data, page.seriesId, true)
         if not ok and m.pageName <> "title"
             m.details = invalid
             pageFailed(reply.status)
@@ -91,7 +91,8 @@ sub acceptSeason(items as object, index as integer)
         page.episodes = titleRow("episodes_in_season", m.words.episodes, "wide", items)
         page.episodes.column = episodeIndex(items, invalid, true)
         page.rows = [page.episodes]
-        page.target = items[page.episodes.column]
+        page.target = invalid
+        if playable(items[page.episodes.column]) then page.target = items[page.episodes.column]
         page.inList = items.count() > 0
         displayShow()
         return
@@ -104,7 +105,7 @@ sub acceptSeason(items as object, index as integer)
         page.rows.delete(1)
     end if
     if items.count() > 0
-        if page.target = invalid and m.item.type = "Series" then page.target = items[0]
+        if page.target = invalid and m.item.type = "Series" then page.target = firstPlayable(items)
         current = page.target
         if m.item.type = "Episode" then current = m.item
         if season.lastCard <> invalid then current = season.lastCard

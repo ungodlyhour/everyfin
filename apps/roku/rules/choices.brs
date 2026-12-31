@@ -56,7 +56,7 @@ end function
 
 function titleChoices(item as object, words as object, wishes = trackWishes() as object) as object
     choices = []
-    if not playable(item) or not onServer(item) then return choices
+    if not playable(item) then return choices
     source = fileOf(item)
     versions = []
     for each version in itemsOf(item.mediaSources)

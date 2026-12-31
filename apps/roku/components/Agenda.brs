@@ -42,7 +42,7 @@ sub paintAgenda(list as object, active as boolean)
         root = place(list.content,"Group",0,0)
         if songs
             list.slots.push(songSlot(root,list))
-        else if list.book <> invalid or list.shape = "libraryList"
+        else if list.book <> invalid or list.shape = "libraryList" or list.shape = "episodeList"
             list.slots.push(entrySlot(root,list))
         else if list.shape = "seriesList"
             list.slots.push(ruleSlot(root,area))
@@ -74,7 +74,7 @@ sub paintAgenda(list as object, active as boolean)
         slot.root.translation = [0,agendaPlace(list,i)*m.scale]
         if songs
             bindSong(slot,list,i,entry)
-        else if list.book <> invalid
+        else if list.book <> invalid or list.shape = "episodeList"
             bindEntry(slot,list,entry)
         else if list.shape = "libraryList"
             bindLibrary(slot,entry)

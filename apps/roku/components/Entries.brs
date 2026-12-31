@@ -90,25 +90,9 @@ sub drawEntries()
     page.lining = false
     m.detailsView = {}
     titleFace(m.page)
-    square = s.square
-    ground = panel(m.page,s.gutter,s.titleTop,square.w,square.h)
-    glyph = label(ground,chr(m.icons.playlist),0,(square.h-m.t.person.fontSize)/2,square.w,m.t.person)
-    glyph.horizAlign = "center"
-    if not isMap(m.item.imageTags) or usableText(m.item.imageTags.primary)
-        loadPicture(picture(m.page,s.gutter,s.titleTop,square.w,square.h),pictureOf(m.item,false))
-    end if
-    picture(m.page,s.gutter,s.titleTop,square.w,square.h,"square-"+m.density)
-    small = m.t.small.height*m.t.small.fontSize
-    y = s.titleTop+square.h+s.splitPicture
-    label(m.page,m.words.playlist,s.gutter,y,s.side-s.optionInset,m.t.small)
-    y += small
-    for each line in storyLines(m.item.name,s.side-s.optionInset,2,m.t.title)
-        label(m.page,line,s.gutter,y,s.side-s.optionInset,m.t.title)
-        y += m.t.title.height*m.t.title.fontSize
-    end for
-    y += s.splitFacts
-    page.facts = label(m.page,"",s.gutter,y,s.side-s.optionInset,m.t.small)
-    page.options = newOptions(m.page,s.gutter-s.optionInset,y+small+s.splitActions,"sideRow",s.sideRow,s.optionHeight)
+    head = splitHead(m.words.playlist,s.square,"square",m.icons.playlist)
+    page.facts = head.facts
+    page.options = newOptions(m.page,s.gutter-s.optionInset,head.below,"sideRow",s.sideRow,s.optionHeight)
     shape = "filmList"
     if heardList(m.item) then shape = "songList"
     page.agenda = newAgenda(m.page,shape,s.cornerSpace,s.titleTop,[])
@@ -119,6 +103,32 @@ sub drawEntries()
     askEntries(page)
     paintEntries()
 end sub
+
+' What a long list belongs to, beside it, as in split_page.dart. Says where the actions begin.
+function splitHead(kicker as dynamic, size as object, shape as string, sign as integer) as object
+    s = m.s
+    ground = panel(m.page,s.gutter,s.titleTop,size.w,size.h)
+    ground.color = m.c.surfaceRaised
+    glyph = label(ground,chr(sign),0,(size.h-m.t.person.fontSize)/2,size.w,m.t.person)
+    glyph.horizAlign = "center"
+    if not isMap(m.item.imageTags) or usableText(m.item.imageTags.primary)
+        loadPicture(picture(m.page,s.gutter,s.titleTop,size.w,size.h),pictureOf(m.item,false))
+    end if
+    picture(m.page,s.gutter,s.titleTop,size.w,size.h,shape+"-"+m.density)
+    small = m.t.small.height*m.t.small.fontSize
+    width = s.side-s.optionInset
+    y = s.titleTop+size.h+s.splitPicture
+    if usableText(kicker)
+        label(m.page,kicker,s.gutter,y,width,m.t.small)
+        y += small
+    end if
+    for each line in storyLines(m.item.name,width,2,m.t.title)
+        label(m.page,line,s.gutter,y,width,m.t.title)
+        y += m.t.title.height*m.t.title.fontSize
+    end for
+    y += s.splitFacts
+    return {facts:label(m.page,"",s.gutter,y,width,m.t.small),below:y+small+s.splitActions}
+end function
 
 sub paintEntries()
     page = m.details
@@ -351,6 +361,9 @@ function entrySlot(root as object, list as object) as object
     else if list.shape = "libraryList"
         size = s.libraryEntry
         name = "libraryEntry"
+    else if list.shape = "episodeList"
+        size = s.episode
+        name = "episode"
     end if
     slot = {root:root,size:size,heard:name = "songEntry"}
     frame = place(root,"Group",inset,inset)
@@ -379,6 +392,8 @@ function entrySlot(root as object, list as object) as object
     slot.detail = label(root,"",slot.x,0,1,m.t.small)
     slot.length = label(root,"",slot.x,(area.h-slot.small)/2,slot.right-slot.x,m.t.small)
     slot.length.horizAlign = "right"
+    slot.story = []
+    if name = "episode" then slot.story = [label(root,"",slot.x,0,slot.right-slot.x,m.t.rowStory),label(root,"",slot.x,0,slot.right-slot.x,m.t.rowStory)]
     return slot
 end function
 
@@ -389,6 +404,7 @@ sub bindEntry(slot as object, list as object, entry as object)
     path = ""
     if known
         line = entryWords(entry,slot.heard,m.words)
+        if slot.story.count() > 0 then line = episodeWords(entry,m.words)
         path = pictureOf(entry,not slot.heard)
         if isMap(entry.imageTags) and entry.imageTags.primary = invalid and entry.albumPrimaryImageTag = invalid and (slot.heard or (entry.imageTags.thumb = invalid and itemsOf(entry.backdropImageTags).count() = 0)) then path = ""
     end if
@@ -423,9 +439,21 @@ sub showRow(slot as object, line as object, path as string, high as float)
     slot.detail.width = room*m.scale
     height = slot.line
     if line.detail <> "" then height += s.rowLine+slot.small
+    story = []
+    leading = m.t.rowStory.height*m.t.rowStory.fontSize
+    if slot.story.count() > 0 then story = storyLines(line.story,room,slot.story.count(),m.t.rowStory)
+    if story.count() > 0 then height += s.rowLine+story.count()*leading
     y = (high-height)/2
     slot.name.translation = [slot.x*m.scale,y*m.scale]
-    slot.detail.translation = [slot.x*m.scale,(y+slot.line+s.rowLine)*m.scale]
+    y += slot.line+s.rowLine
+    slot.detail.translation = [slot.x*m.scale,y*m.scale]
+    if line.detail <> "" then y += slot.small+s.rowLine
+    for i = 0 to slot.story.count()-1
+        text = ""
+        if i < story.count() then text = story[i]
+        write(slot.story[i],text)
+        slot.story[i].translation = [slot.x*m.scale,(y+i*leading)*m.scale]
+    end for
     slot.photo.visible = path <> ""
     if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)
 end sub

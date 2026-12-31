@@ -60,7 +60,7 @@ function titleActions(item as object, words as object, target = invalid as dynam
         time = clockLabel(int(resumeAt(item) / 10000000#))
         actions.push({key:"play", icon:"play", label:words.resume.replace("{position}", time)})
         actions.push({key:"restart", icon:"replay", label:words.play_from_start})
-    else
+    else if playable(item)
         actions.push({key:"play", icon:"play", label:words.play})
     end if
     tick = "check"
@@ -69,7 +69,7 @@ function titleActions(item as object, words as object, target = invalid as dynam
         if item.userData.played = true then tick = "watched"
         if item.userData.isFavorite = true then heart = "favorite"
     end if
-    if not empty then actions.push({key:"watched", icon:tick, label:words.watched})
+    if not empty and (playable(item) or holdsTitles(item)) then actions.push({key:"watched", icon:tick, label:words.watched})
     if item.type <> "Season"
         actions.push({key:"favorite", icon:heart, label:words.favorite})
     else if usableText(item.overview)

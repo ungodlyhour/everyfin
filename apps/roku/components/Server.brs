@@ -505,7 +505,7 @@ sub onReply()
         m.retry = invalid
         m.item = editableTitle(data)
         prepareContents()
-    else if kind = "title" and (playable(data) or seriesTitle(data))
+    else if kind = "title" and (playable(data) or seriesTitle(data) or not onServer(data))
         m.retry = invalid
         m.item = editableTitle(data)
         m.versions = []

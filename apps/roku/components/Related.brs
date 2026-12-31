@@ -173,7 +173,8 @@ sub openRelated(card as object, play as boolean)
         enterLive(0,card,play)
         return
     end if
-    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card) or collectionPage(card) or (personPage(card) and not play)
+    if not onServer(card) and play then return
+    if playable(card) or not onServer(card) or seriesTitle(card) or entryList(card) or recordPage(card) or collectionPage(card) or (personPage(card) and not play)
         m.opened = CreateObject("roTimespan")
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return

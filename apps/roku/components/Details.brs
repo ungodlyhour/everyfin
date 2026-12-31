@@ -295,7 +295,7 @@ function titleKey(key as string) as boolean
         else if key = "play" and personPage(m.item)
             playSubject(m.item, false)
         else if key = "play"
-            if not seriesTitle(m.item) or page.target <> invalid then startFilm(false, page.target)
+            if playable(m.item) or page.target <> invalid then startFilm(false, page.target)
         else if page.section < 0
             tellStory()
         else

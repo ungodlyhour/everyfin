@@ -107,6 +107,7 @@ sub main()
     playerThirdChecks()
     menuMendChecks()
     profilePageChecks()
+    seasonPageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2067,7 +2068,9 @@ end sub
 
 function buttonKeys() as string
     keys = []
-    for each button in m.detailsView.buttons
+    buttons = m.detailsView.buttons
+    if m.item.type = "Season" then buttons = m.details.choices
+    for each button in buttons
         keys.push(button.key)
     end for
     return keys.join(" ")
@@ -5885,4 +5888,51 @@ sub profilePageChecks()
     check(m.here.last_person = "s/one","by their server and themselves")
     m.here = {}
     m.administers = false
+end sub
+
+sub opensSeason(episodes as object)
+    blankSession()
+    m.pageName = "home"
+    openTitle("b",false)
+    onReplyOf("title",{id:"b",type:"Season",name:"Season 2",seriesName:"Show",seriesId:"show",productionYear:2019,userData:{}})
+    onReplyOf("seasonEpisodes",{items:episodes},0)
+end sub
+
+sub seasonPageChecks()
+    seen = {id:"e1",type:"Episode",name:"E1",seriesId:"show",indexNumber:1,overview:"First.",userData:{played:true}}
+    gone = {id:"e2",type:"Episode",name:"E2",seriesId:"show",indexNumber:2,locationType:"Virtual",userData:{}}
+    fresh = {id:"e3",type:"Episode",name:"E3",seriesId:"show",indexNumber:3,userData:{}}
+    opensSeason([seen,gone,fresh])
+    page = m.details
+    check(asked().instr("isMissing") < 0 and asked().instr("fields=Overview") > 0,"the server says which episodes somebody wants to see")
+    check(page.inList and page.agenda.index = 2 and page.target.id = "e3","the remote is on the first one to watch that is there")
+    check(m.pageName = "title" and page.choices[0].name = m.words.play and buttonKeys() = "play shuffle watched more","what can be done stands beside the list")
+    check(page.choices[2].name = m.words.mark_watched,"in whole words")
+    seasonKey("up")
+    check(page.agenda.index = 1 and page.episodes.column = 1 and cardHere().id = "e2","up goes to the one that is missing")
+    seasonKey("play")
+    check(m.pageName = "title","which cannot be played")
+    serial = seen.serial
+    seasonKey("left")
+    seasonKey("down")
+    seasonKey("down")
+    check(not page.inList and page.action = 2 and page.agenda.index = 1,"left leads to what can be done, and the list stays")
+    seasonKey("OK")
+    onReplyOf("mark",{})
+    check(m.item.userData.played = true and page.choices[2].name = m.words.mark_unwatched and page.action = 2,"a mark is there at once")
+    check(page.episodes.items[0].serial <> serial,"and its rows are drawn anew")
+    seasonKey("right")
+    seasonKey("OK")
+    check(asked().instr("/Items/e2?") > 0,"the missing one can be looked at")
+    onReplyOf("title",gone)
+    onReplyOf("seasons",{items:[]})
+    check(m.pageName = "title" and buttonKeys() = "favorite more","on its page there is nothing to play")
+    presses("play")
+    check(m.pageName = "title","with no key either")
+
+    opensSeason([])
+    check(m.details.inList = false and buttonKeys() = "watched more","a season without any says so")
+    opensSeason([gone])
+    check(m.details.target = invalid and m.details.inList and buttonKeys() = "watched more","one that has only what is missing plays nothing")
+    blankSession()
 end sub

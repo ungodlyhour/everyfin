@@ -569,7 +569,20 @@ sub seriesChecks()
     check(shufflePath("one","person").endsWith("sortBy=Random&limit=100"), "Shuffle asks for a random series order")
     check(shufflePath("one","person","two").endsWith("seasonId=two&sortBy=Random&limit=300"), "a shuffled season stays in that season")
     check(releaseDate("2016-01-30T00:00:00Z",words) = "30 January 2016" and releaseDate("2016",words) = "2016", "the date is readable even with only a year")
-    check(episodesOf({items:[first,{id:"m",name:"Later",type:"Episode",isMissing:true},show]}, "one").count() = 1, "a missing episode cannot start playback")
+    check(episodesOf({items:[first,{id:"m",name:"Later",type:"Episode",locationType:"Virtual"},show]}, "one").count() = 1, "a missing episode cannot start playback")
+    gone = {id:"m",name:"Later",type:"Episode",locationType:"Virtual",parentIndexNumber:1,indexNumber:3,userData:{}}
+    all = episodesOf({items:[gone,first,second]},"one",true)
+    check(all.count() = 3 and episodeIndex(all,invalid,true) > 0 and firstPlayable(all).id = first.id,"it stands in its season, and what to watch is another one")
+    check(episodeWords(gone,words).name = "3. Later" and episodeWords(gone,words).detail = "Not on your server","its row says that it is not there")
+    check(episodeCaption(gone,words) = "S1 E3 · Not on your server","as its card does")
+    gone.premiereDate = "2999-05-04T00:00:00Z"
+    check(episodeWords(gone,words).detail = "Comes out 4 May 2999","one that is to come has its day")
+    here = {id:"h",name:"Here",type:"Episode",indexNumber:2,runTimeTicks:27000000000&,premiereDate:"2019-05-04T00:00:00Z",communityRating:8.14,overview:"What happens."}
+    check(episodeWords(here,words).detail = "45m · 4 May 2019 · 8.1 out of 10" and episodeWords(here,words).story = "What happens.","one that is here says how long and how good it is")
+    page = {target:first,episodes:{items:[first,gone,second],column:0}}
+    advanceSeries(page,first,true)
+    check(page.target.id = second.id and page.episodes.column = 2,"what follows is one that is there")
+    check(keysOf(titleActions(gone,words)) = "favorite more" and hasCardMenu(gone) and startChoices(gone,{},words).count() = 0,"it can only be looked at")
 end sub
 
 sub playerChecks()

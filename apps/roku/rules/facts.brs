@@ -37,6 +37,10 @@ function onServer(item as object) as boolean
     return item.type <> "Episode" or item.locationType <> "Virtual"
 end function
 
+function isToCome(item as object) as boolean
+    return usableText(item.premiereDate) and guideTime(item.premiereDate) > CreateObject("roDateTime").asSeconds()
+end function
+
 function hasRuntime(item as object) as boolean
     return item.runTimeTicks <> invalid and item.runTimeTicks > 0
 end function
@@ -132,9 +136,7 @@ function titleFacts(item as object, words as object, options as object) as objec
         if video <> invalid and usableText(item.video3DFormat) then facts.push(shortFact("3D"))
     end if
     if not isHere
-        isToCome = usableText(item.premiereDate) and guideTime(item.premiereDate) > CreateObject("roDateTime").asSeconds()
-        if isToCome then facts.push(shortFact(words.unaired))
-        if not isToCome then facts.push(shortFact(words.not_on_server))
+        if isToCome(item) then facts.push(shortFact(words.unaired)) else facts.push(shortFact(words.not_on_server))
     end if
     if timed then facts.push(shortFact(words.ends_at.replace("{time}", options.ending)))
     return facts
