@@ -1,5 +1,5 @@
 ' What can be chosen before a title plays: the version, the sound and the subtitles. "picked" on the title has the numbers of
-' those that somebody chose, and -1 stands for no subtitles.
+' those that somebody chose, and -1 stands for no subtitles. "recalled" says which of them nobody chose for this title.
 function pickedOf(item as object) as object
     if isMap(item.picked) then return item.picked
     return {}
@@ -85,10 +85,15 @@ sub pickOption(item as object, option as object)
     end if
     picked = {}
     picked.append(pickedOf(item))
-    if option.pick = "audio" then picked.audio = option.value
-    if option.pick = "subtitles" then picked.subtitle = option.value
-    if option.pick = "second" then picked.second = option.value
+    recalled = {}
+    if isMap(item.recalled) then recalled.append(item.recalled)
+    key = {audio:"audio", subtitles:"subtitle", second:"second"}[option.pick]
+    if key <> invalid
+        picked[key] = option.value
+        recalled.delete(key)
+    end if
     item.picked = picked
+    item.recalled = recalled
 end sub
 
 ' The server draws these into the picture.

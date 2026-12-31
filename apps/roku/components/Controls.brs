@@ -460,6 +460,11 @@ sub switchTrack(option as object)
         m.plan.second = -1
         pickOption(m.playItem, {pick:"second", value:-1})
     end if
+    ' The panel for moving them is about those that are on.
+    if m.timing <> invalid
+        m.timing.moved = wordsMoved()
+        moveWords(0)
+    end if
     if drawn then reopenVideo() else loadCaptions()
 end sub
 

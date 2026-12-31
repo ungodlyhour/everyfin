@@ -269,8 +269,12 @@ sub closeTiming()
     m.page.removeChild(timing.root)
     m.timing = invalid
     paintLit()
-    if timing.moved = wordsMoved() then return
-    m.here.subtitle_shifts = shiftsWith(m.here, shiftKey(m.plan.file, m.plan.shown), timing.moved)
+    keepShift(timing.moved)
+end sub
+
+sub keepShift(moved as integer)
+    if moved = wordsMoved() then return
+    m.here.subtitle_shifts = shiftsWith(m.here, shiftKey(m.plan.file, m.plan.shown), moved)
     m.top.request = {kind:"here", settings:m.here}
 end sub
 

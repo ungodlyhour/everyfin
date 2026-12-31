@@ -63,6 +63,8 @@ sub cardFactsReply(reply as object, ok as boolean)
     if not ok or menu = invalid or menu.card = invalid or menu.serial <> reply.index then return
     lit = menu.choices[menu.index]
     menu.card = reply.data
+    ' The server lists the one watched last first, but the card is about the version with its own ID.
+    if versionOf(menu.card,menu.card.id) <> invalid then menu.card.sourceId = menu.card.id
     menu.choices = cardChoices(menu.card,menuFacts(menu.card,menu.facts.page,menu.facts.special),m.words)
     menu.index = lesser(menu.index,menu.choices.count() - 1)
     for i = 0 to menu.choices.count() - 1

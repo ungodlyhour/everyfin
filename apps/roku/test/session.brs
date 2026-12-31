@@ -126,6 +126,7 @@ sub main()
     unnotedChecks()
     lostChangeChecks()
     subtitleFileChecks()
+    subtitleNumberChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -3733,6 +3734,145 @@ sub subtitleFileChecks()
     check(instr(1,choiceNames(cardChoices(film,menuFacts(film,"",invalid),m.words)),"subtitles") = 0,"nor on the page")
 end sub
 
+' On the page of a film, or while it plays, with a file that is waited for.
+sub waitsForFile(files as object, isOn = true as boolean, picked = invalid as dynamic)
+    blankSession()
+    m.locale = "en"
+    m.here = {}
+    m.playItem = invalid
+    m.video = invalid
+    m.captions = invalid
+    m.timing = invalid
+    m.controls = invalid
+    m.chosen = invalid
+    m.wishes = trackWishes()
+    m.administers = true
+    m.subtitles = true
+    m.details = {section:0,action:0,rows:[]}
+    m.pageName = "title"
+    m.detailsView = invalid
+    m.item = filmWithFiles(files)
+    if picked <> invalid then m.item.picked = picked
+    if isOn
+        plays(m.item)
+        onReplyOf("intros",{items:[]})
+        streams("one",filmWithFiles(files).mediaSources[0])
+        m.playing = true
+        m.video.state = "playing"
+    end if
+    m.awaited = [{item:m.item,file:filmWithFiles(files).mediaSources[0],serial:99,tries:1}]
+end sub
+
+sub comes(files as object)
+    onReplyOf("arrived",filmWithFiles(files),99)
+end sub
+
+sub subtitleNumberChecks()
+    ' What nobody chose is found anew.
+    waitsForFile([],false)
+    m.wishes.subtitles.languages = ["sv","fr"]
+    m.wishes.subtitles.mode = "Always"
+    recallTracks(m.item)
+    check(m.item.picked.subtitle = -1,"there are none in a language of theirs")
+    comes(["swe"])
+    check(m.item.picked.subtitle = 0,"new ones in their language are on as if the page was opened anew")
+    m.awaited = [{item:m.item,file:fileOf(m.item),serial:99,tries:1}]
+    pickOption(m.item,{pick:"subtitles",value:-1})
+    comes(["fre","swe"])
+    check(m.item.picked.subtitle = -1,"whoever turned them off has none")
+    pickOption(m.item,{pick:"subtitles",value:0})
+    m.awaited = [{item:m.item,file:fileOf(m.item),serial:99,tries:1,deleted:true}]
+    comes(["swe"])
+    check(m.item.picked.subtitle = 0,"and what was chosen and is gone makes way for the next language")
+
+    ' An open list of files.
+    waitsForFile(["swe"],false)
+    openCardMenu(m.item,"film")
+    picks("Delete subtitles")
+    comes(["fre","swe"])
+    picks("Swedish")
+    menuKey("right")
+    menuKey("OK")
+    check(asked().endsWith("/Videos/file/Subtitles/1"),"the file that was meant is deleted, whatever its number is by then")
+    waitsForFile(["swe"],false)
+    offerFiles(m.item,fileOf(m.item))
+    picks("Swedish")
+    comes(["fre","swe"])
+    menuKey("right")
+    menuKey("OK")
+    check(asked().endsWith("/Videos/file/Subtitles/1"),"also while it is asked")
+    waitsForFile(["fre","swe"],false)
+    m.awaited[0].deleted = true
+    offerFiles(m.item,fileOf(m.item))
+    picks("French")
+    comes(["swe"])
+    m.top.request = {}
+    menuKey("right")
+    menuKey("OK")
+    check(m.menu = invalid and m.top.request.kind = invalid,"what is gone already is not deleted again")
+    waitsForFile(["swe"],false)
+    card = m.item
+    m.item = invalid
+    m.details = invalid
+    oneOnHome("films",{id:"film",type:"Movie",name:"Film"})
+    openCardMenu(m.rows[0].items[0])
+    onReplyOf("cardFacts",card,m.menu.serial)
+    comes(["fre","swe"])
+    picks("Delete subtitles")
+    check(menuNames() = "French, Swedish" and m.menu.choices[1].index = 1,"the menu of a card knows of it too")
+    m.awaited = [{item:card,file:fileOf(m.menu.card),serial:99,tries:1,deleted:true}]
+    comes(["swe"])
+    picks("Swedish")
+    menuKey("right")
+    menuKey("OK")
+    check(asked().endsWith("/Videos/file/Subtitles/0"),"and its list")
+
+    ' Several versions, from a card.
+    waitsForFile([],false)
+    m.item = invalid
+    m.details = invalid
+    oneOnHome("films",{id:"own",type:"Movie",name:"Film"})
+    openCardMenu(m.rows[0].items[0])
+    onReplyOf("cardFacts",{id:"own",type:"Movie",name:"Film",userData:{},mediaSources:[{id:"other",mediaStreams:[]},{id:"own",mediaStreams:[]}]},m.menu.serial)
+    m.languages = [{name:"Danish",value:"dan"}]
+    picks("Search for subtitles")
+    picks("Danish")
+    check(asked().endsWith("/Items/own/RemoteSearch/Subtitles/dan"),"the search is for the version that the card is about")
+
+    ' An open list of tracks.
+    waitsForFile(["swe"],true,{audio:2})
+    m.video.availableAudioTracks = [{track:"a1"},{track:"a2"}]
+    playerAction("audio")
+    lit = m.menu.choices[1].name
+    comes(["fre","swe"])
+    takes(lit)
+    check(m.plan.heard = 4 and m.video.audioTrack = "a2","a menu that was open meanwhile turns on what it says")
+
+    ' Moved in time.
+    waitsForFile(["swe"],true,{subtitle:0})
+    openTiming()
+    moveWords(1500)
+    comes(["fre","swe"])
+    check(m.plan.shown = 0 and m.captions.moved = 0 and m.timing.text.text = "As in the file","new ones come as they are written, which the panel says")
+    onKeyEvent("OK",true)
+    onKeyEvent("OK",false)
+    check(m.timing = invalid and wordsMoved() = 0,"and stay so")
+    switchTrack({pick:"subtitles",value:1})
+    check(m.captions.moved = 1.5,"the others are where somebody moved them")
+
+    ' While the video is opened again.
+    waitsForFile([])
+    reopenVideo()
+    m.notice = invalid
+    comes(["swe"])
+    check(m.awaited.count() = 1 and m.notice = invalid,"without a video they cannot be on yet")
+    streams("one",filmWithFiles(["swe"]).mediaSources[0])
+    m.playing = true
+    m.video.state = "playing"
+    comes(["swe"])
+    check(m.awaited.count() = 0 and m.plan.shown = 0 and tells(m.words.subtitles_added),"so they are turned on once it is there")
+end sub
+
 sub captionChecks()
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.here = {}
@@ -5502,7 +5642,7 @@ sub wordTimeChecks()
     onKeyEvent("right",false)
     check(m.timing.moved = 400 and m.timing.hold.control = "stop","in larger steps")
     onKeyEvent("OK",true)
-    check(m.timing = invalid and m.pageName = "video" and shiftOf(m.here,"file 3") = 400 and m.top.request.kind = "here","OK keeps it for this file")
+    check(m.timing = invalid and m.pageName = "video" and shiftOf(m.here,shiftKey(m.plan.file,3)) = 400 and m.top.request.kind = "here","OK keeps it for this file")
     onKeyEvent("OK",false)
     check(detailOf("Subtitle timing and style") = "0.4 s earlier","and it stands in the menu")
     reopenVideo()

@@ -3232,7 +3232,9 @@ sub shiftChecks()
         {type:"Subtitle",index:4,codec:"ass",isTextSubtitleStream:true,displayTitle:"German"}
         {type:"Subtitle",index:5,codec:"pgssub",isTextSubtitleStream:false,displayTitle:"Pictures"}
     ]}
-    check(codesOf([{value:shiftKey(source,3)},{value:shiftKey(source,-1)}]) = "f 3 ","each track of a file has its own")
+    renamed = {id:"f",mediaStreams:[{type:"Subtitle",index:3,displayTitle:"French"}]}
+    check(left(shiftKey(source,3),4) = "f 3 " and shiftKey(source,3) <> shiftKey(source,4) and shiftKey(source,-1) = "","each track of a file has its own")
+    check(shiftKey(renamed,3) <> shiftKey(source,3),"also when another one gets its number")
     kept = {subtitle_shifts:shiftsWith(invalid,"f 3",300)}
     kept.subtitle_shifts = shiftsWith(kept,"g 1",-500)
     kept = parseJson(formatJson(kept))

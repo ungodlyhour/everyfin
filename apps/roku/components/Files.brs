@@ -77,8 +77,10 @@ sub arrivedReply(reply as object, ok as boolean)
             if file <> invalid then added = newFile(about.file, file)
         end if
         if ok and added = invalid and about.tries < m.look.limits.subtitleTries and about.deleted <> true then return
-        m.awaited.delete(i)
         if ok then useFiles(reply.data, about.file.id)
+        ' They are turned on once the video is there.
+        if added <> invalid and opensFile(about.file.id) then return
+        m.awaited.delete(i)
         if about.deleted = true then return
         if added = invalid
             notify(m.words.subtitles_late)
@@ -94,6 +96,10 @@ function playsFile(id as string) as boolean
     return m.video <> invalid and m.controls <> invalid and sameSource(m.plan.file.id, id)
 end function
 
+function opensFile(id as string) as boolean
+    return m.pageName = "loading" and m.playItem <> invalid and sameSource(fileOf(m.playItem).id, id)
+end function
+
 ' What the server read anew, wherever this title is shown.
 sub useFiles(item as object, id as string)
     isOn = m.playItem <> invalid and m.playItem.id = item.id
@@ -104,32 +110,69 @@ sub useFiles(item as object, id as string)
         file = {}
         file.append(before)
         file.mediaStreams = versionOf(item, id).mediaStreams
+        if m.timing <> invalid then keepShift(m.timing.moved)
+        moved = wordsMoved()
+        key = shiftKey(before, m.plan.shown)
         m.plan.file = file
         m.plan.heard = renumbered(m.plan.heard, before, file)
         m.plan.shown = renumbered(m.plan.shown, before, file)
         m.plan.second = renumbered(m.plan.second, before, file)
+        ' How far they were moved in time stands under the number.
+        if m.plan.shown >= 0 and moved <> wordsMoved()
+            m.here.subtitle_shifts = shiftsWith(m.here, key, 0)
+            keepShift(moved)
+        end if
+        renumberMenu(item, before, file)
         refreshTracks()
     end if
     ' Also while it is opened again.
-    if isOn then takeFiles(m.playItem, item, before)
+    if isOn then takeFiles(m.playItem, item, before, true)
     for each previous in m.trail
-        if previous.item <> invalid and previous.item.id = item.id then takeFiles(previous.item, item, fileOf(previous.item))
+        if previous.item <> invalid and previous.item.id = item.id then takeFiles(previous.item, item, fileOf(previous.item), isOn)
     end for
+    ' The menu of a card is about a copy of its own.
+    if m.menu <> invalid and m.menu.card <> invalid and m.menu.card.id = item.id and aboutHere() <> item.id
+        if m.menu.file <> invalid then renumberMenu(item, m.menu.file, versionOf(item, m.menu.file.id))
+        m.menu.card.mediaSources = item.mediaSources
+    end if
     if m.item = invalid or m.item.id <> item.id then return
-    takeFiles(m.item, item, fileOf(m.item))
-    if m.pageName = "title" and m.detailsView <> invalid then showChosen()
+    before = fileOf(m.item)
+    takeFiles(m.item, item, before, isOn)
+    if m.pageName <> "title" then return
+    renumberMenu(item, before, fileOf(m.item))
+    if m.detailsView <> invalid then showChosen()
 end sub
 
-' What somebody chose stays chosen under its new number.
-sub takeFiles(shown as object, item as object, before as object)
+' What somebody chose stays chosen under its new number, and so does what is on. The rest is found anew, as when the page opens.
+sub takeFiles(shown as object, item as object, before as object, isOn as boolean)
     shown.mediaSources = item.mediaSources
-    if shown.picked = invalid or itemsOf(before.mediaStreams).count() = 0 then return
+    if itemsOf(before.mediaStreams).count() = 0 then return
     picked = {}
-    for each key in shown.picked
-        picked[key] = renumbered(shown.picked[key], before, fileOf(shown))
+    for each key in pickedOf(shown)
+        if not isOn and isMap(shown.recalled) and shown.recalled[key] = true then continue for
+        index = renumbered(shown.picked[key], before, fileOf(shown))
+        ' That one is gone is no wish for none.
+        if index < 0 and (key = "audio" or (not isOn and shown.picked[key] >= 0)) then continue for
+        picked[key] = index
     end for
-    if picked.audio <> invalid and picked.audio < 0 then picked.delete("audio")
-    shown.picked = picked
+    if isOn
+        if shown.picked <> invalid then shown.picked = picked
+        return
+    end if
+    shown.picked = invalid
+    recallTracks(shown, picked)
+end sub
+
+' A menu that is open meanwhile has the numbers from before.
+sub renumberMenu(item as object, before as object, file as dynamic)
+    menu = m.menu
+    if menu = invalid or file = invalid or (menu.card <> invalid and menu.card.id <> item.id) then return
+    for each choice in itemsOf(menu.choices)
+        if choice.pick = "audio" or choice.pick = "subtitles" or choice.pick = "second" then choice.value = renumbered(choice.value, before, file)
+        if choice.act = "deleteFile" then choice.index = renumbered(choice.index, before, file)
+    end for
+    if menu.track <> invalid then menu.track.index = renumbered(menu.track.index, before, file)
+    if menu.file <> invalid then menu.file = file
 end sub
 
 sub offerFiles(item as object, file as object)
@@ -145,6 +188,8 @@ sub askToDeleteFile(item as object, file as object, choice as object)
 end sub
 
 sub removeFile(menu as object)
+    ' It has gone meanwhile.
+    if menu.track.index < 0 then return
     about = {item:menu.card, file:menu.file, deleted:true, name:menu.track.name}
     changeCard("cardFileGone", "/Videos/" + menu.file.id + "/Subtitles/" + menu.track.index.toStr(), invalid, about, {method:"DELETE"})
 end sub

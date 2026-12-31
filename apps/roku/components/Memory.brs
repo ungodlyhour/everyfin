@@ -50,10 +50,16 @@ function chosenFor(item as object) as object
     return mergedTracks(ofSeries,m.chosen.tracks)
 end function
 
-sub recallTracks(item as object)
+' "own" has the numbers of those that somebody chose by hand.
+sub recallTracks(item as object, own = {} as object)
     if item.picked <> invalid or not playable(item) then return
     picked = recalledTracks(chosenFor(item),fileOf(item),m.wishes)
+    picked.append(own)
     wishTracks(picked,item,fileOf(item),m.wishes)
+    item.recalled = {}
+    for each key in picked
+        if own[key] = invalid then item.recalled[key] = true
+    end for
     if picked.count() > 0 then item.picked = picked
 end sub
 
