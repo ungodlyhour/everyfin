@@ -90,6 +90,7 @@ sub newPage(name as string)
         m.keyboardView = invalid
     end if
     m.poll.control = "stop"
+    m.fins = invalid
     if m.page.getChildCount() > 0 then m.page.removeChildrenIndex(m.page.getChildCount(), 0)
     if m.launched then m.posters = []
     m.shelves = invalid
@@ -125,8 +126,7 @@ end sub
 
 sub waiting()
     newPage("loading")
-    heading = centred(m.words.connecting + "…", m.s.canvas.h / 2 - m.s.titleTop, m.t.title)
-    heading.color = m.c.accent
+    finsBelow(0)
 end sub
 
 sub trouble(message as string)

@@ -54,13 +54,14 @@ sub paintFavorites()
     notice = m.catalog.notice
     notice.text = ""
     if g.rows.count() = 0
-        notice.text = m.words.nothing_found
+        if g.remaining = 0 then notice.text = m.words.nothing_found
         if g.remaining <> 0
-            notice.text = m.words.connecting
+            if m.fins = invalid then finsBelow(m.s.topBar)
         else if g.failed
             notice.text = m.words.page_failed+"   "+m.words.try_again
         end if
     end if
+    if g.rows.count() > 0 or g.remaining = 0 then endFins()
     y = m.s.topBar
     for i = 0 to m.catalog.shelves.count()-1
         shelf = m.catalog.shelves[i]

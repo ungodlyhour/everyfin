@@ -90,6 +90,17 @@ sub paintServers()
         c.status.text = m.words.connect_none_found
     end if
     paintOptions(c.list, c.rows, c.index)
+    isBusy = c.connecting or (c.message = "" and c.looking)
+    if not isBusy
+        endFins()
+    else if m.fins = invalid
+        drawFins(c.status, 0, (m.s.serverStatus - m.s.statusFins) / 2, "statusFins")
+    end if
+    if isBusy
+        offset = 0
+        if c.status.text <> "" then offset = textWidth(c.status.text, m.t.body)
+        m.fins.root.translation = [(offset + m.s.statusGap) * m.scale, m.fins.root.translation[1]]
+    end if
 end sub
 
 sub neighbourReply(reply as object)

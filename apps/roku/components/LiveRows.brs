@@ -203,8 +203,13 @@ sub quietMessage(view as object, message as string, icon as string, action = "" 
         view.root.removeChild(view.quiet.root)
     end if
     view.quiet = {message:message,root:view.root.createChild("Group"),lines:[]}
+    endFins()
     if message = "" then return
     s = m.s
+    if message = m.words.connecting
+        drawFins(view.quiet.root,(s.canvas.w-s.fins)/2,view.y+(s.canvas.h-view.y-s.fins)/2,"fins")
+        return
+    end if
     width = s.canvas.w-2*s.gutter
     lines = storyLines(message,width,3,m.t.heading)
     line = m.t.heading.height*m.t.heading.fontSize

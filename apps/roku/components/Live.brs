@@ -11,7 +11,8 @@ sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as 
         drawNavigation(tv.navigation)
         focusNavigation(placeIndex)
     end if
-    tv.hold = centred(m.words.connecting,m.s.rowsTop,m.t.heading)
+    tv.hold = centred("",m.s.rowsTop,m.t.heading)
+    finsBelow(m.s.topBar)
     if m.tuneNumber = invalid then m.tuneNumber = 0
     tv.tick = m.page.createChild("Timer")
     tv.tick.duration = .1
@@ -129,6 +130,7 @@ sub liveReply(reply as object, ok as boolean)
             getStations(offset)
             return
         end if
+        endFins()
         if not ok or tv.all.count() = 0
             tv.error = true
             tv.hold.text = m.words.channels_none

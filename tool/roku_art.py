@@ -53,6 +53,75 @@ def arc(start, end, radius, clockwise):
     return [(cx + radius * math.cos(first + turn * i / 12), cy + radius * math.sin(first + turn * i / 12)) for i in range(1, 13)]
 
 
+def crossings(shapes, y):
+    """From where to where a line at this height is in the shapes."""
+    edges = ((a, b) for shape in shapes for a, b in zip(shape, shape[1:] + shape[:1]) if min(a[1], b[1]) <= y < max(a[1], b[1]))
+    found = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in edges)
+    return list(zip(found[::2], found[1::2]))
+
+
+def coverage(shapes, width, height, scale, left=0, top=0, without=()):
+    """How much of each pixel is in the shapes and not in those they are without. A pixel is as wide as the scale."""
+    fine = 6
+    size = scale / fine
+    cover = [[0] * width for _ in range(height)]
+    for row in range(height * fine):
+        y = top + (row + .5) * size
+        line = [False] * (width * fine)
+        for inside, areas in ((True, shapes), (False, without)):
+            for first, last in crossings(areas, y):
+                for x in range(max(0, round((first - left) / size)), min(width * fine, round((last - left) / size))):
+                    line[x] = inside
+        for x, inside in enumerate(line):
+            cover[row // fine][x // fine] += inside / fine ** 2
+    return cover
+
+
+def curve(a, b, c, d):
+    """Points on a cubic Bézier curve after its first one."""
+    points = []
+    for i in range(1, 25):
+        t = i / 24
+        u = 1 - t
+        points.append(tuple(u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k] for k in (0, 1)))
+    return points
+
+
+def fins(size):
+    """The three fins of the icon as its front wave leaves them, the largest first, as in spinner.dart."""
+    shapes = []
+    for step, text in re.findall(r"\.\.(moveTo|lineTo|cubicTo|close)\((.*)\)", (look.CLIENT / "app_icon.dart").read_text().split("final appIconParts")[1]):
+        numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+        points = list(zip(numbers[::2], numbers[1::2]))
+        if step == "moveTo":
+            shapes.append(points)
+        elif step == "lineTo":
+            shapes[-1] += points
+        elif step == "cubicTo":
+            shapes[-1] += curve(shapes[-1][-1], *points)
+    *parts, wave = shapes[:4]
+    ends = []
+    for step in range(5120):
+        y = step / 10
+        dark = crossings([wave], y)
+        for first, last in crossings([parts[0]], y):
+            for start, end in dark:
+                if start <= first < end:
+                    first = min(end, last)
+                if start < last <= end:
+                    last = max(start, first)
+            if first < last:
+                ends += [(first, y), (last, y)]
+    left, right = min(x for x, _ in ends), max(x for x, _ in ends)
+    top, bottom = ends[0][1], ends[-1][1]
+    scale = max(right - left, bottom - top) / size
+    left -= (size * scale - (right - left)) / 2
+    top -= (size * scale - (bottom - top)) / 2
+    for fin in parts:
+        cover = coverage([fin], size, size, scale, left, top, [wave])
+        yield png(size, size, lambda x, y: (255, 255, 255, round(255 * min(1, cover[y][x]))))
+
+
 def tmdb_logo(width):
     """The logo of tmdb_logo.dart. Their rules keep its colours and shape."""
     source = (look.CLIENT / "components/tmdb_logo.dart").read_text()
@@ -68,23 +137,14 @@ def tmdb_logo(width):
             shapes[-1].append(tuple(numbers))
         elif step[0] == "arcToPoint":
             shapes[-1] += arc(shapes[-1][-1], tuple(numbers[:2]), numbers[2], "clockwise: false" not in step[1])
-    edges = [(a, b) for shape in shapes for a, b in zip(shape, shape[1:] + shape[:1]) if a[1] != b[1]]
-    fine = 6
     height = math.ceil(width * full[1] / full[0])
-    scale = full[0] / width / fine
-    cover = [[0] * width for _ in range(height)]
-    for row in range(height * fine):
-        y = (row + .5) * scale
-        crossings = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in edges if min(a[1], b[1]) <= y < max(a[1], b[1]))
-        for left, right in zip(crossings[::2], crossings[1::2]):
-            for x in range(max(0, round(left / scale)), min(width * fine, round(right / scale))):
-                cover[row // fine][x // fine] += 1
+    cover = coverage(shapes, width, height, full[0] / width)
 
     def pixel(x, y):
         at = (x + .5) / width
         i = 0 if at < stops[1] else 1
         share = (at - stops[i]) / (stops[i + 1] - stops[i])
-        return *(round(a + (b - a) * share) for a, b in zip(colours[i], colours[i + 1])), round(255 * cover[y][x] / fine ** 2)
+        return *(round(a + (b - a) * share) for a, b in zip(colours[i], colours[i + 1])), round(255 * cover[y][x])
     return png(width, height, pixel)
 
 
@@ -149,6 +209,9 @@ def pictures():
             art[f"images/{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
         w = round(scale * sizes["guestFace"])
         art[f"images/mask-guestFace-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
+        for key in ("fins", "statusFins"):
+            for index, fin in enumerate(fins(round(scale * sizes[key]))):
+                art[f"images/{key}{index}-{suffix}.png"] = fin
         art[f"images/tmdb-{suffix}.png"] = tmdb_logo(round(scale * sizes["logoWide"]))
         w = round(scale * sizes["artistPhoto"])
         art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)

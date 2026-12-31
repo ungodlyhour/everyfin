@@ -81,6 +81,7 @@ sub main()
     guestChecks()
     typingChecks()
     resetChecks()
+    finsChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2837,6 +2838,27 @@ sub resetChecks()
     check(m.menu.answers[0].caption.color = m.c.onFocus and m.menu.answers[1].caption.color = m.c.text,"the first answer is lit")
     check(questionKey("right") and m.menu.index = 1 and m.menu.answers[1].caption.color = m.c.onFocus and m.menu.answers[0].caption.color = m.c.text,"then the one beside it")
     check(questionKey("right") and m.menu.index = 1 and not questionKey("OK") and questionKey("back") and m.menu = invalid,"OK is for whoever has asked")
+end sub
+
+sub finsChecks()
+    waiting()
+    check(m.fins <> invalid and not m.fins.root.visible,"the fins come only after a moment")
+    lightFins()
+    check(m.fins.root.visible and m.fins.animation.control = "start","then the light goes round")
+    m.pageName = ""
+    signIn()
+    check(m.fins <> invalid,"they stand beside a search for servers")
+    neighbour("n","New")
+    check(m.fins <> invalid,"which goes on for others")
+    m.top.reply = {kind:"looked",turn:0,status:200,index:m.choose.serial}
+    onReply()
+    check(m.fins = invalid,"and go with it")
+    lightFins()
+    view = {root:anyNode(),y:0}
+    quietMessage(view,m.words.connecting,"")
+    check(m.fins <> invalid and view.quiet.lines.count() = 0,"a list that loads has them instead of words")
+    quietMessage(view,"Nothing","")
+    check(m.fins = invalid and view.quiet.lines.count() = 1,"until it knows what there is")
 end sub
 
 sub givesCode(address as string, canMeet = true as boolean)

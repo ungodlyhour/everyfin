@@ -162,6 +162,11 @@ def read(client=CLIENT):
             raise ValueError(f"Cannot read {key} in {file}.dart.")
         sizes[key] = dict(w=int(found[1]), h=int(found[2])) if key == "backdrop" else float(found[1])
     measure = partial(measurement, client)
+    durations["finsRound"] = measure("components/spinner", r"round = Duration\(milliseconds: (\d+)\)", "round of the fins")
+    durations["finsDelay"] = measure("constants", r"spinnerDelay = Duration\(milliseconds: (\d+)\)", "time before the fins")
+    sizes["fins"] = measure("components/spinner", r"this.size = (\d+)", "fins")
+    sizes["statusFins"] = measure("screens/connect_screen", r"_isSearching\) const Spinner\(size: (\d+)\)", "fins beside a line")
+    sizes["statusGap"] = measure("screens/connect_screen", r"return Row\(\s+spacing: (\d+)", "space before those")
     question = "components/question"
     sizes.update(
         questionWidth=measure(question, r"const _width = (\d+)\.0;", "question width"),
@@ -545,13 +550,53 @@ def read(client=CLIENT):
 def brs(data):
     lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
     weights = {style["fontWeight"] for style in data["styles"].values()} - {0}
-    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)})
+    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)}, fins=fins())
     for name, values in data.items():
         lines.append(f"        {name}: {{")
         for key, value in values.items():
             lines.append(f'            "{key}": {json.dumps(value)}')
         lines.append("        }")
     return "\n".join([*lines, "    }", "end function", ""])
+
+
+def ease(share):
+    """Curves.easeInOut."""
+    low, high = 0, 1
+    for _ in range(40):
+        t = (low + high) / 2
+        if 3 * .42 * t * (1 - t) ** 2 + 3 * .58 * t * t * (1 - t) + t ** 3 < share:
+            low = t
+        else:
+            high = t
+    return 3 * low * low * (1 - low) + low ** 3
+
+
+def fins(client=CLIENT):
+    """How the light goes over the three fins while something loads, the largest first, as in spinner.dart."""
+    source = (client / "components/spinner.dart").read_text()
+    def find(pattern):
+        found = re.search(pattern, source)
+        if not found:
+            raise ValueError("Check the fins in spinner.dart.")
+        return found
+    colour_at = lambda text: [int(text[i:i + 2], 16) for i in (0, 2, 4)]
+    unlit = colour_at(find(r"_unlit = Color\(0xFF([0-9A-F]{6})\)")[1])
+    pairs = re.findall(r"_roundOf\(const Color\(0xFF([0-9A-F]{6})\), _unlit, const Color\(0xFF([0-9A-F]{6})\)\)", source)
+    step = float(find(r"_step = ([\d.]+);")[1])
+    weights = [float(w) for w in find(r"\(plain, unlit, ([\d.]+)\), \(unlit, lit, ([\d.]+)\), \(lit, plain, ([\d.]+)\)").groups()]
+    if len(pairs) != 3 or sum(weights) != 100:
+        raise ValueError("Check the fins in spinner.dart.")
+    count = 36
+    def colour_of(index, light):
+        plain, lit = map(colour_at, pairs[index])
+        place = (light - (2 - index) * step) % 1 * 100
+        for start, end, weight in ((plain, unlit, weights[0]), (unlit, lit, weights[1]), (lit, plain, weights[2])):
+            if place <= weight:
+                share = ease(place / weight)
+                return "0x" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in zip(start, end)) + "FF"
+            place -= weight
+    return {"moments": [round(i / count, 4) for i in range(count + 1)],
+            "colours": [[colour_of(index, i / count) for i in range(count + 1)] for index in range(3)]}
 
 
 def languages(source):

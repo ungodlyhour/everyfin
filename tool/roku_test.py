@@ -31,6 +31,7 @@ class Packages(unittest.TestCase):
             manifest = app.read("manifest").decode()
             self.assertEqual(".".join(re.findall(r"^\w+_version=(\d+)$", manifest, re.M)), version)
             self.assertNotIn("@", manifest)
+            self.assertTrue({f"images/fins{i}-{size}.png" for i in range(3) for size in ("hd", "fhd")} <= set(app.namelist()))
             words = json.loads(app.read("words.json"))
             self.assertIn("sign_in_code_title", words)
             self.assertIn("about", words)
