@@ -97,6 +97,13 @@ function clientLook() as object
             "seasonHeight": 66
             "side": 360
             "splitGap": 30
+            "settingsTop": 60
+            "settingsGap": 24
+            "asideGap": 40
+            "noticeGap": 8
+            "aboutCode": 180
+            "logoWide": 100
+            "logoSpace": 6
             "optionWidth": 680
             "subjectHeight": 60
             "optionIcon": 24

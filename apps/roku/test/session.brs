@@ -875,7 +875,7 @@ end function
 sub putStory(labels as object,lines as object,y as integer)
 end sub
 
-function drawParagraphs(parent as object,paragraphs as object,x as float,y as float,width as integer) as integer
+function drawParagraphs(parent as object,paragraphs as object,x as float,y as float,width as integer,style = invalid as dynamic) as float
     m.paragraphs = paragraphs
     return 0
 end function

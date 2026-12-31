@@ -1174,6 +1174,7 @@ sub identitySettingsChecks()
 end sub
 
 sub settingsChecks()
+    aboutChecks()
     who = {}
     check(setting(who,"clock_shown") = "on" and setting(who,"resume_step_back") = "0","a new viewer sees the clock and resumes at the exact position")
     setChoice(who,"backdrops","off",1700000000000&)
@@ -1776,3 +1777,21 @@ function squaresOf(text as string) as string
     end for
     return rows.join(" ")
 end function
+
+sub aboutChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    addresses = readAsciiFile("pkg:/apps/client/lib/constants.dart")
+    plain = {hdr10:false,hlg:false,dolbyVision:false}
+    about = aboutWords("about",words,"1.2.3",plain)
+    check(about.details[0] = "Version 1.2.3, on Roku" and about.details[1] = "This TV doesn't show HDR","About says what runs where")
+    check(aboutWords("about",words,"1",{hdr10:true,hlg:true,dolbyVision:true}).details[1] = "HDR on this TV: Dolby Vision, HDR10, HLG","and which HDR shows")
+    check(instr(1,addresses,"sourceAddress = '" + about.address + "'") > 0 and instr(1,about.text,about.address) > 0,"the code leads where it does in the other apps")
+    privacy = aboutWords("privacy",words,"1",plain)
+    check(instr(1,addresses,"privacyAddress = '" + privacy.address + "'") > 0 and instr(1,privacy.text,"{") = 0 and privacy.notice = invalid,"so does that for privacy")
+    check(aboutWords("home",words,"1",plain) = invalid,"other pages have no text above their rows")
+    for each licence in licences()
+        check(readAsciiFile("pkg:/tool/fonts/" + licence.file + ".txt") <> "","there is a licence for " + licence.name)
+    end for
+    rows = settingsRows({page:"about"},{},[],words)
+    check(rows[0].detail = privacy.address and rows[1].key = "licences","both are on the page")
+end sub

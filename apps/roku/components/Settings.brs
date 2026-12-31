@@ -17,17 +17,47 @@ sub drawSettings()
         shape = "subject"
     else
         titleFace(m.page)
-        label(m.page,o.name,x,s.gutter+s.smallGap,s.optionWidth,m.t.title)
-        y = s.topBar+s.optionHeight/2-s.overlap
+        y = settingsHead(x)
         o.extent = s.optionHeight
         shape = "option"
     end if
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
-    if o.rows.count() = 0 then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
+    if o.rows.count() = 0 and o.page <> "privacy" then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
     paintSettings()
 end sub
+
+' The title and what the page is about, as the head of SettingsPage in the client. Says where the rows begin.
+function settingsHead(x as float) as float
+    o = m.options
+    s = m.s
+    name = o.name
+    if o.page = "about" then name = "Everyfin"
+    y = s.settingsTop
+    label(m.page,name,x,y,s.optionWidth,m.t.title)
+    y += m.t.title.height*m.t.title.fontSize
+    about = aboutWords(o.page,m.words,m.boot.version,capabilities(m.info))
+    if about <> invalid
+        for each detail in about.details
+            label(m.page,detail,x,y,s.optionWidth,m.t.small)
+            y += m.t.small.height*m.t.small.fontSize
+        end for
+        y += s.settingsGap
+        high = drawParagraphs(m.page,[about.text],x,y,s.optionWidth-s.asideGap-s.aboutCode)
+        drawQr(m.page,x+s.optionWidth-s.aboutCode,y,"aboutCode","https://"+about.address)
+        if high < s.aboutCode then high = s.aboutCode
+        y += high
+        if about.notice <> invalid
+            y += s.settingsGap+s.noticeGap
+            high = s.logoWide*13/100
+            picture(m.page,x,y,s.logoWide,high,"tmdb-"+m.density)
+            y += high+s.logoSpace
+            y += drawParagraphs(m.page,[about.notice],x,y,s.optionWidth,m.t.small)
+        end if
+    end if
+    return y+s.settingsGap-s.overlap
+end function
 
 sub paintSettings()
     o = m.options
@@ -57,8 +87,8 @@ sub chooseSetting(row as object)
         showPeople()
     else if row.key = "server"
         openMenu(m.words.server_address,[{name:m.server}])
-    else if row.key = "about"
-        openMenu(row.name,[{name:row.detail},{name:"Mozilla Public License 2.0"}])
+    else if row.key = "licence"
+        tellInPanel(row.name,readAsciiFile("pkg:/fonts/"+row.file+".txt").split(chr(10)+chr(10)))
     else if row.key = "retry"
         fetchOptions()
     else if o.page = "libraries"

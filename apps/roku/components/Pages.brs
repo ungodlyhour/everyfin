@@ -252,18 +252,18 @@ sub putStory(labels as object, lines as object, y as integer)
 end sub
 
 ' Quieter than a story, with an empty line between the paragraphs. Says how high it is.
-function drawParagraphs(parent as object, paragraphs as object, x as float, y as float, width as integer) as integer
-    lines = []
+function drawParagraphs(parent as object, paragraphs as object, x as float, y as float, width as integer, style = invalid as dynamic) as float
+    if style = invalid then style = m.t.body
+    leading = style.height * style.fontSize
+    top = y
     for each paragraph in paragraphs
-        if lines.count() > 0 then lines.push("")
-        lines.append(storyLines(paragraph, width, 100))
+        if y > top then y += leading
+        for each line in storyLines(paragraph, width, 100, style)
+            ' The width of a line is worked out. Drawn, it can be a little wider.
+            node = label(parent, line, x, y, width + m.s.gap, style)
+            node.color = m.c.textMuted
+            y += leading
+        end for
     end for
-    root = place(parent, "Group", x - m.s.gutter, y)
-    ' The width of a line is worked out. Drawn, it can be a little wider.
-    labels = storyLabels(root, width + m.s.gap, lines.count())
-    for each line in labels
-        line.color = m.c.textMuted
-    end for
-    putStory(labels, lines, 0)
-    return lines.count() * m.s.summaryLeading
+    return y - top
 end function

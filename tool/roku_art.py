@@ -40,6 +40,54 @@ def rounded(w, h, radius, border, ground, focus, filled=False):
     return png(w, h, pixel)
 
 
+def arc(start, end, radius, clockwise):
+    """Points on the shorter arc between two points. A radius that is too small becomes half their distance."""
+    (x, y), (u, v) = start, end
+    chord = math.hypot(u - x, v - y)
+    radius = max(radius, chord / 2)
+    height = math.sqrt(radius ** 2 - chord ** 2 / 4) * (1 if clockwise else -1)
+    cx = (x + u) / 2 - height * (v - y) / chord
+    cy = (y + v) / 2 + height * (u - x) / chord
+    first = math.atan2(y - cy, x - cx)
+    turn = 2 * math.asin(min(1, chord / 2 / radius)) * (1 if clockwise else -1)
+    return [(cx + radius * math.cos(first + turn * i / 12), cy + radius * math.sin(first + turn * i / 12)) for i in range(1, 13)]
+
+
+def tmdb_logo(width):
+    """The logo of tmdb_logo.dart. Their rules keep its colours and shape."""
+    source = (look.CLIENT / "components/tmdb_logo.dart").read_text()
+    full = tuple(map(float, re.search(r"_size = Size\(([\d.]+), ([\d.]+)\)", source).groups()))
+    colours = [bytes.fromhex(c) for c in re.findall(r"Color\(0xFF([0-9A-F]{6})\)", source)]
+    stops = [float(s) for s in re.search(r"const \[(0, [\d.]+, 1)\]", source)[1].split(", ")]
+    shapes = []
+    for step in re.findall(r"\.\.(moveTo|lineTo|arcToPoint|close)\((.*)\)", source.split("final _logo")[1]):
+        numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", step[1])]
+        if step[0] == "moveTo":
+            shapes.append([tuple(numbers)])
+        elif step[0] == "lineTo":
+            shapes[-1].append(tuple(numbers))
+        elif step[0] == "arcToPoint":
+            shapes[-1] += arc(shapes[-1][-1], tuple(numbers[:2]), numbers[2], "clockwise: false" not in step[1])
+    edges = [(a, b) for shape in shapes for a, b in zip(shape, shape[1:] + shape[:1]) if a[1] != b[1]]
+    fine = 6
+    height = math.ceil(width * full[1] / full[0])
+    scale = full[0] / width / fine
+    cover = [[0] * width for _ in range(height)]
+    for row in range(height * fine):
+        y = (row + .5) * scale
+        crossings = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in edges if min(a[1], b[1]) <= y < max(a[1], b[1]))
+        for left, right in zip(crossings[::2], crossings[1::2]):
+            for x in range(max(0, round(left / scale)), min(width * fine, round(right / scale))):
+                cover[row // fine][x // fine] += 1
+
+    def pixel(x, y):
+        at = (x + .5) / width
+        i = 0 if at < stops[1] else 1
+        share = (at - stops[i]) / (stops[i + 1] - stops[i])
+        return *(round(a + (b - a) * share) for a, b in zip(colours[i], colours[i + 1])), round(255 * cover[y][x] / fine ** 2)
+    return png(width, height, pixel)
+
+
 @lru_cache
 def pictures():
     data = look.read()
@@ -86,8 +134,10 @@ def pictures():
         for key, radius in (("songCover", "radius"), ("songSide", "radius"), ("albumCover", "radius"), ("songPicture", "songRadius")):
             w = round(scale * sizes[key])
             art[f"images/mask-{key}-{suffix}.png"] = rounded(w, w, scale * sizes[radius], 0, white, None)
-        w = round(scale * sizes["signInCode"])
-        art[f"images/signInCode-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
+        for key in ("signInCode", "aboutCode"):
+            w = round(scale * sizes[key])
+            art[f"images/{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
+        art[f"images/tmdb-{suffix}.png"] = tmdb_logo(round(scale * sizes["logoWide"]))
         w = round(scale * sizes["artistPhoto"])
         art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
         art[f"images/artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, black, black)

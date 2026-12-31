@@ -64,6 +64,31 @@ function settingSubjects(words as object, server as string, version as string) a
     ]
 end function
 
+' What stands above the rows of a page about the app, as in about_page.dart.
+function aboutWords(page as string, words as object, version as string, facts as object) as dynamic
+    if page = "privacy"
+        address = "everyfin.org/privacy"
+        return {details:[], address:address, text:words.privacy_text.replace("{app}","Everyfin").replace("{address}",address)}
+    end if
+    if page <> "about" then return invalid
+    kinds = []
+    if facts.dolbyVision then kinds.push("Dolby Vision")
+    if facts.hdr10 then kinds.push("HDR10")
+    if facts.hlg then kinds.push("HLG")
+    hdr = words.no_hdr
+    if kinds.count() > 0 then hdr = words.about_hdr.replace("{kinds}",kinds.join(", "))
+    address = "github.com/ungodlyhour/everyfin"
+    return {
+        details:[words.about_version.replace("{version}",version).replace("{name}","Roku"), hdr.replace("{device}",words.device_on_tv)]
+        address:address, text:words.about_text.replace("{app}","Everyfin").replace("{address}",address), notice:words.about_tmdb
+    }
+end function
+
+' The files with the licences of what others made, in the folder of the fonts.
+function licences() as object
+    return [{name:"Figtree",file:"figtree"},{name:"Material Icons",file:"apache-2.0"}]
+end function
+
 function choiceRow(key as string, icon as string, name as string, value as string, choices as object) as object
     row = {key:key,icon:icon,name:name,choices:choices,value:value,detail:value,index:0}
     for i = 0 to choices.count()-1
@@ -78,6 +103,20 @@ end function
 function settingsRows(o as object, who as object, libraries as object, words as object) as object
     flags = [{name:words.on,value:"on"},{name:words.off,value:"off"}]
     if o.page = "main" then return o.subjects
+    if o.page = "privacy" then return []
+    if o.page = "about"
+        return [
+            {key:"privacy",icon:"lock",name:words.privacy,detail:"everyfin.org/privacy"}
+            {key:"licences",icon:"book",name:words.licences,detail:words.licences_detail}
+        ]
+    end if
+    if o.page = "licences"
+        rows = []
+        for each licence in licences()
+            rows.push({key:"licence",name:licence.name,file:licence.file})
+        end for
+        return rows
+    end if
     if o.page = "display"
         clocks = [{value:"automatic",name:words.automatic},{value:"hours24",name:"18:30"},{value:"hours12",name:words.time_pm.replace("{time}","6:30")}]
         return [
