@@ -195,6 +195,7 @@ sub songState(event as object)
             reportSong("/Progress")
         end if
     else if state = "finished" or state = "stopped" or state = "error"
+        if state = "error" then jotFault("Song " + m.song.item.id + " cannot be played")
         if m.mix <> invalid and state <> "stopped"
             if state = "error" then m.mix.failures++
             if m.mix.failures < 3

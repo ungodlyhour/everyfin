@@ -37,9 +37,12 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     end if
     if request.body = invalid
         started = transfer.asyncGetToString()
-    else
+    else if isMap(request.body) or type(request.body) = "roArray"
         transfer.addHeader("Content-Type", "application/json")
         started = transfer.asyncPostFromString(formatJson(request.body))
+    else
+        transfer.addHeader("Content-Type", "text/plain")
+        started = transfer.asyncPostFromString(request.body)
     end if
     call = {
         transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000

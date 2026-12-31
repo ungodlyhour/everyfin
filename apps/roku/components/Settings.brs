@@ -21,6 +21,7 @@ sub drawSettings()
         o.extent = s.optionHeight
         shape = "option"
     end if
+    if o.page = "about" then o.sharing = sharingWords()
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
@@ -87,6 +88,10 @@ sub chooseSetting(row as object)
         showPeople()
     else if row.key = "server"
         openMenu(m.words.server_address,[{name:m.server}])
+    else if row.key = "sharing"
+        declineDebug()
+    else if row.key = "report"
+        ask("software","/System/Info/Public")
     else if row.key = "licence"
         tellInPanel(row.name,readAsciiFile("pkg:/fonts/"+row.file+".txt").split(chr(10)+chr(10)))
     else if row.key = "retry"

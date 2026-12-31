@@ -130,12 +130,14 @@ sub tuneStation()
         request.wasPlayed = isMap(p.recording.userData) and p.recording.userData.played = true
     end if
     m.top.request = request
+    jot("Tune in to " + id + ", attempt " + (p.attempt + 1).toStr())
     showStrip()
 end sub
 
 sub tuneFailed()
     tv = m.tv
     p = tv.player
+    jot("Tuning in failed after " + int((tv.watch.totalMilliseconds()-p.changed)/1000).toStr() + " s")
     if p.recording <> invalid and p.played
         if tv.watch.totalMilliseconds()-p.firstPlay >= 10000 then p.attempt = 0
         p.resumeAt = recordingPoint(p)
@@ -244,6 +246,7 @@ sub playStation()
     video.enableTrickPlay = false
     video.notificationInterval = .25
     useServer(video)
+    countVideo(video)
     video.content = content
     video.observeField("state","stationState")
     video.setFocus(true)
@@ -255,6 +258,7 @@ sub stationState(event as object)
     p = m.tv.player
     if p.video = invalid or not event.getRoSGNode().isSameNode(p.video) then return
     state = p.video.state
+    jotVideo(p.video, p.position)
     if state = "error" or state = "finished" or (state = "stopped" and p.played)
         if p.recording <> invalid and p.complete and p.edge > 0 and (state = "finished" or p.position >= p.edge-3)
             p.position = p.edge

@@ -82,6 +82,7 @@ sub highlight(action as object, selected as boolean)
 end sub
 
 sub newPage(name as string)
+    jot("Page " + name)
     m.top.setFocus(true)
     if m.keyboardView <> invalid
         m.keyboardView.delay.control = "stop"
@@ -210,7 +211,8 @@ end function
 function storyLabels(parent as object, width as integer, count as integer) as object
     lines = []
     for i = 1 to count
-        lines.push(label(parent, "", m.s.gutter, 0, width, m.t.body))
+        ' The width of a line is worked out. Drawn, it can be a little wider.
+        lines.push(label(parent, "", m.s.gutter, 0, width + m.s.gap, m.t.body))
     end for
     return lines
 end function
@@ -259,7 +261,6 @@ function drawParagraphs(parent as object, paragraphs as object, x as float, y as
     for each paragraph in paragraphs
         if y > top then y += leading
         for each line in storyLines(paragraph, width, 100, style)
-            ' The width of a line is worked out. Drawn, it can be a little wider.
             node = label(parent, line, x, y, width + m.s.gap, style)
             node.color = m.c.textMuted
             y += leading

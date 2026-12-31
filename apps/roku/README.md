@@ -275,7 +275,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,SignIn,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Choices,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,SignIn,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Choices,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,NowPlaying,Preferences,Settings,Debug}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists}.brs apps/roku/test/session.brs
 ```
 

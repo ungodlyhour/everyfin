@@ -9,6 +9,8 @@
   <script type="text/brightscript" uri="pkg:/rules/settings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Settings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Preferences.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/journal.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Debug.brs"/>
   <script type="text/brightscript" uri="pkg:/source/answers.brs"/>
   <script type="text/brightscript" uri="pkg:/source/documents.brs"/>
   <script type="text/brightscript" uri="pkg:/source/playlists.brs"/>
@@ -88,5 +90,6 @@
     <Group id="page"/>
     <Timer id="poll" duration="2"/>
     <Timer id="beacon" duration="0.05" repeat="true"/>
+    <Timer id="beat" duration="5" repeat="true"/>
   </children>
 </component>

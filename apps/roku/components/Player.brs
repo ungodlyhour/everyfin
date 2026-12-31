@@ -10,6 +10,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     '@trial trialStarting()
+    jot("Open " + m.playItem.type + " " + m.playItem.id + " at " + int(m.position).toStr() + " s")
     ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem))
 end sub
 
@@ -26,6 +27,7 @@ sub beginVideo(answer as object)
         return
     end if
     m.retry = invalid
+    jot(m.plan.method + ": " + describeFile(m.plan))
     newPage("video")
     content = CreateObject("roSGNode", "ContentNode")
     content.title = titleOf(m.playItem)
@@ -38,6 +40,7 @@ sub beginVideo(answer as object)
     m.video.enableTrickPlay = false
     m.video.notificationInterval = .25
     useServer(m.video)
+    countVideo(m.video)
     m.video.content = content
     m.video.observeField("state", "onVideoState")
     m.video.observeField("position", "onPosition")
@@ -62,6 +65,7 @@ end sub
 sub onVideoState()
     if m.video = invalid then return
     state = m.video.state
+    jotVideo(m.video, m.position)
     stateChanged(state)
     m.pulse.control = "stop"
     if keepPaused(m.plan.method, state) then m.pulse.control = "start"

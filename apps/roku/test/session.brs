@@ -7,6 +7,7 @@ sub main()
     m.token = "test"
     m.user = "one"
     m.boot = {device:"test",version:"1"}
+    m.beat = {control:""}
     m.top = {}
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     m.words.append({people_save_failed:"save", page_failed:"failed", error_signed_out:"expired"})
@@ -72,6 +73,7 @@ sub main()
     titleChoiceChecks()
     pinnedChecks()
     doorChecks()
+    debugChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -141,7 +143,7 @@ sub liveExitChecks()
     m.look = {durations:{controlsTimeout:1000}}
     m.top = {setFocus:ignoreFocus,request:{}}
     node = {state:"stopped",isSameNode:sameNode,unobserveField:ignoreField}
-    p = {video:node,played:true,ticket:77,attempt:0,changed:0,pending:false,bar:{root:{}}}
+    p = {video:node,position:0,played:true,ticket:77,attempt:0,changed:0,pending:false,bar:{root:{}}}
     m.tv = {player:p,list:{},watch:{now:100,totalMilliseconds:keyTime}}
     event = {getRoSGNode:eventNode,node:node}
     stationState(event)
@@ -1867,6 +1869,7 @@ sub pinnedChecks()
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     pins = [{id:"set",type:"BoxSet",name:"Old name",above:0},{id:"gone",type:"Playlist",name:"Gone",above:10},{id:"g",type:"Genre",name:"Drama",above:10}]
     signedIn({server:"server",userId:"two",token:"test",serverId:"s",settings:{pinned_rows:[formatJson(pins),5&]}})
+    m.debug.askedAt = 0
     m.headings = {next_up:"Next"}
     onReplyOf("home",{libraries:[],allLibraries:true,rows:[{kind:"next_up",items:[{id:"n",type:"Episode",name:"N"}]}]})
     check(homeTitles() = "Next" and m.pins.rows.count() = 3 and m.top.request.kind = "pin","Home is there before anything that was pinned")
@@ -2420,3 +2423,158 @@ sub doorChecks()
     onReplyOf("public",[{id:"a",name:"A"}])
     check(m.pageName = "code" and m.paragraphs = invalid,"a server without Quick Connect still has its people")
 end sub
+
+function debugAnswer(period as string,remaining as integer) as object
+    return {features:{debug:{v:[1],on:true,period:period,remainingMs:remaining,until:"2026-01-02T00:00:00+00:00",server:"12.4.0"}}}
+end function
+
+sub debugReplied(status as integer,data = invalid as dynamic)
+    m.top.reply = {kind:"debug",turn:0,status:status,index:m.sync.serial,data:data}
+    onReply()
+end sub
+
+sub aboutReplied(data as dynamic,status = 200 as integer)
+    m.top.reply = {kind:"about",turn:0,status:status,index:m.sync.serial,data:data}
+    onReply()
+end sub
+
+sub debugChecks()
+    m.info = deviceFixture()
+    m.info.append({getOSVersion:softwareFixture,getModelDisplayName:nameFixture,getModel:nameFixture,getConnectionType:nameFixture})
+    m.look = clientLook()
+    m.notice = invalid
+    m.boot = {device:"test",version:"1"}
+    m.item = invalid
+    m.tv = invalid
+    m.video = invalid
+    m.playItem = invalid
+    m.plugin = invalid
+    film = {id:"n",type:"Movie",name:"N"}
+    signedIn({server:"http://nas.example.org:8096",userId:"two",token:"test",serverId:"s"})
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[{kind:"next_up",items:[film]}]})
+    check(m.top.request.kind = "about" and m.pageName = "home","a plugin is asked about debug information once Home is there")
+    m.top.request = {}
+    m.refresh = true
+    refreshAfterStop()
+    onReplyOf("home",{libraries:[],allLibraries:true,rows:[{kind:"next_up",items:[film]}]})
+    check(m.top.request.kind = "home","and not each time Home is asked again")
+    m.debug.watch = {now:1000,totalMilliseconds:keyTime}
+    m.debug.askedAt = 1000
+    aboutReplied({features:{}})
+    check(sharing() = invalid and m.beat.control <> "start","without an administrator who wants it nothing is sent")
+    jot("Page home")
+    aboutReplied(debugAnswer("p",20000))
+    body = m.top.request.body
+    check(m.notice <> invalid and m.beat.control = "start","this device says that it shares")
+    check(m.top.request.kind = "debug" and body.period = "p" and body.number = 1 and len(body.stream) = 36,"the first part goes at once")
+    check(instr(1,body.text,"with Jellyfin 12.4.0") > 0 and instr(1,body.text," Page home") > 0,"it starts with the device and what happened since signing in")
+    jot("Asked http://nas.example.org:8096/Items?api_key=x with Token=""y"" at nas.example.org")
+    first = body.text
+    debugBeat()
+    debugBeat()
+    debugBeat()
+    check(m.top.request.body.text = first,"one part goes at a time")
+    debugReplied(500)
+    sendDebug()
+    check(m.top.request.body.number = 1 and m.top.request.body.text = first,"what did not arrive goes again as it was")
+    debugReplied(200,{state:"ok"})
+    body = m.top.request.body
+    check(body.number = 2 and instr(1,body.text,"nas.example.org") = 0 and instr(1,body.text,"api_key") = 0 and instr(1,body.text,"y""") = 0,"the next part has neither addresses nor keys")
+    debugReplied(200,{state:"ok"})
+    m.top.request = {}
+    sendDebug()
+    check(m.top.request.kind = invalid,"without anything new nothing goes")
+    m.top.reply = {kind:"title",turn:m.turn,status:502,index:0}
+    onReply()
+    check(m.top.request.kind = "debug" and instr(1,m.top.request.body.text,"ERROR No answer to title: 502") > 0,"an error goes at once")
+    debugReplied(200,{state:"ok"})
+    m.playItem = film
+    m.pageName = "loading"
+    m.top.request = {}
+    jotFault("late")
+    check(m.top.request.kind = invalid,"nothing goes while a video opens")
+    m.playItem = invalid
+    m.pageName = "settings"
+    m.options = {page:"about",name:"About",index:0,trail:[],busy:false,failed:false}
+    aboutReplied(debugAnswer("p",90000))
+    m.debug.watch.now = 20999
+    check(sharing() <> invalid and instr(1,sharingWords(),"2 January 2026") > 0,"the page about the app says until when")
+    m.debug.watch.now = 21000
+    check(sharing() = invalid and sharingWords() = "" and m.beat.control = "stop","it ends by itself, and a later answer cannot make it longer")
+    m.debug.askedAt = 21000
+    aboutReplied(debugAnswer("p",20000))
+    check(sharing() = invalid,"what is over does not start again")
+    aboutReplied(debugAnswer("q",20000))
+    stream = m.top.request.body.stream
+    check(m.top.request.body.number = 1 and stream <> body.stream,"another collection counts from the start")
+    declineDebug()
+    check(sharingWords() = "" and m.top.request.kind = "declined" and m.top.request.declined.two = "q","turned off here, it stays off")
+    jotFault("private")
+    debugReplied(200,{state:"ok"})
+    check(m.top.request.body.off = true and m.top.request.body.text = invalid,"the server hears that alone")
+    debugReplied(200,{state:"ok"})
+    check(sharing() = invalid and m.top.request.kind = "about","and is asked what holds now")
+    m.debug.askedAt = -1
+    m.top.request = {}
+    signedIn({server:"http://nas.example.org:8096",userId:"two",token:"test",serverId:"s"})
+    m.debug.askedAt = 0
+    m.notice = invalid
+    aboutReplied(debugAnswer("q",20000))
+    check(m.notice = invalid and m.top.request.body.off = true,"after signing in again as well")
+    debugReplied(404)
+    check(sharing() = invalid and m.top.request.kind = "about","a collection that is gone is asked about once more")
+    m.debug.share = invalid
+    aboutReplied(debugAnswer("r",20000))
+    check(sharing() <> invalid,"another one is a new question")
+    old = m.top.request
+    signedIn({server:"http://other:8096",userId:"three",token:"else",serverId:"o"})
+    check(m.beat.control = "stop" and sharing() = invalid and m.journal.added < 2,"nothing of one person goes to the server of another")
+    m.turn++
+    m.top.reply = {kind:"debug",turn:0,status:200,index:-1,data:{state:"ok"}}
+    onReply()
+    check(sharing() = invalid,"a late answer changes nothing")
+    m.debug.askedAt = 0
+    aboutReplied(debugAnswer("s",20000))
+    debugReplied(200,{state:"ok"})
+    debugReplied(200,{state:"ok"})
+    m.playing = true
+    m.plan = {method:"DirectStream"}
+    m.video = {state:"playing",position:30.5,hasField:noField,observeField:ignoreFields2}
+    m.video.downloadedSegment = {segSize:1000000,segStart:36,segDuration:"6000"}
+    countVideo(m.video)
+    segmentCame({getData:segmentFixture})
+    m.debug.watch = {now:100,totalMilliseconds:keyTime}
+    debugBeat()
+    debugBeat()
+    check(m.journal.lines.peek().instr("Playback DirectStream at 30 s, buffer 11 s, incoming ? bit/s, dropped ?") > 0,"a video is looked at every ten seconds")
+    segmentCame({getData:segmentFixture})
+    m.video.decoderStats = {frameDropCount:4}
+    m.debug.share.before.dropped = 1
+    m.debug.watch.now = 2100
+    lookAtVideo(m.debug.share)
+    check(m.journal.lines.peek().instr("incoming 4000000 bit/s, dropped 3") > 0,"from then on it says what came in between")
+    m.video = invalid
+    m.pageName = "settings"
+    sendReport("12.4.0")
+    check(m.top.request.kind = "report" and instr(1,m.top.request.body,"Everyfin 1 on test (test), Roku OS 12.0.0") = 1,"a report by hand is plain text")
+    onReplyOf("report",{fileName:"upload_1.log"})
+    check(m.menu.title = m.words.report_sent and instr(1,m.menu.lines[0],"upload_1.log") > 0,"it says where to find that")
+    m.menu = invalid
+    endJournal()
+end sub
+
+function segmentFixture() as object
+    return {segSize:1000000}
+end function
+
+function noField(name as string) as boolean
+    return false
+end function
+
+function softwareFixture() as object
+    return {major:"12",minor:"0",revision:"0"}
+end function
+
+function nameFixture() as string
+    return "test"
+end function

@@ -158,6 +158,10 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "mark" or kind = "videoMark" or kind = "recordMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
     if kind = "offered" or kind = "pinSections" then return true
+    if kind = "about" then return isMap(data.features)
+    if kind = "debug" then return usableText(data.state)
+    if kind = "software" then return usableText(data.version)
+    if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
     if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)

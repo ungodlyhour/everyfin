@@ -105,10 +105,13 @@ function settingsRows(o as object, who as object, libraries as object, words as 
     if o.page = "main" then return o.subjects
     if o.page = "privacy" then return []
     if o.page = "about"
-        return [
+        rows = [
+            {key:"report",icon:"send",name:words.report_send,detail:words.report_send_detail}
             {key:"privacy",icon:"lock",name:words.privacy,detail:"everyfin.org/privacy"}
             {key:"licences",icon:"book",name:words.licences,detail:words.licences_detail}
         ]
+        if usableText(o.sharing) then rows.unshift({key:"sharing",icon:"send",name:o.sharing,detail:words.debug_off_here})
+        return rows
     end if
     if o.page = "licences"
         rows = []

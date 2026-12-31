@@ -11,6 +11,8 @@ sub init()
     m.poll.observeField("fire", "pollCode")
     m.beacon = m.top.findNode("beacon")
     m.beacon.observeField("fire", "checkPictures")
+    m.beat = m.top.findNode("beat")
+    m.beat.observeField("fire", "debugBeat")
     m.words = parseJson(readAsciiFile("pkg:/words.json"))
     m.fonts = {}
     m.info = CreateObject("roDeviceInfo")
@@ -72,6 +74,7 @@ end sub
 
 sub forgetAccount()
     if m.song <> invalid then stopSong()
+    endJournal()
     m.turn++
     m.refresh = false
     m.lastStop = invalid

@@ -21,6 +21,7 @@ sub main()
     playlistChecks()
     entryChecks()
     qrChecks()
+    journalChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -1793,5 +1794,52 @@ sub aboutChecks()
         check(readAsciiFile("pkg:/tool/fonts/" + licence.file + ".txt") <> "","there is a licence for " + licence.name)
     end for
     rows = settingsRows({page:"about"},{},[],words)
-    check(rows[0].detail = privacy.address and rows[1].key = "licences","both are on the page")
+    check(rows.count() = 3 and rows[1].detail = privacy.address and rows[2].key = "licences","both are on the page")
+end sub
+
+sub journalChecks()
+    q = chr(34)
+    for each example in [
+        ["GET http://nas:8096/Items?api_key=abc failed","GET … failed"]
+        ["Token="+q+"a b"+q+", next","Token=…, next"]
+        [q+"Pw"+q+":"+q+"secret words"+q+","+q+"id"+q+":1",q+"Pw"+q+":…,"+q+"id"+q+":1"]
+        ["no answer from media.example.org:8096","no answer from …"]
+        ["media.example.org is away","… is away"]
+        ["Page home at 3 s","Page home at 3 s"]
+    ]
+        check(withoutSecrets(example[0],"https://media.example.org:8096/base") = example[1],"kept back: " + example[0])
+    end for
+    check(withoutSecrets("The nas is on","http://nas:8096") = "The nas is on","a short name can be a word")
+    journal = newJournal()
+    part = journalPart(journal,0)
+    check(part.text = "" and part.cursor = 0,"an empty journal has nothing to send")
+    for i = 1 to 400
+        writeLine(journal,"now",string(200,"x"))
+    end for
+    check(journal.added = 400 and journal.lines.count() < 400 and journal.size <= 60000,"the oldest go when there are too many")
+    part = journalPart(journal,0,"head"+chr(10))
+    gone = 400 - journal.lines.count()
+    check(instr(1,part.text,"head"+chr(10)+"["+gone.toStr()+" journal entries missing]"+chr(10)+"now x") = 1,"what was lost is counted")
+    check(len(part.text) < 40100 and part.cursor < 400,"one part has an end")
+    rest = journalPart(journal,part.cursor)
+    check(rest.cursor = 400 and instr(1,rest.text,"missing") = 0,"the next goes on from there")
+    writeLine(journal,"now",string(9000,"y"))
+    check(len(journal.lines.peek()) = 2000,"one line has an end")
+    good = {v:[1],on:true,period:"p",remainingMs:3600000,until:"2026-01-02T00:00:00+00:00",server:"12.4.0"}
+    check(debugOffer({features:{debug:good}}).server = "12.4.0","an administrator can ask for reports")
+    for each change in [{on:false},{v:[2]},{period:""},{period:string(65,"x")},{remainingMs:0},{remainingMs:604800001},{remainingMs:"soon"},{until:invalid}]
+        offer = {}
+        offer.append(good)
+        offer.append(change)
+        check(debugOffer({features:{debug:offer}}) = invalid,"no sharing with " + formatJson(change))
+    end for
+    check(debugOffer({}) = invalid and debugOffer(invalid) = invalid,"nor with a plugin that knows nothing of it")
+    file = {container:"mkv",transcodingUrl:"/x?a=1&TranscodeReasons=AudioCodecNotSupported%2CSubtitle",mediaStreams:[
+        {type:"Video",codec:"hevc",profile:"Main 10",width:3840,height:2160,videoRangeType:"HDR10"}
+        {type:"Audio",index:1,codec:"dts",channelLayout:"5.1"}
+        {type:"Audio",index:2,codec:"aac"}
+        {type:"Subtitle",index:3,codec:"subrip"}
+    ]}
+    check(describeFile({file:file,heard:1,shown:3}) = "mkv, hevc Main 10 3840x2160 HDR10, sound dts 5.1, subtitles subrip, because of AudioCodecNotSupported,Subtitle","a file in one line")
+    check(describeFile({file:{}}) = "","one without facts says nothing")
 end sub

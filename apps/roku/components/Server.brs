@@ -72,6 +72,7 @@ sub signedIn(account as object)
     m.current = account
     m.sync = {serial:m.turn}
     m.options = invalid
+    beginJournal()
     if m.persist = true then readChoices()
     m.address = m.server
     if m.dialogOpen
@@ -196,10 +197,15 @@ sub onReply()
     data = reply.data
     ok = reply.status >= 200 and reply.status < 300
     if librarySettled(m.grid,kind,reply.turn) and (m.pageName = "library" or m.pageName = "favorites") then refreshLibrary()
+    if not ok or (kind <> "progress" and not acceptAnswer(kind,data)) then jotReply(kind, reply.status)
     if kind <> "progress" and (not ok or not acceptAnswer(kind,data))
         reply.data = invalid
         data = invalid
         ok = false
+    end if
+    if kind = "about" or kind = "debug"
+        if kind = "about" then aboutReply(reply,ok) else debugReply(reply,ok)
+        return
     end if
     if kind = "queue"
         queueReply(reply,ok)
@@ -260,6 +266,7 @@ sub onReply()
         if m.awaitingLibraries = true
             m.awaitingLibraries = false
             useRows([])
+            if m.plugin = true then askAboutOnce()
         end if
         return
     end if
@@ -278,6 +285,10 @@ sub onReply()
     end if
     if m.tv <> invalid
         liveReply(reply,ok)
+        return
+    end if
+    if kind = "software" or kind = "report"
+        reportReply(reply,ok)
         return
     end if
     if kind = "preferencesFailed"
@@ -339,6 +350,7 @@ sub onReply()
         if m.plugin
             if data.face <> invalid then m.face = data.face
             useRows(data.rows)
+            if m.pageName <> "loading" then askAboutOnce()
         else
             jellyfinRows(reply.status = 404)
         end if
