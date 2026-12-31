@@ -53,7 +53,8 @@ tabs and tools. Right from the last card in a row reaches the letters in a long 
 
 `rules/lists.brs` says which tabs a library has, and which orders, filters and tools each of them.
 It also builds the path for the server. A tab is a list or has rows, which are in `rules/shelves.brs`
-and `components/Shelves.brs`. `components/Lists.brs` has the menus of the tools. How a tab was left stays
+and `components/Shelves.brs`. `components/Lists.brs` has the menus of the tools. A panel whose choices take a request
+is opened with `loadMenu` in `components/Panels.brs`. How a tab was left stays
 in `m.memory` until the app ends or the person changes. Random lists ask once for the whole order and
 then for each page by its IDs, because the server would mix again for every page. A list over another page,
 such as all with a person, is a grid with a `heading` and its `parent`. `openList` opens it and `leaveList` goes back.
@@ -287,7 +288,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

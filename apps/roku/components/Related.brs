@@ -273,6 +273,7 @@ sub tellInPanel(title as string, paragraphs as object)
 end sub
 
 function menuKey(key as string) as boolean
+    if emptyMenuKey(key) then return true
     menu = m.menu
     if menu.card <> invalid and (key = "OK" or key = "play" or menu.answers <> invalid) then return cardMenuKey(key)
     if key = "back"

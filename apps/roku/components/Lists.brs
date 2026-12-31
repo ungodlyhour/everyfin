@@ -79,12 +79,10 @@ sub openGroup(group as string, index as integer)
         choices = offeredChoices(group,g.offered[source])
         missing = false
     end if
-    if missing then choices = [{name:m.words.connecting}]
-    if choices.count() = 0 then choices = [{name:m.words.filter_nothing}]
-    openMenu(title,choices)
+    if missing then loadMenu(title,{kind:"offered",path:source}) else openMenu(title,choices)
+    if not missing and choices.count() = 0 then sayInMenu(m.words.filter_nothing)
     m.menu.within = {group:group,index:index,source:source,before:g.left.choices}
     tickChoices()
-    if missing then ask("offered",source,invalid,m.menuSerial)
 end sub
 
 sub tickChoices()
@@ -104,8 +102,7 @@ sub offeredReply(reply as object, ok as boolean)
     menu = m.menu
     if menu = invalid or menu.within = invalid or menu.serial <> reply.index then return
     if not ok
-        menu.choices = [{name:m.words.page_failed}]
-        paintMenu()
+        menuFailed(reply.status)
         return
     end if
     m.grid.offered[menu.within.source] = reply.data

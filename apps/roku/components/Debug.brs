@@ -116,7 +116,7 @@ sub sendReport(server as string)
 end sub
 
 sub reportReply(reply as object, ok as boolean)
-    if m.pageName <> "settings" and m.pageName <> "error" then return
+    if m.pageName <> "settings" and m.pageName <> "error" and (m.menu = invalid or m.menu.said = invalid) then return
     if reply.kind = "software"
         if ok then sendReport(reply.data.version) else tellInPanel(m.words.report_send, [m.words.error_server_unreachable])
     else if ok

@@ -337,8 +337,16 @@ sub retryChecks()
 end sub
 
 function troubleNames() as string
+    return keysOf(m.trouble.buttons)
+end function
+
+function buttonsSaid() as string
+    return keysOf(m.menu.said.buttons)
+end function
+
+function keysOf(buttons as object) as string
     names = []
-    for each b in m.trouble.buttons
+    for each b in buttons
         names.push(b.key)
     end for
     return names.join(" ")
@@ -2426,11 +2434,23 @@ sub listMenuChecks()
     check(instr(1,asked(),"filters=IsUnplayed") > 0 and m.menu.title = m.words.filter and m.menu.choices[0].detail = m.words.filter_is_unplayed and m.menu.choices.peek().reset = true,"the list follows once the group is left")
     pressAll("down down down OK")
     serial = m.menuSerial
-    check(m.top.request.kind = "offered" and m.menu.choices[0].name = m.words.connecting,"genres come from the server")
+    check(m.top.request.kind = "offered" and m.menu.fins <> invalid and m.menu.choices.count() = 0,"genres come from the server")
+    libraryKey("OK")
+    check(m.menu <> invalid and m.menu.fins <> invalid,"until then there is nothing to choose")
     onReplyOf("offered",{Genres:["Drama","Comedy"]},serial-1)
-    check(m.menu.choices.count() = 1 and m.menu.choices[0].name = m.words.connecting,"an answer for an earlier menu is left alone")
+    check(m.menu.fins <> invalid and m.menu.choices.count() = 0,"an answer for an earlier menu is left alone")
+    m.top.reply = {kind:"offered",turn:m.turn,index:serial,status:502}
+    onReply()
+    check(m.menu.fins = invalid and m.menu.said.message = m.words.error_unexpected and buttonsSaid() = "again report","when they do not come it says so")
+    m.top.request = {}
+    libraryKey("OK")
+    check(m.top.request.kind = "offered" and m.top.request.index = serial and m.menu.said = invalid and m.menu.fins <> invalid,"and asks again")
+    m.top.reply = {kind:"offered",turn:m.turn,index:serial,status:0}
+    onReply()
+    check(m.menu.said.message = m.words.error_server_unreachable and buttonsSaid() = "again","a server that is away gets no report")
+    libraryKey("OK")
     onReplyOf("offered",{Genres:["Drama","Comedy"]},serial)
-    check(m.menu.choices.count() = 2 and m.menu.within.index = 3,"then they can be chosen")
+    check(m.menu.choices.count() = 2 and m.menu.within.index = 3 and m.menu.fins = invalid,"then they can be chosen")
     pressAll("OK back")
     check(m.menu.index = 3 and m.menu.choices[3].detail = "Drama" and instr(1,asked(),"genres=Drama") > 0,"both groups count")
     m.top.request = {}
@@ -2442,6 +2462,12 @@ sub listMenuChecks()
     check(m.catalog.quiet.action <> invalid and m.catalog.buttons[1].label = m.words.filter_count.replace("{count}","2"),"nothing matches")
     pressAll("down OK")
     check(g.left.choices.count() = 0 and instr(1,asked(),"genres=") = 0,"which OK clears")
+    g.offered = {}
+    openGroup("genres",3)
+    onReplyOf("offered",{},m.menuSerial)
+    libraryKey("OK")
+    check(m.menu.said.message = m.words.filter_nothing and buttonsSaid() = "" and m.menu.within.group = "genres","a group can be empty")
+    pressAll("back back")
     givePage("f",14,60)
     useKey("look")
     libraryKey("OK")
@@ -3785,8 +3811,25 @@ sub playbackPageChecks()
     visits("playback")
     check(m.top.request.document = "configuration" and m.options.busy = false,"what is known already can be changed at once")
     check(settingNamed("Preferred audio language").chosen = "ger","a language has its code")
-    onReplyOf("cultures",[{threeLetterISOLanguageName:"ger",displayName:"German"},{threeLetterISOLanguageName:"eng",displayName:"English"}],7)
-    check(settingNamed("Preferred audio language").chosen = "German","until the server has told its name")
+    sets("Preferred audio language")
+    check(m.menu.fins <> invalid and m.top.request.kind = "cultures" and m.top.request.index = 7,"the languages to choose from come from the server")
+    m.top.reply = {kind:"cultures",turn:m.turn,index:7,status:500}
+    onReply()
+    settingsKey("right")
+    settingsKey("OK")
+    check(m.menu.said.index = 1 and m.top.request.kind = "software","when they do not come, a report can go from there")
+    settingsKey("left")
+    settingsKey("OK")
+    check(m.top.request.kind = "cultures" and m.menu.fins <> invalid,"or they are asked for again")
+    languages = [{threeLetterISOLanguageName:"ger",displayName:"German"},{threeLetterISOLanguageName:"eng",displayName:"English"}]
+    onReplyOf("cultures",languages,7)
+    check(m.menu.choices[m.menu.index].name = "German" and m.menu.selected = m.menu.index and m.menu.fins = invalid,"the remote starts on the one in force")
+    settingsKey("up")
+    lit = m.menu.index
+    onReplyOf("cultures",languages,7)
+    check(m.menu.index = lit,"and stays where it is when they come twice")
+    settingsKey("back")
+    check(m.menu = invalid and settingNamed("Preferred audio language").chosen = "German","the page has their names as well by then")
     sets("Play the next episode by itself")
     check(m.menu = invalid and m.top.request.edit.name = "EnableNextEpisodeAutoPlay" and m.top.request.edit.value = false,"yes and no change without a menu")
     m.options.busy = false

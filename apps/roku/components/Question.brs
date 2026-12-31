@@ -31,7 +31,7 @@ sub askQuestion(title as string, detail as string, answers as object, action = "
     m.menu = {root:root,action:action,cell:cell,index:0,answers:buttons,overCards:overCards}
     paintLit()
     if overCards then layoutCards()
-    paintAnswers()
+    paintButtons(buttons, 0)
 end sub
 
 function centredLines(parent as object, lines as object, y as float, style as object) as float
@@ -56,10 +56,11 @@ sub drawQuestionBox(parent as object, x as float, y as float, height as float)
     bottom.translation = [top.translation[0],middle.translation[1] + middle.height]
 end sub
 
-sub paintAnswers()
-    for i = 0 to m.menu.answers.count() - 1
-        choice = m.menu.answers[i]
-        if i = m.menu.index
+' Those of a panel, where nothing on the page behind it is lit.
+sub paintButtons(buttons as object, index as integer)
+    for i = 0 to buttons.count() - 1
+        choice = buttons[i]
+        if i = index
             paintCapsule(choice,"focus")
             choice.caption.color = m.c.onFocus
         else
@@ -79,6 +80,6 @@ function questionKey(key as string) as boolean
     end if
     if key = "left" and menu.index > 0 then menu.index--
     if key = "right" and menu.index + 1 < menu.answers.count() then menu.index++
-    paintAnswers()
+    paintButtons(menu.answers, menu.index)
     return true
 end function

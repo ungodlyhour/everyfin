@@ -8,23 +8,43 @@ sub trouble(message as string, more = {} as object)
     if more.video = true and m.converts <> false then actions.push({key:"way", label:m.words.play_another_way})
     if more.odd = true and m.token <> "" and m.change = invalid then actions.push({key:"report", label:m.words.report_send})
     if m.change = invalid and m.grid = invalid and canForget(m.token, m.item, m.rows) then actions.push({key:"people", label:m.words.switch_person})
-    line = m.t.heading.fontSize * m.t.heading.height
-    y = (s.canvas.h - s.errorSign - line - s.buttonHeight - 2 * s.errorGap) / 2
-    centred(chr(m.icons.error), y, m.t.error)
-    y += s.errorSign + s.errorGap
-    centred(message, y, m.t.heading)
-    y += line + s.errorGap
-    row = place(m.page, "Group", 0, y)
-    x = 0
-    m.trouble = {buttons:[], index:0, message:message}
-    for each action in actions
-        b = actionButton(row, action, x, 0)
-        m.trouble.buttons.push(b)
-        x += b.width + s.actionSpace
-    end for
-    row.translation = [int((s.canvas.w - x + s.actionSpace) / 2 * m.scale + .5), int(y * m.scale + .5)]
+    m.trouble = drawMessage(m.page, {x:s.gutter, y:0, w:s.canvas.w - 2 * s.gutter, h:s.canvas.h}, message, "error", actions)
     paintTrouble()
 end sub
+
+' A few words in the middle of a room, below a sign and above what can be done about it: MessagePanel in the client.
+function drawMessage(parent as object, room as object, message as string, sign as string, actions as object) as object
+    s = m.s
+    root = place(parent, "Group", room.x, room.y)
+    nodes = []
+    said = {root:root, buttons:[], index:0, message:message}
+    y = 0
+    if sign <> ""
+        nodes.push(label(root, chr(m.icons[sign]), 0, y, room.w, m.t.error))
+        y += s.errorSign + s.errorGap
+    end if
+    for each line in storyLines(message, room.w, 6, m.t.heading)
+        nodes.push(label(root, line, 0, y, room.w, m.t.heading))
+        y += m.t.heading.fontSize * m.t.heading.height
+    end for
+    for each node in nodes
+        node.horizAlign = "center"
+    end for
+    if actions.count() > 0
+        y += s.errorGap
+        row = place(root, "Group", 0, y)
+        x = 0
+        for each action in actions
+            b = actionButton(row, action, x, 0)
+            said.buttons.push(b)
+            x += b.width + s.actionSpace
+        end for
+        row.translation = [int((room.w - x + s.actionSpace) / 2 * m.scale + .5), int(y * m.scale + .5)]
+        y += s.buttonHeight
+    end if
+    root.translation = [root.translation[0], int((room.y + (room.h - y) / 2) * m.scale + .5)]
+    return said
+end function
 
 ' What the server says to a page.
 sub pageFailed(status as integer)

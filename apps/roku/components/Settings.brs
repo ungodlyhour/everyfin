@@ -330,9 +330,7 @@ sub chooseSetting(row as object)
     else if row.choices = invalid
         settingsPage(row)
     else if row.language = true
-        openMenu(row.name,languagesFor(row))
-        m.menu.setting = row
-        pickLanguage()
+        chooseLanguage(row)
     else if row.turns
         ' Yes and no need no menu.
         useSetting(row,row.choices[1-row.index].value)
@@ -344,19 +342,34 @@ end sub
 
 sub askLanguages()
     if m.languages <> invalid or m.sync = invalid then return
-    ask("cultures","/Localization/Cultures",invalid,m.sync.serial)
+    request = languagesRequest()
+    ask(request.kind,request.path,invalid,request.index)
 end sub
 
+function languagesRequest() as object
+    return {kind:"cultures",path:"/Localization/Cultures",index:m.sync.serial}
+end function
+
 sub languagesReply(reply as object, ok as boolean)
-    if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
-    m.languages = languageList(reply.data)
-    if m.pageName <> "settings" then return
-    if m.menu = invalid
-        drawSettings()
-    else if m.menu.setting <> invalid and m.menu.setting.language = true
-        m.menu.choices = languagesFor(m.menu.setting)
-        pickLanguage()
+    if m.languages <> invalid or m.sync = invalid or reply.index <> m.sync.serial then return
+    waits = m.menu <> invalid and m.menu.request <> invalid and m.menu.request.kind = "cultures"
+    if ok
+        m.languages = languageList(reply.data)
+        if waits
+            pickLanguage()
+            m.options.stale = true
+        else if m.pageName = "settings" and m.menu = invalid
+            drawSettings()
+        end if
+    else if waits
+        menuFailed(reply.status)
     end if
+end sub
+
+sub chooseLanguage(row as object)
+    if m.languages = invalid then loadMenu(row.name,languagesRequest()) else openMenu(row.name,[])
+    m.menu.setting = row
+    if m.languages <> invalid then pickLanguage()
 end sub
 
 function languagesFor(row as object) as object
@@ -367,13 +380,8 @@ end function
 
 ' The remote starts on the one in force.
 sub pickLanguage()
-    menu = m.menu
-    menu.selected = 0
-    for i = 0 to menu.choices.count()-1
-        if menu.choices[i].value = menu.setting.value then menu.selected = i
-    end for
-    menu.index = menu.selected
-    paintMenu()
+    choices = languagesFor(m.menu.setting)
+    fillMenu(choices,intAtLeast(placeIn(choices,m.menu.setting.value),0))
 end sub
 
 sub useSetting(row as object, value as dynamic)
@@ -405,7 +413,7 @@ sub settingsBack()
 end sub
 
 function settingsMenuKey(key as string) as boolean
-    if questionKey(key) then return true
+    if questionKey(key) or emptyMenuKey(key) then return true
     if key <> "OK" then return menuKey(key)
     menu = m.menu
     closeMenu()

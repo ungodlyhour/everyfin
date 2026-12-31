@@ -30,6 +30,7 @@ end function
 
 sub lightFins()
     if m.fins <> invalid then turnFins(m.fins)
+    if m.menu <> invalid and m.menu.fins <> invalid then turnFins(m.menu.fins)
     v = m.nowPlaying
     if v = invalid or v.fins = invalid then return
     turnFins(v.fins)
