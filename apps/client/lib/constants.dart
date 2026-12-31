@@ -234,9 +234,6 @@ const sameCodeDuration = Duration(seconds: 3);
 /// On a narrow page, below its main one.
 const buttonsBesideMore = 3;
 
-/// More artists of one song than this would only be in the way.
-const artistLinkLimit = 3;
-
 /// How far the keys go along the line of a song.
 const songStep = Duration(seconds: 10);
 

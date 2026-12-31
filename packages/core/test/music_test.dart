@@ -326,4 +326,32 @@ void main() {
     expect(hasGuests(const BaseItemDto(_album), [song('a1'), song('a1')]), isFalse);
     expect(hasGuests(const BaseItemDto(_album), [song('a1'), song('a2')]), isTrue);
   });
+
+  test('artistCards leads to whoever sings, or to those of the album, and not to more than a few', () {
+    List<String?> cards(Map<String, Object?> item) => [for (final card in BaseItemDto(item).artistCards) card.id];
+    List<Object> named(List<String> ids) => [
+      for (final id in ids) {'Id': id, 'Name': id},
+    ];
+
+    expect(
+      cards({
+        'ArtistItems': named(['a1', 'a2']),
+        'AlbumArtists': named(['a3']),
+      }),
+      ['a1', 'a2'],
+    );
+    expect(
+      cards({
+        'AlbumArtists': named(['a3']),
+      }),
+      ['a3'],
+    );
+    expect(
+      cards({
+        'ArtistItems': named(['a1', 'a2', 'a3', 'a4']),
+      }),
+      hasLength(artistLinkLimit),
+    );
+    expect(cards(const {}), isEmpty);
+  });
 }

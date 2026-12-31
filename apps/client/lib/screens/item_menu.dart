@@ -394,7 +394,6 @@ List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required 
       ? null
       : ItemAction(label: label, icon: icon, onSelect: () => openItem(context, to));
 
-  final artists = item.artistItems.isEmpty ? item.albumArtists : item.artistItems;
   return [
     ?link(t('go_to_series'), AppIcons.series, item.seriesCard),
     ?link(
@@ -408,17 +407,9 @@ List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required 
         seriesName: item.seriesName,
       ),
     ),
-    ?link(
-      t('go_to_album'),
-      AppIcons.album,
-      BaseItemDto.of(id: item.albumId, type: BaseItemKind.musicAlbum, name: item.album),
-    ),
-    for (final artist in artists.take(artistLinkLimit))
-      ?link(
-        t('go_to_artist', {'name': artist.name ?? ''}),
-        AppIcons.person,
-        BaseItemDto.of(id: artist.id, type: BaseItemKind.musicArtist, name: artist.name),
-      ),
+    ?link(t('go_to_album'), AppIcons.album, item.albumCard),
+    for (final artist in item.artistCards)
+      ?link(t('go_to_artist', {'name': artist.name ?? ''}), AppIcons.person, artist),
   ];
 }
 

@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../library/item_facts.dart';
 
 /// What has a picture, and can be listened to all the same.
@@ -65,6 +66,15 @@ extension MusicFacts on BaseItemDto {
 
   /// The one to open for this song or album. Guests on a song come after its first artist.
   NameGuidPair? get mainArtist => albumArtists.firstOrNull ?? artistItems.firstOrNull;
+
+  /// Who sings on this song or in this video, or made this album, for the ways there.
+  List<BaseItemDto> get artistCards => [
+    for (final artist in (artistItems.isEmpty ? albumArtists : artistItems).take(artistLinkLimit))
+      BaseItemDto.of(id: artist.id, type: BaseItemKind.musicArtist, name: artist.name),
+  ];
+
+  /// The album that it is on.
+  BaseItemDto get albumCard => BaseItemDto.of(id: albumId, type: BaseItemKind.musicAlbum, name: album);
 }
 
 /// The heading of each disc by its first track. Empty when there is only one disc.

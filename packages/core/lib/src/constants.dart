@@ -587,6 +587,9 @@ const mixLimit = 200;
 const artistAlbumLimit = 100;
 const artistSongLimit = 50;
 
+/// More artists of one song than this would only be in the way.
+const artistLinkLimit = 3;
+
 /// How long before its end a song is told which one follows. A slow line needs some time for the beginning of that.
 const songLookahead = Duration(seconds: 15);
 
