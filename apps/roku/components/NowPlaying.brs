@@ -151,6 +151,7 @@ sub songSide(side as string)
     v.cover.width = w*m.scale
     v.cover.height = w*m.scale
     loadPicture(v.cover,pictureOf(m.song.item))
+    if v.card <> invalid then v.root.appendChild(v.card.root)
     paintSong()
 end sub
 
@@ -471,6 +472,7 @@ sub warnOverMusic()
         v.card.root.translation = [(m.s.canvas.w-m.s.gutter-v.card.width)*m.scale,m.s.songTop*m.scale]
         v.asks = true
         v.browsing = false
+        dropHold()
         paintSong()
     else if not warns and v.card <> invalid
         v.root.removeChild(v.card.root)
@@ -529,7 +531,7 @@ function songKey(key as string) as boolean
     end if
     if v.asks and sleepKey(key) then return true
     if key = "back" and v.queue <> invalid and v.queue.list.carried <> invalid
-        v.queue.list.index = v.queue.list.carried.first
+        carrySong(lesser(v.queue.list.carried.from,m.mix.items.count()-1))
         v.queue.list.carried = invalid
     else if key = "back"
         hideSong()

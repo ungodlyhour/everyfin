@@ -4,10 +4,10 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.stepping = false
     m.opening = invalid
     m.queue = queue
-    if queue = invalid then m.alone = true
     m.playItem = m.item
     m.ofPage = target = invalid
     if target <> invalid then m.playItem = editableTitle(target)
+    if queue = invalid then m.earliest = m.playItem.id
     m.marks = serverMarks(m.playItem)
     m.told = false
     m.offers = invalid
@@ -205,7 +205,7 @@ sub beginVideo(answer as object)
     path = followingPath(m.playItem, m.user)
     if path = invalid or m.film <> invalid then return
     if m.queue = invalid then ask("following", path)
-    if m.alone and m.earlier.count() = 0 then ask("earlier", earlierPath(m.playItem, m.user))
+    if m.earliest <> invalid and m.earliest = m.playItem.id and m.earlier.count() = 0 then ask("earlier", earlierPath(m.playItem, m.user))
 end sub
 
 ' An episode from a list only says here which sounds and subtitles it has. Whether the server has to be told about others, because

@@ -477,8 +477,14 @@ sub playerReply(kind as string, ok as boolean, data as dynamic)
         refreshTracks()
     else if kind = "earlier"
         before = invalid
-        if ok then before = episodeBefore(data, m.playItem)
-        if before <> invalid and m.earlier.count() = 0 then m.earlier.push(before)
+        if ok
+            before = episodeBefore(data, m.playItem)
+            m.earliest = invalid
+        end if
+        if before <> invalid and m.earlier.count() = 0
+            m.earlier.push(before)
+            m.earliest = before.id
+        end if
         refreshTracks()
     else if kind = "timeline"
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.plan.source)

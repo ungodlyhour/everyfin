@@ -755,6 +755,7 @@ sub offerChecks()
     end for
     check(offered(newOffers(),2681,{},going) = "" and offered(newOffers(),525,{},{length:540#,episode:true,following:true}) = "","not with hardly any time left, nor in a short one")
     check(offered(newOffers(),2675,{},{length:2700#,episode:false,following:true}) = "","nor in a film")
+    check(not sameOffer({kind:"next",id:"e2"},{kind:"next",id:"e3"}),"another episode is another offer")
     check(sameOffer({kind:"next"},{kind:"next"}) and not sameOffer(invalid,{kind:"next"}) and not sameOffer({kind:"skip",part:{kind:"Intro",first:1}},{kind:"skip",part:{kind:"Outro",first:1}}),"an offer is known again")
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     check(skipWords("Intro",words) = "Skip intro" and skipWords("Outro",words) = "Skip credits" and skipWords("Commercial",words) = "Skip adverts","each kind has its own words")
@@ -2048,6 +2049,17 @@ sub growingChecks()
 end sub
 
 sub queueRules()
+    ' What plays stands far behind the loaded part, which can end among what makes room.
+    long = songQueue([],0,{path:"/x",next:45,total:999})
+    for i = 1 to 345
+        long.items.push({id:i.toStr()})
+    end for
+    long.index = 160
+    extendQueue(long,entriesNamed("f g"),2)
+    check(long.items[long.index].id = "161" and long.source.at = 0,"what plays keeps its place, and the next part goes in at the start")
+    extendQueue(long,entriesNamed("h"),1)
+    check(long.items[0].id = "h" and long.items[long.index].id = "161","as nothing is left of the last one")
+
     queue = songQueue(entriesNamed("a b c d e"),2,{path:"/x",next:5,total:9})
     moveSong(queue,0,4)
     check(idsOf(queue) = "b c d e a @1" and queue.source.at = 5,"one is moved to the end, and what plays goes on")

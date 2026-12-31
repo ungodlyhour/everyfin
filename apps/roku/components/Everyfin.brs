@@ -34,7 +34,7 @@ sub init()
     m.memory = {}
     m.earlier = []
     m.loop = "off"
-    m.alone = false
+    m.earliest = invalid
     m.posters = []
     m.sending = false
     m.address = ""

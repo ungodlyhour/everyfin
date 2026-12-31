@@ -141,7 +141,7 @@ end sub
 
 function sameOffer(a as dynamic, b as dynamic) as boolean
     if a = invalid or b = invalid then return a = invalid and b = invalid
-    return a.kind = b.kind and samePart(a.part, b.part)
+    return a.kind = b.kind and a.id = b.id and samePart(a.part, b.part)
 end function
 
 function skipWords(kind as string, words as object) as string

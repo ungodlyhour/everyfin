@@ -28,7 +28,7 @@ sub main()
     m.launched = true
     m.wishes = trackWishes()
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.seen = CreateObject("roTimespan")
     m.idle = anyNode()
     m.signs = []
@@ -3353,7 +3353,7 @@ sub plays(item as object, fromStart = true as boolean)
     m.queue = invalid
     m.menu = invalid
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.stepping = false
     m.film = invalid
     startFilm(fromStart)
@@ -3837,7 +3837,7 @@ end function
 
 sub playingChecks()
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.wishes = trackWishes()
     playsEpisode("e1",["e2","e3"])
     check(m.pageName = "video" and m.queue.count() = 2 and m.controls.following.id = "e2","an episode goes on with those after it")
@@ -4834,7 +4834,7 @@ end sub
 ' What a second look at the player found.
 sub playerMendChecks()
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.memory = {kept:{}}
     m.here = {}
     playsEpisode("e1",["e2"])
@@ -4867,13 +4867,13 @@ sub playerMendChecks()
     m.grid = invalid
     m.film = {item:film}
     m.earlier = [film]
-    m.alone = true
+    m.earliest = "x"
     m.opening = {}
     m.pageName = "loading"
     m.rows = []
     m.token = ""
     onKeyEvent("back",true)
-    check(m.film = invalid and m.earlier.count() = 0 and not m.alone and m.opening = invalid,"Back while something loads leaves nothing for the next film")
+    check(m.film = invalid and m.earlier.count() = 0 and m.earliest = invalid and m.opening = invalid,"Back while something loads leaves nothing for the next film")
 
     ' The title page after a film with a trailer.
     film.userData = {}
@@ -5010,7 +5010,7 @@ sub moreMenuChecks()
     m.converts = true
     m.sleep = invalid
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     playsEpisode("e1",["e2","e3"])
     playerAction("more")
     check(m.menu.title = "More" and detailOf("Queue") = "1 of 3" and detailOf("Repeat") = "Off" and detailOf("Quality") = "Best for this TV" and detailOf("How it is played") = "Automatic" and detailOf("Switch person") = "One","More says what is on")
@@ -5537,7 +5537,7 @@ end sub
 ' What a third look at the player found: quality, places and pauses.
 sub playerThirdChecks()
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.boot = {device:"a b",version:"1"}
     m.here = {}
@@ -5737,7 +5737,7 @@ sub menuMendChecks()
     m.memory = {kept:{}}
     m.current = {userId:"one",name:"One",serverId:"s"}
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.row = 0
     m.rows = []
 
@@ -5764,7 +5764,7 @@ sub menuMendChecks()
 
     ' The one before the first comes while the queue is open.
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.queue = invalid
     startFilm(true,{id:"e2",name:"e2",type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
     streamsNow("e2")
@@ -7036,18 +7036,18 @@ sub songQueueChecks()
     onKeyEvent("options",true)
     picks("Move")
     songKeys("down down down")
-    check(m.nowPlaying.queue.note.text = m.words.move_help_on_tv and queueShown().index = 2 and queued() = "s1 s2 s3 @0","one is moved along with the remote")
+    check(m.nowPlaying.queue.note.text = m.words.move_help_on_tv and queueShown().index = 2 and queued() = "s1 s3 s2 @0","one is moved along with the remote")
     check(shownAt(1) = "s3" and shownAt(2) = "s2" and queueShown().slots[2].heart.visible,"and has a sign meanwhile")
     onKeyEvent("back",true)
-    check(shownAt(1) = "s2" and queueShown().index = 1 and m.nowPlaying <> invalid,"Back puts it where it was")
+    check(queued() = "s1 s2 s3 @0" and shownAt(1) = "s2" and queueShown().index = 1 and m.nowPlaying <> invalid,"Back puts it where it was")
     songKeys("up options")
     picks("Move")
     onKeyEvent("down",true)
     check(queueShown().playing = 1,"what plays keeps its sign on the way")
     skipSong(1)
-    check(queueShown().carried <> invalid and queueShown().index = 1 and m.nowPlaying.browsing,"a song that begins meanwhile changes nothing about it")
+    check(queueShown().carried <> invalid and queueShown().index = 1 and m.nowPlaying.browsing and m.song.item.id = "s3","a song that begins meanwhile is the one that is shown next")
     onKeyEvent("OK",true)
-    check(queued() = "s2 s1 s3 @0" and queueShown().carried = invalid and queueShown().index = 1,"OK puts it there")
+    check(queued() = "s2 s1 s3 @2" and queueShown().carried = invalid and queueShown().index = 1,"OK puts it there")
     onKeyEvent("options",true)
     picks("Remove from favourites")
     check(m.top.request.kind = "songMark" and m.top.request.method = "DELETE" and m.mix.items[1].userData.isFavorite = false and queueShown().index = 1,"a heart changes at once")
@@ -7056,8 +7056,10 @@ sub songQueueChecks()
     check(m.mix.items[1].userData.isFavorite and m.notice <> invalid,"and comes back when the server refuses")
     onKeyEvent("options",true)
     picks("Clear the queue")
-    check(queued() = "s2 @0" and queueShown().index = 0 and m.nowPlaying.browsing,"only what plays is left")
+    check(queued() = "s3 @0" and queueShown().index = 0 and m.nowPlaying.browsing,"only what plays is left")
     stopSong()
+    songQueueTimingChecks()
+    partQueueChecks()
 
     ' While a song loads.
     playsSongs(2)
@@ -7104,6 +7106,101 @@ sub songQueueChecks()
     m.mix.serial = 7
     queueReply({index:7,data:songsFixture(50)},true)
     check(m.mix.items.count() = 250 and m.mix.items[queueShown().index].id = held,"the highlight stays on its song")
+    stopSong()
+end sub
+
+sub songEnds()
+    m.song.started = true
+    m.song.node.isSameNode = sameNode
+    m.song.node.state = "finished"
+    songState({getRoSGNode:eventNode,node:m.song.node})
+end sub
+
+' What happens while somebody is busy with the queue.
+sub songQueueTimingChecks()
+    playsSongs(6)
+    songButton(1)
+    songKeys("up up down down down down options")
+    picks("Move")
+    songKeys("up up up")
+    songEnds()
+    check(m.song.item.id = "s5" and queued() = "s1 s5 s2 s3 s4 s6 @1","what is carried behind the song that ends comes next")
+    onKeyEvent("back",true)
+    check(queued() = "s1 s2 s3 s4 s5 s6 @4" and queueShown().carried = invalid,"Back still puts it where it was")
+
+    ' The same song twice.
+    joinSongs([m.mix.items[0]],"next")
+    check(queued() = "s1 s2 s3 s4 s5 s1 s6 @4","a song can be there twice")
+    songKeys("down options")
+    check(m.menu.title = "S1","the second one is lit")
+    picks("Take out of the queue")
+    check(queued() = "s1 s2 s3 s4 s5 s6 @4" and queueShown().index = 5,"the highlight stays there when it is taken out")
+
+    ' A heart that the server refuses while the menu is open.
+    onKeyEvent("options",true)
+    picks("Add to favourites")
+    onKeyEvent("options",true)
+    onReplyOf("songMark",invalid,m.likes.serial)
+    picks("Take out of the queue")
+    check(queued() = "s1 s2 s3 s4 s5 @4","the menu goes on working")
+
+    ' The card of the sleep timer.
+    m.sleep = {watch:CreateObject("roTimespan"),length:30000,hidden:false}
+    onKeyEvent("OK",true)
+    warnOverMusic()
+    check(m.nowPlaying.asks = true and m.hold = invalid,"what was pressed on the queue before the card came is over")
+    m.sleep = invalid
+    warnOverMusic()
+
+    ' Other songs in place of these.
+    songButton(1)
+    songButton(1)
+    m.nowPlaying.button = 8
+    startQueue(musicCards(songsFixture(3),true),0)
+    check(m.nowPlaying.queue <> invalid and m.nowPlaying.button = 8 and queued() = "s1 s2 s3 @0","the queue stays open for them, and the remote where it was")
+    onKeyEvent("up",true)
+    songKeys("up up")
+    playSong(2,true)
+    onKeyEvent("OK",true)
+    songEnds()
+    check(m.song = invalid and m.nowPlaying = invalid and m.hold = invalid,"after the last song nothing of the page behind was pressed")
+end sub
+
+' Only a part of it is loaded. The rest comes in where that ends.
+sub partQueueChecks()
+    playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
+    joinSongs(musicCards({items:[{id:"added",name:"Added",type:"Audio"}]},true),"end")
+    songButton(1)
+    playSong(45,true)
+    check(m.mix.source.asked = true,"the last one of those that are there needs more")
+    onReplyOf("queue",songsFixture(50),m.queueSerial)
+    check(m.mix.index = 95 and m.mix.items[95].id = "added" and queueShown().playing = 95,"what plays keeps its place behind the new ones")
+
+    playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
+    playSong(30,true)
+    songButton(1)
+    songKeys("up up options")
+    picks("Move")
+    m.top.request = {}
+    for i = 1 to 14
+        onKeyEvent("down",true)
+    end for
+    onKeyEvent("OK",true)
+    check(m.mix.index = 44 and m.mix.source.asked = true,"whoever moves what plays to the end of them gets the next part")
+    onReplyOf("queue",{items:[{id:"n1",name:"N1",type:"Audio"}]},m.queueSerial)
+    songEnds()
+    check(m.song.item.id = "n1","so that the music goes on")
+
+    playsSongs(45,{path:"/Songs?a=b",next:45,total:200})
+    playSong(34,true)
+    check(m.mix.source.asked <> true,"with ten to come there is time")
+    songButton(1)
+    songKeys("up up down")
+    for i = 1 to 10
+        onKeyEvent("options",true)
+        picks("Take out of the queue")
+    end for
+    check(m.mix.items.count() = 35 and m.mix.source.asked = true,"taking them out needs more as well")
     stopSong()
 end sub
 
@@ -7242,7 +7339,7 @@ sub videoQueueChecks()
     m.away = false
     m.converts = true
     m.sleep = invalid
-    m.alone = false
+    m.earliest = invalid
     m.loop = "off"
     playsEpisode("e2",["e3","e4"])
     m.earlier = [{id:"e1",name:"e1",type:"Episode"}]
@@ -7268,9 +7365,9 @@ sub videoQueueChecks()
     picks("Move")
     check(m.menu.note.text = m.words.move_help_on_tv and m.menu.choices[1].moved,"or one is moved")
     videoKeys("down down down")
-    check(m.menu.index = 3 and m.menu.choices[3].name = "e1" and seriesQueued() = "(e2) e1 e4 e3","along with the remote")
+    check(m.menu.index = 3 and m.menu.choices[3].name = "e1" and seriesQueued() = "(e2) e4 e3 e1" and m.controls.following.id = "e4","along with the remote, and counts at once")
     videoKeys("OK")
-    check(seriesQueued() = "(e2) e4 e3 e1" and m.menu.index = 3 and m.menu.carried = invalid,"until OK puts it there")
+    check(seriesQueued() = "(e2) e4 e3 e1" and m.menu.index = 3 and m.menu.carried = invalid,"OK leaves it there")
     videoKeys("OK")
     heldOK()
     picks("Take out of the queue")
@@ -7285,6 +7382,35 @@ sub videoQueueChecks()
     heldOK()
     picks("Clear the queue")
     check(seriesQueued() = "(e2)" and m.controls.following = invalid and m.pageName = "video","only what plays is left")
+    closeMenu()
+
+    ' The one before was asked for once, and does not come back into a queue that somebody has changed.
+    playsEpisode("e2",["e3"])
+    m.top.request = {}
+    reopenVideo()
+    streamsNow("e2")
+    check(instr(1,asked(),"adjacentTo=e2") > 0,"an episode by itself gets the one before it")
+    onReplyOf("earlier",{items:[{id:"e1",name:"e1",type:"Episode"},{id:"e2",name:"e2",type:"Episode"}]})
+    check(seriesQueued() = "e1 (e2) e3" and m.earliest = "e1","as in the other apps")
+    playerAction("more")
+    takes("Queue")
+    videoKeys("OK")
+    heldOK()
+    picks("Clear the queue")
+    closeMenu()
+    m.top.request = {}
+    reopenVideo()
+    streamsNow("e2")
+    check(instr(1,asked(),"adjacentTo") = 0,"a queue that was cleared stays so")
+
+    ' The card of the next one follows the queue.
+    playsEpisode("e1",["e2","e3"])
+    reaches(2590)
+    m.controls.card.seen = true
+    check(offerNames() = "Play now Hide" and m.controls.offer.id = "e2","the next one is offered")
+    setQueue([m.playItem,m.queue[1],m.queue[0]],0)
+    reaches(2591)
+    check(m.controls.offer.id = "e3" and m.controls.card.seen <> true,"and another one once that comes first")
     closeMenu()
 end sub
 

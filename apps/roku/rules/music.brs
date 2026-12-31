@@ -132,6 +132,7 @@ sub extendQueue(queue as object, songs as object, received as integer)
         source.at = queue.original.count()
         return
     end if
+    if queue.index >= source.at then queue.index += songs.count()
     putSongs(queue.items,songs,source.at)
     source.at += songs.count()
     if queue.items.count() <= 300 or queue.index < 150 then return
@@ -139,7 +140,7 @@ sub extendQueue(queue as object, songs as object, received as integer)
         queue.items.shift()
     end for
     queue.index -= 100
-    source.at -= 100
+    source.at = intAtLeast(source.at-100,0)
 end sub
 
 sub putSongs(items as object, songs as object, at as integer)

@@ -27,10 +27,9 @@ sub paintSongQueue()
     list.playing = mix.index
     state = mix.index.toStr()+" "+mix.items.count().toStr()+" "+(mix.original <> invalid).toStr()
     if list.carried <> invalid
-        first = nearestEntry(mix.items,q.held,list.carried.first)
-        last = lesser(intAtLeast(list.carried.last+first-list.carried.first,0),mix.items.count()-1)
-        list.carried = {first:first,last:last}
-        if first < 0 then list.carried = invalid else list.index = last
+        at = nearestEntry(mix.items,q.held,list.carried.last)
+        list.carried = {first:at,last:at,from:list.carried.from}
+        if at < 0 then list.carried = invalid else list.index = at
     else if v.browsing
         found = nearestEntry(mix.items,q.held,list.index)
         if found >= 0 then list.index = found
@@ -39,10 +38,7 @@ sub paintSongQueue()
     end if
     q.state = state
     q.note.text = queuePlace({number:mix.index+1,count:mix.items.count()},m.words)
-    if list.carried <> invalid
-        list.playing = placeAfter(mix.index,list.carried.first,list.carried.last)
-        q.note.text = m.words.move_help_on_tv
-    end if
+    if list.carried <> invalid then q.note.text = m.words.move_help_on_tv
     paintAgenda(list,v.browsing and not v.asks)
     q.held = agendaEntry(list,list.index).serial
 end sub
@@ -56,10 +52,9 @@ function queueKey(key as string) as boolean
     list = v.queue.list
     if list.carried <> invalid
         if key = "OK" or key = "left" or key = "right"
-            if list.carried.first <> list.carried.last then moveSong(m.mix,list.carried.first,list.carried.last)
             list.carried = invalid
         else if moveAgenda(list,key)
-            list.carried.last = list.index
+            carrySong(list.index)
         end if
     else if key = "OK"
         holdOK()
@@ -75,9 +70,18 @@ function queueKey(key as string) as boolean
     else if key = "down"
         v.browsing = false
     end if
+    if queueRunsOut(m.mix) then askQueue(50)
     paintSong()
     return true
 end function
+
+' Each step counts at once, because what plays can end meanwhile.
+sub carrySong(target as integer)
+    list = m.nowPlaying.queue.list
+    moveSong(m.mix,list.carried.last,target)
+    list.carried = {first:target,last:target,from:list.carried.from}
+    list.index = target
+end sub
 
 sub openQueuedSong()
     list = m.nowPlaying.queue.list
@@ -100,14 +104,20 @@ sub useQueuedSong(choice as object)
         moveSong(mix,at,after)
     else if way = "take"
         dropSong(mix,at)
+        if v.queue <> invalid
+            ' The same song can stand somewhere else as well.
+            v.queue.held = invalid
+            v.queue.list.index = at
+        end if
     else if way = "like"
         likeSong(mix.items[at])
     else if way = "move" and v.queue <> invalid
         v.queue.held = choice.serial
         v.queue.list.index = at
-        v.queue.list.carried = {first:at,last:at}
+        v.queue.list.carried = {first:at,last:at,from:at}
         v.browsing = true
     end if
+    if queueRunsOut(mix) then askQueue(50)
     paintSong()
 end sub
 
@@ -143,7 +153,12 @@ sub turnLike(song as object)
             other.userData.isFavorite = liked
             before = other.serial
             numberEntry(other)
-            if queue <> invalid and queue.held <> invalid and before <> invalid and queue.held = before then queue.held = other.serial
+            if before = invalid then continue for
+            if queue <> invalid and queue.held <> invalid and queue.held = before then queue.held = other.serial
+            if m.menu = invalid then continue for
+            for each choice in m.menu.choices
+                if choice.serial <> invalid and choice.serial = before then choice.serial = other.serial
+            end for
         end if
     end for
     if m.nowPlaying <> invalid then paintSong()
@@ -234,21 +249,18 @@ sub carryVideo(key as string)
     target = carried.last
     if key = "up" then target--
     if key = "down" then target++
-    if key = "back"
-        showQueue(carried.first)
-    else if key = "OK" or key = "left" or key = "right"
-        ' One more can have come in front since the list was opened.
-        more = m.earlier.count() - menu.base
-        first = carried.first + more
-        last = carried.last + more
-        if first <> last then setQueue(carriedTo(wholeQueue(), first, last), placeAfter(m.earlier.count(), first, last))
-        showQueue(last)
-    else if target <> carried.last and target >= 0 and target < menu.choices.count()
+    if key = "back" then target = carried.first
+    ' One more can have come in front since the list was opened.
+    more = m.earlier.count() - menu.base
+    if target <> carried.last and target >= 0 and target < menu.choices.count()
+        setQueue(carriedTo(wholeQueue(), carried.last + more, target + more), placeAfter(m.earlier.count(), carried.last + more, target + more))
+        menu.base = m.earlier.count() - more
         menu.choices = carriedTo(menu.choices, carried.last, target)
         carried.last = target
         menu.index = target
         paintMenu()
     end if
+    if key = "back" or key = "OK" or key = "left" or key = "right" then showQueue(carried.last + more)
 end sub
 
 sub setQueue(all as object, current as integer)

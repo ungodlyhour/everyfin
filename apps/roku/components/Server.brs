@@ -580,7 +580,7 @@ sub forgetQueue()
     m.film = invalid
     m.opening = invalid
     m.earlier = []
-    m.alone = false
+    m.earliest = invalid
     m.playItem = invalid
     ' With music on there was no video that is over now.
     if m.song = invalid then forgetPast()

@@ -35,10 +35,12 @@ end sub
 sub startMixed(songs as object)
     queue = songQueue(songs,rnd(songs.count())-1)
     shuffleSongs(queue)
+    before = m.nowPlaying
     stopSong()
     forgetPast()
     m.mix = queue
     playSong(0,true)
+    resumeSong(before)
 end sub
 
 sub joinSongs(songs as object, way as string)
@@ -54,10 +56,12 @@ sub joinSongs(songs as object, way as string)
 end sub
 
 sub startQueue(items as object, index as integer, open = true as boolean, source = invalid as dynamic)
+    before = m.nowPlaying
     stopSong()
     forgetPast()
     m.mix = songQueue(items,index,source)
     playSong(index,open)
+    resumeSong(before)
 end sub
 
 sub askQueue(limit as integer)
@@ -205,6 +209,8 @@ sub stopSong()
     m.mix = invalid
     m.gathering = invalid
     if m.menu <> invalid and m.menu.ofSong = true then closeMenu()
+    ' Of the page behind it nothing was pressed.
+    if m.nowPlaying <> invalid then dropHold()
     detachSong()
     paintSongs()
 end sub

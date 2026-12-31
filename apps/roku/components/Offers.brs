@@ -15,6 +15,7 @@ sub followVideo()
         passPart(found.skipped)
         return
     end if
+    if found.offer <> invalid and found.offer.kind = "next" then found.offer.id = bar.following.id
     if not sameOffer(found.offer, bar.offer)
         bar.offer = found.offer
         bar.offeredAt = bar.watch.totalMilliseconds()
