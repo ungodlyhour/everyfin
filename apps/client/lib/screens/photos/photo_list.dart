@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/photo_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -169,7 +170,7 @@ class _PhotoListState extends State<PhotoList> {
       context,
       title: t('sort'),
       selected: _photos.preferences.order.value,
-      options: [for (final order in PhotoOrder.values) Option(value: order, label: t('photo_order_${order.name}'))],
+      options: [for (final order in PhotoOrder.values) Option(value: order, label: describePhotoOrder(order))],
     );
     if (choice != null) {
       _photos.preferences.order.value = choice.value;
@@ -230,8 +231,8 @@ class _PhotoListState extends State<PhotoList> {
       RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _startShow(isShuffled: true)),
     ],
     RowAction(
-      label: '${t('sort')}: ${t('photo_order_${_photos.preferences.order.value.name}')}',
-      word: t('photo_order_${_photos.preferences.order.value.name}'),
+      label: '${t('sort')}: ${describePhotoOrder(_photos.preferences.order.value)}',
+      word: describePhotoOrder(_photos.preferences.order.value),
       onSelect: () => unawaited(_chooseOrder()),
     ),
     RowAction(

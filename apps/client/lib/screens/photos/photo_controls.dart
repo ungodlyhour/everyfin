@@ -1,11 +1,10 @@
-import 'package:core/core.dart';
+import 'package:core/photo_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/room.dart';
 import '../../components/spoken_heading.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
 
@@ -39,8 +38,7 @@ class PhotoControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final taken = item?.takenAt;
-    final detail = [if (taken != null) formatDateTime(taken), ?item?.album].join('  ·  ');
+    final detail = item == null ? '' : describePhoto(item!);
     final standing = transport != null;
     return Align(
       alignment: Alignment.bottomCenter,

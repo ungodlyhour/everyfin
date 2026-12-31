@@ -796,7 +796,6 @@ void main() {
       for (final sort in ItemSort.values) 'sort_${keyOf(sort)}',
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',
-      for (final order in PhotoOrder.values) 'photo_order_${order.name}',
       for (final typeface in Typeface.values) 'typeface_${typeface.name}',
       for (final size in TextSize.values) 'text_size_${keyOf(size)}',
       for (final colours in PageColours.values) 'page_colours_${keyOf(colours)}',

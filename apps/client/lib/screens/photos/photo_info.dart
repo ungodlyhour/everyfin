@@ -1,4 +1,4 @@
-import 'package:core/core.dart';
+import 'package:core/photo_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -6,8 +6,6 @@ import '../../components/edges.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
-import '../../format.dart';
-import '../../i18n.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -79,36 +77,21 @@ class _Facts extends StatelessWidget {
   final BaseItemDto photo;
 
   @override
-  Widget build(BuildContext context) {
-    final facts = [
-      (t('photo_taken'), photo.takenAt == null ? null : formatDateTime(photo.takenAt!)),
-      (t('photo_album'), photo.album),
-      (t('photo_camera'), photo.camera),
-      (t('photo_exposure'), photo.exposure),
-      (t('photo_size'), photo.pictureSize),
-      (t('photo_place'), photo.place),
-      (t('photo_tags'), photo.tags.isEmpty ? null : photo.tags.join(', ')),
-      (t('photo_software'), photo.software),
-      (t('photo_file'), photo.path?.split(RegExp(r'[/\\]')).last),
-      (t('photo_note'), photo.overview),
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          for (final (label, value) in facts)
-            if (value != null && value.trim().isNotEmpty)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyles.small),
-                  Text(value, style: TextStyles.label),
-                ],
-              ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        for (final (:label, :value) in listPhotoFacts(photo))
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: TextStyles.small),
+              Text(value, style: TextStyles.label),
+            ],
+          ),
+      ],
+    ),
+  );
 }

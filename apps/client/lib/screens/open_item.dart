@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/photo_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -127,7 +128,7 @@ Map<String, String> describeTabs(BuildContext context, BaseItemDto view) => swit
   CollectionType.livetv => {
     for (final tab in liveTvTabsIn(Room.of(context), SessionScope.of(context).liveTv.tabs)) tab.id: tab.label,
   },
-  CollectionType.homevideos => describePhotoTabs(),
+  CollectionType.homevideos => {for (final tab in describePhotoTabs()) tab.id: tab.label},
   CollectionType.music => describeMusicTabs(),
   _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},
 };
