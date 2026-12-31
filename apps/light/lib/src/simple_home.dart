@@ -8,6 +8,7 @@ extension SimpleHomePage on App {
       return home(session);
     }
     places = null;
+    _stopArrivals();
     if (simpleStart?.session != session) {
       simpleStart = _SimpleStart(this, session);
       session.returnLeft();

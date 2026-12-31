@@ -7,7 +7,7 @@ const minutes = count => count * 60 * 10000000;
 const RUN_TIMES = [10, 4, 3, 12, 4, 11, 4, 5, 3, 15, 30, 10, 8, 5];
 
 /** The sample library on a server with our plugin, which keeps the six places of whoever is asked for. */
-export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
+export async function serveSimple(folder, { port = 0, on = true, features, reply } = {}) {
   const lines = new Set();
   const asked = [];
   const pages = new Map();
@@ -52,7 +52,7 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
       titles.onNow = name => server.guide.onNow(titles(name).Id, Date.now()).id;
       if (path === '/everyfin/api/about') {
         if (!state.isOffered) return send(404), true;
-        json({ plugin: '0.8.0', features: { care: { ...state.care, v: [1] }, simple: { on: true, enabled: state.on, v: [1] } } });
+        json({ plugin: '0.8.0', features: { care: { ...state.care, v: [1] }, simple: { on: true, enabled: state.on, v: [1] }, ...features } });
         return true;
       }
       if (!state.isOffered && path.startsWith('/everyfin/api/')) return send(404), true;

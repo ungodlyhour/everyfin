@@ -3,19 +3,29 @@ part of 'pages.dart';
 extension DiscoverPlace on App {
   /// Has a place for it beside Home for as long as the server offers it, and nothing at all otherwise.
   void offerDiscover(Session session, Places places) {
-    final outside = session.outside;
-    void follow() {
-      if (outside.hasPlace) arrivals ??= _Arrivals(this, session);
-    }
+    followOutside(session);
+    if (session.outside.hasPlace) places.rearrange();
+    _hearArrivals(session);
+  }
 
+  /// The six places say nothing of it. There it begins with the search, which ends with what the library lacks.
+  void followOutside(Session session) {
+    final outside = session.outside;
     outside.start(() {
       if (session != this.session) return;
-      follow();
-      this.places?.rearrange();
+      _hearArrivals(session);
+      places?.rearrange();
       if (!outside.isOn) _closeOutside(outside);
     });
-    if (outside.hasPlace) places.rearrange();
-    follow();
+  }
+
+  void _hearArrivals(Session session) {
+    if (session.outside.hasPlace && !session.usesSimpleHome) arrivals ??= _Arrivals(this, session);
+  }
+
+  void _stopArrivals() {
+    arrivals?.close();
+    arrivals = null;
   }
 
   /// What is open of it goes with it, and so do the menus and questions about it on pages of ours. As long as there is a
@@ -27,7 +37,8 @@ extension DiscoverPlace on App {
     final root = current?.root;
     if (root?.closest('.outside') == null) return;
     if (outside.hasPlace && root!.matches('.home, .failure')) return;
-    places?.returnHome();
+    final places = this.places;
+    places == null ? startAgain() : places.returnHome();
   }
 
   void discover(Session session, Action back) => _Discover(this, session, back).start();

@@ -13,6 +13,9 @@ class _SearchOutside {
   /// Hears when there is something else to pick without typing, and when the row below what was found comes or goes.
   final Action onOffers, onState;
   Outside get _outside => _session.outside;
+
+  /// What somebody could ask for is no business of the six places.
+  bool get _isOffered => _outside.isOn && !_session.usesSimpleHome;
   Action? _stop;
   List<Action> _offers = const [];
   List<Action> _shelves = const [];
@@ -40,7 +43,7 @@ class _SearchOutside {
       stop();
     }
     _offers = [
-      if (_outside.isOn) ...[
+      if (_isOffered) ...[
         _outside.discover.own.listen((_) => onOffers()),
         _outside.mixed.row.listen((_) => onOffers()),
         Timer.periodic(waitingLife, (_) => _outside.mixed.checkDay()).cancel,
@@ -58,15 +61,15 @@ class _SearchOutside {
 
   /// What there is to pick without typing, where the search is about everything. [usual] is what the library has.
   List<Shelf> offersAmong(List<Shelf> usual) {
-    if (!_outside.isOn) return usual;
+    if (!_isOffered) return usual;
     final mixed = _outside.mixed.row.value;
     return [?_outside.discover.own.value, if (mixed != null) mixed else ...usual];
   }
 
   Future<void> suggest() async {
-    if (!_outside.isOn) return;
+    if (!_isOffered) return;
     await _outside.discover.ensureOwn();
-    if (_outside.isOn) await _outside.mixed.load();
+    if (_isOffered) await _outside.mixed.load();
   }
 
   void unfollow() {

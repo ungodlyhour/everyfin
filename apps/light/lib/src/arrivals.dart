@@ -46,6 +46,7 @@ class _Arrivals {
   bool get _canTell =>
       !_app.away &&
       _app.session == session &&
+      !session.usesSimpleHome &&
       session.preferences.announcesArrivals.value &&
       session.outside.isOn &&
       !_isDark &&

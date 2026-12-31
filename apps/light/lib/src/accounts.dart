@@ -15,8 +15,7 @@ extension Accounts on App {
       final waiting = open('loading', () {});
       music?.dispose();
       music = null;
-      arrivals?.close();
-      arrivals = null;
+      _stopArrivals();
       toasts.startOver();
       if (signOut) {
         await old.signOut();
