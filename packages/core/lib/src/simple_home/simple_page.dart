@@ -12,9 +12,12 @@ enum SimpleSubtitles {
   on,
   large;
 
-  int track(MediaSourceInfo source, String language) {
+  /// The one in the [chosen] language, or in the [local] one while nobody has chosen any. The server has no words for
+  /// that then, or an empty one.
+  int track(MediaSourceInfo source, {required String? chosen, required String local}) {
     if (this == off) return noSubtitles;
-    final tracks = source.subtitleStreams.where((one) => shortLanguage(one.language) == shortLanguage(language));
+    final language = shortLanguage(chosen) ?? shortLanguage(local);
+    final tracks = source.subtitleStreams.where((one) => shortLanguage(one.language) == language);
     return (tracks.where((one) => one.isForced != true).firstOrNull ?? tracks.firstOrNull)?.index ?? noSubtitles;
   }
 }

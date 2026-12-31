@@ -310,10 +310,13 @@ void main() {
         {'Type': 'Subtitle', 'Index': 3, 'Language': 'eng'},
       ],
     });
-    expect(SimpleSubtitles.large.track(file, 'en'), 3);
-    expect(SimpleSubtitles.on.track(file, 'eng'), 3);
-    expect(SimpleSubtitles.on.track(file, 'de'), noSubtitles);
-    expect(SimpleSubtitles.off.track(file, 'en'), noSubtitles);
+    int find(SimpleSubtitles setting, String? chosen) => setting.track(file, chosen: chosen, local: 'en');
+    expect(find(SimpleSubtitles.large, 'en'), 3);
+    expect(find(SimpleSubtitles.on, 'eng'), 3);
+    expect(find(SimpleSubtitles.on, 'de'), noSubtitles);
+    expect(find(SimpleSubtitles.on, null), 3);
+    expect(find(SimpleSubtitles.on, ''), 3);
+    expect(find(SimpleSubtitles.off, 'en'), noSubtitles);
   });
 
   test('a change to the viewing restrictions or a broken copy keeps old titles out', () async {

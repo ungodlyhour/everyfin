@@ -627,7 +627,7 @@ class Session {
       _services.sinceLastPress < reactionTime;
 
   int simpleTrack(MediaSourceInfo source, SimpleSubtitles choice) =>
-      choice.track(source, profile.subtitleLanguage.value ?? reading.value.local.language);
+      choice.track(source, chosen: profile.subtitleLanguage.value, local: reading.value.local.language);
 
   /// How long this person may watch today. Nothing is asked where nobody has set that.
   late final time = WatchTime(
