@@ -359,7 +359,10 @@ function entrySlot(root as object, list as object) as object
         frame.maskUri = "pkg:/images/mask-"+name+"-"+m.density+".png"
     end if
     slot.ground = panel(frame,0,0,size.w,size.h)
-    slot.glyph = label(frame,"",0,(size.h-m.t.person.fontSize)/2,size.w,m.t.person)
+    slot.ground.color = m.c.surfaceRaised
+    style = m.t.missing
+    if slot.heard then style = m.t.missingSmall
+    slot.glyph = label(frame,"",0,(size.h-style.fontSize)/2,size.w,style)
     slot.glyph.horizAlign = "center"
     slot.photo = picture(frame,0,0,size.w,size.h)
     slot.bar = panel(frame,s.lineInset,size.h-s.lineInset-s.barHeight,size.w-2*s.lineInset,s.barHeight)

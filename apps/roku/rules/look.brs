@@ -418,6 +418,7 @@ function clientLook() as object
             "all": {"color": "#F1F4F9", "height": 1, "fontSize": 34, "fontWeight": 0}
             "planMark": {"color": "#E5484D", "height": 1, "fontSize": 22, "fontWeight": 0}
             "optionIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
+            "missingSmall": {"color": "#9BA6B8", "height": 1, "fontSize": 28, "fontWeight": 0}
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
             "numberIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "playerIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 26, "fontWeight": 0}

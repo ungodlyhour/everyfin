@@ -619,6 +619,7 @@ def read(client=CLIENT):
     typefaces["all"] = dict(typefaces["icon"], fontSize=sizes["allIcon"])
     typefaces["planMark"] = dict(typefaces["icon"], fontSize=sizes["planMark"], color=palette["recording"])
     typefaces["optionIcon"] = dict(typefaces["icon"], fontSize=sizes["optionIcon"])
+    typefaces["missingSmall"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _smallest => min\(width \* 0\.55, (\d+)\)", "missing small picture icon"), color=palette["textMuted"])
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
     typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))
     typefaces["playerIcon"] = dict(typefaces["icon"], fontSize=sizes["playerIcon"])
