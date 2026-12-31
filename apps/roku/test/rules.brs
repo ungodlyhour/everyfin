@@ -22,6 +22,7 @@ sub main()
     entryChecks()
     qrChecks()
     journalChecks()
+    memoryRuleChecks()
     typingRuleChecks()
     letterChecks()
     neighbourChecks()
@@ -1848,6 +1849,27 @@ sub journalChecks()
     ]}
     check(describeFile({file:file,heard:1,shown:3}) = "mkv, hevc Main 10 3840x2160 HDR10, sound dts 5.1, subtitles subrip, because of AudioCodecNotSupported,Subtitle","a file in one line")
     check(describeFile({file:{}}) = "","one without facts says nothing")
+end sub
+
+sub memoryRuleChecks()
+    source = {mediaStreams:[
+        {type:"Audio",index:1,language:"eng",displayTitle:"English - Stereo",codec:"aac"}
+        {type:"Audio",index:2,language:"en",displayTitle:"Commentary",codec:"aac"}
+        {type:"Audio",index:3,displayTitle:"Isolated score",codec:"aac"}
+    ]}
+    check(alikeTrack(traitsOf(source,"Audio",2),source,"Audio") = 2,"of two in one language the title tells which")
+    check(alikeTrack(traitsOf(source,"Audio",3),source,"Audio") = 3,"without a language the title is enough")
+    check(alikeTrack({l:"fre",t:titleMark("x"),p:0,c:"aac"},source,"Audio") = invalid,"another language is no counterpart, whatever else is the same")
+    check(alikeTrack({l:"en",t:0,p:1},source,"Audio") = 2,"where the titles say nothing the place does")
+    check(traitsOf(source,"Audio",9) = invalid and alikeTrack(invalid,source,"Audio") = invalid,"what is not there is not kept")
+    person = {}
+    for i = 1 to 20
+        keepSeriesTracks(person,"s"+i.toStr(),{audio:{p:i}})
+    end for
+    keepSeriesTracks(person,"s5",{audio:{p:50}})
+    check(person.tracks.count() = 16 and seriesTracks(person,"s5").audio.p = 50 and seriesTracks(person,"s4").count() = 0,"the last sixteen series are kept, each once")
+    tracks = ownFirst([{language:"eng",index:1},{language:"ger",index:2},{index:3},{language:"deu",index:4}],["de"])
+    check(tracks[0].index = 2 and tracks[1].index = 4 and tracks[2].index = 1,"tracks in one's own language come first, in the order they had")
 end sub
 
 sub typingRuleChecks()

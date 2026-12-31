@@ -160,6 +160,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "offered" or kind = "pinSections" or kind = "redeem" then return true
     if kind = "forgot" then return usableText(data.action)
     if kind = "about" then return isMap(data.features)
+    if kind = "wishes" then return isMap(data.configuration)
     if kind = "debug" then return usableText(data.state)
     if kind = "software" then return usableText(data.version)
     if kind = "report" then return usableText(data.fileName)

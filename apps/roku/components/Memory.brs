@@ -1,0 +1,41 @@
+' What the profile says about sounds and subtitles. It is asked for once the first page is there, and until then all is kept.
+sub askWishes()
+    if m.sync = invalid or m.wishes.askedFor = m.sync.serial then return
+    m.wishes.askedFor = m.sync.serial
+    ask("wishes","/Users/Me",invalid,m.sync.serial)
+end sub
+
+sub wishesReply(reply as object, ok as boolean)
+    if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
+    useWishes(reply.data.configuration)
+end sub
+
+sub useWishes(configuration as object)
+    asked = m.wishes.askedFor
+    m.wishes = trackWishes(configuration)
+    m.wishes.askedFor = asked
+end sub
+
+' What was chosen for a series counts more than what was chosen just now in something else.
+function chosenFor(item as object) as object
+    ofSeries = seriesTracks(m.current,item.seriesId)
+    if m.chosen = invalid then return ofSeries
+    if item.seriesId = m.chosen.seriesId then return mergedTracks(m.chosen.tracks,ofSeries)
+    return mergedTracks(ofSeries,m.chosen.tracks)
+end function
+
+sub recallTracks(item as object)
+    if item.picked <> invalid or not playable(item) then return
+    picked = recalledTracks(chosenFor(item),fileOf(item),m.wishes)
+    if picked.count() > 0 then item.picked = picked
+end sub
+
+' What merely happened to be on is nobody's wish.
+sub rememberTrack(item as object, option as object)
+    traits = traitsOfOption(option,fileOf(item),m.wishes)
+    if traits.count() = 0 then return
+    m.chosen = {seriesId:item.seriesId, tracks:mergedTracks(traits,chosenFor(item))}
+    if not usableText(item.seriesId) then return
+    keepSeriesTracks(m.current,item.seriesId,mergedTracks(traits,seriesTracks(m.current,item.seriesId)))
+    cacheChoices()
+end sub

@@ -26,6 +26,7 @@ sub main()
     m.shelves = []
     m.trail = []
     m.launched = true
+    m.wishes = trackWishes()
     retryChecks()
     homeChecks()
     discoveryChecks()
@@ -83,6 +84,7 @@ sub main()
     resetChecks()
     finsChecks()
     leavingChecks()
+    memoryChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1988,7 +1990,7 @@ sub titleChoiceChecks()
     page.inChoices = true
     page.choice = 0
     titleKeys("OK down OK")
-    check(m.item.sourceId = "cut" and m.item.picked = invalid and asked().instr("/Items/cut?userId=") > 0,"another version is asked where somebody left it")
+    check(m.item.sourceId = "cut" and asked().instr("/Items/cut?userId=") > 0,"another version is asked where somebody left it")
     onReplyOf("versionPlace",{id:"cut",runTimeTicks:9000000000&,userData:{playbackPositionTicks:3000000000&}})
     check(m.item.runTimeTicks = 9000000000& and resumeAt(m.item) = 3000000000& and buttonKeys().startsWith("play restart"),"it goes on from its own place")
     titleKeys("up")
@@ -2839,6 +2841,67 @@ sub resetChecks()
     check(m.menu.answers[0].caption.color = m.c.onFocus and m.menu.answers[1].caption.color = m.c.text,"the first answer is lit")
     check(questionKey("right") and m.menu.index = 1 and m.menu.answers[1].caption.color = m.c.onFocus and m.menu.answers[0].caption.color = m.c.text,"then the one beside it")
     check(questionKey("right") and m.menu.index = 1 and not questionKey("OK") and questionKey("back") and m.menu = invalid,"OK is for whoever has asked")
+end sub
+
+function dubbed(id as string, seriesId as dynamic, first as integer) as object
+    streams = [
+        {type:"Video",index:0}
+        {type:"Audio",index:first,language:"eng",displayTitle:"English",codec:"aac"}
+        {type:"Audio",index:first+1,language:"jpn",displayTitle:"Japanese",codec:"aac"}
+        {type:"Subtitle",index:first+2,language:"eng",displayTitle:"English",codec:"subrip",isTextSubtitleStream:true}
+        {type:"Subtitle",index:first+3,language:"ger",displayTitle:"German",codec:"subrip",isTextSubtitleStream:true}
+    ]
+    item = {id:id,name:id,type:"Episode",mediaSources:[{id:id,mediaStreams:streams}],userData:{}}
+    if seriesId = invalid then item.type = "Movie" else item.seriesId = seriesId
+    return item
+end function
+
+sub chooses(item as object, kind as string, value as integer)
+    option = {pick:kind,value:value}
+    pickOption(item,option)
+    rememberTrack(item,option)
+end sub
+
+sub memoryChecks()
+    current = m.current
+    m.current = {userId:"one",name:"One"}
+    m.chosen = invalid
+    m.wishes = trackWishes()
+    first = dubbed("e1","s",1)
+    recallTracks(first)
+    check(first.picked = invalid,"without a choice the server decides")
+    chooses(first,"audio",2)
+    chooses(first,"subtitles",4)
+    following = dubbed("e2","s",5)
+    recallTracks(following)
+    check(following.picked.audio = 6 and following.picked.subtitle = 8,"the next episode has the same sound and subtitles, whatever their numbers")
+    film = dubbed("f",invalid,1)
+    recallTracks(film)
+    check(film.picked.audio = 2,"so does what is watched after that")
+    chooses(dubbed("e1","other",1),"subtitles",-1)
+    again = dubbed("e3","s",1)
+    recallTracks(again)
+    check(again.picked.subtitle = 4,"what was chosen for its series counts more")
+    m.chosen = invalid
+    later = dubbed("e3","other",1)
+    recallTracks(later)
+    check(later.picked.subtitle = -1 and later.picked.audio = invalid,"no subtitles is a choice too, and it is there the next time")
+    film = dubbed("f",invalid,1)
+    recallTracks(film)
+    check(film.picked = invalid,"but not for other titles")
+    m.sync = {serial:7}
+    m.top.reply = {kind:"wishes",turn:0,status:200,index:7,data:{configuration:{rememberAudioSelections:false,audioLanguagePreference:"jpn"}}}
+    onReply()
+    again = dubbed("e3","s",1)
+    recallTracks(again)
+    check(again.picked.audio = invalid and again.picked.subtitle = 4,"who wants none of it kept has the server decide")
+    check(titleChoices(again,m.words,m.wishes)[0].options[0].name = "Japanese","their own language comes first in the lists")
+    m.top.reply = {kind:"wishes",turn:0,status:200,index:6,data:{configuration:{}}}
+    onReply()
+    check(not m.wishes.audio.isKept,"an answer for somebody else is none")
+    m.wishes = trackWishes()
+    m.chosen = invalid
+    m.current = current
 end sub
 
 sub leavingChecks()

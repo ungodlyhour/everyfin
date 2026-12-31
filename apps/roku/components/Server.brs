@@ -44,6 +44,8 @@ sub signedIn(account as object)
     m.current = account
     m.sync = {serial:m.turn}
     m.options = invalid
+    m.chosen = invalid
+    m.wishes = trackWishes()
     beginJournal()
     if m.persist = true then readChoices()
     m.address = m.server
@@ -102,6 +104,7 @@ sub useRows(lists as object, complete = true as boolean)
     rows = homeRows(lists, m.headings)
     if setting(m.current,"merged_next_up") = "on" then rows = watchingRows(rows,m.words.keep_watching)
     if complete and m.pins <> invalid and m.pins.user = m.user then rows = withPinned(rows,pinnedRows(m.current),m.pins.answers,m.pins.sections)
+    if complete and rows.count() > 0 then askWishes()
     if complete then fetchPinned()
     m.refresh = not complete
     if complete then m.parts = invalid
@@ -180,6 +183,10 @@ sub onReply()
         return
     end if
     if kind = "farewell" then return
+    if kind = "wishes"
+        wishesReply(reply,ok)
+        return
+    end if
     if kind = "latePoll" or kind = "lateIn"
         lateReply(reply,ok)
         return
@@ -429,7 +436,10 @@ end sub
 sub finishTitle()
     if m.versionIndex < m.versions.count()
         ask("version", "/Items/" + m.versions[m.versionIndex] + "?userId=" + m.user)
-    else if seriesTitle(m.item) or (not m.autoPlay and m.item.type = "Episode" and m.item.seriesId <> invalid)
+        return
+    end if
+    recallTracks(m.item)
+    if seriesTitle(m.item) or (not m.autoPlay and m.item.type = "Episode" and m.item.seriesId <> invalid)
         prepareShow()
     else if m.autoPlay
         startFilm(false)

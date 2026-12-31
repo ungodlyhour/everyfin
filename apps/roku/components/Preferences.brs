@@ -90,7 +90,12 @@ sub settingsReply(reply as object,ok as boolean)
     o.failed = not ok
     o[reply.kind] = invalid
     if ok
-        if reply.kind = "configuration" then o.configuration = reply.data.configuration else o.sections = reply.data
+        if reply.kind = "configuration"
+            o.configuration = reply.data.configuration
+            useWishes(o.configuration)
+        else
+            o.sections = reply.data
+        end if
     end if
     drawSettings()
     if reply.refused = true then openMenu(m.words.page_failed,[])

@@ -68,8 +68,8 @@ end sub
 sub refreshTracks()
     bar = m.controls
     if bar = invalid then return
-    bar.subs = subtitleChoices(m.plan.file, m.words)
-    bar.audio = soundChoices(m.plan.file, m.words)
+    bar.subs = subtitleChoices(m.plan.file, m.words, m.wishes.subtitles.languages)
+    bar.audio = soundChoices(m.plan.file, m.words, m.wishes.audio.languages)
     selected = ""
     if bar.index >= 0 then selected = bar.buttons[bar.index].key
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
@@ -360,6 +360,7 @@ end sub
 ' The player changes what is in the file itself. For anything else the server has to begin again.
 sub switchTrack(option as object)
     pickOption(m.playItem, option)
+    rememberTrack(m.playItem, option)
     if option.pick = "audio"
         m.plan.heard = option.value
         id = playerSound(m.plan, m.video.availableAudioTracks, option.value)

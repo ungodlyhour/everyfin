@@ -38,23 +38,23 @@ function trackChoice(entry as object) as object
     return option
 end function
 
-function soundChoices(source as object, words as object) as object
+function soundChoices(source as object, words as object, languages = [] as object) as object
     options = []
-    for each entry in namedTracks(source, "Audio", words)
+    for each entry in namedTracks(source, "Audio", words, languages)
         options.push(trackChoice(entry))
     end for
     return options
 end function
 
-function subtitleChoices(source as object, words as object) as object
+function subtitleChoices(source as object, words as object, languages = [] as object) as object
     options = [{name:words.off, value:-1}]
-    for each entry in namedTracks(source, "Subtitle", words)
+    for each entry in namedTracks(source, "Subtitle", words, languages)
         options.push(trackChoice(entry))
     end for
     return options
 end function
 
-function titleChoices(item as object, words as object) as object
+function titleChoices(item as object, words as object, wishes = trackWishes() as object) as object
     choices = []
     if not playable(item) or not onServer(item) then return choices
     source = fileOf(item)
@@ -67,9 +67,9 @@ function titleChoices(item as object, words as object) as object
         end if
     end for
     if versions.count() > 1 then choices.push(newChoice("version", "versions", words.version, versions, source.id))
-    sounds = soundChoices(source, words)
+    sounds = soundChoices(source, words, wishes.audio.languages)
     if sounds.count() > 1 then choices.push(newChoice("audio", "audio", words.audio, sounds, heardTrack(item, source)))
-    subtitles = subtitleChoices(source, words)
+    subtitles = subtitleChoices(source, words, wishes.subtitles.languages)
     if subtitles.count() > 1 then choices.push(newChoice("subtitles", "subtitles", words.subtitles, subtitles, shownTrack(item, source)))
     return choices
 end function

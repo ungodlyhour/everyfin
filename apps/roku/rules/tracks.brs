@@ -138,8 +138,8 @@ function nameOfTrack(track as object, language as string, anyKnown as boolean, w
 end function
 
 ' All sounds or all subtitles of a file, in the order of the menus. Those that would be called the same are numbered.
-function namedTracks(source as object, kind as string, words as object) as object
-    tracks = tracksOf(source, kind)
+function namedTracks(source as object, kind as string, words as object, languages = [] as object) as object
+    tracks = ownFirst(tracksOf(source, kind), languages)
     anyKnown = false
     for each track in tracks
         if languageOf(track) <> "" then anyKnown = true

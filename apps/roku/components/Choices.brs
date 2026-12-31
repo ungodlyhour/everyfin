@@ -5,7 +5,7 @@ sub drawChoices()
     if view.picks <> invalid then view.content.removeChild(view.picks)
     view.picks = invalid
     view.pickButtons = []
-    m.details.choices = titleChoices(m.item, m.words)
+    m.details.choices = titleChoices(m.item, m.words, m.wishes)
     view.head = s.headingHeight + s.actionHeight + s.sectionGap
     if m.details.choices.count() = 0
         m.details.inChoices = false
@@ -61,6 +61,8 @@ sub useChoice(option as object)
         return
     end if
     pickOption(m.item, option)
+    rememberTrack(m.item, option)
+    recallTracks(m.item)
     ' Each version has a place of its own to go on from.
     if option.pick = "version" then ask("versionPlace", "/Items/" + option.value + "?userId=" + m.user)
     showChosen()

@@ -34,6 +34,7 @@ sub init()
     m.server = ""
     m.token = ""
     m.launched = false
+    m.wishes = trackWishes()
     m.dialogOpen = false
     m.persist = true
     m.top.setFocus(true)
