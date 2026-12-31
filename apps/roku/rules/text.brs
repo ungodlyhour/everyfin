@@ -1,5 +1,9 @@
 ' How words are laid out. The widths of the letters come from the font, as Roku tells them only of what is drawn already.
 function textWidth(words as string, style as object) as integer
+    return int(lettersWidth(words, style) + 0.5)
+end function
+
+function lettersWidth(words as string, style as object) as float
     face = "ordinary"
     if m.readable = true then face = "readable"
     widths = m.look.advances[face][style.fontWeight.toStr()]
@@ -20,7 +24,7 @@ function textWidth(words as string, style as object) as integer
         end if
         total += widths[code - 32]
     end for
-    return int(total * style.fontSize / 1000 + 0.5)
+    return total * style.fontSize / 1000
 end function
 
 function storyLines(text as dynamic, width as integer, limit as integer, style = invalid as dynamic) as object
@@ -29,10 +33,10 @@ function storyLines(text as dynamic, width as integer, limit as integer, style =
     if text = invalid then return lines
     line = ""
     used = 0
-    space = textWidth(" ", style)
+    space = lettersWidth(" ", style)
     for each word in text.replace(chr(10)," ").split(" ")
         if word = "" then continue for
-        advance = textWidth(word, style)
+        advance = lettersWidth(word, style)
         ' Some scripts have no spaces. A line of theirs ends at any letter.
         while advance > width and lines.count() + 1 < limit
             room = width - used
@@ -42,7 +46,7 @@ function storyLines(text as dynamic, width as integer, limit as integer, style =
                 if used > 0 then line += " "
                 line += part
                 word = mid(word, len(part) + 1)
-                advance = textWidth(word, style)
+                advance = lettersWidth(word, style)
             else if used = 0
                 exit while
             end if

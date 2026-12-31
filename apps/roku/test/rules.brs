@@ -277,6 +277,7 @@ sub detailsChecks()
     check(storyLines("one two three",1000,2).join("|") = "one two three","a short story stays whole")
     width = textWidth("one two",m.t.body) + 2
     check(storyLines("one two three four",width,3).join("|") = "one two|three|four","a line ends before the word that does not fit")
+    check(storyLines(english.unnoted_on,362,5,m.t.small)[0].endsWith(" hear or"),"and takes every word that does")
     cut = storyLines("one two three four",width,2)
     check(cut.count() = 2 and cut[1].instr("three") = 0 and right(cut[1],1) = "…" and textWidth(cut[1],m.t.body) <= width,"what does not fit ends with a sign for that")
     kana = string(30,"か")
