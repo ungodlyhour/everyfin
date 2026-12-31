@@ -4906,6 +4906,13 @@ sub liveMoreChecks()
     check(instr(1,m.insight.key,"Sound converted by your server") > 0 and instr(1,m.insight.key,"4 Mbps") > 0 and instr(1,m.insight.key,"20 Mbps") = 0,"with the bitrate that was counted")
 
     ' Another quality and another way open it again.
+    plan = p.plan
+    p.plan = invalid
+    stationAction("more")
+    takes("Quality")
+    check(m.menu.choices.count() > 3,"the quality can be chosen before the channel is there")
+    closeMenu()
+    p.plan = plan
     before = p.ticket
     stationAction("more")
     takes("Quality")
@@ -4952,6 +4959,13 @@ sub liveMoreChecks()
     check((m.tv = invalid or m.tv.player = invalid) and m.sleep = invalid,"then the channel stops")
 
     p = channelOn()
+    planSleep("30")
+    m.sleep.watch = {ms:1770000,totalMilliseconds:sinceMark}
+    sleepTick()
+    check(offerShown(),"the card is there again")
+    m.sleep.watch.ms = m.sleep.length+m.look.durations.sleepGrace+1000
+    sleepTick()
+    check(m.tv.player <> invalid and not offerShown() and m.sleep = invalid,"it goes when the time came while the TV was off")
     m.sleep = {watch:{ms:1770000,totalMilliseconds:sinceMark},length:1800000,hidden:false}
     hideStrip()
     sleepTick()

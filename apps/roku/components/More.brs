@@ -76,7 +76,10 @@ sub openMore(key as string)
         openMenu(m.words.version, rows, placeIn(rows, fileOf(m.playItem).id))
     else if key = "quality"
         chosen = hereSetting(m.here, qualityKey(m.away))
-        rows = qualityChoices(m.words, m.look.limits.qualitySteps, chosen, onScreen().plan.file.bitrate)
+        ' Of a channel that is not there yet, nobody knows it.
+        bits = invalid
+        if onScreen().plan <> invalid then bits = onScreen().plan.file.bitrate
+        rows = qualityChoices(m.words, m.look.limits.qualitySteps, chosen, bits)
         for each row in rows
             row.pick = "bits"
         end for
@@ -377,7 +380,10 @@ sub sleepTick()
     isRecent = sleepLeft() > -m.look.durations.sleepGrace
     m.sleep = invalid
     m.sleepTimer.control = "stop"
-    if not isRecent then return
+    if not isRecent
+        if stationOn() then followSleep()
+        return
+    end if
     if m.video <> invalid
         m.turn++
         stopFilm(false)
