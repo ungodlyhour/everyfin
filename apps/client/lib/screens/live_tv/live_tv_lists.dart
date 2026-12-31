@@ -21,6 +21,7 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../screen_corner.dart';
 import 'live_tv_texts.dart';
 
 void openProgrammeList(BuildContext context, ProgrammeShelf shelf) =>
@@ -234,6 +235,7 @@ class _LiveTvListState extends State<_LiveTvList> {
                     child: Text(_items.total == null ? '' : plural('items', _items.total!), style: TextStyles.small),
                   ),
                 ),
+                const CornerSpace.besideTitle(),
               ],
             ),
           ),

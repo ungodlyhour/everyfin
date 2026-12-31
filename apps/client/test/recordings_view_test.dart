@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:client/components/avatar.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
+import 'package:client/screens/live_tv/live_tv_lists.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:client/screens/player/timeline.dart';
@@ -328,4 +330,16 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('how many there are stands beside the corner of the page', (tester) async {
+    final server = newServer(tester);
+    server.context.server.answers['GET /LiveTv/Recordings'] = newPage([newRecording(server)]);
+    final ctx = await server.open(tab: LiveTvTab.recordings);
+    openRecordingList(tester.element(find.text('Recordings').first));
+    await ctx.settle();
+
+    final person = find.descendant(of: find.byKey(const ValueKey('corner')).last, matching: find.byType(Avatar));
+    expect(tester.getRect(find.text('1 item')).right, lessThan(tester.getRect(person).left));
+    await ctx.finish();
+  });
 }
