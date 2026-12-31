@@ -157,6 +157,18 @@ function letterPlace(grid as object, preceding as integer, own as integer) as in
     return intAtLeast(index,0)
 end function
 
+' The pages of a list in sight that did not come because the server could not be reached. They say so until they are here.
+function lostPages(book as object) as object
+    starts = []
+    for each start in pageWindow(book)
+        page = book.pages[pageKey(book,start)]
+        if page = invalid or page.failed <> true or page.asking = true or not isAway(page.status) then continue for
+        page.asking = true
+        starts.push(start)
+    end for
+    return starts
+end function
+
 function retryGridPage(grid as object, page as dynamic) as boolean
     return grid.focus = "cards" and page <> invalid and page.failed = true
 end function

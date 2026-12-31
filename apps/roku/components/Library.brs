@@ -372,6 +372,24 @@ sub askPages()
     end for
 end sub
 
+sub askListAgain()
+    g = m.grid
+    if isRows(g)
+        askRowsAgain(g)
+        return
+    end if
+    starts = lostPages(g)
+    if starts.count() = 0 then return
+    if g.left.order = "random" and (g.ids = invalid or g.ids.count() = 0)
+        g.ids = invalid
+        askPages()
+        return
+    end if
+    for each start in starts
+        ask("library",pagePath(g,start),invalid,start)
+    end for
+end sub
+
 function pagePath(g as object, start as integer) as string
     if g.ids = invalid then return listPath(g) + pagingQuery(start,g.size)
     ids = []
@@ -557,10 +575,12 @@ sub libraryReply(reply as object, ok as boolean)
             g.pages[key] = {items:items}
         else
             g.pages[key] = {failed:true,status:reply.status}
+            tryLater(reply.status)
         end if
     else if kind = "mixed"
         g.mixing = false
         g.ids = []
+        g.pages = {}
         if ok
             for each item in data.items
                 if isMap(item) and usableText(item.id) then g.ids.push(item.id)
@@ -568,6 +588,7 @@ sub libraryReply(reply as object, ok as boolean)
             g.total = g.ids.count()
         else
             g.pages[pageKey(g,g.index)] = {failed:true,status:reply.status}
+            tryLater(reply.status)
         end if
     else
         jump = g.jump

@@ -169,6 +169,12 @@ function applyEdit(job as object,data as object) as boolean
     return true
 end function
 
+' For one that answered, but not with what was asked for.
+function brokenStatus(status as integer) as integer
+    if status >= 200 and status < 300 then return 500
+    return status
+end function
+
 function documentAnswer(d as object,status as integer,data as dynamic) as dynamic
     d.inFlight = false
     job = d.documents[0]
@@ -188,7 +194,7 @@ function documentAnswer(d as object,status as integer,data as dynamic) as dynami
         data = job.fresh
         status = 200
     else if status <> 200 or not matchesDocument(job,data)
-        status = 502
+        status = brokenStatus(status)
         data = invalid
     else if job.stage = "check"
         refused = needsEdit(job,data)

@@ -2,7 +2,7 @@
 sub fetchPinned()
     rows = pinnedRows(m.current)
     before = m.pins
-    m.pins = {rows:rows, answers:{}, serial:1}
+    m.pins = {rows:rows, answers:{}, missing:[], serial:1}
     if before <> invalid and before.user = m.user
         m.pins.serial = before.serial + 1
         m.pins.sections = before.sections
@@ -15,7 +15,20 @@ sub fetchPinned()
     ask("pinSections", "/DisplayPreferences/usersettings?userId=" + m.user + "&client=emby", invalid, m.pins.serial * 100)
     for i = 0 to rows.count() - 1
         ' Asked for what is in something that was deleted, the server answers with everything it has.
-        if m.pins.answers[rows[i].id] = invalid or not staysPinned(rows[i]) then ask("pin", "/Items/" + rows[i].id + "?userId=" + m.user, invalid, m.pins.serial * 100 + i)
+        if m.pins.answers[rows[i].id] = invalid or not staysPinned(rows[i]) then askPin(i)
+    end for
+end sub
+
+sub askPin(index as integer)
+    ask("pin", "/Items/" + m.pins.rows[index].id + "?userId=" + m.user, invalid, m.pins.serial * 100 + index)
+end sub
+
+' Only those that did not come. What is on its way still counts.
+sub askPinsAgain()
+    missing = m.pins.missing
+    m.pins.missing = []
+    for each index in missing
+        askPin(index)
     end for
 end sub
 
@@ -39,14 +52,22 @@ sub pinReply(reply as object, ok as boolean)
         else if reply.status = 404
             m.pins.answers.delete(row.id)
             savePinned(unpinned(pinnedRows(m.current), row.id))
+        else
+            pinLost(reply)
         end if
         return
     else if ok
         m.pins.answers[row.id] = itemsOf(reply.data)
     else
+        pinLost(reply)
         return
     end if
     placePinned()
+end sub
+
+sub pinLost(reply as object)
+    if isAway(reply.status) then m.pins.missing.push(reply.index mod 100)
+    tryLater(reply.status)
 end sub
 
 ' The rows of the server with those that somebody has put there, and the suggestions below all others.

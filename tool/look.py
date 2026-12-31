@@ -655,6 +655,8 @@ def read(client=CLIENT):
     durations["controlsTimeout"] = timeout * 1000
     durations["offerTimeout"] = measure("constants", r"const offerTimeout = Duration\(seconds: (\d+)\);", "time of an offer") * 1000
     durations["upNextCountdown"] = int(re.search(r"const upNextCountdown = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
+    durations["retryDelay"] = int(re.search(r"const retryDelay = Duration\(seconds: (\d+)\);", CONSTANTS.read_text())[1]) * 1000
+    durations["outageLimit"] = int(re.search(r"const outageLimit = Duration\(minutes: (\d+)\);", CONSTANTS.read_text())[1]) * 60000
     durations["holdDelay"] = measure("constants", r"const holdDelay = Duration\(milliseconds: (\d+)\);", "press and hold")
     durations["noticeDuration"] = measure("constants", r"const noticeDuration = Duration\(seconds: (\d+)\);", "message time") * 1000
     line = (client / (timeline + ".dart")).read_text()

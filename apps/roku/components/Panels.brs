@@ -11,6 +11,19 @@ sub requestMenu()
     s = m.s
     clearMenu()
     menu.fins = newFins(menu.root, s.canvas.w - (s.channelPanel + s.fins) / 2, menu.top + (menuRoom() - s.fins) / 2, "fins", "colours")
+    askForMenu()
+end sub
+
+' It says that the server is away until there is an answer.
+sub askMenuAgain()
+    menu = m.menu
+    if menu.said <> invalid and menu.request <> invalid and menu.away = true then askForMenu()
+end sub
+
+sub askForMenu()
+    menu = m.menu
+    if menu.asking = true then return
+    menu.asking = true
     index = menu.request.index
     if index = invalid then index = menu.serial
     ask(menu.request.kind, menu.request.path, invalid, index)
@@ -47,7 +60,12 @@ sub sayInMenu(message as string, sign = "" as string, actions = [] as object)
 end sub
 
 sub menuFailed(status as integer)
-    sayInMenu(loadWords(status, m.words), "error", failureActions(status))
+    menu = m.menu
+    known = menu.said <> invalid and menu.away = true and isAway(status)
+    menu.asking = false
+    menu.away = isAway(status)
+    tryLater(status)
+    if not known then sayInMenu(loadWords(status, m.words), "error", failureActions(status))
 end sub
 
 function failureActions(status as integer) as object

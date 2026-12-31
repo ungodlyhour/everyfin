@@ -170,6 +170,7 @@ sub beginVideo(answer as object)
     ' What was chosen for another episode may be a picture here.
     if placeIn(secondChoices(m.plan.file, m.plan.shown, m.decoders.drawn, m.words), m.plan.second) < 0 then m.plan.second = invalid
     m.retry = invalid
+    m.outage = invalid
     jot(m.plan.method + ": " + describeFile(m.plan))
     newPage("video")
     content = CreateObject("roSGNode", "ContentNode")

@@ -66,7 +66,8 @@ sub entriesArrived(page as object, reply as object, ok as boolean)
         book.pages[key] = {items:reply.data.items}
         book.total = reply.data.totalRecordCount
     else
-        book.pages[key] = {failed:true}
+        book.pages[key] = {failed:true,status:reply.status}
+        tryLater(reply.status)
     end if
     if m.pageName = "title"
         askEntries(page)

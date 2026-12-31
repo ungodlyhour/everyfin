@@ -13,7 +13,10 @@ sub arrangementReply(reply as object, ok as boolean)
     o = m.options
     if m.pageName <> "settings" or o = invalid then return
     if not ok
+        tryLater(reply.status)
+        if o.failed = true and isStillAway(o.status,reply.status) then return
         o.failed = true
+        o.status = reply.status
     else if reply.kind = "folders"
         o.folders = reply.data
     else
@@ -23,7 +26,7 @@ sub arrangementReply(reply as object, ok as boolean)
         end for
         numberViews(o)
     end if
-    if m.menu = invalid then drawSettings() else o.stale = true
+    renewSettings()
 end sub
 
 ' What was drawn is known by its number.

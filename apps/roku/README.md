@@ -141,6 +141,13 @@ Incomplete replies pass through `source/answers.brs` before dispatch. A missing 
 field fails the request. Lists drop individual broken entries unless that would move
 the rest of a numbered page. The network thread checks number matches before filtering.
 
+While the server is away, `components/Again.brs` asks again for what is missing on the open page. Whatever shows or keeps a
+failure calls `tryLater`, and `askMissing` looks five seconds later at what is still open. While other answers for the page are on
+their way (`isAwaiting`), it looks again after that. What is asked for that way leaves the page as it is until there is an answer.
+Roku says only that no answer came, not whether anybody is there. So a request that `ask` has sent four seconds ago leads to a
+small question to the same server (`isDoubted` in `source/http.brs`). Any answer gives all that it was asked thirty seconds in
+place of eight.
+
 ## Settings
 
 Move to the gear after the libraries, then press Down or OK. The names of the pages are at the left, and the page of the
@@ -289,7 +296,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,Actions,Joining,Editing,Person,People,Related,Series,Season,Player,Controls,Captions,Offers,More,LiveMore,Trouble,Again,Insight,Library,Lists,Shelves,Tiles,Favorites,Pin,Digits,Profile,Connect,SignIn,Guests,Typing,Question,Reset,Fins,Qr,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Cards,Rest,Agenda,Details,Choices,Memory,Collection,Entries,Songs,Records,Programme,Plans,Song,Facts,Pinned,Suggested,NowPlaying,Queue,Panels,Files,Preferences,Settings,Arrangement,Debug,Unnoted}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists,neighbours,letters,captions,speed}.brs apps/roku/test/session.brs
 ```
 

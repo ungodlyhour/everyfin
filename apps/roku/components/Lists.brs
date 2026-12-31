@@ -149,7 +149,7 @@ sub sharedLost(edit as object, status as integer)
     if edit.name = "useEpisodeImagesInNextUpAndResume" then m.refresh = true
     if m.pageName <> "settings" then return
     sayRefused(status)
-    if m.menu <> invalid then m.options.stale = true else drawSettings()
+    renewSettings()
 end sub
 
 sub keptReply(reply as object, ok as boolean)

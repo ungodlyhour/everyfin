@@ -67,6 +67,11 @@ sub drawSettings()
     drawPane()
 end sub
 
+' What is behind a menu changes once that is closed.
+sub renewSettings()
+    if m.menu = invalid then drawSettings() else m.options.stale = true
+end sub
+
 sub drawNames()
     o = m.options
     s = m.s
@@ -321,9 +326,8 @@ sub chooseSetting(row as object)
     else if row.key = "licence"
         tellInPanel(row.name,readAsciiFile("pkg:/fonts/"+row.file+".txt").split(chr(10)+chr(10)))
     else if row.key = "retry"
-        if o.page = "libraries" then askViews()
-        if o.page = "combine" then askFolders()
-        fetchOptions()
+        o.failed = false
+        askWholePage()
     else if row.key = "move"
         settingsBack()
         o.carried = {first:o.index,last:o.index}

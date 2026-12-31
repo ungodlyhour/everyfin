@@ -9,11 +9,31 @@ sub prepareShow()
         loadSeason(0)
         return
     end if
-    ask("seasons", "/Shows/" + id + "/Seasons?userId=" + m.user)
+    askSeasons(page)
     if m.item.type = "Series"
         page.waitingNext = true
         ask("nextEpisode","/Shows/NextUp?seriesId=" + id + "&userId=" + m.user + "&limit=1&enableResumable=true&enableTotalRecordCount=false")
     end if
+end sub
+
+sub askSeasons(page as object)
+    page.asksSeasons = m.turn
+    ask("seasons", "/Shows/" + page.seriesId + "/Seasons?userId=" + m.user)
+end sub
+
+sub askSeasonsAgain(page as object)
+    if page.withoutSeasons = invalid or not isAway(page.withoutSeasons) or page.asksSeasons = m.turn then return
+    askSeasons(page)
+end sub
+
+' The page is good for much without them, as _loadRelated in the client. They take their place once they are here.
+sub loseSeasons(status as integer)
+    page = m.details
+    page.asksSeasons = invalid
+    page.withoutSeasons = status
+    page.seasons = []
+    tryLater(status)
+    arrangeShow()
 end sub
 
 sub loadSeason(index as integer)
@@ -33,12 +53,16 @@ sub showReply(reply as object, ok as boolean)
         page.loading = invalid
         if page.tabs <> invalid and page.tabs.column <> reply.index then return
         episodes = episodesOf(reply.data, page.seriesId, true)
+        if not ok and page.tabs = invalid and m.item.type <> "Season"
+            loseSeasons(reply.status)
+            return
+        end if
         if not ok and m.pageName <> "title"
             m.details = invalid
             pageFailed(reply.status)
             return
         end if
-        if m.pageName = "title" and (not ok or episodes.count() = 0)
+        if m.pageName = "title" and page.tabs <> invalid and (not ok or episodes.count() = 0)
             page.enter = false
             page.tabs.column = page.chosen
             drawTabs()
@@ -58,20 +82,33 @@ sub showReply(reply as object, ok as boolean)
             startFilm(true, episodes.shift(), episodes)
         end if
         return
+    else if reply.kind = "seasons" and not ok
+        loseSeasons(reply.status)
+        return
     else if reply.kind = "seasons"
         page.seasons = []
         for each season in itemsOf(reply.data)
             if validCard(season) then page.seasons.push(season)
         end for
-        if m.item.type = "Series" and ok then m.item.childCount = page.seasons.count()
+        if m.item.type = "Series" then m.item.childCount = page.seasons.count()
     else
         page.waitingNext = false
         page.target = episodesOf(reply.data, page.seriesId)[0]
     end if
+    arrangeShow()
+end sub
+
+sub arrangeShow()
+    page = m.details
     if page.waitingNext or page.seasons = invalid then return
     if page.seasons.count() = 0
-        if page.target = invalid and m.item.type = "Series"
+        if m.pageName = "title" then return
+        isEmpty = page.target = invalid and m.item.type = "Series"
+        if isEmpty and page.withoutSeasons = invalid
             trouble(m.words.nothing_to_play)
+        else if isEmpty and (m.autoPlay or m.pageName = "error")
+            m.details = invalid
+            pageFailed(page.withoutSeasons)
         else
             displayShow()
         end if
@@ -100,7 +137,7 @@ sub acceptSeason(items as object, index as integer)
     if page.tabs = invalid
         page.tabs = titleRow("seasons", m.words.seasons, "strip", page.seasons)
         page.tabs.column = index
-        page.rows.push(page.tabs)
+        page.rows.unshift(page.tabs)
     else if page.episodes <> invalid
         page.rows.delete(1)
     end if
@@ -117,11 +154,29 @@ sub acceptSeason(items as object, index as integer)
     end if
     if m.pageName <> "title"
         displayShow()
+    else if page.withoutSeasons <> invalid
+        placeSeasons(page)
     else
         if page.enter then page.section = 2
         page.enter = false
         layoutTitle()
     end if
+end sub
+
+' Above what is there already, which stays where it is on the screen.
+sub placeSeasons(page as object)
+    view = m.detailsView
+    added = 1
+    page.withoutSeasons = invalid
+    if page.episodes <> invalid
+        added = 2
+        view.shelves.unshift(newShelf(view.content, view.shelves.count()))
+    end if
+    view.shelves.unshift(invalid)
+    view.offset = invalid
+    if page.section > 0 then page.section += added
+    updateEnding()
+    layoutTitle()
 end sub
 
 sub displayShow()

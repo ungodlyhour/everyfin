@@ -11,16 +11,16 @@ end function
 ' Invalid as long as there is more to do, then the answer for the page.
 function playlistAnswer(job as object, status as integer, data as dynamic) as dynamic
     if job.steps <> invalid
-        if status < 200 or status >= 300 then return 502
+        if status < 200 or status >= 300 then return brokenStatus(status)
         job.steps.shift()
         if job.steps.count() = 0 then return 200
         return invalid
     end if
-    if status <> 200 or not isMap(data) then return 502
+    if status <> 200 or not isMap(data) then return brokenStatus(status)
     if job.stage = invalid
         job.ids = []
         for each id in itemsOf(data.lookupCI("itemIds"))
-            if not usableText(id) then return 502
+            if not usableText(id) then return brokenStatus(status)
             job.ids.push(id)
         end for
         job.stage = "count"

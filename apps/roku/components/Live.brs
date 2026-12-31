@@ -2,7 +2,7 @@ sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as 
     m.turn++
     tv = {words:m.words,place:placeIndex,origin:m.pageName,card:card,play:play,all:[],channels:[],blocks:{},requests:{},serial:0,
         row:0,top:0,tab:section,tool:0,focus:"bar",mode:"guide",filter:false,showNew:true,showLive:true,version:0,summaries:{},lastTick:0,
-        pages:[],changes:0,places:{},filled:{}}
+        pages:[],changes:0,places:{},filled:{},lost:{}}
     if section <> "guide" then tv.focus = "tabs"
     m.tv = tv
     newPage("live")
@@ -24,10 +24,47 @@ sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as 
     tv.now = CreateObject("roDateTime").asSeconds()
     tv.base = tv.now
     tv.limit = tv.now + 48 * 3600
-    ask("tvClock","/GetUtcTime")
-    ask("tvAccess","/Users/Me")
-    ask("tvEnd","/LiveTv/GuideInfo")
+    for each kind in ["tvClock","tvAccess","tvEnd"]
+        askLiveFact(kind)
+    end for
     getStations(0)
+end sub
+
+sub askLiveFact(kind as string)
+    paths = {tvClock:"/GetUtcTime",tvAccess:"/Users/Me",tvEnd:"/LiveTv/GuideInfo"}
+    ask(kind,paths[kind])
+end sub
+
+' What Live TV still lacks, on the page that is open there. The guide itself looks after its programmes.
+sub askLiveAgain()
+    tv = m.tv
+    page = topPage()
+    if tv.card <> invalid and isTooLate(tv.outage) then return
+    if isMap(tv.lost)
+        for each kind in tv.lost.keys()
+            if kind = "stations" then getStations(tv.lost[kind]) else askLiveFact(kind)
+            tv.lost.delete(kind)
+        end for
+    end if
+    if page <> invalid
+        askLivePageAgain(page)
+    else if tv.list <> invalid and tv.list.shelves <> invalid
+        askLiveRowsAgain(tv.list)
+    else if tv.list <> invalid and tv.list.agenda <> invalid
+        askPlansAgain(tv.list)
+    end if
+end sub
+
+sub askLivePageAgain(page as object)
+    if page.kind = "programme"
+        if page.isAway = true then askProgramme(page)
+    else if page.failed <> true or not isAway(page.status)
+        return
+    else if page.kind = "rule"
+        if page.waiting <= 0 then askRule(page)
+    else if page.asked = invalid
+        if page.list.entries.count() = 0 then askComing(page) else if page.next <> invalid then askComing(page,page.next)
+    end if
 end sub
 
 sub getStations(start as integer)
@@ -72,6 +109,11 @@ end sub
 sub liveReply(reply as object, ok as boolean)
     tv = m.tv
     data = reply.data
+    if not ok and (reply.kind = "stations" or reply.kind = "tvClock" or reply.kind = "tvAccess" or reply.kind = "tvEnd") and isAway(reply.status)
+        tv.lost[reply.kind] = reply.index
+        if tv.outage = invalid then tv.outage = CreateObject("roTimespan")
+        tryLater(reply.status)
+    end if
     if reply.kind = "onShelf"
         if tv.list <> invalid and tv.list.shelves <> invalid and int(reply.index/10)*10 = tv.list.serial then shelfReply(reply,ok)
     else if reply.kind = "plans"
@@ -133,10 +175,11 @@ sub liveReply(reply as object, ok as boolean)
         endFins()
         if not ok or tv.all.count() = 0
             tv.error = true
-            tv.hold.text = m.words.channels_none
-            if not ok then tv.hold.text = m.words.error_server_unreachable + "   " + m.words.try_again
+            if ok then tv.hold.text = m.words.channels_none else sayNoGuide(reply.status)
             return
         end if
+        tv.error = false
+        if tv.sorry <> invalid then quietMessage(tv.sorry,"","")
         tv.channels = tv.all
         tv.hold.visible = false
         liveNow(tv)
@@ -195,11 +238,20 @@ sub liveReply(reply as object, ok as boolean)
     end if
 end sub
 
+' In the place of the guide. With the bar above it, it takes the light only once somebody comes down to it.
+sub sayNoGuide(status as integer)
+    tv = m.tv
+    s = m.s
+    if tv.sorry = invalid then tv.sorry = {root:m.page.createChild("Group"),y:s.topBar+s.navHeight+s.guideLeft+s.programmeBand+s.guideHeader}
+    quietFailure(tv.sorry,status)
+    lightMessage(tv.sorry,tv.place = 0 or tv.focus = "cells")
+end sub
+
 sub pageReply(reply as object, ok as boolean)
     page = pageOf(reply.index)
     if page = invalid then return
     if reply.kind = "showing"
-        programmeReply(page,reply.data,ok)
+        programmeReply(page,reply,ok)
     else if reply.kind = "rule" or reply.kind = "rulePlans"
         ruleReply(page,reply,ok)
     else if reply.kind = "coming"
@@ -338,7 +390,7 @@ end sub
 function liveKey(key as string) as boolean
     tv = m.tv
     if key = "options" or key = "volumeup" or key = "volumedown" or key = "volumemute" then return false
-    if tv.place > 0 and (tv.error = true or tv.cursor = invalid)
+    if tv.place > 0 and tv.focus <> "cells" and (tv.error = true or tv.cursor = invalid)
         if moveLiveBar(key) then return true
     end if
     if tv.error = true
@@ -347,8 +399,16 @@ function liveKey(key as string) as boolean
             origin = tv.origin
             enterLive(tv.place,tv.card,tv.play,tv.tab)
             m.tv.origin = origin
+            m.tv.outage = tv.outage
         else if key = "back"
             exitLive()
+        else if tv.sorry <> invalid and tv.place > 0 and (key = "up" or key = "down")
+            tv.focus = "bar"
+            if key = "down" then tv.focus = "cells"
+            active = tv.place
+            if key = "down" then active = -1
+            focusNavigation(active)
+            lightMessage(tv.sorry,key = "down")
         end if
     else if tv.cursor = invalid
         if key = "back" then exitLive()

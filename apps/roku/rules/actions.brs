@@ -151,7 +151,7 @@ end function
 ' Why the server did not do something, as explainFailure in the client.
 function failureWords(status as integer, words as object) as string
     if status = 401 or status = 403 then return words.error_not_allowed
-    if status <= 0 then return words.error_server_unreachable
+    if isAway(status) then return words.error_server_unreachable
     return words.error_unexpected
 end function
 
@@ -163,7 +163,17 @@ function loadWords(status as integer, words as object) as string
 end function
 
 function isOdd(status as integer) as boolean
-    return status > 0 and status <> 403
+    return not isAway(status) and status <> 403
+end function
+
+' Whether a page that asked again hears nothing else than before.
+function isStillAway(before as dynamic, status as dynamic) as boolean
+    return before <> invalid and status <> invalid and isAway(before) and isAway(status)
+end function
+
+' Whether the server could not be reached. What stands in front of it answers with the last ones while it starts or is down.
+function isAway(status as integer) as boolean
+    return status <= 0 or status > 501
 end function
 
 function wholeName(item as object) as string

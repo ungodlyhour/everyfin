@@ -97,6 +97,7 @@ sub main()
                 pending.delete(key)
                 answer = invalid
                 status = event.getResponseCode()
+                if status > 0 then noteAlive(pending, call.server)
                 if status = 200 and event.getString() <> ""
                     if call.kind = "liveList"
                         answer = liveList(event.getString(),call.url)
@@ -134,10 +135,13 @@ sub main()
         for each key in pending.keys()
             call = pending[key]
             if closing <> invalid and (call.kind = "progress" or call.kind = "liveStep") then call.timeout = 500
+            if closing <> invalid then call.isAlive = false
             if transferExpired(call,call.clock.totalMilliseconds())
                 call.transfer.asyncCancel()
                 pending.delete(key)
                 deliver(scene, delivery, call, 0, invalid)
+            else if closing = invalid and isDoubted(pending,call,call.clock.totalMilliseconds())
+                sendRequest({kind:"alive", server:call.server, url:call.server + "/System/Info/Public"}, port, pending, scene, delivery)
             end if
         end for
         if not tunerIdle(delivery) or delivery.wanted <> invalid

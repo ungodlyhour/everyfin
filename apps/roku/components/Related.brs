@@ -39,18 +39,71 @@ end sub
 sub requestRelated()
     page = m.details
     if page.complete = true or m.item.type = "Episode" then return
+    page.missing = {}
     if m.item.type = "Series" and page.tvReady <> true
-        ask("soon", "/LiveTv/Programs?userId=" + m.user + "&librarySeriesId=" + m.item.id + "&hasAired=false&sortBy=StartDate&limit=20")
+        askRow("soon")
     else
         page.tvReady = true
     end if
-    if page.similarReady <> true then ask("similar", "/Items/" + m.item.id + "/Similar?userId=" + m.user + "&limit=20")
+    if page.similarReady <> true then askRow("similar")
     page.groups = sharedQueries(m.item)
     page.nextQuery = 0
     page.remaining = page.groups.count()
     for i = 1 to 4
         nextExample()
     end for
+end sub
+
+' Only the rows that did not come. Those that did stay.
+sub askRelatedAgain(page as object)
+    if page.missing = invalid or page.missing.count() = 0 or page.asked = m.turn or page.complete <> true then return
+    page.asked = m.turn
+    page.left = 0
+    page.remaining = 0
+    for each kind in ["soon", "similar"]
+        if page.missing[kind] <> true then continue for
+        page.left++
+        askRow(kind)
+    end for
+    if page.groups = invalid then return
+    for i = 0 to page.groups.count() - 1
+        entry = page.groups[i]
+        if entry.lost <> true then continue for
+        page.left++
+        page.remaining++
+        ask("example", relatedPath(6, "sortBy=Random&" + entry.query), invalid, i, entry)
+    end for
+end sub
+
+sub askRow(kind as string)
+    if kind = "soon"
+        ask(kind, "/LiveTv/Programs?userId=" + m.user + "&librarySeriesId=" + m.item.id + "&hasAired=false&sortBy=StartDate&limit=20")
+    else
+        ask(kind, "/Items/" + m.item.id + "/Similar?userId=" + m.user + "&limit=20")
+    end if
+end sub
+
+' In the order of the client, whenever they come. The highlight stays on its row.
+sub placeRelated(page as object, row as object)
+    ranks = {soon:1, similar:2, shared:3}
+    rows = []
+    isPlaced = false
+    for i = 0 to page.rows.count() - 1
+        old = page.rows[i]
+        rank = ranks[old.kind]
+        if not isPlaced and rank <> invalid and rank >= ranks[row.kind]
+            isPlaced = true
+            rows.push(row)
+            if rank = ranks[row.kind]
+                keepColumn(old, row)
+                continue for
+            end if
+            if page.section > i then page.section++
+        end if
+        rows.push(old)
+    end for
+    if not isPlaced then rows.push(row)
+    page.rows = rows
 end sub
 
 function relatedPath(limit as integer, query as string) as string
@@ -99,13 +152,23 @@ sub titleReply(reply as object, ok as boolean)
         updateEnding()
         drawActions(request.key)
         return
-    else if reply.kind = "soon"
+    end if
+    tryLater(reply.status)
+    if page.asked = m.turn
+        page.left--
+        if page.left = 0 then page.asked = invalid
+    end if
+    if reply.kind = "soon" or reply.kind = "similar"
+        page.missing.delete(reply.kind)
+        if isAway(reply.status) then page.missing[reply.kind] = true
+    end if
+    if reply.kind = "soon"
         page.tvReady = true
         programmes = []
         for each programme in itemsOf(reply.data)
             if validCard(programme) and programme.type = "Program" and hasAirtime(programme) then programmes.push(programme)
         end for
-        if programmes.count() > 0 then page.rows.push(titleRow("soon", m.words.on_tv, "wide", programmes))
+        if programmes.count() > 0 then placeRelated(page, titleRow("soon", m.words.on_tv, "wide", programmes))
     else if reply.kind = "similar"
         page.similarReady = true
         movies = []
@@ -116,6 +179,7 @@ sub titleReply(reply as object, ok as boolean)
         end if
         page.similar = movies
     else
+        page.groups[reply.index].lost = isAway(reply.status)
         if ok then page.groups[reply.index].answer = reply.data
         page.remaining--
         nextExample()
@@ -123,14 +187,18 @@ sub titleReply(reply as object, ok as boolean)
     end if
     if page.tvReady <> true then return
     if page.similar <> invalid
-        if page.similar.count() > 0 then page.rows.push(titleRow("similar", m.words.more_like_this, "poster", page.similar))
+        if page.similar.count() > 0 then placeRelated(page, titleRow("similar", m.words.more_like_this, "poster", page.similar))
         page.similar = invalid
     end if
-    if page.similarReady = true and page.remaining = 0
+    if page.similarReady = true and page.remaining = 0 and page.groups <> invalid
         groups = sharedCards(page.groups, m.item.id, m.words)
-        if groups.count() > 0 then page.rows.push(titleRow("shared", m.words.explore, "wide", groups))
-        page.groups = invalid
+        if groups.count() > 0 then placeRelated(page, titleRow("shared", m.words.explore, "wide", groups))
         page.complete = true
+        page.missing.delete("shared")
+        for each entry in page.groups
+            if entry.lost = true then page.missing.shared = true
+        end for
+        if page.missing.shared <> true then page.groups = invalid
     end if
     layoutTitle()
 end sub
@@ -214,6 +282,7 @@ sub closeMenu()
     paintLit()
     if menu.overCards then layoutCards()
     moveCaptions()
+    if m.pageName = "title" and m.details <> invalid and m.details.changed = true then showTitle()
 end sub
 
 ' A panel at the side with one choice under the other. The one in force has a tick.

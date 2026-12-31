@@ -12,6 +12,13 @@ end sub
 sub recordReply(reply as object, ok as boolean)
     page = m.details
     if page = invalid or page.parts = invalid then return
+    tryLater(reply.status)
+    page.parts[reply.index].lost = isAway(reply.status)
+    again = page.asked = m.turn
+    if again
+        page.left--
+        if page.left = 0 then page.asked = invalid
+    end if
     if reply.kind = "recordPart"
         part = page.parts[reply.index]
         part.items = musicCards(reply.data)
@@ -22,9 +29,15 @@ sub recordReply(reply as object, ok as boolean)
             end for
         end if
         page.remaining--
-        if m.pageName = "title" then fillRecord()
+        if again and page.remaining = 0
+            gatherRecord(page)
+            layoutTitle()
+        else if not again and m.pageName = "title"
+            fillRecord()
+        end if
         return
     end if
+    if again and not ok then return
     if not ok and m.item.type = "MusicAlbum"
         m.details = invalid
         pageFailed(reply.status)
@@ -41,13 +54,34 @@ sub recordReply(reply as object, ok as boolean)
             if shown.count() < m.s.artistSongs then shown.push(song)
         end for
         if page.at >= shown.count() then page.at = 0
-        if shown.count() > 0 then page.rows.push(titleRow("songs",m.words.songs,"songRows",shown))
+        if shown.count() > 0
+            page.rows.unshift(titleRow("songs",m.words.songs,"songRows",shown))
+            if page.section > 0 then page.section++
+        end if
     end if
-    showTitle()
+    if again then renewTitle() else showTitle()
     if m.autoPlay
         m.autoPlay = false
         recordAction("play")
     end if
+end sub
+
+' Only what did not come. The songs of an album are the page itself.
+sub askRecordAgain(page as object)
+    if page.filled <> true or page.asked = m.turn then return
+    page.remaining = 0
+    page.left = 0
+    for i = 0 to page.parts.count()-1
+        if page.parts[i].lost <> true then continue for
+        page.asked = m.turn
+        page.left++
+        if i = 0
+            ask("songs",page.parts[i].path)
+        else
+            page.remaining++
+            ask("recordPart",page.parts[i].path,invalid,i)
+        end if
+    end for
 end sub
 
 ' The rows come all at once, in the order of the client.
@@ -55,10 +89,18 @@ sub fillRecord()
     page = m.details
     if page.remaining > 0 or page.filled = true then return
     page.filled = true
+    gatherRecord(page)
+    layoutTitle()
+end sub
+
+sub gatherRecord(page as object)
+    before = page.rows
+    page.rows = []
+    if before.count() > 0 and before[0].kind = "songs" then page.rows.push(before[0])
     for each part in page.parts
         if part.items <> invalid and part.items.count() > 0 then page.rows.push(titleRow(part.kind,part.title,part.shape,part.items))
     end for
-    layoutTitle()
+    if page.section > 0 then page.section = keepSelection(before,page.section-1,page.rows)+1
 end sub
 
 sub drawRecord()

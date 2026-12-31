@@ -103,11 +103,16 @@ sub askProgramme(page as object)
     ask("showing","/LiveTv/Programs/"+page.cell.id+"?userId="+m.user,invalid,page.serial)
 end sub
 
-sub programmeReply(page as object, data as dynamic, ok as boolean)
+sub programmeReply(page as object, reply as object, ok as boolean)
+    data = reply.data
+    wasAway = page.isAway = true
+    page.isAway = not ok and isAway(reply.status)
+    if page.isAway then tryLater(reply.status)
+    if page.isAway and wasAway then return
     cell = invalid
     if ok then cell = programmeCell(data)
     if cell = invalid
-        page.gone = true
+        page.gone = not page.isAway
         drawProgramme(page)
         return
     end if
@@ -176,8 +181,13 @@ end sub
 sub drawProgrammeActions(page as object)
     s = m.s
     page.buttons = []
-    if page.gone = true
-        label(page.body,m.words.programme_gone,s.gutter,s.headingHeight+s.gap,s.titleWidth,m.t.label)
+    if page.gone = true or page.isAway = true
+        note = m.words.programme_gone
+        if page.isAway then note = m.words.error_server_unreachable
+        room = {x:s.gutter,y:s.headingHeight,w:s.canvas.w-2*s.gutter,h:s.canvas.h-s.headingHeight}
+        page.buttons = drawMessage(page.body,room,note,"error",[{key:"again",label:m.words.try_again}]).buttons
+        page.index = 0
+        lightProgramme(page)
         return
     end if
     page.actions = showingActions(page.cell,m.tv.now,m.tv.canRecord = true,m.words)
@@ -235,7 +245,12 @@ end sub
 
 sub useProgramme(page as object, key as string)
     cell = page.cell
-    if key = "watch"
+    if key = "again"
+        page.gone = false
+        page.isAway = false
+        drawProgramme(page)
+        askProgramme(page)
+    else if key = "watch"
         watchShowing(cell)
     else if key = "fromStart"
         fromBeginning(cell)

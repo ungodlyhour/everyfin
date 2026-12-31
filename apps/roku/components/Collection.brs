@@ -72,8 +72,9 @@ sub pageArrived(book as dynamic, reply as object, ok as boolean)
         book.total = reply.data.totalRecordCount
         book.index = lesser(book.index,intAtLeast(book.total-1,0))
     else
-        book.pages[key] = {failed:true}
-        sayRefused(reply.status)
+        if book.pages[key].asking <> true then sayRefused(reply.status)
+        book.pages[key] = {failed:true,status:reply.status}
+        tryLater(reply.status)
     end if
     layoutTitle()
 end sub

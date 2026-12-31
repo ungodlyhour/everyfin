@@ -1455,9 +1455,18 @@ sub playlistChecks()
     check(listShape(openedList({id:"p",collection:"playlists"},6)) = "square" and listShape(openedList({id:"b",collection:"boxsets"},7)) = "poster","playlists have square covers")
     check(afterChange("a h b c","h",{item:"b",first:1}) = "a h c","a hidden title stays when another is taken out")
     job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
-    check(playlistAnswer(job,500,invalid) = 502,"without the order nothing is changed")
+    for each status in [-7,0,502,503,504]
+        check(isAway(status) and not isOdd(status) and loadWords(status,{error_server_unreachable:"away"}) = "away" and failureWords(status,{error_server_unreachable:"away"}) = "away","with "+status.toStr()+" the server is away")
+    end for
+    for each status in [200,403,404,500,501]
+        check(not isAway(status),"with "+status.toStr()+" it is there")
+    end for
+    check(isStillAway(0,503) and not isStillAway(500,503) and not isStillAway(503,500) and not isStillAway(invalid,0),"only a second outage is no news")
+    book = {size:10,index:12,total:40,pages:{"0":{items:[]},"1":{failed:true,status:0},"2":{failed:true,status:500},"3":{failed:true,status:0}}}
+    check(formatJson(lostPages(book)) = "[10]" and lostPages(book).count() = 0,"the pages in sight that an outage took are asked for once")
+    check(playlistAnswer(job,503,invalid) = 503,"without the order nothing is changed")
     job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
-    check(playlistAnswer(job,200,{itemIds:["a",7]}) = 502,"nor with a broken one")
+    check(playlistAnswer(job,200,{itemIds:["a",7]}) = 500,"nor with a broken one")
     d = {documents:[{kind:"document",document:"playlist",turn:3,index:0,server:"s",user:"a",auth:"x",edit:{list:"l",item:"b",first:0}}]}
     request = nextDocument(d)
     check(request.url = "s/Playlists/l" and request.kind = "document" and nextDocument(d) = invalid,"a change to a playlist waits its turn with the other documents")

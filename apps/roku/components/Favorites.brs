@@ -20,14 +20,36 @@ sub loadFavorites()
     g.requested = 0
     g.remaining = g.parts.count()
     g.failed = false
+    g.lost = invalid
     for i = 0 to 2
         nextFavorite()
     end for
     paintFavorites()
 end sub
 
+' Only the kinds that did not come.
+sub askFavoritesAgain()
+    g = m.grid
+    if g.lost = invalid or g.parts <> invalid then return
+    g.parts = g.lost
+    g.lost = invalid
+    g.requested = 0
+    g.remaining = 0
+    for each part in g.parts
+        if part.status = invalid or not isAway(part.status) then continue for
+        part.status = invalid
+        g.remaining++
+    end for
+    for i = 0 to 2
+        nextFavorite()
+    end for
+end sub
+
 sub nextFavorite()
     g = m.grid
+    while g.requested < g.parts.count() and (g.parts[g.requested].items <> invalid or g.parts[g.requested].status <> invalid)
+        g.requested++
+    end while
     if g.requested >= g.parts.count() then return
     ask("liked",g.parts[g.requested].path,invalid,g.requested)
     g.requested++
@@ -35,14 +57,21 @@ end sub
 
 sub favoriteReply(reply as object, ok as boolean)
     g = m.grid
-    if ok then g.parts[reply.index].items = reply.data.items else g.failed = true
-    if not ok then g.status = reply.status
+    if ok then g.parts[reply.index].items = reply.data.items else g.parts[reply.index].status = reply.status
+    tryLater(reply.status)
     g.remaining--
     nextFavorite()
     if g.remaining > 0 then return
     rows = resultRows(g.parts,"",m.words,0)
     g.row = keepSelection(g.rows,g.row,rows)
     g.rows = rows
+    g.failed = false
+    for each part in g.parts
+        if part.status = invalid then continue for
+        g.failed = true
+        g.status = part.status
+        if isAway(part.status) then g.lost = g.parts
+    end for
     g.parts = invalid
     paintFavorites()
 end sub
@@ -54,7 +83,7 @@ sub paintFavorites()
     focusNavigation(active)
     if g.rows.count() > 0
         quietMessage(m.catalog,"","")
-    else if g.remaining <> 0
+    else if g.remaining <> 0 and not g.failed
         quietMessage(m.catalog,m.words.connecting,"")
     else if g.failed
         quietFailure(m.catalog,g.status)
@@ -92,7 +121,7 @@ function favoritesKey(key as string) as boolean
         if key = "down" or key = "OK" then g.focus = "cards"
     else if g.rows.count() = 0
         if key = "up" or key = "back" then g.focus = "bar"
-        if key = "OK" and g.remaining = 0 then loadFavorites()
+        if key = "OK" and (g.remaining = 0 or g.failed) then loadFavorites()
     else
         row = g.rows[g.row]
         if key = "left" and row.column > 0 then row.column--

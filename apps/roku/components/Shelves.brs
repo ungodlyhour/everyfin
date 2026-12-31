@@ -6,6 +6,7 @@ sub askRows()
     if g.rows <> invalid and g.stale <> true then return
     g.stale = false
     g.failed = 0
+    g.lost = invalid
     g.parts = []
     g.waiting = 0
     addParts(rowParts(g.sections[g.section].key,g.view,m.user,m.words))
@@ -20,15 +21,36 @@ sub addParts(parts as object)
     end for
 end sub
 
+' Only the rows that did not come, while the others stay.
+sub askRowsAgain(g as object)
+    if g.rows = invalid or g.parts <> invalid then return
+    if g.lost <> invalid
+        g.parts = g.lost
+        g.waiting = 0
+        for i = 0 to g.parts.count()-1
+            part = g.parts[i]
+            if part.status = invalid or not isAway(part.status) then continue for
+            g.waiting++
+            ask("shelf",part.path,invalid,i)
+        end for
+    end if
+    for i = 0 to g.rows.count()-1
+        if g.rows[i].lost <> true then continue for
+        g.rows[i].lost = false
+        ask("genreRow",g.rows[i].path,invalid,i)
+    end for
+end sub
+
 sub partReply(reply as object, ok as boolean)
     g = m.grid
     if g.parts = invalid then return
     part = g.parts[reply.index]
     g.waiting--
     part.rows = []
+    part.status = invalid
     if not ok
-        g.failed++
-        g.status = reply.status
+        part.status = reply.status
+        tryLater(reply.status)
     else if part.kind = "genres"
         part.rows = genreRows(reply.data,g.view,m.user,m.words)
     else if part.kind = "upcoming"
@@ -53,7 +75,14 @@ sub partReply(reply as object, ok as boolean)
     if g.waiting > 0 then return
     rows = []
     others = []
+    g.failed = 0
+    g.lost = invalid
     for each part in g.parts
+        if part.status <> invalid
+            g.failed++
+            g.status = part.status
+            if isAway(part.status) then g.lost = g.parts
+        end if
         for each row in part.rows
             if part.kind = "like"
                 others.push(row)
@@ -88,7 +117,9 @@ sub genreReply(reply as object, ok as boolean)
     g = m.grid
     if g.rows = invalid or g.rows[reply.index] = invalid then return
     row = g.rows[reply.index]
-    row.path = invalid
+    row.lost = not ok and isAway(reply.status)
+    tryLater(reply.status)
+    if not row.lost then row.path = invalid
     if ok then row.items.append(shelfCards("genre",reply.data))
     paintRows()
 end sub

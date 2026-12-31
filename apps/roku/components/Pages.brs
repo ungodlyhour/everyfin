@@ -152,6 +152,7 @@ sub newPage(name as string)
         m.keyboardView = invalid
     end if
     m.poll.control = "stop"
+    lookLater()
     m.fins = invalid
     if m.page.getChildCount() > 0 then m.page.removeChildrenIndex(m.page.getChildCount(), 0)
     if m.launched then m.posters = []
@@ -187,11 +188,6 @@ sub newPage(name as string)
     m.pageName = name
     m.detailsView = invalid
     m.buttons = []
-end sub
-
-sub waiting()
-    newPage("loading")
-    finsBelow(0)
 end sub
 
 sub selectButton(index as integer)

@@ -17,6 +17,7 @@ sub fetchSuggested()
     if m.adviceSerial = invalid then m.adviceSerial = 0
     m.adviceSerial++
     advice.serial = m.adviceSerial
+    advice.lost = false
     if advice.basis <> basis
         advice.basis = basis
         advice.leftOut = leftOut
@@ -61,6 +62,8 @@ sub adviceReply(reply as object, ok as boolean)
     advice = m.suggested
     if advice = invalid or advice.user <> m.user or int(reply.index / 100) <> advice.serial then return
     advice.waiting--
+    if isAway(reply.status) then advice.lost = true
+    tryLater(reply.status)
     if reply.kind = "suggested"
         if not ok then return
         advice.rows = suggestedRows(advice.chosen, reply.data)

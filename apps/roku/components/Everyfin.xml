@@ -24,6 +24,7 @@
   <script type="text/brightscript" uri="pkg:/components/Device.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pages.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Trouble.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Again.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Fins.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Facts.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
@@ -136,5 +137,6 @@
     <Timer id="poll" duration="2"/>
     <Timer id="beacon" duration="0.05" repeat="true"/>
     <Timer id="beat" duration="5" repeat="true"/>
+    <Timer id="again"/>
   </children>
 </component>

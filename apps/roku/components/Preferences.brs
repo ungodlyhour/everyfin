@@ -108,8 +108,28 @@ sub renewLetters()
 end sub
 
 sub fetchOptions()
+    m.options.failed = false
+    askOptions()
+end sub
+
+' The page says that the server is away until there is an answer.
+sub askSettingsAgain()
     o = m.options
-    o.failed = false
+    if o.failed <> true or not isAway(o.status) or o.asked = m.turn then return
+    o.asked = m.turn
+    askWholePage()
+    o.busy = false
+end sub
+
+sub askWholePage()
+    o = m.options
+    if o.page = "libraries" then askViews()
+    if o.page = "combine" then askFolders()
+    askOptions()
+end sub
+
+sub askOptions()
+    o = m.options
     o.busy = true
     if o.page = "rows"
         o.sections = invalid
@@ -139,7 +159,11 @@ end sub
 sub settingsReply(reply as object,ok as boolean)
     o = m.options
     o.busy = false
+    isKnown = o.failed = true and isStillAway(o.status,reply.status)
+    o.asked = invalid
     o.failed = not ok
+    o.status = reply.status
+    tryLater(reply.status)
     before = o[reply.kind]
     allowed = m.mayChange
     o[reply.kind] = invalid
@@ -154,6 +178,6 @@ sub settingsReply(reply as object,ok as boolean)
         end if
     end if
     if reply.refused = true and o.page = "libraries" then askViews()
-    drawSettings()
+    if not isKnown then renewSettings()
     if reply.refused = true then sayRefused(reply.status)
 end sub

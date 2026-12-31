@@ -1,6 +1,6 @@
 sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as integer, extra = invalid as dynamic)
     if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
-    request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
+    request = {kind: kind, turn: m.turn, index: index, server: m.server, url: m.server + path, body: body, auth: authorization()}
     if extra <> invalid
         if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardGone" then libraryChanging(m.grid,extra.key,kind,m.turn)
         request.method = extra.method
@@ -8,7 +8,10 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
         request.dial = extra.dial
         request.timer = extra.timer
     end if
-    if kind = "probe" or kind = "entryServer" then request.url = m.candidates[index] + path
+    if kind = "probe" or kind = "entryServer"
+        request.server = invalid
+        request.url = m.candidates[index] + path
+    end if
     if kind = "poll" then request.secret = m.door.numbers[index].secret
     if kind = "entryState" then request.secret = m.entry.word.secrets[index]
     m.top.request = request
@@ -103,6 +106,7 @@ sub loadHome()
         on_now: m.words.on_now, latest_in: m.words.latest_in
         films: m.words.films, episodes: m.words.episodes
     }
+    m.renewing = m.turn
     ask("home", homePath(m.current))
 end sub
 
@@ -124,6 +128,7 @@ sub jellyfinRows(includeNext as boolean)
 end sub
 
 sub askLibraries()
+    m.lostViews = false
     m.viewsTurn = m.turn
     ask("views", "/UserViews?userId=" + m.user)
 end sub
@@ -132,7 +137,16 @@ sub refreshAfterStop()
     renewContents()
     if m.refresh <> true or m.pageName <> "home" then return
     m.turn++
+    m.renewing = m.turn
     ask("home", homePath(m.current))
+end sub
+
+' Whatever Home still lacks. Its rows stay meanwhile.
+sub askHomeAgain()
+    if m.pins <> invalid and m.pins.user = m.user then askPinsAgain()
+    if m.suggested <> invalid and m.suggested.lost = true then fetchSuggested()
+    if m.viewsTurn = invalid and m.lostViews = true then askLibraries()
+    if m.renewing <> m.turn then refreshAfterStop()
 end sub
 
 sub useRows(lists as object, complete = true as boolean)
@@ -203,6 +217,7 @@ sub openTitle(id as string, play as boolean, replaceEpisode = false as boolean)
     end if
     m.item = invalid
     m.playItem = invalid
+    m.outage = invalid
     m.details = order
     m.autoPlay = play
     m.playWay = ""
@@ -354,13 +369,15 @@ sub onReply()
     if kind = "views"
         if m.viewsTurn = invalid or reply.turn <> m.viewsTurn then return
         m.viewsTurn = invalid
+        m.lostViews = isAway(reply.status)
+        tryLater(reply.status)
         if ok
             m.libraries = rokuLibraries(data)
             if m.pageName = "home" and m.nav <> invalid
                 drawPlaces()
                 focusNavigation(m.bar)
             else if m.pageName = "settings" and m.nav <> invalid
-                drawSettings()
+                renewSettings()
             else if m.pageName = "search" and m.nav <> invalid
                 drawPlaces()
                 layoutResults()
@@ -471,7 +488,12 @@ sub onReply()
         m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
         '@trial if not ok and reply.status <> 404 then recordError(kind, reply.status)
-        if m.pageName = "home" and reply.status <> 404 and not ok then return
+        tryLater(reply.status)
+        if m.pageName = "home" and reply.status <> 404 and not ok
+            m.renewing = 0
+            return
+        end if
+        m.lacksRows = isAway(reply.status)
         m.plugin = ok
         if m.plugin and completePlaces(data)
             m.viewsTurn = invalid
@@ -495,16 +517,21 @@ sub onReply()
         if ok
             m.parts[reply.index].items = itemsOf(data)
             m.received++
+        else if isAway(reply.status)
+            m.lacksRows = true
+            tryLater(reply.status)
         end if
         if m.remaining = 1 and m.waitingNext and m.pageName <> "home"
             useRows(m.parts, false)
         else if m.remaining = 0
+            m.renewing = 0
             if m.backgroundRows and m.received < m.parts.count()
                 m.parts = invalid
             else if m.received = 0
                 pageFailed(reply.status)
             else
                 useRows(m.parts)
+                m.refresh = m.lacksRows
             end if
         end if
     else if kind = "cut"
@@ -610,6 +637,7 @@ sub forgetQueue()
     m.earlier = []
     m.earliest = invalid
     m.playItem = invalid
+    m.outage = invalid
     ' With music on there was no video that is over now.
     if m.song = invalid then forgetPast()
 end sub

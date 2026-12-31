@@ -22,17 +22,37 @@ sub askShelves(view as object)
     view.askedAt = tv.watch.totalMilliseconds()
     if tv.tab = "recordings"
         view.titles = [m.words.recording_now,m.words.recorded,m.words.folders]
-        findRecordings()
-        ask("onShelf","/LiveTv/Recordings?userId="+m.user+"&isInProgress=false&limit=40&imageTypeLimit=1&enableTotalRecordCount=false",invalid,view.serial+1)
-        ask("onShelf","/LiveTv/Recordings/Folders?userId="+m.user,invalid,view.serial+2)
     else
         view.titles = [m.words.on_now,m.words.series,m.words.films,m.words.sport,m.words.for_children,m.words.news]
-        paths = programmeShelves(m.user,tv.now)
-        for i = 0 to paths.count()-1
-            ask("onShelf",paths[i],invalid,view.serial+i)
-        end for
     end if
     view.remaining = view.titles.count()
+    for i = 0 to view.remaining-1
+        askLiveRow(view,i)
+    end for
+end sub
+
+sub askLiveRow(view as object, index as integer)
+    if m.tv.tab = "programmes"
+        ask("onShelf",programmeShelves(m.user,m.tv.now)[index],invalid,view.serial+index)
+    else if index = 0
+        findRecordings()
+    else if index = 1
+        ask("onShelf","/LiveTv/Recordings?userId="+m.user+"&isInProgress=false&limit=40&imageTypeLimit=1&enableTotalRecordCount=false",invalid,view.serial+1)
+    else
+        ask("onShelf","/LiveTv/Recordings/Folders?userId="+m.user,invalid,view.serial+2)
+    end if
+end sub
+
+' Only the rows that did not come. The others stay.
+sub askLiveRowsAgain(view as object)
+    if view.remaining > 0 then return
+    for i = 0 to view.titles.count()-1
+        if not view.parts[i].failed or not isAway(view.parts[i].status) then continue for
+        view.parts[i] = invalid
+        view.remaining++
+        view.renewing = true
+        askLiveRow(view,i)
+    end for
 end sub
 
 sub shelfReply(reply as object, ok as boolean)
@@ -55,11 +75,12 @@ sub finishLiveRow(index as integer, items as object, failed as boolean)
     view = m.tv.list
     arrived = index-view.serial
     if arrived < 0 or arrived >= view.titles.count() or view.parts[arrived] <> invalid then return
-    view.parts[arrived] = {items:items,failed:failed}
+    view.parts[arrived] = {items:items,failed:failed,status:m.refusal}
     view.remaining--
     if failed
         view.failed = true
         view.status = m.refusal
+        tryLater(m.refusal)
     end if
     if view.renewing = true and view.remaining > 0 then return
     before = view.rows
@@ -87,7 +108,13 @@ sub finishLiveRow(index as integer, items as object, failed as boolean)
     for i = 0 to view.rows.count()-1
         if current <> invalid and view.rows[i].part <= current.part then view.index = i
     end for
-    if view.remaining = 0 then view.renewing = false
+    if view.remaining = 0
+        view.renewing = false
+        view.failed = false
+        for each part in view.parts
+            if part.failed then view.failed = true
+        end for
+    end if
     drawListing()
 end sub
 
@@ -119,7 +146,7 @@ end sub
 
 sub paintLiveRows(view as object)
     if view.rows.count() = 0
-        if view.remaining > 0
+        if view.remaining > 0 and view.renewing <> true
             quietMessage(view,m.words.connecting,"")
         else if view.failed
             quietFailure(view,view.status)
@@ -166,7 +193,7 @@ sub liveRowKey(key as string)
             tv.focus = "tabs"
         end if
     else if row = invalid
-        if key = "OK" and view.remaining = 0 then showListing()
+        if key = "OK" and (view.remaining = 0 or view.renewing = true) then showListing()
         return
     else if key = "down" and view.index+1 < view.rows.count()
         view.index++

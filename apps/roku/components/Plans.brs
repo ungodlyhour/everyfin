@@ -19,26 +19,38 @@ sub startPlans(view as object, y as integer)
     end for
 end sub
 
+sub askPlansAgain(view as object)
+    if view.remaining > 0 or view.failed <> true or not isAway(view.status) then return
+    view.renewing = true
+    view.remaining = view.paths.count()
+    for i = 0 to view.paths.count()-1
+        ask("plans",view.paths[i],invalid,view.serial+i)
+    end for
+end sub
+
 sub plansReply(reply as object, ok as boolean)
     view = m.tv.list
     if view = invalid or view.agenda = invalid then return
     arrived = reply.index-view.serial
     if arrived < 0 or arrived >= view.paths.count() then return
-    view.parts[arrived] = reply.data
+    if ok then view.parts[arrived] = reply.data else view.lost = reply.status
+    if not ok then tryLater(reply.status)
     view.remaining--
-    if not ok
-        view.failed = true
-        view.status = reply.status
-    end if
     if view.remaining > 0 then return
+    view.failed = view.lost <> invalid
+    view.status = view.lost
+    view.lost = invalid
+    view.renewing = false
+    current = invalid
+    if view.agenda.entries.count() > 0 then current = view.agenda.entries[view.agenda.index].id
     if m.tv.tab = "series"
         rules = []
         for each rule in itemsOf(view.parts[0])
             if validCard(rule) then rules.push(rule)
         end for
-        fillAgenda(view.agenda,rules)
+        fillAgenda(view.agenda,rules,current)
     else
-        fillAgenda(view.agenda,plannedCells(view.parts))
+        fillAgenda(view.agenda,plannedCells(view.parts),current)
     end if
     drawListing()
 end sub
@@ -47,7 +59,7 @@ sub paintPlans(view as object)
     words = ""
     action = ""
     if view.agenda.entries.count() = 0
-        if view.remaining > 0
+        if view.remaining > 0 and view.renewing <> true
             words = m.words.connecting
         else if view.failed = true
             quietFailure(view,view.status)
@@ -74,7 +86,7 @@ sub planKey(key as string)
     else if key = "up" or key = "back"
         tv.focus = "tabs"
     else if key = "OK" and list.entries.count() = 0
-        if view.remaining = 0 then showListing()
+        if view.remaining = 0 or view.renewing = true then showListing()
         return
     else if key = "OK"
         entry = list.entries[list.index]
@@ -199,15 +211,17 @@ sub ruleReply(page as object, reply as object, ok as boolean)
             page.rule = reply.data
             page.failed = false
         else
+            page.known = isStillAway(page.status,reply.status)
             page.failed = true
             page.status = reply.status
+            tryLater(reply.status)
         end if
     else
         current = invalid
         if page.list.entries.count() > 0 then current = page.list.entries[page.list.index].id
         fillAgenda(page.list,plannedCells([reply.data]),current)
     end if
-    if page.waiting <= 0 then drawRule(page)
+    if page.waiting <= 0 and (page.failed <> true or page.said = invalid or page.known <> true) then drawRule(page)
 end sub
 
 sub drawRule(page as object)
@@ -271,8 +285,11 @@ sub comingReply(page as object, reply as object, ok as boolean)
     data = reply.data
     start = page.asked
     page.asked = invalid
+    isKnown = page.failed = true and isStillAway(page.status,reply.status)
     page.failed = not ok
     page.status = reply.status
+    if not ok then tryLater(reply.status)
+    if isKnown then return
     if ok
         cells = []
         if start > 0 then cells.append(page.list.entries)
@@ -299,7 +316,7 @@ sub drawChannel(page as object)
     if page.list.entries.count() = 0
         page.side = true
         room = {x:s.channelList.x,y:s.titleTop,w:s.channelList.w,h:s.canvas.h-s.titleTop}
-        if page.asked <> invalid
+        if page.asked <> invalid and page.failed <> true
             drawFins(page.note,room.x+(room.w-s.fins)/2,room.y+(room.h-s.fins)/2,"fins")
         else if page.failed = true
             page.said = sayFailure(page.note,room,page.status)
@@ -367,6 +384,7 @@ sub saidOnPage(page as object, key as string)
     else if chosen = "again" and page.kind = "rule"
         awaitRule(page)
     else if chosen = "again"
+        page.failed = false
         askComing(page)
         drawChannel(page)
     end if

@@ -1,4 +1,5 @@
 sub showTitle()
+    if m.details <> invalid then m.details.changed = false
     newPage("title")
     s = m.s
     if m.details = invalid
@@ -42,6 +43,11 @@ sub showTitle()
     layoutTitle()
     titleFace(content)
     requestRelated()
+end sub
+
+' What came while somebody reads a menu changes the page once that is closed.
+sub renewTitle()
+    if m.menu = invalid then showTitle() else m.details.changed = true
 end sub
 
 sub titleWall()

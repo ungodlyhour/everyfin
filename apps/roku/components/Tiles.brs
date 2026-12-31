@@ -73,6 +73,7 @@ sub bindTile(tile as object, item as object, row as object)
         end if
     end if
     if tile.placeholder <> invalid then tile.placeholder.visible = missing
+    if tile.shade <> invalid then tile.shade.visible = item.type = "Group"
     write(tile.name, item.name)
     tile.name.translation = [0, (h + s.captionTop) * m.scale]
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]

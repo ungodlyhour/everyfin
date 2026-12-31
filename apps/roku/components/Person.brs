@@ -8,14 +8,38 @@ sub preparePerson()
     showTitle()
 end sub
 
+sub askWorkAgain(page as object)
+    if page.missing = invalid or page.asked = m.turn then return
+    page.asked = m.turn
+    page.parts = page.missing
+    page.remaining = 0
+    for i = 0 to page.parts.count() - 1
+        if not isAway(page.parts[i].status) then continue for
+        page.remaining++
+        ask("work",page.parts[i].path,invalid,i)
+    end for
+end sub
+
 ' The rows come all at once.
 sub workReply(reply as object, ok as boolean)
     page = m.details
     if page = invalid or page.parts = invalid then return
     page.remaining--
-    if ok then page.parts[reply.index].row = workRow(page.parts[reply.index],reply.data,m.item,m.words) else page.status = reply.status
+    part = page.parts[reply.index]
+    part.status = reply.status
+    part.failed = not ok
+    tryLater(reply.status)
+    if ok then part.row = workRow(part,reply.data,m.item,m.words)
     if page.remaining > 0 then return
+    before = page.rows
+    known = page.status
+    page.rows = []
+    page.asked = invalid
+    page.status = invalid
+    page.missing = invalid
     for each part in page.parts
+        if part.failed then page.status = part.status
+        if isAway(part.status) then page.missing = page.parts
         if part.row <> invalid
             page.rows.push(part.row)
             if page.wall = invalid
@@ -26,7 +50,12 @@ sub workReply(reply as object, ok as boolean)
         end if
     end for
     page.parts = invalid
-    if m.pageName = "title" then showTitle()
+    ' Nothing new to see.
+    if isStillAway(known,page.status) and page.rows.count() = before.count() then return
+    page.said = invalid
+    if page.rows.count() = 0 and page.status = invalid then page.section = lesser(page.section,0)
+    if page.section > 0 then page.section = keepSelection(before,page.section - 1,page.rows) + 1
+    if m.pageName = "title" then renewTitle()
 end sub
 
 sub drawPerson()
@@ -39,7 +68,7 @@ sub drawPerson()
     m.detailsView = {stack:stack,content:content,scroll:motion(stack.id),shelves:[],actionsTop:s.headingHeight,head:s.headingHeight + s.actionHeight + s.sectionGap,peek:s.peek}
     drawLife(content)
     drawActions()
-    if page.parts <> invalid
+    if page.parts <> invalid and page.missing = invalid
         drawFins(content,(s.canvas.w-s.fins)/2,m.detailsView.head+(s.personWork-s.fins)/2,"fins")
     else if page.rows.count() = 0 and page.status <> invalid
         page.said = sayFailure(content,{x:s.gutter,y:m.detailsView.head,w:s.canvas.w-2*s.gutter,h:s.personWork},page.status)

@@ -30,7 +30,7 @@ sub showSearch()
     stack = window.createChild("Group")
     stack.id = "matches"
     note = label(stack,"",s.gutter,0,width - 2*s.gutter,m.t.heading,2)
-    view = {stack:stack,shelves:[],scroll:motion(stack.id),note:note,delay:m.page.createChild("Timer")}
+    view = {top:top,stack:stack,shelves:[],scroll:motion(stack.id),note:note,delay:m.page.createChild("Timer")}
     m.keyboardView = view
     view.delay.duration = m.look.durations.searchDelay / 1000
     view.delay.observeField("fire","findAfterRest")
@@ -44,8 +44,11 @@ end sub
 sub startSearch()
     f = m.find
     m.turn++
+    f.asked = m.turn
     if f.focus = "words" then f.focus = "keys"
     f.parts = []
+    f.lost = invalid
+    f.lostDial = false
     f.waiting = 0
     f.failed = false
     f.started = true
@@ -89,6 +92,29 @@ sub nextKind()
     f.nextPart++
 end sub
 
+' Only the kinds that did not come. The others stay in sight.
+sub askSearchAgain()
+    f = m.find
+    if (f.lost = invalid and f.lostDial <> true) or f.asked = m.turn then return
+    f.asked = m.turn
+    f.parts = []
+    f.waiting = 0
+    if f.lostDial = true
+        f.numbers = []
+        askNumbers(0)
+        return
+    end if
+    f.parts = f.lost
+    f.nextPart = f.parts.count()
+    for i = 0 to f.parts.count() - 1
+        part = f.parts[i]
+        if part.status = invalid or not isAway(part.status) then continue for
+        part.done = false
+        f.waiting++
+        ask("find",searchPath(part.kind,f.scope,m.user),invalid,i,{tag:f.reading.trim()})
+    end for
+end sub
+
 sub searchReply(reply as object, ok as boolean)
     f = m.find
     if reply.kind = "hints"
@@ -97,6 +123,7 @@ sub searchReply(reply as object, ok as boolean)
         return
     end if
     if reply.kind = "numbers"
+        f.lostDial = isAway(reply.status)
         if ok and isMap(reply.data)
             for each hit in itemsOf(reply.data)
                 if not libraryTitle(hit) or not usableText(hit.reading) or not usableText(hit.word) then continue for
@@ -117,6 +144,8 @@ sub searchReply(reply as object, ok as boolean)
             end if
         else
             f.failed = true
+            f.status = reply.status
+            tryLater(reply.status)
         end if
         askMatches()
         return
@@ -125,13 +154,35 @@ sub searchReply(reply as object, ok as boolean)
     if part = invalid or part.done = true then return
     part.done = true
     part.items = itemsOf(reply.data)
-    if not ok or not isMap(reply.data) or type(reply.data.items) <> "roArray" then f.failed = true
+    part.status = invalid
+    if not ok
+        part.status = reply.status
+        tryLater(reply.status)
+    else if not isMap(reply.data) or type(reply.data.items) <> "roArray"
+        part.status = 500
+    end if
     f.waiting--
     nextKind()
     if f.waiting > 0 then return
+    f.asked = 0
+    f.lost = invalid
+    f.failed = f.lostDial = true
+    for each part in f.parts
+        if part.status = invalid then continue for
+        f.failed = true
+        f.status = part.status
+        if isAway(part.status) then f.lost = f.parts
+    end for
+    before = f.rows
+    selected = f.selected
     collectSearch(f,m.words,CreateObject("roDateTime").asSeconds())
+    f.selected = keepSelection(before,selected,f.rows)
     keyHints()
-    if f.enter = true and f.rows.count() > 0 then enterResults()
+    if f.focus = "failure"
+        f.focus = "keys"
+        f.enter = true
+    end if
+    if f.enter = true and (f.rows.count() > 0 or f.failed) then enterResults()
     layoutResults()
 end sub
 
@@ -156,6 +207,8 @@ sub typeSearch(term as string, mask as string)
     f.hints = false
     f.enter = false
     f.failed = false
+    f.lost = invalid
+    f.lostDial = false
     f.rows = []
     f.selected = 0
     if f.focus = "results" or f.focus = "history" or f.focus = "words" then f.focus = "keys"
@@ -222,10 +275,17 @@ sub layoutResults(move = 0 as integer)
     end if
     view.note.translation = [s.gutter*m.scale,y*m.scale]
     view.note.text = ""
-    if f.loaded and f.rows.count() = 0
+    if view.said <> invalid then view.stack.removeChild(view.said.root)
+    view.said = invalid
+    if f.loaded and f.rows.count() = 0 and f.failed = true
+        room = {x:0,y:y,w:s.canvas.w - s.searchSide,h:s.canvas.h - view.top - y}
+        view.said = drawMessage(view.stack,room,loadWords(f.status,m.words),"error",[{key:"again",label:m.words.try_again}])
+        index = -1
+        if f.focus = "failure" then index = 0
+        paintButtons(view.said.buttons,index)
+    else if f.loaded and f.rows.count() = 0
         view.note.text = m.words.search_empty.replace("{term}",f.term)
         if f.term.trim() = "" then view.note.text = m.words.search_hint
-        if f.failed then view.note.text = m.words.try_again
     end if
     if f.focus <> "results" then f.selected = 0
     i = 0
@@ -259,9 +319,7 @@ sub enterResults()
     else if f.rows.count() > 0
         f.focus = "results"
     else if f.loaded and f.failed
-        f.loaded = false
-        f.enter = true
-        startSearch()
+        f.focus = "failure"
     else if not f.loaded
         f.enter = true
         if not f.started
@@ -416,6 +474,14 @@ function searchKey(key as string) as boolean
                 typeSearch(term,string(len(term),"l"))
                 return true
             end if
+        end if
+    else if f.focus = "failure"
+        if key = "left" or key = "up" then f.focus = "keys"
+        if key = "OK"
+            f.loaded = false
+            f.focus = "keys"
+            f.enter = true
+            startSearch()
         end if
     else if f.focus = "results"
         row = f.rows[f.selected]

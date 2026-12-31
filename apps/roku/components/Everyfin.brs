@@ -13,6 +13,9 @@ sub init()
     m.beacon.observeField("fire", "checkPictures")
     m.beat = m.top.findNode("beat")
     m.beat.observeField("fire", "debugBeat")
+    m.again = m.top.findNode("again")
+    m.again.duration = m.look.durations.retryDelay / 1000
+    m.again.observeField("fire", "askMissing")
     m.words = parseJson(readAsciiFile("pkg:/words.json"))
     m.fonts = {}
     m.info = CreateObject("roDeviceInfo")

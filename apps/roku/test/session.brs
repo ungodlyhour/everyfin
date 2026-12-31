@@ -8,6 +8,7 @@ sub main()
     m.user = "one"
     m.boot = {device:"test",version:"1"}
     m.beat = {control:""}
+    m.again = {control:""}
     m.current = {userId:"one",name:"One"}
     m.top = {}
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
@@ -128,6 +129,15 @@ sub main()
     lostChangeChecks()
     subtitleFileChecks()
     subtitleNumberChecks()
+    againChecks()
+    againOnTitleChecks()
+    othersOnTheirWayChecks()
+    withoutSeasonsChecks()
+    wishToPlayChecks()
+    slowServerChecks()
+    menuOverChangeChecks()
+    againOnHomeChecks()
+    againInLiveChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -305,7 +315,7 @@ sub retryChecks()
     m.here = {}
     m.memory = {kept:{}}
     startFilm(true)
-    answer("stream", 503)
+    answer("stream", 500)
     check(troubleNames() = "again report","what nobody expected can be told to whoever runs the server")
     answer("intros", 200, {items:[]})
     turn = m.turn
@@ -478,10 +488,6 @@ end sub
 sub answer(kind as string, status as integer, data = invalid as dynamic, index = 0 as integer)
     m.top.reply = {kind:kind, turn:m.turn, status:status, data:data, index:index}
     onReply()
-end sub
-
-sub waiting()
-    m.pageName = "loading"
 end sub
 
 sub drawHome(initial = false as boolean)
@@ -678,8 +684,16 @@ sub searchFailureChecks()
     f.loaded = true
     f.failed = true
     f.waiting = 0
+    f.status = 503
     enterResults()
-    check(m.turn > before and f.focus = "keys" and f.choices.count() = 0,"retry leaves the word strip and ignores answers from the failed search")
+    check(m.turn = before and f.focus = "failure","a search that failed says why, with the light on its button")
+    m.keyboardView = {top:0,stack:anyNode(),note:anyNode(),shelves:[]}
+    f.library = {id:"l",name:"Library"}
+    searchKey("left")
+    check(f.focus = "keys" and m.keyboardView.said.message = m.words.error_server_unreachable,"Left leads back to the letters")
+    enterResults()
+    searchKey("OK")
+    check(m.keyboardView.said = invalid and m.turn > before and f.focus = "keys" and f.choices.count() = 0,"retry leaves the word strip and ignores answers from the failed search")
     m.top.reply = {turn:before,kind:"find",index:0,status:200,data:{items:[]}}
     onReply()
     check(f.parts.count() = 0 and f.waiting = 0,"a late answer cannot fill a row during a new number search")
@@ -907,6 +921,8 @@ end sub
 
 sub newPage(name as string)
     m.pageName = name
+    if m.drawnPages = invalid then m.drawnPages = 0
+    m.drawnPages++
 end sub
 
 function centred(words as string,y as integer,style as object) as object
@@ -1438,8 +1454,8 @@ sub livePageChecks()
     check(tv.pages.count() = 0,"a late answer for a closed page opens nothing")
     programmePage(programmeCell(showingFixture(later,{})))
     check(topPage().buttons.count() = 1 and topPage().buttons[0].key = "channel","whoever may not record finds no buttons for it")
-    liveReply({kind:"showing",index:topPage().serial},false)
-    check(topPage().buttons.count() = 0,"a programme that is gone has nothing to choose")
+    liveReply({kind:"showing",index:topPage().serial,status:404},false)
+    check(topPage().buttons.count() = 1 and topPage().buttons[0].key = "again","a programme that is gone can only be looked for once more")
     overKey("OK")
     rulePageChecks()
 end sub
@@ -2526,7 +2542,7 @@ sub listMenuChecks()
     check(m.menu <> invalid and m.menu.fins <> invalid,"until then there is nothing to choose")
     onReplyOf("offered",{Genres:["Drama","Comedy"]},serial-1)
     check(m.menu.fins <> invalid and m.menu.choices.count() = 0,"an answer for an earlier menu is left alone")
-    m.top.reply = {kind:"offered",turn:m.turn,index:serial,status:502}
+    m.top.reply = {kind:"offered",turn:m.turn,index:serial,status:500}
     onReply()
     check(m.menu.fins = invalid and m.menu.said.message = m.words.error_unexpected and buttonsSaid() = "again report","when they do not come it says so")
     m.top.request = {}
@@ -8453,4 +8469,742 @@ sub seasonPageChecks()
     opensSeason([gone])
     check(m.details.target = invalid and m.details.inList and buttonKeys() = "watched more","one that has only what is missing plays nothing")
     blankSession()
+end sub
+
+' The server does not answer.
+sub lose(kind as string, index = 0 as integer)
+    m.top.reply = {kind:kind,turn:m.turn,status:503,index:index}
+    onReply()
+end sub
+
+' What is asked for once the pause is over, and that no page is drawn for it.
+function askedAgain() as string
+    m.top.request = {}
+    m.again.control = ""
+    before = m.drawnPages
+    askMissing()
+    check(m.drawnPages = before,"nothing on the page changes while it asks again")
+    if m.top.request.kind = invalid then return ""
+    return m.top.request.kind
+end function
+
+sub againChecks()
+    openLiveFixture(false)
+    m.current = {userId:"one",name:"One"}
+    m.tv = invalid
+    m.memory = {}
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+    m.lacking = false
+    openLibraryFixture("movies")
+    m.grid.focus = "cards"
+    m.again.control = ""
+    lose("library")
+    check(m.catalog.quiet.message = m.words.error_server_unreachable and m.again.control = "start","a list that did not come waits to ask again")
+    said = m.catalog.quiet
+    check(askedAgain() = "library" and m.grid.focus = "cards","and does so by itself")
+    check(askedAgain() = "","one that is on its way is not asked for twice")
+    lose("library")
+    said.mine = true
+    check(m.catalog.quiet.mine = true and m.again.control = "start","as often as it takes, with the same words in place")
+    check(askedAgain() = "library","again")
+    givePage("f",14,60)
+    check(m.catalog.quiet.message = "" and gridCard(m.grid,0).id = "f0" and m.grid.focus = "cards" and m.grid.index = 0,"and is there once the server is back")
+    check(askedAgain() = "","then nothing is missing")
+    m.grid.index = 21
+    refreshLibrary()
+    lose("library",42)
+    lose("library",21)
+    check(askedAgain() = "library" and m.grid.index = 21,"the pages in sight are asked for, and the highlight stays")
+    m.top.request = {}
+    libraryKey("OK")
+    check(m.top.request.kind = "library","Try again does not wait for that")
+    onReplyOf("library",invalid,21)
+    check(askedAgain() = "","what the server has refused is not asked for again")
+
+    openLibraryFixture("movies")
+    lose("library")
+    openLibrary(m.libraries.count()+3)
+    m.top.request = {}
+    askMissing()
+    check(m.top.request.kind <> "library","nothing goes on once somebody has left")
+
+    openLibraryFixture("movies")
+    givePage("f",14,60)
+    chooseOrder(m.grid,"random",m.words)
+    reloadLibrary()
+    lose("mixed")
+    check(askedAgain() = "mixed","a mixed list asks for its order")
+    onReplyOf("mixed",{items:[{id:"a"}]})
+    check(m.top.request.kind = "library","and then for what is in it")
+
+    m.launched = true
+    openLibraryFixture("tvshows")
+    pressAll("down right")
+    g = m.grid
+    lose("shelf",0)
+    onReplyOf("shelf",[{id:"n",name:"N",type:"Series"},{id:"o",name:"O",type:"Series"}],2)
+    onReplyOf("shelf",invalid,1)
+    onReplyOf("shelf",{items:[]},3)
+    check(g.rows.count() = 1 and g.failed = 0,"the rows that came are shown")
+    pressAll("down right")
+    check(askedAgain() = "shelf" and m.top.request.index = 0,"only the one that did not come is asked for")
+    onReplyOf("shelf",{items:[{id:"next",name:"Next",type:"Episode",seriesId:"s",seriesName:"S"}]},0)
+    check(g.rows.count() = 2 and g.rows[0].items[0].id = "next" and g.row = 1 and g.rows[1].column = 1,"it takes its place, and the highlight stays with its card")
+    g.rows = invalid
+    askRows()
+    for i = 0 to 3
+        lose("shelf",i)
+    end for
+    check(m.catalog.quiet.message = m.words.error_server_unreachable,"without any row the page says why")
+    check(askedAgain() = "shelf" and m.catalog.quiet.message = m.words.error_server_unreachable,"until there is one")
+
+    openLibraryFixture("movies")
+    openLibrary(m.libraries.count()+2)
+    onReplyOf("liked",{items:[{id:"a",type:"Movie",name:"A"}]},0)
+    for i = 1 to m.grid.parts.count()-1
+        lose("liked",i)
+    end for
+    favoritesKey("down")
+    check(m.grid.rows.count() = 1 and askedAgain() = "liked" and m.grid.remaining = 11,"the kinds of favourites that did not come are asked for")
+    onReplyOf("liked",{items:[{id:"s",type:"Series",name:"S"}]},1)
+    for i = 2 to m.grid.parts.count()-1
+        onReplyOf("liked",{items:[]},i)
+    end for
+    check(m.grid.rows.count() = 2 and m.grid.row = 0 and not m.grid.failed,"and come below the others")
+
+    openLibraryFixture("movies")
+    givePage("f",14,14)
+    openMenu("Genres",[])
+    m.menu.request = {kind:"offered",path:"/Genres"}
+    requestMenu()
+    m.menu.within = {group:"genres",index:0,source:"/Genres",before:{}}
+    m.top.reply = {kind:"offered",turn:m.turn,status:503,index:m.menu.serial}
+    onReply()
+    said = m.menu.said
+    check(said.message = m.words.error_server_unreachable and askedAgain() = "offered" and m.menu.said.message = said.message,"a panel asks again as well")
+    closeMenu()
+
+    m.grid = invalid
+    m.pageName = "search"
+    m.find = {term:"wing",reading:"wing",mask:"llll",focus:"keys",history:[],recent:0,loaded:false,started:true,rows:[],selected:0,parts:[],scope:invalid,library:invalid}
+    m.keyboardView = {top:0,shelves:[],stack:anyNode(),note:anyNode()}
+    startSearch()
+    count = m.find.parts.count()
+    onReplyOf("find",{items:[{id:"w",type:"Movie",name:"Wing It!"}]},0)
+    for i = 1 to count-1
+        lose("find",i)
+    end for
+    m.find.focus = "results"
+    row = m.find.rows.count()
+    check(m.find.failed and askedAgain() = "find" and m.find.waiting = count-1 and m.find.rows.count() = row,"a search asks for the kinds that did not come")
+    for i = 1 to count-1
+        onReplyOf("find",{items:[]},i)
+    end for
+    check(m.find.failed = false and m.find.focus = "results" and m.find.rows.count() = row,"and the highlight stays in what was found")
+    m.find = invalid
+
+    m.sync = {serial:7}
+    m.mayChange = false
+    m.configuration = configurationFixture()
+    visits("home")
+    m.configuration = invalid
+    m.options.configuration = invalid
+    drawSettings()
+    m.top.reply = {kind:"configuration",turn:m.turn,index:7,status:503}
+    onReply()
+    check(m.options.rows.peek().key = "retry" and askedAgain() = "document","a page of the settings asks again")
+    check(m.options.failed and m.options.rows.peek().key = "retry" and not m.options.busy,"and its way to do that works meanwhile")
+    before = m.drawnPages
+    m.top.reply = {kind:"configuration",turn:m.turn,index:7,status:503}
+    onReply()
+    check(m.drawnPages = before and askedAgain() = "document","as long as it takes")
+end sub
+
+sub againOnTitleChecks()
+    openLiveFixture(false)
+    m.tv = invalid
+    m.memory = {}
+    m.info = deviceFixture()
+    m.configuration = invalid
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+    m.find = invalid
+    m.plugin = false
+    openLibraryFixture("movies")
+    givePage("f",14,14)
+    openTitle("x",false)
+    lose("title")
+    check(m.pageName = "error" and m.trouble.message = m.words.error_server_unreachable and troubleNames() = "again","a page that did not come says why")
+    said = m.trouble
+    check(askedAgain() = "title" and instr(1,asked(),"/Items/x?") > 0 and m.pageName = "error","and asks again without a change")
+    check(askedAgain() = "","once at a time")
+    lose("title")
+    check(said.asking = false and askedAgain() = "title","for as long as it takes")
+    onKeyEvent("OK",true)
+    check(m.pageName = "loading" and m.top.request.kind = "title","Try again shows at once that it does")
+    lose("title")
+    askedAgain()
+    onReplyOf("title",{id:"x",name:"X",type:"Movie",userData:{},genres:["Folk"],genreItems:[{id:"folk",name:"Folk"}]})
+    check(m.pageName = "title","the page is there with the first answer")
+    lose("similar")
+    onReplyOf("example",{items:[{id:"y",name:"Y",type:"Movie",imageTags:{primary:"p"}}],totalRecordCount:1})
+    count = m.details.rows.count()
+    m.details.section = count
+    kind = m.details.rows[count-1].kind
+    check(kind = "shared" and askedAgain() = "similar","a row that is missing is asked for")
+    onReplyOf("similar",{items:[{id:"z",name:"Z",type:"Movie"}]})
+    check(m.details.rows[m.details.section-1].kind = kind and m.details.rows[m.details.section-2].kind = "similar","and comes in its place, below or above the highlight")
+    tile = makeTile(anyNode())
+    bindTile(tile,m.details.rows[m.details.section-1].items[0],m.details.rows[m.details.section-1])
+    check(tile.shade.visible,"the name of what is shared stands on its picture")
+    bindTile(tile,m.details.rows[m.details.section-2].items[0],m.details.rows[m.details.section-2])
+    check(not tile.shade.visible,"and not on the card that takes its place")
+    check(askedAgain() = "","then the page is whole")
+
+    openTitle("other",false)
+    lose("title")
+    onKeyEvent("back",true)
+    m.top.request = {}
+    askMissing()
+    check(m.pageName = "title" and m.top.request.kind = invalid,"whoever has gone back is left alone")
+
+    openTitle("other",false)
+    lose("title")
+    askedAgain()
+    m.trouble.index = 0
+    onReplyOf("title",invalid)
+    check(m.pageName = "error" and m.trouble.message = m.words.error_unexpected and troubleNames() = "again report","another reason is said")
+    check(askedAgain() = "","and is not asked about again")
+
+    for each kind in ["BoxSet","Playlist","MusicAlbum"]
+        openTitle("set",false)
+        onReplyOf("title",{id:"set",name:"Set",type:kind,userData:{}})
+        first = {BoxSet:"contents",Playlist:"entries",MusicAlbum:"songs"}[kind]
+        place = 0
+        if kind = "BoxSet" then place = -1
+        lose(first,place)
+        check(m.pageName = "error" and askedAgain() <> "" and m.pageName = "error","what is in a "+kind+" is asked for again")
+        lose(first,place)
+        check(askedAgain() <> "","and again")
+        leaveTitle()
+    end for
+
+    openTitle("artist",false)
+    onReplyOf("title",{id:"artist",name:"Ann",type:"MusicArtist"})
+    onReplyOf("songs",{items:[{id:"s1",name:"One",type:"Audio"}]})
+    onReplyOf("recordPart",{items:[]},1)
+    lose("recordPart",2)
+    onReplyOf("recordPart",{items:[]},3)
+    onReplyOf("recordPart",{items:[{id:"b",name:"B",type:"MusicArtist"}]},4)
+    m.details.section = 2
+    check(m.details.rows.count() = 2 and askedAgain() = "recordPart" and m.top.request.index = 2,"a row of an artist is asked for")
+    onReplyOf("recordPart",{items:[{id:"r",name:"R",type:"MusicAlbum"}]},2)
+    check(m.details.rows.count() = 3 and m.details.section = 3 and m.details.rows[1].items[0].id = "r","and moves nothing under the highlight")
+
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",userData:{}})
+    for i = 0 to 5
+        lose("work",i)
+    end for
+    presses("down")
+    check(m.details.section = 1 and m.details.said.message = m.words.error_server_unreachable and askedAgain() = "work" and m.details.section = 1,"what somebody is in is asked for again")
+    for i = 0 to 5
+        lose("work",i)
+    end for
+    check(askedAgain() = "work","as long as it takes")
+    onReplyOf("work",{items:[{id:"new",type:"Movie",name:"New"}],totalRecordCount:1},0)
+    for i = 1 to 5
+        onReplyOf("work",{items:[],totalRecordCount:0},i)
+    end for
+    check(m.details.rows.count() = 1 and m.details.section = 1 and m.details.said = invalid,"and the light goes from the button to the first card")
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+    m.grid = invalid
+end sub
+
+' The first answer did not come, and the others take longer than the pause.
+sub pauseIsOver(about as string)
+    m.top.request = {}
+    m.again.control = ""
+    askMissing()
+    check(m.top.request.kind = invalid and m.again.control = "start",about + " is asked for once the rest is here")
+end sub
+
+sub freshPage()
+    blankSession()
+    m.top.request = {}
+    m.info = deviceFixture()
+    m.here = {}
+    m.memory = {}
+    m.plugin = false
+    m.token = "test"
+    m.lacking = false
+    m.autoPlay = false
+    m.playItem = invalid
+    m.retry = invalid
+    m.configuration = invalid
+end sub
+
+sub othersOnTheirWayChecks()
+    freshPage()
+    openLibraryFixture("movies")
+    openLibrary(m.libraries.count()+2)
+    lose("liked",0)
+    pauseIsOver("a kind of favourites")
+    for i = 1 to m.grid.parts.count()-1
+        onReplyOf("liked",{items:[{id:"s"+i.toStr(),type:"Series",name:"S"}]},i)
+    end for
+    check(askedAgain() = "liked","then it is")
+
+    openLibraryFixture("tvshows")
+    pressAll("down right")
+    lose("shelf",0)
+    pauseIsOver("a suggestion")
+    for i = 1 to 3
+        onReplyOf("shelf",[{id:"n"+i.toStr(),name:"N",type:"Series"}],i)
+    end for
+    check(m.grid.rows.count() > 0 and askedAgain() = "shelf","then it is")
+
+    freshPage()
+    m.libraries = [{id:"l",name:"L",collection:"movies"}]
+    loadHome()
+    answer("home",404)
+    lose("row",0)
+    pauseIsOver("a row of a Home that is not there yet")
+    for i = 1 to 3
+        answer("row",200,{items:[{id:"a"+i.toStr(),name:"A",type:"Movie",userData:{}}]},i)
+    end for
+    check(m.pageName = "home" and askedAgain() = "home","then it is")
+    answer("home",404)
+    lose("row",0)
+    pauseIsOver("a row of the Home that is open")
+    m.parts = invalid
+    m.current.settings = {home_suggestions:["on",1]}
+    m.suggested = {user:"one",waiting:2,rows:[],parts:[],lost:true}
+    pauseIsOver("a suggestion on Home")
+    m.suggested = invalid
+
+    freshPage()
+    openLibraryFixture("movies")
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",userData:{}})
+    lose("work",0)
+    pauseIsOver("what somebody is in")
+    for i = 1 to 5
+        onReplyOf("work",{items:[{id:"w"+i.toStr(),type:"Movie",name:"W"}],totalRecordCount:1},i)
+    end for
+    check(askedAgain() = "work","then it is")
+
+    openTitle("artist",false)
+    onReplyOf("title",{id:"artist",name:"Ann",type:"MusicArtist"})
+    onReplyOf("songs",{items:[{id:"s1",name:"One",type:"Audio"}]})
+    lose("recordPart",2)
+    pauseIsOver("a row of an artist")
+    for each i in [1,3,4]
+        onReplyOf("recordPart",{items:[]},i)
+    end for
+    check(askedAgain() = "recordPart","then it is")
+    lose("recordPart",2)
+    check(askedAgain() = "recordPart","again and again")
+
+    openTitle("x",false)
+    onReplyOf("title",{id:"x",name:"X",type:"Movie",userData:{},genres:["Folk","Jazz"],genreItems:[{id:"folk",name:"Folk"},{id:"jazz",name:"Jazz"}]})
+    onReplyOf("similar",{items:[]})
+    lose("example",0)
+    pauseIsOver("a way to more of the kind")
+    for i = 1 to m.details.groups.count()-1
+        onReplyOf("example",{items:[],totalRecordCount:0},i)
+    end for
+    check(askedAgain() = "example","then it is")
+
+    freshPage()
+    m.pageName = "search"
+    m.find = {term:"wing",reading:"wing",mask:"llll",focus:"keys",history:[],recent:0,loaded:false,started:true,rows:[],selected:0,parts:[],scope:invalid,library:invalid}
+    m.keyboardView = {top:0,shelves:[],stack:anyNode(),note:anyNode()}
+    startSearch()
+    lose("find",0)
+    pauseIsOver("a kind of what was searched for")
+    for i = 1 to m.find.parts.count()-1
+        onReplyOf("find",{items:[]},i)
+    end for
+    check(askedAgain() = "find","then it is")
+    m.find = invalid
+
+    openLiveFixture(true)
+    m.token = "test"
+    tv = m.tv
+    tv.tab = "programmes"
+    showListing()
+    m.refusal = 503
+    lose("onShelf",tv.list.serial)
+    pauseIsOver("a row of programmes")
+    tv.tab = "schedule"
+    showListing()
+    lose("plans",tv.list.serial)
+    pauseIsOver("a part of what is planned")
+    rulePage("r","Rule")
+    lose("rule",topPage().serial)
+    pauseIsOver("a series that is recorded")
+    lose("rulePlans",topPage().serial)
+    check(askedAgain() = "rulePlans","then it is")
+    m.tv = invalid
+end sub
+
+function rowKinds() as string
+    kinds = []
+    for each row in m.details.rows
+        kinds.push(row.kind)
+    end for
+    return kinds.join(" ")
+end function
+
+' The page is good for much without its seasons.
+sub withoutSeasonsChecks()
+    freshPage()
+    openLibraryFixture("movies")
+    actor = {id:"ann",name:"Ann",type:"Actor"}
+    openTitle("e",false)
+    onReplyOf("title",{id:"e",name:"E",type:"Episode",seriesId:"s",seriesName:"S",userData:{},people:[actor]})
+    lose("seasons")
+    check(m.pageName = "title" and buttonKeys().startsWith("play") and rowKinds() = "cast","an episode is there without its seasons, and can be played")
+    m.details.section = 1
+    check(askedAgain() = "seasons" and askedAgain() = "","they are asked for again, once at a time")
+    lose("seasons")
+    check(m.pageName = "title" and askedAgain() = "seasons","as long as it takes")
+    onReplyOf("seasons",{items:[{id:"a",type:"Season",name:"One"}]})
+    lose("seasonEpisodes",0)
+    check(rowKinds() = "cast" and askedAgain() = "seasons","so are the episodes of the season")
+    onReplyOf("seasons",{items:[{id:"a",type:"Season",name:"One"}]})
+    before = m.drawnPages
+    m.detailsView.shelves[0].mine = true
+    onReplyOf("seasonEpisodes",{items:[{id:"e",type:"Episode",name:"E",seriesId:"s"}]},0)
+    check(rowKinds() = "seasons episodes_in_season cast" and m.details.section = 3 and m.drawnPages = before,"they come above the others, and the highlight stays with its card")
+    check(m.detailsView.shelves[0] = invalid and m.detailsView.shelves.count() = 3 and m.detailsView.shelves[2].mine = true,"whose pictures are not fetched anew")
+    check(askedAgain() = "","then the page is whole")
+
+    openTitle("s",false)
+    onReplyOf("title",{id:"s",name:"S",type:"Series",userData:{}})
+    onReplyOf("nextEpisode",{items:[{id:"e1",name:"E1",type:"Episode",seriesId:"s",userData:{},indexNumber:1,parentIndexNumber:1}]})
+    lose("seasons")
+    check(m.pageName = "title" and buttonKeys().startsWith("play"),"a series plays its next episode without them")
+    openTitle("s",false)
+    onReplyOf("title",{id:"s",name:"S",type:"Series",userData:{}})
+    lose("seasons")
+    check(m.pageName = "loading","that one is waited for")
+    lose("nextEpisode")
+    check(m.pageName = "title" and buttonKeys().startsWith("watched"),"without both it can still be marked")
+    openTitle("elsewhere",false)
+    onReplyOf("title",{id:"elsewhere",name:"X",type:"Movie",userData:{}})
+    leaveTitle()
+    check(askedAgain() = "seasons","whoever comes back to such a page gets them as well")
+    openTitle("s",true)
+    onReplyOf("title",{id:"s",name:"S",type:"Series",userData:{}})
+    lose("seasons")
+    lose("nextEpisode")
+    check(m.pageName = "error" and askedAgain() <> "","with nothing to play for whoever pressed Play the page says why")
+    openTitle("one",false)
+    onReplyOf("title",{id:"one",name:"One",type:"Season",seriesId:"s",userData:{}})
+    lose("seasonEpisodes",0)
+    check(m.pageName = "error","a season is nothing without its episodes")
+end sub
+
+function tooLong() as integer
+    return m.look.durations.outageLimit+1
+end function
+
+' Nobody expects a picture or a sound a long time after they have asked for it.
+sub wishToPlayChecks()
+    freshPage()
+    oneOnHome("films",{id:"film",type:"Movie",name:"Film",userData:{}})
+    presses("play")
+    lose("title")
+    check(askedAgain() = "title","what somebody wants to play is asked for again")
+    lose("title")
+    m.outage = {ms:m.look.durations.outageLimit,totalMilliseconds:sinceMark}
+    check(askedAgain() = "title","for ten minutes")
+    lose("title")
+    m.outage.ms++
+    check(askedAgain() = "" and m.pageName = "error","after that it waits for a key")
+    onKeyEvent("OK",true)
+    check(m.top.request.kind = "title","which asks at once")
+    lose("title")
+    check(askedAgain() = "","and nothing begins later without another one")
+    onKeyEvent("OK",true)
+    onReplyOf("title",{id:"film",name:"Film",type:"Movie",userData:{},mediaSources:[{id:"film"}]})
+    lose("stream")
+    check(m.playItem <> invalid and askedAgain() = "","nor does a stream")
+    onKeyEvent("back",true)
+    presses("play")
+    lose("stream")
+    before = m.drawnPages
+    check(m.pageName = "error" and askedAgain() = "stream" and askedAgain() = "","another wish has its own ten minutes, also when only the stream did not come")
+    lose("stream")
+    check(m.drawnPages = before and askedAgain() = "stream","with the page as it is")
+    m.outage = {ms:m.look.durations.outageLimit+1,totalMilliseconds:sinceMark}
+    lose("stream")
+    check(askedAgain() = "","also for ten minutes")
+    m.playItem = invalid
+    m.autoPlay = false
+
+    openTitle("film",false)
+    lose("title")
+    m.outage = {ms:m.look.durations.outageLimit+1,totalMilliseconds:sinceMark}
+    check(askedAgain() = "title","a page that only opens may come at any time")
+
+    freshPage()
+    m.nav = {places:[],search:actionButton(anyNode(),{key:"search",icon:"search",label:""},0,0,true),strip:anyNode(),width:0,offset:0}
+    enterLive(0,{type:"TvChannel",id:"one"},true)
+    lose("stations")
+    check(askedAgain() = "stations","so is a channel")
+    lose("stations")
+    m.tv.outage = {ms:m.look.durations.outageLimit+1,totalMilliseconds:sinceMark}
+    check(askedAgain() = "","for as long")
+    liveKey("OK")
+    check(m.top.request.kind = "stations","a key asks at once")
+    lose("stations")
+    check(askedAgain() = "","and starts no other ten minutes")
+    enterLive(2)
+    lose("stations")
+    m.tv.outage = {ms:m.look.durations.outageLimit+1,totalMilliseconds:sinceMark}
+    check(askedAgain() = "stations","the guide may come at any time")
+    m.tv = invalid
+end sub
+
+' Roku does not say whether a server is away or only slow.
+sub slowServerChecks()
+    freshPage()
+    ask("similar","/Items/a/Similar")
+    check(m.top.request.server = m.server,"a question names its server")
+    m.candidates = ["http://other"]
+    ask("probe","/System/Info/Public")
+    check(m.top.request.server = invalid,"unless it goes elsewhere")
+    slow = {kind:"similar",timeout:8000,server:"http://nas"}
+    other = {kind:"title",timeout:8000,server:"http://other"}
+    pending = {a:slow,b:other}
+    check(not isDoubted(pending,slow,3999),"an answer may take a while")
+    check(isDoubted(pending,slow,4000) and not isDoubted(pending,slow,4100),"then somebody asks once whether the server is there at all")
+    late = {kind:"example",timeout:8000,server:"http://nas"}
+    pending.c = late
+    pending.d = {kind:"alive",timeout:3500,server:"http://nas"}
+    check(not isDoubted(pending,late,4000),"one question is enough for all of them")
+    check(transferExpired(slow,8000),"without an answer it is away")
+    noteAlive(pending,"http://nas")
+    check(not transferExpired(slow,8000) and not transferExpired(slow,29999) and transferExpired(slow,30000),"one that is only slow gets as long as in the other clients")
+    check(not transferExpired(late,8000) and transferExpired(other,8000),"that goes for all that it was asked")
+    check(not isDoubted(pending,slow,20000),"and is not in doubt any more")
+    list = {kind:"liveList",timeout:8000}
+    check(not isDoubted({a:list},list,5000),"what has a deadline of its own keeps that")
+    call = {kind:"alive",turn:1,index:0}
+    m.top.reply = {}
+    deliver(m.top,{reports:[]},call,200,{})
+    check(m.top.reply.kind = invalid,"the page hears nothing of it")
+end sub
+
+' What comes while somebody reads a menu changes the page once that is closed.
+sub menuOverChangeChecks()
+    freshPage()
+    m.sync = {serial:7}
+    m.mayChange = false
+    m.configuration = invalid
+    visits("home")
+    m.top.reply = {kind:"configuration",turn:m.turn,index:7,status:503}
+    onReply()
+    askedAgain()
+    openMenu("Clock",[{name:"a"},{name:"b"}])
+    before = m.drawnPages
+    data = configurationFixture()
+    data.id = "one"
+    m.top.reply = {kind:"configuration",turn:m.turn,index:7,status:200,data:data}
+    onReply()
+    check(m.menu <> invalid and m.drawnPages = before and not m.options.failed,"the choices of a setting stay when the server is back")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.drawnPages = before+1,"the page behind them follows once they are closed")
+
+    freshPage()
+    openLibraryFixture("movies")
+    openTitle("p",false)
+    onReplyOf("title",{id:"p",type:"Person",name:"Ann",userData:{}})
+    onReplyOf("work",{items:[{id:"w",type:"Movie",name:"W",userData:{}}],totalRecordCount:1},0)
+    for i = 1 to 5
+        lose("work",i)
+    end for
+    m.details.section = 1
+    askedAgain()
+    onKeyEvent("options",true)
+    before = m.drawnPages
+    for i = 1 to 5
+        onReplyOf("work",{items:[],totalRecordCount:0},i)
+    end for
+    check(m.menu <> invalid and m.drawnPages = before,"so does the menu of a card on the page of a person")
+    onKeyEvent("back",true)
+    check(m.menu = invalid and m.drawnPages = before+1 and m.details.section = 1,"with the page after it")
+
+    openTitle("artist",false)
+    onReplyOf("title",{id:"artist",name:"Ann",type:"MusicArtist"})
+    lose("songs")
+    onReplyOf("recordPart",{items:[{id:"r",name:"R",type:"MusicAlbum"}]},1)
+    for i = 2 to 4
+        onReplyOf("recordPart",{items:[]},i)
+    end for
+    m.details.section = 1
+    askedAgain()
+    onKeyEvent("options",true)
+    before = m.drawnPages
+    onReplyOf("songs",{items:[{id:"s1",name:"One",type:"Audio"}]})
+    check(m.menu <> invalid and m.drawnPages = before,"and that of an artist")
+    onKeyEvent("back",true)
+    check(m.drawnPages = before+1 and m.details.rows[0].kind = "songs" and m.details.section = 2,"whose songs are there then")
+    openLiveFixture(true)
+    m.token = "test"
+    programmePage(programmeCell(showingFixture(m.tv.now,{})))
+    page = topPage()
+    page.index = 1
+    m.tv.cursor = m.tv.now
+    lose("showing",page.serial)
+    check(page.buttons.count() = 1 and page.buttons[0].key = "again" and page.index = 0,"a programme that did not come has a button to try again")
+    m.top.request = {}
+    liveKey("OK")
+    check(m.top.request.kind = "showing" and page.buttons[0].key <> "again","and nothing else does until there is an answer")
+    lose("showing",page.serial)
+    check(page.buttons[0].key = "again" and askedAgain() = "showing","and is there again when that does not help")
+    m.tv = invalid
+    m.sync = {serial:7}
+end sub
+
+sub againOnHomeChecks()
+    m.item = invalid
+    m.details = invalid
+    m.pins = invalid
+    m.suggested = invalid
+    m.find = invalid
+    m.grid = invalid
+    m.naming = invalid
+    m.libraries = []
+    m.current = {userId:"one",name:"One"}
+    m.configuration = invalid
+    m.lastStop = invalid
+    loadHome()
+    lose("home")
+    lose("views")
+    for i = 0 to 2
+        lose("row",i)
+    end for
+    check(m.pageName = "error" and m.trouble.message = m.words.error_server_unreachable,"Home without a server says so")
+    check(askedAgain() = "home" and m.pageName = "error","and looks for it")
+    lose("home")
+    lose("views")
+    for i = 0 to 2
+        lose("row",i)
+    end for
+    onKeyEvent("right",true)
+    index = m.trouble.index
+    check(askedAgain() = "home" and m.trouble.index = index,"again and again")
+    data = {rows:[{kind:"continue_watching",items:[{id:"a",name:"A",type:"Movie"},{id:"b",name:"B",type:"Movie"}]}],allLibraries:true,libraries:[]}
+    answer("home",200,data)
+    check(m.pageName = "home" and m.rows.count() = 1,"until it is there")
+    m.rows[0].column = 1
+    m.refresh = true
+    refreshAfterStop()
+    lose("home")
+    check(m.pageName = "home" and askedAgain() = "home" and m.rows[0].column = 1,"rows that could not be renewed are asked for again")
+    check(askedAgain() = "","one at a time")
+    answer("home",200,data)
+    check(askedAgain() = "","and only until they came")
+    m.rows = []
+    loadHome()
+    answer("home",404)
+    answer("row",200,{items:[{id:"a",name:"A",type:"Movie",userData:{}}]},0)
+    lose("row",1)
+    answer("row",200,{items:[]},2)
+    answer("row",200,{items:[]},3)
+    check(m.pageName = "home" and m.rows.count() = 1 and askedAgain() = "home","a row that is missing without the plugin is asked for too")
+    m.viewsTurn = invalid
+    m.lostViews = false
+    m.refresh = false
+    m.current.settings = {pinned_rows:[formatJson([{id:"pin",name:"Pin",type:"BoxSet",above:0},{id:"slow",name:"Slow",type:"BoxSet",above:0}]),1]}
+    fetchPinned()
+    serial = m.pins.serial
+    for i = 1 to 2
+        m.top.reply = {kind:"pin",turn:0,status:503,index:serial*100}
+        onReply()
+        check(askedAgain() = "pin" and instr(1,asked(),"/Items/pin?") > 0 and m.pins.serial = serial,"and what somebody has put there, but nothing else of it")
+    end for
+    m.top.reply = {kind:"pin",turn:0,status:200,index:serial*100+1,data:{id:"slow",name:"Slow",type:"BoxSet"}}
+    onReply()
+    check(m.top.request.kind = "pinned","so that a slow one still comes")
+    m.pins = invalid
+    m.current.settings = {}
+    m.rows = []
+end sub
+
+sub againInLiveChecks()
+    openLiveFixture(true)
+    m.item = invalid
+    m.tv = invalid
+    m.libraries = [{live:true,id:"tv",name:"TV"}]
+    m.persist = false
+    enterLive(2)
+    m.top.reply = {kind:"tvAccess",turn:m.turn,status:503,index:0}
+    onReply()
+    lose("stations")
+    tv = m.tv
+    check(tv.sorry.quiet.message = m.words.error_server_unreachable and tv.sorry.quiet.action <> invalid,"a guide without channels says why")
+    liveKey("down")
+    check(tv.focus = "cells" and tv.sorry.quiet.action.caption.color = m.c.onFocus,"Down leads to Try again")
+    liveKey("up")
+    check(tv.focus = "bar" and tv.sorry.quiet.action.caption.color = m.c.text,"and Up to the bar")
+    askedAgain()
+    check(tv.lost.count() = 0 and tv.error,"the channels and the rights are asked for again")
+    lose("stations")
+    check(askedAgain() = "stations","as long as it takes")
+    onReplyOf("stations",{items:[{id:"one",name:"One",number:"1"}],totalRecordCount:1})
+    check(tv.error = false and tv.channels.count() = 1 and tv.list <> invalid and tv.sorry.quiet.message = "","then the guide is there")
+    tv.tab = "programmes"
+    showListing()
+    view = tv.list
+    tv.focus = "cells"
+    m.refusal = 503
+    for i = 0 to 5
+        lose("onShelf",view.serial+i)
+    end for
+    check(view.failed and askedAgain() = "onShelf" and view.quiet.message = m.words.error_server_unreachable,"rows of programmes ask again")
+    liveReply({kind:"onShelf",index:view.serial,status:200,data:cardsFixture(["z"],tv.now+600)},true)
+    for i = 1 to 5
+        lose("onShelf",view.serial+i)
+    end for
+    check(view.rows.count() = 1 and view.failed and askedAgain() = "onShelf","also those below the ones that came")
+    for i = 1 to 5
+        liveReply({kind:"onShelf",index:view.serial+i,status:200,data:{items:[]}},true)
+    end for
+    check(not view.failed and view.rows.count() = 1 and askedAgain() = "","until all are there")
+    tv.tab = "schedule"
+    showListing()
+    view = tv.list
+    lose("plans",view.serial)
+    lose("plans",view.serial+1)
+    check(view.failed and askedAgain() = "plans" and view.quiet.message = m.words.error_server_unreachable,"what is planned as well")
+    liveKey("OK")
+    check(tv.list.serial <> view.serial,"Try again does not wait for that")
+    channelPage(tv.all[0])
+    page = topPage()
+    lose("coming",page.serial)
+    page.side = false
+    check(page.said.message = m.words.error_server_unreachable and askedAgain() = "coming" and not page.side,"the page of a channel")
+    lose("coming",page.serial)
+    check(not page.side and askedAgain() = "coming","without a move of the highlight")
+    popPage()
+    rulePage("r","Rule")
+    page = topPage()
+    lose("rule",page.serial)
+    lose("rulePlans",page.serial)
+    check(askedAgain() = "rulePlans" and page.waiting = 2,"and that of a series")
+    popPage()
+    programmePage(programmeCell(showingFixture(tv.now,{})))
+    lose("showing",topPage().serial)
+    check(topPage().isAway and topPage().gone <> true and askedAgain() = "showing","and that of a programme")
+    m.tv = invalid
 end sub

@@ -537,6 +537,8 @@ function clientLook() as object
             "controlsTimeout": 4000
             "offerTimeout": 8000
             "upNextCountdown": 8000
+            "retryDelay": 5000
+            "outageLimit": 600000
             "holdDelay": 500
             "noticeDuration": 4000
         }

@@ -53,6 +53,13 @@ sub stopFins(those as object)
     those.parent.removeChild(those.root)
 end sub
 
+sub waiting()
+    ' What is asked for again by itself leaves the page as it is.
+    if m.quietly = true then return
+    newPage("loading")
+    finsBelow(0)
+end sub
+
 ' In the middle of the page, below this height.
 sub finsBelow(top as float)
     drawFins(m.page,(m.s.canvas.w - m.s.fins) / 2,top + (m.s.canvas.h - top - m.s.fins) / 2,"fins")

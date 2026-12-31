@@ -46,9 +46,37 @@ function drawMessage(parent as object, room as object, message as string, sign a
     return said
 end function
 
-' What the server says to a page.
+' What the server says to a page. The one that has asked by itself says that already.
 sub pageFailed(status as integer)
-    trouble(loadWords(status, m.words), {odd:isOdd(status)})
+    again = m.pageName = "error" and m.trouble.asking = true
+    if again then m.trouble.asking = false
+    if not again or not isAway(status) then trouble(loadWords(status, m.words), {odd:isOdd(status)})
+    m.trouble.away = isAway(status)
+    if isAway(status) and wantsVideo() and m.outage = invalid then m.outage = CreateObject("roTimespan")
+    tryLater(status)
+end sub
+
+' Whether a video begins as soon as there is an answer.
+function wantsVideo() as boolean
+    return m.playItem <> invalid or (m.autoPlay = true and m.retry <> invalid)
+end function
+
+' Later than that nobody expects a picture or a sound any more. It then waits for a key: _followOutage in the client.
+function isTooLate(outage as dynamic) as boolean
+    return outage <> invalid and outage.totalMilliseconds() > m.look.durations.outageLimit
+end function
+
+sub askPageAgain()
+    page = m.trouble
+    if page.away <> true or page.asking = true or m.token = "" or (wantsVideo() and isTooLate(m.outage)) then return
+    if m.menu <> invalid
+        lookLater()
+        return
+    end if
+    page.asking = true
+    m.quietly = true
+    tryAgain()
+    m.quietly = false
 end sub
 
 sub paintTrouble()
