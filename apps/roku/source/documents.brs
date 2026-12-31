@@ -128,6 +128,7 @@ function needsEdit(job as object,data as object) as boolean
     if edit = invalid then return false
     if job.document = "plan" then return data.lookupCI(edit.field) <> edit.value
     if edit.key = "section" then return sectionAt(data,edit.slot) <> edit.value
+    if edit.key = "custom" then return data.customPrefs[edit.name] = invalid or data.customPrefs[edit.name] <> edit.value
     config = data.configuration
     if edit.key = "library" then return libraryHidden(config,edit.id) <> edit.value
     if edit.key = "subtitleMode" then return config.subtitleMode <> edit.value
@@ -142,6 +143,8 @@ function applyEdit(job as object,data as object) as boolean
         replaceField(data,edit.field,edit.value)
     else if edit.key = "section"
         swapSection(data,edit.slot,edit.value)
+    else if edit.key = "custom"
+        data.customPrefs[edit.name] = edit.value
     else if edit.key = "library"
         toggleLibrary(data.configuration,edit.id)
     else if edit.key = "subtitleMode"
@@ -181,5 +184,5 @@ function documentAnswer(d as object,status as integer,data as dynamic) as dynami
         return invalid
     end if
     d.documents.shift()
-    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused}
+    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused,quiet:job.edit <> invalid and job.edit.key = "custom"}
 end function

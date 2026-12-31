@@ -308,12 +308,57 @@ function offeredChoices(group as string, data as dynamic) as object
     return offered
 end function
 
-' How a list was left, as long as someone is signed in.
-function listMemory(section as object) as object
+' How a list was left. What it was narrowed down by is forgotten when the app ends.
+function listMemory(section as object, words as object, kept = invalid as dynamic, name = "" as string) as object
     usual = listOrders(section)
     order = "name"
     if usual.count() > 0 then order = usual[0]
-    return {order:order,choices:{},names:true,wide:section.shape = "wide"}
+    state = {order:order,choices:{},names:true,wide:section.shape = "wide"}
+    if name = "" or not isMap(kept) then return state
+    if usableText(kept[name + "-_view"])
+        ' The official apps add Card for the same picture with a border.
+        look = kept[name + "-_view"].replace("Card","")
+        if look = "Thumb" then state.wide = true
+        if look = "Poster" then state.wide = false
+    end if
+    if not usableText(kept[name]) or left(kept[name].trim(),1) <> "{" then return state
+    answer = parseJson(kept[name])
+    if not isMap(answer) or not usableText(answer.sortBy) or not usableText(answer.sortOrder) then return state
+    first = answer.sortBy.split(",")[0]
+    for each key in usual
+        if orderFields(key,section,words).split(",")[0] = first
+            state.order = key
+            state.descending = answer.sortOrder = "Descending"
+        end if
+    end for
+    return state
+end function
+
+' What the choices for a list are kept under on the server, as in the official apps. Lists without a library have none.
+function keptName(view as object, section as object) as string
+    if not usableText(view.id) or section.music = true or section.key = "about" then return ""
+    key = section.key
+    if key = "films" then key = "movies"
+    if key = "collections" and view.collection = "movies" then key = "moviecollections"
+    return view.id + "-" + key
+end function
+
+function keptOrder(grid as object, words as object) as string
+    way = "Ascending"
+    if isTurned(grid,words) then way = "Descending"
+    q = chr(34)
+    return "{" + q + "SortBy" + q + ":" + q + orderFields(grid.left.order,grid.sections[grid.section],words) + q + "," + q + "SortOrder" + q + ":" + q + way + q + "}"
+end function
+
+' The tab that a library opens with.
+function startSection(view as object, sections as object, kept as dynamic) as integer
+    if not isMap(kept) or not usableText(view.id) then return 0
+    for i = 0 to sections.count() - 1
+        key = sections[i].key
+        if key = "films" then key = "movies"
+        if kept["landing-" + view.id] = key then return i
+    end for
+    return 0
 end function
 
 sub useSection(grid as object, index as integer)
@@ -329,7 +374,7 @@ sub useSection(grid as object, index as integer)
     if section.rows = true then return
     key = section.key
     if grid.view.id <> invalid then key = grid.view.id+key
-    if grid.memory[key] = invalid then grid.memory[key] = listMemory(section)
+    if grid.memory[key] = invalid then grid.memory[key] = listMemory(section,m.words,grid.memory.kept,keptName(grid.view,section))
     grid.left = grid.memory[key]
 end sub
 

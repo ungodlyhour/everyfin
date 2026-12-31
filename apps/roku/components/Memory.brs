@@ -3,6 +3,7 @@ sub askWishes()
     if m.sync = invalid or m.wishes.askedFor = m.sync.serial then return
     m.wishes.askedFor = m.sync.serial
     ask("wishes","/Users/Me",invalid,m.sync.serial)
+    ask("kept","/DisplayPreferences/usersettings?userId=" + m.user + "&client=emby",invalid,m.sync.serial)
 end sub
 
 sub wishesReply(reply as object, ok as boolean)

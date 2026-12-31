@@ -85,6 +85,7 @@ sub main()
     finsChecks()
     cardMenuChecks()
     personChecks()
+    keptListChecks()
     leavingChecks()
     memoryChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -3177,6 +3178,51 @@ sub personChecks()
     m.item = invalid
     m.details = invalid
     m.trail = []
+end sub
+
+sub keptListChecks()
+    m.memory = {}
+    m.info = deviceFixture()
+    m.sync = {serial:5}
+    m.current = {userId:"one",name:"One",serverId:"k"}
+    q = chr(34)
+    prefs = {id:"usersettings",client:"emby",sortBy:"SortName",sortOrder:"Ascending",scrollDirection:"Horizontal",primaryImageWidth:250,primaryImageHeight:250,rememberIndexing:false,rememberSorting:false,showBackdrop:true,showSidebar:false,customPrefs:{}}
+    prefs.customPrefs["landing-l"] = "favorites"
+    prefs.customPrefs["l-movies"] = "{" + q + "SortBy" + q + ":" + q + "ProductionYear,PremiereDate,SortName" + q + "," + q + "SortOrder" + q + ":" + q + "Ascending" + q + "}"
+    prefs.customPrefs["l-movies-_view"] = "ThumbCard"
+    m.top.reply = {kind:"kept",turn:0,status:200,index:4,data:prefs}
+    onReply()
+    check(m.memory.kept = invalid,"an answer for somebody else says nothing")
+    m.top.reply = {kind:"kept",turn:0,status:200,index:5,data:prefs}
+    onReply()
+    openLibraryFixture("movies")
+    g = m.grid
+    check(g.sections[g.section].key = "favorites","a library opens with the tab that was chosen for it")
+    chooseSection(0)
+    check(g.left.order = "released" and g.left.descending = false and listShape(g) = "wide","its list is as somebody left it, also in another app")
+    givePage("f",14,60)
+    useKey("order")
+    m.menu.index = 0
+    m.top.request = {}
+    libraryKey("OK")
+    check(m.memory.kept["l-movies"].instr("SortName") > 0,"another order is kept")
+    openLook(0)
+    m.top.request = {}
+    libraryKey("OK")
+    check(m.memory.kept["l-movies-_view"] = "Poster" and listShape(g) = "poster","so are the pictures")
+    keepList("-_view","Thumb")
+    check(m.top.request.document = "sections" and m.top.request.edit.name = "l-movies-_view" and m.top.request.edit.value = "Thumb" and m.top.request.edit.id = "usersettings","the server hears of it")
+    m.top.request = {}
+    m.top.reply = {kind:"sections",turn:m.turn,status:200,index:5,data:prefs,edited:true,quiet:true}
+    onReply()
+    check(m.top.request.kind = invalid,"and nothing else happens")
+    m.memory = {}
+    openLibraryFixture("movies")
+    m.top.request = {}
+    keepList("","x")
+    check(m.top.request.kind = invalid and m.grid.section = 0,"without knowing what is there nothing is written")
+    m.grid = invalid
+    m.memory = {}
 end sub
 
 sub leavingChecks()

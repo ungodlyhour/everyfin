@@ -26,6 +26,8 @@ sub main()
     typingRuleChecks()
     letterChecks()
     neighbourChecks()
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    keptChecks(m.words)
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -1941,6 +1943,23 @@ sub letterChecks()
     check(word.serverId = "s" and word.addresses.join(" ") = "http://a:8096" and word.secrets.join(" ") = "one","what a phone says is looked through")
     check(entryWord("{" + chr(34) + "address" + chr(34) + ":" + chr(34) + "typed" + chr(34) + "}").address = "typed","it may be an address only")
     check(entryWord("") = invalid and entryWord("{}") = invalid and entryWord("[]") = invalid,"or nothing that this TV knows")
+end sub
+
+sub keptChecks(words as object)
+    films = {key:"films",name:"Films",kinds:"Movie",shape:"poster"}
+    view = {id:"l",collection:"movies"}
+    check(keptName(view,films) = "l-movies" and keptName(view,{key:"collections"}) = "l-moviecollections" and keptName({id:"t",collection:"tvshows"},{key:"collections"}) = "t-collections","the names of the official apps")
+    check(keptName({},films) = "" and keptName(view,{key:"songs",music:true}) = "" and keptName(view,{key:"about"}) = "","other lists have none")
+    grid = libraryList(view,[films],{})
+    check(parseJson(keptOrder(grid,words)).sortBy = "SortName" and parseJson(keptOrder(grid,words)).sortOrder = "Ascending","an order is written as they do")
+    for each broken in ["","x","{}","{""SortBy"":7,""SortOrder"":""Ascending""}","{""SortBy"":""Unknown"",""SortOrder"":""Ascending""}","[1]"]
+        kept = {}
+        kept["l-movies"] = broken
+        check(listMemory(films,words,kept,"l-movies").order = "name","what makes no sense counts as nothing: "+broken)
+    end for
+    job = {document:"sections",edit:{key:"custom",name:"l-movies",value:"new"}}
+    data = {customPrefs:{}}
+    check(needsEdit(job,data) and applyEdit(job,data) and data.customPrefs["l-movies"] = "new" and not needsEdit(job,data),"only that one choice is written")
 end sub
 
 sub neighbourChecks()

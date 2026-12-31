@@ -163,7 +163,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     end if
     if kind = "configuration" then return isMap(data) and completeConfiguration(data)
     if kind = "choices" then return isMap(data) and completePreferences(data,"everyfin")
-    if kind = "sections" then return isMap(data) and completePreferences(data,"emby")
+    if kind = "sections" or kind = "kept" then return isMap(data) and completePreferences(data,"emby")
     if kind = "mark" or kind = "videoMark" or kind = "recordMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
     if kind = "offered" or kind = "pinSections" or kind = "redeem" then return true

@@ -207,6 +207,10 @@ sub onReply()
         cardChanged(reply,ok)
         return
     end if
+    if kind = "kept"
+        keptReply(reply,ok)
+        return
+    end if
     if kind = "wishes"
         wishesReply(reply,ok)
         return
@@ -236,7 +240,7 @@ sub onReply()
         return
     end if
     if kind = "choices" or kind = "configuration" or kind = "sections"
-        if m.sync = invalid or reply.index <> m.sync.serial then return
+        if m.sync = invalid or reply.index <> m.sync.serial or reply.quiet = true then return
         if kind = "choices"
             choicesReply(reply,ok)
         else

@@ -126,6 +126,20 @@ sub openLook(index as integer)
     paintMenu()
 end sub
 
+' The official apps keep these under the same names, so a choice made there counts here too.
+sub keepList(part as string, value as string)
+    name = keptName(m.grid.view,m.grid.sections[m.grid.section])
+    if name = "" or not isMap(m.memory.kept) then return
+    m.memory.kept[name + part] = value
+    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name + part,value:value})
+end sub
+
+sub keptReply(reply as object, ok as boolean)
+    if not ok or m.sync = invalid or reply.index <> m.sync.serial then return
+    m.memory.kept = reply.data.customPrefs
+    m.memory.keptId = reply.data.id
+end sub
+
 function listMenuKey(key as string) as boolean
     menu = m.menu
     within = menu.within
@@ -144,6 +158,7 @@ function listMenuKey(key as string) as boolean
     else if choice.order <> invalid
         closeMenu()
         chooseOrder(m.grid,choice.order,m.words)
+        keepList("",keptOrder(m.grid,m.words))
         reloadLibrary()
     else if choice.group <> invalid
         openGroup(choice.group,menu.index)
@@ -155,6 +170,11 @@ function listMenuKey(key as string) as boolean
     else if choice.look <> invalid
         left = m.grid.left
         left[choice.look] = not left[choice.look]
+        if choice.look = "wide"
+            look = "Poster"
+            if left.wide then look = "Thumb"
+            keepList("-_view",look)
+        end if
         index = menu.index
         closeMenu()
         drawList()

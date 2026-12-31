@@ -23,7 +23,7 @@ end function
 
 function libraryList(view as object, sections as object, memory as object) as object
     grid = {view:view,sections:sections,memory:memory,focus:"bar",letter:0}
-    useSection(grid,0)
+    useSection(grid,startSection(view,sections,memory.kept))
     return grid
 end function
 
