@@ -78,6 +78,7 @@ function clientLook() as object
             "headingHeight": 372
             "logoWidth": 400
             "logoHeight": 110
+            "starGap": 4
             "factHeight": 22
             "actionHeight": 64
             "choiceHeight": 54
@@ -316,6 +317,7 @@ function clientLook() as object
             "strongFact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 700}
             "detail": {"color": "#9BA6B8", "height": 1.25, "fontSize": 13, "fontWeight": 500}
             "icon": {"color": "#F1F4F9", "height": 1, "fontSize": 22, "fontWeight": 0}
+            "star": {"color": "#6FE0CF", "height": 1, "fontSize": 18, "fontWeight": 0}
             "key": {"color": "#F1F4F9", "height": 1.25, "fontSize": 19, "fontWeight": 600}
             "digit": {"color": "#F1F4F9", "height": 1.1, "fontSize": 22, "fontWeight": 600}
             "alphabet": {"color": "#F1F4F9", "height": 1.2, "fontSize": 15, "fontWeight": 600}

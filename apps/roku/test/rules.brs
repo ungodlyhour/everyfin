@@ -260,14 +260,53 @@ sub detailsChecks()
         check(icons[group.kind] <> invalid, "a picture for " + group.kind)
     end for
     check(sharedQueries({type:"Episode", genres:["Animals"]}).count() = 0, "episodes have no Find more row")
-    check(filmFacts({runTimeTicks:480000000, productionYear:2019}, words, "11:23") = "2019     1m     Ends at 11:23", "the heading says when the film ends")
+    factRules(words)
     check(sectionOffset([276,327,255], 2, 500, 80) = 696, "More like this leaves the last caption in sight")
     collectionRules(words)
 end sub
 
+function titleLine(item as object, words as object, badges = false as boolean) as string
+    return textsOf(titleFacts(item, words, {ending:"11:23", badges:badges})).join(" | ")
+end function
+
+' In the order of packages/core/test/title_words_test.dart.
+sub factRules(words as object)
+    video = {type:"Video", width:3840, height:1600, videoRangeType:"DOVIWithHDR10"}
+    film = {type:"Movie", productionYear:2019, runTimeTicks:67200000000&, officialRating:"PG-13", communityRating:7.849, criticRating:88.6, video3DFormat:"HalfSideBySide", mediaSources:[{mediaStreams:[{type:"Audio"},video]}]}
+    check(titleLine(film,words) = "2019 | 1h 52m | PG-13 | 7.8 | 89% of critics | 4K | Dolby Vision | 3D | Ends at 11:23","a film says everything that is known")
+    check(titleLine(film,words,true) = "2019 | 1h 52m | PG-13 | 7.8 | 89% of critics | Ends at 11:23","the badges say what the file is like")
+    stars = []
+    for each fact in titleFacts(film,words,{ending:""})
+        if fact.isRating then stars.push(fact.text)
+    end for
+    check(stars.join(",") = "7.8","one of them has the star")
+    check(titleLine({type:"Movie",communityRating:0,criticRating:0},words) = "","nobody has rated it")
+    check(ratingText(8,words) = "8.0" and ratingText(9.96,words) = "10.0","a rating always has one digit behind the point")
+    episode = {type:"Episode",name:"A",id:"a",parentIndexNumber:1,indexNumber:2,indexNumberEnd:3,premiereDate:"2019-03-09T00:00:00.0000000Z",productionYear:2019,runTimeTicks:24000000000&}
+    check(titleLine(episode,words) = "S1 E2–3 | 9 March 2019 | 40m | Ends at 11:23","an episode has the day on which it came out")
+    episode.locationType = "Virtual"
+    check(titleLine(episode,words) = "S1 E2–3 | 9 March 2019 | Not on your server","one that is not there takes no time")
+    episode.premiereDate = "2999-03-09T00:00:00.0000000Z"
+    check(titleLine(episode,words) = "S1 E2–3 | 9 March 2999 | Not aired yet","one that is still to come")
+    for each kind in [["Continuing","2024-01-01T00:00:00Z","2013–"],["Ended","2019-05-19T00:00:00Z","2013–2019"],["Ended","2013-05-19T00:00:00Z","2013"],["Ended",invalid,"2013"]]
+        check(yearsOf({type:"Series",productionYear:2013,status:kind[0],endDate:kind[1]}) = kind[2],"the years of a series are "+kind[2])
+    end for
+    check(titleLine({type:"Playlist",childCount:1,runTimeTicks:480000000},words) = "1 item","a playlist says how much is in it")
+    check(episodeCode({type:"Episode",indexNumber:4}) = "E4" and episodeCode({type:"Movie",indexNumber:4}) = "" and episodeCode({type:"Program",parentIndexNumber:2,indexNumber:4}) = "S2 E4","only what is an episode has a number")
+    colours = []
+    for each kind in ["HDR10","HDR10Plus","HLG","DOVI","DOVIWithEL","DOVIInvalid","SDR"]
+        colours.push(coloursOf({videoRangeType:kind}))
+    end for
+    check(colours.join(",") = "HDR10,HDR10+,HLG,Dolby Vision,Dolby Vision,,","the colours have the names that everyone knows")
+    check(coloursOf({videoRange:"HDR"}) = "HDR","an older server only says that it is HDR")
+    card = {id:"a",name:"A",type:"Episode",parentIndexNumber:1,indexNumber:2,productionYear:2019,runTimeTicks:24000000000&,communityRating:8.1,criticRating:80,mediaStreams:[video]}
+    check(textsOf(cardFacts(card,words)).join(" | ") = "S1 E2 | 2019 | 40m | 8.1 | 4K | Dolby Vision","a card has the year and no critics")
+    check(textsOf(cardFacts({id:"s",name:"S",type:"Series",productionYear:2013,runTimeTicks:24000000000&},words)).join(" | ") = "2013","how long an episode takes says nothing of a series")
+end sub
+
 sub collectionRules(words as object)
     set = {id:"set",name:"Set",type:"BoxSet",productionYear:2008,childCount:23,runTimeTicks:480000000}
-    check(filmFacts(set,words,"") = "2008     23 items","a collection says how much is in it instead of how long it takes")
+    check(titleLine(set,words) = "2008 | 23 items","a collection says how much is in it instead of how long it takes")
     check(titleActions(set,words).count() = 1 and titleActions(set,words,set).count() = 4,"an empty one can only be a favourite")
     check(contentsPath("a","u",0,500).endsWith("startIndex=0&limit=500") and not has(contentsPath("a","u",0,500),"sortBy"),"the order is that of its maker")
     items = [{id:"1",type:"BoxSet"},{id:"2",type:"Trailer"},{id:"3",type:"Video"},{id:"4",type:"Movie"},{id:"5",type:"Playlist"},{id:"6",type:"MusicAlbum"}]
@@ -306,7 +345,7 @@ sub seriesChecks()
     check(titleActions(show,words,second)[0].label = "Play S1 E2" and titleActions(show,words,second)[1].icon = "shuffle", "the series says where Play starts")
     second.userData = {playbackPositionTicks:100000000}
     check(titleActions(show,words,second)[0].label = "Resume S1 E2" and titleActions(show,words,second)[1].key = "restart", "an unfinished episode has both starts")
-    check(filmFacts(show,words,"") = "2013     1 season", "series facts have a season count instead of an end time")
+    check(titleLine(show,words) = "2013 | 1 season", "series facts have a season count instead of an end time")
     check(titleActions(show,words)[0].key = "watched", "a series without episodes offers no play button")
     page = {episodes:titleRow("episodes_in_season","Episodes","wide",[first,second])}
     advanceSeries(page, first, true)

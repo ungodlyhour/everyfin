@@ -216,30 +216,6 @@ sub moveInTitle(page as object, key as string, count as integer, hasStory as boo
     end if
 end sub
 
-function filmFacts(item as object, words as object, ending as string) as string
-    parts = []
-    if item.type = "Episode" then parts.push(seasonPart(item))
-    if item.productionYear <> invalid then parts.push(item.productionYear.toStr())
-    if item.type = "Series"
-        if item.childCount <> invalid
-            count = words.season_count_other
-            if item.childCount = 1 then count = words.season_count_one
-            parts.push(count.replace("{count}", item.childCount.toStr()))
-        end if
-    else if item.type <> "BoxSet" and item.runTimeTicks <> invalid and item.runTimeTicks > 0
-        parts.push(durationText(item.runTimeTicks, words))
-        parts.push(words.ends_at.replace("{time}",ending))
-    end if
-    if item.officialRating <> invalid and item.officialRating <> "" then parts.push(item.officialRating)
-    if item.communityRating <> invalid then parts.push(item.communityRating.toStr())
-    if item.type = "BoxSet" and item.childCount <> invalid
-        count = words.items_other
-        if item.childCount = 1 then count = words.items_one
-        parts.push(count.replace("{count}", item.childCount.toStr()))
-    end if
-    return parts.join("     ")
-end function
-
 function titleRow(kind as string, title as string, shape as string, items as object) as object
     return {kind:kind, title:title, shape:shape, items:items, column:0}
 end function

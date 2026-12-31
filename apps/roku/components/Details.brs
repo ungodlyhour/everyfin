@@ -105,7 +105,7 @@ sub drawHeading(parent as object)
         drawBadges(parent, tones, s.gutter, y, s.canvas.w - s.gutter)
         y -= s.factHeight + s.lineInset
     end if
-    view.facts = label(parent, "", s.gutter, y, width, m.t.fact)
+    view.facts = factsLine(parent, s.gutter, y, width)
     updateEnding()
     timer = parent.createChild("Timer")
     timer.duration = 30
@@ -184,7 +184,8 @@ sub updateEnding()
     if m.pageName <> "title" or m.detailsView.facts = invalid then return
     seconds = 0
     if m.item.runTimeTicks <> invalid then seconds = int((m.item.runTimeTicks - resumeAt(m.item)) / 10000000#)
-    m.detailsView.facts.text = filmFacts(m.item, m.words, clockTime(invalid, seconds))
+    hasBadges = setting(m.current, "file_badges") = "on" and playable(m.item)
+    tellFacts(m.detailsView.facts, titleFacts(m.item, m.words, {ending:clockTime(invalid, seconds), badges:hasBadges}))
 end sub
 
 sub drawActions(selected = "" as string)

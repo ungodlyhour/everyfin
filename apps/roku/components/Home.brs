@@ -36,8 +36,7 @@ sub drawHome(initial = false as boolean)
     topY = s.topBar + s.headGap
     m.heading = label(m.page, "", s.gutter, topY - s.smallGap, s.titleWidth, m.t.display)
     m.subheading = label(m.page, "", s.gutter, topY + s.factsTop - s.lineInset, s.titleWidth, m.t.heading)
-    m.facts = label(m.page, "", s.gutter, topY + s.factsTop, s.summaryWidth, m.t.fact)
-    m.facts.color = m.c.textMuted
+    m.facts = factsLine(m.page, s.gutter, topY + s.factsTop, s.summaryWidth)
     m.summary = storyLabels(m.page, s.summaryWidth, 2)
     m.shelves = []
     window = place(m.page, "Group", 0, s.rowsTop)
@@ -139,21 +138,15 @@ sub describeCard(item as object)
         if item.seriesName <> invalid then m.heading.text = item.seriesName
         m.subheading.text = item.name
         extra = m.s.episodeGap
-        facts.push(seasonPart(item))
     end if
     if item.type = "Program"
-        if hasAirtime(item) then facts.push(airing(item))
-        if item.channelName <> invalid then facts.push(item.channelName)
+        addKnown(facts, airing(item))
+        addKnown(facts, item.channelName)
     end if
-    if item.productionYear <> invalid then facts.push(item.productionYear.toStr())
-    if item.runTimeTicks <> invalid and item.type <> "Program" then facts.push(durationText(item.runTimeTicks, m.words))
-    if item.officialRating <> invalid and item.officialRating <> "" then facts.push(item.officialRating)
-    if item.communityRating <> invalid then facts.push(item.communityRating.toStr())
-    resolution = quality(item, m.words.filter_is_sd)
-    if resolution <> "" then facts.push(resolution)
-    m.facts.text = facts.join("     ")
+    facts.append(cardFacts(item, m.words))
+    tellFacts(m.facts, facts)
     y = m.s.topBar + m.s.headGap + extra
-    m.facts.translation = [m.s.gutter * m.scale, (y + m.s.factsTop) * m.scale]
+    m.facts.root.translation = [m.s.gutter * m.scale, (y + m.s.factsTop) * m.scale]
     if item.lines = invalid then item.lines = storyLines(item.overview, m.s.summaryWidth, 2)
     putStory(m.summary, item.lines, y + m.s.overviewTop)
     m.wanted = pictureOf(item, true, true)

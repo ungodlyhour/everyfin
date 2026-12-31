@@ -72,8 +72,7 @@ sub bindTile(tile as object, item as object, row as object)
     tile.name.text = item.name
     tile.name.translation = [0, (h + s.captionTop) * m.scale]
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]
-    tile.detail.text = ""
-    if item.productionYear <> invalid then tile.detail.text = item.productionYear.toStr()
+    tile.detail.text = yearsOf(item)
     tile.name.horizAlign = "left"
     if row.shape = "round" then tile.name.horizAlign = "center"
     if item.type = "Audio" or (item.type = "MusicAlbum" and row.kind <> "albums")

@@ -17,9 +17,11 @@
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Device.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pages.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Facts.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Player.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/facts.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Related.brs"/>

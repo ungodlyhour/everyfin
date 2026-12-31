@@ -204,6 +204,7 @@ def read(client=CLIENT):
         headingHeight=measure(head, r"heightOf\(BuildContext context\) => (\d+) \*", "heading height"),
         logoWidth=measure(head, r"const _logo = Size\((\d+),", "logo width"),
         logoHeight=measure(head, r"const _logo = Size\(\d+, (\d+)\)", "logo height"),
+        starGap=measure("components/facts_line", r"only\(end: (\d+)\)", "gap behind a star"),
         factHeight=measure(head, r"const _smallLine = (\d+)\.0;", "facts line"),
         actionHeight=measure(page, r"const _buttonsHeight = (\d+)\.0;", "actions"),
         choiceHeight=measure(page, r"const _choicesHeight = (\d+)\.0;", "choices"),
@@ -474,6 +475,7 @@ def read(client=CLIENT):
     typefaces["strongFact"] = dict(typefaces["fact"], fontWeight=700)
     typefaces["detail"] = dict(typefaces["small"], fontSize=13)
     typefaces["icon"] = dict(typefaces["label"], fontSize=sizes["icon"], fontWeight=0, height=1)
+    typefaces["star"] = dict(typefaces["icon"], fontSize=measure("components/facts_line", r"AppIcons.star, size: (\d+)", "star"), color=palette["accent"])
     typefaces["key"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), color", "key letters"))
     typefaces["digit"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.1", "key digits"), height=1.1)
     typefaces["alphabet"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.2", "pad letters"), height=1.2)
