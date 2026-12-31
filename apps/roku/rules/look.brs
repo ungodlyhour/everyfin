@@ -225,6 +225,10 @@ function clientLook() as object
             "profileSpace": 24
             "doorGap": 70
             "doorInset": 16
+            "doorEnd": 40
+            "doorBusy": 14
+            "doorMessage": 14
+            "doorNotice": 16
             "listFace": 38
             "round": {"w": 176.0, "h": 176.0}
             "searchSide": 400

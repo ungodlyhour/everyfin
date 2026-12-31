@@ -443,7 +443,7 @@ sub onReply()
         chooseServer(reply)
     else if kind = "entryServer" or kind = "entryState" or kind = "entryIn"
         entryReply(reply,ok)
-    else if kind = "public" or kind = "code" or kind = "poll" or kind = "guest"
+    else if kind = "public" or kind = "branding" or kind = "code" or kind = "poll" or kind = "guest"
         doorReply(reply,ok)
     else if kind = "forgot" or kind = "redeem"
         resetReply(reply,ok)

@@ -626,7 +626,7 @@ sub identityChecks()
     answer("remember",500)
     check(m.people[0].pin = person.pin and m.pageName = "error", "a failed write leaves the existing PIN in force")
     m.change = invalid
-    m.door = {username:"Viewer",proof:false}
+    m.door = {username:"Viewer",proof:false,people:[],code:"",index:0}
     m.server = "one"
     m.token = ""
     submitLogin("temporary")
@@ -634,10 +634,10 @@ sub identityChecks()
     answer("signIn",200,{user:{name:"Viewer",id:"a"},accessToken:"new"})
     check(m.change.account.pin = person.pin and m.change.account.token = "new", "a password sign-in refreshes the session and keeps the PIN")
     m.change = invalid
-    m.door = {username:"Viewer",proof:true}
+    m.door = {username:"Viewer",proof:true,people:[],code:"",index:0}
     submitLogin("")
     check(not m.door.proof, "a blank password cannot stand in for a PIN")
-    m.door = {username:"Viewer",code:""}
+    m.door = {username:"Viewer",code:"",people:[],index:0}
     submitLogin("temporary")
     m.turn++
     m.top.reply = {kind:"signIn",turn:m.turn-1,status:401}
@@ -2836,6 +2836,17 @@ sub doorChecks()
     onReplyOf("code",invalid)
     onReplyOf("public",[{id:"a",name:"A"}])
     check(m.pageName = "code" and m.paragraphs = invalid,"a server without Quick Connect still has its people")
+    whole = drawNotice()
+    onReplyOf("branding",{loginDisclaimer:"<p>Ask <b>Ann</b> for an account.</p>[Rules](https://example.org)"})
+    check(m.door.notice = "Ask Ann for an account." + chr(10) + "Rules","the server has something to say")
+    check(abs(whole - drawNotice() - m.s.doorNotice - 2 * m.t.small.fontSize * m.t.small.height) < .1 and m.written = "Rules","which stands below the rest, and that ends above it")
+    m.turn++
+    m.door.notice = invalid
+    m.top.request = {}
+    resumeDoor()
+    check(m.top.request.kind = "branding" and m.top.request.url = "http://nas:8096/Branding/Configuration","it is asked for again when somebody was quicker")
+    onReplyOf("branding",{})
+    check(m.door.notice = "" and m.pageName = "code","most have nothing to say")
 end sub
 
 function debugAnswer(period as string,remaining as integer) as object
@@ -3185,8 +3196,14 @@ sub typingChecks()
     check(m.typing.line.text = "••","a password is not to be read")
     m.top.request = {}
     typeKeys(["play"])
-    check(m.typing = invalid and m.top.request.kind = invalid and m.pageName = "loading","it goes to the server and stays nowhere")
+    check(m.typing = invalid and m.top.request.kind = invalid and m.pageName = "code","it goes to the server and stays nowhere")
+    check(m.door.signing and m.fins <> invalid,"the fins say that it is on its way, on the page where it was chosen")
+    before = m.door.index
+    signInKey("down")
+    signInKey("OK")
+    check(m.pageName = "code" and m.door.index = before,"until then nothing else can be chosen")
     signInFailed(401)
+    check(not m.door.signing,"then somebody can choose again")
     check(m.pageName = "code" and m.door.message = m.words.sign_in_error_password,"a wrong one says so")
     signInKey("OK")
     typeKeys(["play"])
@@ -3194,6 +3211,17 @@ sub typingChecks()
     signInKey("OK")
     typeKeys(["back"])
     check(m.pageName = "code" and m.typing = invalid,"Back leads to the page for signing in")
+    submitLogin("ab")
+    signInFailed(403)
+    check(m.door.message = m.words.sign_in_error_refused,"somebody who may not come in now hears that")
+    submitLogin("ab")
+    check(m.door.message = "","another try begins without it")
+    signInFailed(503)
+    check(m.door.message = m.words.error_server_unreachable,"a server that is away is no wrong password")
+    submitLogin("ab")
+    signInKey("back")
+    check(m.pageName = "servers" and m.leaving <> invalid,"Back does not wait, and whoever comes in after all is signed out")
+    m.leaving = invalid
     m.door = invalid
 end sub
 
@@ -3227,7 +3255,7 @@ sub resetChecks()
     pollCode()
     check(m.door.busy <> true and m.poll.control = "start","nobody comes in the way while that is read")
     typeKeys(["OK"])
-    check(m.menu = invalid and m.pageName = "loading" and m.door.proof and m.door.pin = invalid,"and signs them in with it")
+    check(m.menu = invalid and m.door.signing and m.door.proof and m.door.pin = invalid,"and signs them in with it")
     forgets("Zoë")
     onReplyOf("forgot",{action:"ContactAdmin"})
     check(m.pageName = "code" and m.menu.action = "","or whom to ask")
@@ -7963,7 +7991,7 @@ end sub
 ' A server ends the sign-in from before as soon as somebody signs in again on the same TV.
 sub comingBackChecks()
     entersAs(2)
-    check(m.pageName = "loading","somebody without a password comes in at once")
+    check(m.pageName = "code" and m.door.signing,"somebody without a password comes in at once")
     hearsSignIn(m.turn,"c","Cleo")
     check(m.pageName = "pin","whoever has a PIN here is asked for it")
     onKeyEvent("back",true)

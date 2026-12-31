@@ -39,7 +39,9 @@ sub resumeDoor()
     ' The answers that were on their way are for an older turn.
     m.door.busy = false
     m.door.entering = false
+    m.door.signing = false
     if m.door.unsaid > 0 then askForNumbers()
+    if m.door.notice = invalid then askForNotice()
     showDoor()
 end sub
 

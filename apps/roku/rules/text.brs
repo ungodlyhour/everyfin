@@ -75,6 +75,33 @@ function storyLines(text as dynamic, width as integer, limit as integer, style =
     return lines
 end function
 
+' What is left of Markdown or HTML when it can only be read: plainText in packages/core.
+function unformatted(text as dynamic) as string
+    if not usableText(text) then return ""
+    for each change in [
+        ["<br ?/?>|</p>","",chr(10)],["<[^>]*>","",""],["!?\[([^\]]*)\]\(([^)]*)\)","","\1"],["^\s{0,3}(#{1,6}|>)\s+","m",""]
+        ["(?<!\w)(\*\*|__|[*_`])(?=\S)(.+?)(?<=\S)\1(?!\w)","","\2"]
+    ]
+        text = CreateObject("roRegex",change[0],change[1]).replaceAll(text,change[2])
+    end for
+    return text.trim()
+end function
+
+' As many lines as there is room for. Each paragraph begins a new one.
+function noticeLines(text as string, width as integer, limit as integer, style as object) as object
+    lines = []
+    paragraphs = text.split(chr(10))
+    for i = 0 to paragraphs.count() - 1
+        lines.append(storyLines(paragraphs[i],width,limit - lines.count(),style))
+        if lines.count() >= limit
+            last = lines[limit - 1]
+            if i + 1 < paragraphs.count() and right(last,1) <> "…" then lines[limit - 1] = shortened(last,width,style)
+            exit for
+        end if
+    end for
+    return lines
+end function
+
 function beginning(word as string, width as integer, style as object) as string
     part = ""
     for i = 1 to len(word)

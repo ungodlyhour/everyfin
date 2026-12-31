@@ -1455,6 +1455,12 @@ sub playlistChecks()
     check(listShape(openedList({id:"p",collection:"playlists"},6)) = "square" and listShape(openedList({id:"b",collection:"boxsets"},7)) = "poster","playlists have square covers")
     check(afterChange("a h b c","h",{item:"b",first:1}) = "a h c","a hidden title stays when another is taken out")
     job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
+    for each pair in [["Hello","Hello"],["<h1>Hi</h1> you<br/>there","Hi you"+chr(10)+"there"],["## Rules"+chr(10)+"> be *kind* and **calm**","Rules"+chr(10)+"be kind and calm"],["![logo](x.png) [here](y)","logo here"],["snake_case_name","snake_case_name"],[invalid,""],["  ",""]]
+        check(unformatted(pair[0]) = pair[1],"plain words are left of "+formatJson(pair[0])+": "+unformatted(pair[0]))
+    end for
+    small = {fontSize:14,height:1.2,fontWeight:400}
+    check(noticeLines("One"+chr(10)+"Two"+chr(10)+"Three"+chr(10)+"Four",400,3,small).join("|") = "One|Two|Three…","a notice has three lines at most, and says when there is more")
+    check(noticeLines("One"+chr(10)+chr(10)+"Two",400,3,small).join("|") = "One|Two","paragraphs begin lines of their own")
     for each status in [-7,0,502,503,504]
         check(isAway(status) and not isOdd(status) and loadWords(status,{error_server_unreachable:"away"}) = "away" and failureWords(status,{error_server_unreachable:"away"}) = "away","with "+status.toStr()+" the server is away")
     end for

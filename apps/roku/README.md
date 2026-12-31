@@ -31,6 +31,7 @@ the sideloaded app's menus. Roku keeps the video plane out of screenshots.
 On the keyboard press Play or move down to Connect. Authorise the six digits in Jellyfin
 or choose a name and enter the password. Someone else opens the keyboard for a name.
 Roku's [password field](https://developer.roku.com/dev/docs/texteditbox) masks the text.
+The login disclaimer of the server stands below the names, without its formatting.
 The TV saves the session. It never saves the password.
 
 With several people, choose a face. The star on Home or the face in the bar opens the menu of whoever is watching,

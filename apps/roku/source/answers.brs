@@ -203,6 +203,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         keepUsable(data.user,"primaryImageTag")
         return usableText(data.accessToken)
     end if
+    if kind = "branding" then return isMap(data)
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "entryRight" or kind = "joinRight" then return data.canEdit <> invalid

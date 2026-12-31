@@ -1,7 +1,13 @@
 sub startDoor()
     m.door = {index:0,proof:false,message:""}
     ask("public","/Users/Public")
+    askForNotice()
     askForNumbers()
+end sub
+
+' What whoever runs the server has to say before somebody signs in.
+sub askForNotice()
+    ask("branding","/Branding/Configuration")
 end sub
 
 sub doorReply(reply as object, ok as boolean)
@@ -11,6 +17,10 @@ sub doorReply(reply as object, ok as boolean)
         numberReply(reply,ok)
     else if reply.kind = "poll" or reply.kind = "guest"
         guestReply(reply,ok)
+    else if reply.kind = "branding"
+        door.notice = ""
+        if ok then door.notice = unformatted(reply.data.loginDisclaimer)
+        if door.notice <> "" and m.pageName = "code" and m.menu = invalid then showDoor()
     else
         door.people = []
         if ok
@@ -39,6 +49,7 @@ sub showDoor()
     heading = m.words.sign_in_with_password
     guests = guestsIn(door)
     door.goOn = invalid
+    ends = drawNotice()
     if guests.count() > 0
         door.goOn = drawGuests(guests,x,y)
     else if door.code <> ""
@@ -46,9 +57,14 @@ sub showDoor()
         top = y + m.t.heading.fontSize * m.t.heading.height + s.codeGap
         drawCode(left(door.code,3) + " " + mid(door.code,4),x,top)
         top += m.t.code.fontSize + s.codeGap
-        if door.unsaid = 0 then drawQr(m.page,x,top,"signInCode",deviceRequest(m.server,saidNumbers(door.numbers),m.serverId))
+        root = place(m.page,"Group",x,top)
+        if door.unsaid = 0 then drawQr(root,0,0,"signInCode",deviceRequest(m.server,saidNumbers(door.numbers),m.serverId))
         help = m.words.sign_in_code_help.replace("{app}","Everyfin").replace("{action}",m.words.sign_in_tv)
-        drawParagraphs(m.page,help.split(chr(10)+chr(10)),x+s.signInCode+s.helpGap,top,s.codeWidth-s.signInCode-s.helpGap)
+        extent = drawParagraphs(root,help.split(chr(10)+chr(10)),s.signInCode+s.helpGap,0,s.codeWidth-s.signInCode-s.helpGap)
+        if extent < s.signInCode then extent = s.signInCode
+        ' It makes way for what the server has to say.
+        share = (ends - top) / extent
+        if share < 1 then root.scale = [share,share]
         if door.busy <> true then m.poll.control = "start"
     end if
     if guests.count() > 0 or door.code <> ""
@@ -57,14 +73,18 @@ sub showDoor()
         width = s.canvas.w - s.signInLeft - x
     end if
     label(m.page,heading,x,y,width,m.t.heading)
-    y += m.t.heading.fontSize * m.t.heading.height + s.doorInset + s.overlap
+    advance = m.t.heading.fontSize * m.t.heading.height
+    if door.signing = true then drawFins(m.page,x + textWidth(heading,m.t.heading) + s.doorBusy,y + (advance - s.statusFins) / 2,"statusFins")
+    y += advance + s.doorInset + s.overlap
     if door.message <> ""
-        notice = label(m.page,door.message,x,y,width,m.t.label,2)
-        notice.color = m.c.problem
-        y += s.optionHeight
+        for each line in storyLines(door.message,width,4,m.t.body)
+            label(m.page,line,x,y,width + s.gap,m.t.body).color = m.c.accent
+            y += m.t.body.fontSize * m.t.body.height
+        end for
+        y += s.doorMessage
     end if
     door.choices = []
-    while y + s.optionHeight < s.canvas.h - s.titleTop and door.choices.count() < door.people.count()
+    while y + s.optionHeight <= ends and door.choices.count() < door.people.count()
         b = capsule(m.page,x,y,width,s.optionHeight - s.overlap,s.radius,"focus")
         b.quiet = true
         b.glyph = label(b.group,"",s.optionInset + (s.listFace - s.icon) / 2,(s.optionHeight - s.overlap - s.icon) / 2,s.icon,m.t.icon)
@@ -79,6 +99,23 @@ sub showDoor()
     refreshDoor()
     if door.goOn <> invalid then focusAction(door.goOn,true)
 end sub
+
+' At the foot of the page. Says how far down the rest can go.
+function drawNotice() as float
+    s = m.s
+    ends = s.canvas.h - s.doorEnd
+    if not usableText(m.door.notice) then return ends
+    width = s.canvas.w - 2 * s.signInLeft
+    lines = noticeLines(m.door.notice,width,3,m.t.small)
+    advance = m.t.small.fontSize * m.t.small.height
+    y = ends - lines.count() * advance
+    ends = y - s.doorNotice
+    for each line in lines
+        label(m.page,line,s.signInLeft,y,s.canvas.w - s.signInLeft,m.t.small)
+        y += advance
+    end for
+    return ends
+end function
 
 ' Roku has no space between letters, so each stands for itself. A line lower than the font would not be in its middle.
 sub drawCode(number as string, x as float, y as float)
@@ -140,13 +177,17 @@ end sub
 
 sub submitLogin(password as string)
     m.turn++
-    m.signing = m.turn
     m.door.proof = password <> ""
-    waiting()
+    m.door.message = ""
+    m.door.signing = true
+    ' Nobody comes in with a number meanwhile.
+    m.door.busy = true
+    showDoor()
     ask("signIn","/Users/AuthenticateByName",{Username:m.door.username,Pw:password})
 end sub
 
 sub signInFailed(status as integer)
+    ' On a TV as describeRefusal in server_door.dart without a name, because nobody can look at what was typed.
     m.door.message = loadWords(status,m.words)
     if status = 401 then m.door.message = m.words.sign_in_error_password
     if status = 403 then m.door.message = m.words.sign_in_error_refused
@@ -158,9 +199,9 @@ function signInKey(key as string) as boolean
     if m.menu <> invalid
         doorMenuKey(key)
     else if key = "back"
-        leaveGuests(guestsIn(door),door.entering = true)
+        leaveGuests(guestsIn(door),door.entering = true or door.signing = true)
         signIn()
-    else if door.entering = true
+    else if door.entering = true or door.signing = true
         return true
     else if door.goOn <> invalid
         if key = "OK"

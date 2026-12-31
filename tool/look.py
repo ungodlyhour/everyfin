@@ -356,6 +356,10 @@ def read(client=CLIENT):
         profileSpace=measure("screens/settings/settings_page", r"spacing: isTight \? \d+ : (\d+)", "space beside that face"),
         doorGap=measure(door, r"SizedBox\(width: _isTight \? \d+ : (\d+)\)", "sign-in columns"),
         doorInset=measure(door, r"const SizedBox\(height: (\d+)\)", "sign-in options"),
+        doorEnd=measure(door, r"const EdgeInsets.fromLTRB\(\d+, \d+, \d+, (\d+)\)", "bottom inset"),
+        doorBusy=measure(door, r"spacing: (\d+),\s+children: \[\s+Flexible\(\s+child: Text\(t\(_hasCode", "space before the fins of a sign-in"),
+        doorMessage=measure(door, r"const EdgeInsets.only\(bottom: (\d+)\)", "space below why nobody came in"),
+        doorNotice=measure(door, r"const EdgeInsets.only\(top: (\d+)\)", "space above the notice of the server"),
         listFace=measure("components/avatar", r"inList = (\d+)\.0", "list face"),
     )
     sizes["round"] = sizes["square"]
