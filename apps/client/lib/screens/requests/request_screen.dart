@@ -42,7 +42,7 @@ class _RequestScreenState extends State<RequestScreen> {
   bool _isDeciding = false;
 
   Future<OutsideFacts> _load() async {
-    final facts = await loadOutside(context, widget.card);
+    final facts = await _requests.getFacts(widget.card);
     if (_isOver(facts)) {
       _requests.noteDecided(widget.entry.request);
     }

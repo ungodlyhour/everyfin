@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import 'package:core/core.dart';
 import 'package:core/request_words.dart';
+import 'package:core/season_ticks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -17,54 +17,25 @@ import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/way_back.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
-import '../../scope.dart';
 import '../../theme.dart';
 
 /// Room around the texts for the highlight.
 const _inset = 16.0;
 
-typedef SeasonAnswer = ({List<int> seasons, bool is4k});
-
-/// Asks which seasons someone wants. Starts with those in [ticked], or on the first of them that cannot be asked for,
-/// to say why. With [canAsk4k] they choose the quality as well. Null when they want none.
-Future<SeasonAnswer?> chooseSeasons(
-  BuildContext context, {
-  required OutsideTitle title,
-  required SeerrPerson me,
-  required Allowance allowance,
-  required List<int> ticked,
-  required bool is4k,
-  required bool canAsk4k,
-}) => showOver(
-  context,
-  (_) => OutsideGate(
-    child: _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, is4k: is4k, canAsk4k: canAsk4k),
-  ),
-);
+/// Asks which seasons someone wants. Null when they want none.
+Future<SeasonAnswer?> chooseSeasons(BuildContext context, SeasonTicks ticks) =>
+    showOver(context, (_) => OutsideGate(child: _SeasonChoice(ticks)));
 
 enum _Answer { request, in4k, cancel }
 
 class _SeasonChoice extends StatefulWidget {
-  const _SeasonChoice({
-    required this.title,
-    required this.me,
-    required this.allowance,
-    required this.ticked,
-    required this.is4k,
-    required this.canAsk4k,
-  });
+  const _SeasonChoice(this.ticks);
 
-  final OutsideTitle title;
-  final SeerrPerson me;
-  final Allowance allowance;
-  final List<int> ticked;
-  final bool is4k;
-  final bool canAsk4k;
+  final SeasonTicks ticks;
 
   @override
   State<_SeasonChoice> createState() => _SeasonChoiceState();
@@ -85,66 +56,21 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   final _list = FocusNode();
   final _side = FocusNode();
   bool _isOnSide = false;
-  final _ticked = <int>{};
-  late bool _is4k = widget.is4k;
-
-  /// In the list, where the first line stands for all of them.
-  int _line = 0;
+  late final SeasonTicks _ticks = widget.ticks;
 
   /// Among the answers.
   int _answer = 0;
-
-  /// Why the season someone pressed cannot be ticked.
-  String? _reason;
-  late final bool _isAnswering = _ticked.isNotEmpty;
-
-  List<BaseItemDto> get _seasons => widget.title.seasons;
-
-  List<int> get _open => widget.title.openSeasons(is4k: _is4k);
-
-  /// Those of the first line. Few want the specials with them.
-  List<int> get _missing => [..._open.where((number) => number > 0)];
-
-  /// As many of them as someone may still ask for, oldest first.
-  List<int> get _fitting {
-    final left = widget.allowance.left;
-    return left == null ? _missing : [..._missing.take(max(0, left - (_ticked.contains(0) ? 1 : 0)))];
-  }
-
-  bool get _isAllTicked => _fitting.isNotEmpty && _ticked.containsAll(_fitting);
-
-  /// The season on a line. Null for the first line.
-  BaseItemDto? _seasonAt(int line) => line == 0 ? null : _seasons[line - 1];
-
-  Standing _standingOf(BaseItemDto season) =>
-      widget.title.report(is4k: _is4k).seasons[season.indexNumber] ?? Standing.free;
-
-  bool _isKept(BaseItemDto season) => widget.title.isSeasonKept(season.indexNumber, is4k: _is4k);
-
-  bool get _isFull => !widget.allowance.allows(_ticked.length + 1);
+  late final bool _isAnswering = !_ticks.isEmpty;
 
   /// On a sheet the button is there for as long as there is something to ask for, and there are other ways out of it.
   List<_Answer> get _answers => [
-    if (_ticked.isNotEmpty && !_isSheet) _Answer.request,
-    if (widget.canAsk4k) _Answer.in4k,
-    if (!_isSheet) _Answer.cancel else if (_open.isNotEmpty) _Answer.request,
+    if (!_ticks.isEmpty && !_isSheet) _Answer.request,
+    if (_ticks.canAsk4k) _Answer.in4k,
+    if (!_isSheet) _Answer.cancel else if (_ticks.open.isNotEmpty) _Answer.request,
   ];
 
   /// One that is low as well has no room for all of that below each other.
   bool get _isSheet => Room.of(context).isNarrow && !_isLow;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticked.addAll(widget.ticked.where(_open.contains).take(widget.allowance.left ?? _open.length));
-    final wanted = widget.ticked.firstOrNull;
-    if (wanted != null) {
-      _line = 1 + max(0, _seasons.indexWhere((season) => season.indexNumber == wanted));
-    }
-    if (wanted != null && _ticked.isEmpty) {
-      _reason = _explain(_seasonAt(_line)!);
-    }
-  }
 
   @override
   void dispose() {
@@ -153,61 +79,19 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     super.dispose();
   }
 
-  String _explain(BaseItemDto season) {
-    final name = {'season': nameSeason(season)};
-    return switch (_standingOf(season)) {
-      Standing.there => t(_isKept(season) ? 'request_season_not_shared' : 'request_season_here', name),
-      Standing.partlyThere => t('request_season_partly', name),
-      Standing.free || Standing.declined => t('request_season_limit'),
-      Standing.failed => t('request_not_passed_on'),
-      _ => t('request_season_requested', name),
-    };
-  }
-
-  void _toggle(int line) => setState(() {
-    final season = _seasonAt(line);
-    final number = season?.indexNumber;
-    _reason = null;
-    if (season == null) {
-      _toggleAll();
-    } else if (_ticked.remove(number)) {
-      return;
-    } else if (_open.contains(number) && !_isFull) {
-      _ticked.add(number!);
-    } else {
-      _reason = _explain(season);
-    }
-  });
-
-  void _toggleAll() {
-    if (_isAllTicked) {
-      return _ticked.clear();
-    }
-
-    _reason = switch (_missing) {
-      // Without specials to choose either, that is already said.
-      [] => _open.isEmpty ? null : t('request_error_no_seasons'),
-      _ when _fitting.isEmpty => t('request_season_limit'),
-      _ => null,
-    };
-    _ticked
-      ..removeWhere((number) => number > 0)
-      ..addAll(_fitting);
-  }
+  void _toggle(int line) => setState(() => _ticks.toggle(line));
 
   void _choose(_Answer answer) {
     switch (answer) {
-      case _Answer.request when _ticked.isEmpty:
+      case _Answer.request when _ticks.isEmpty:
         break;
       case _Answer.request:
-        Navigator.of(context).pop((seasons: [..._ticked]..sort(), is4k: _is4k));
+        Navigator.of(context).pop(_ticks.answer);
       case _Answer.cancel:
         Navigator.of(context).pop();
       case _Answer.in4k:
         setState(() {
-          _is4k = !_is4k;
-          _reason = null;
-          _ticked.retainAll(_open);
+          _ticks.changeQuality();
           _answer = _answers.indexOf(_Answer.in4k);
         });
     }
@@ -244,8 +128,6 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     return true;
   }
 
-  String get _question => t(widget.is4k ? 'request_which_seasons_4k' : 'request_which_seasons');
-
   double get _margin => _isLow ? 12 : 28;
 
   double get _sideWidth => _isLow ? 232 : 260;
@@ -255,8 +137,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   /// No higher than its list, as long as the texts and all the answers there can be have their place beside it.
   double _heightWithin(double room) {
-    final answers = (widget.canAsk4k ? _Answer.values.length : _Answer.values.length - 1) * _answerHeight;
-    return min(min(_most, room), max(_least + answers, (_seasons.length + 1) * _rowHeight + _frame));
+    final answers = (_ticks.canAsk4k ? _Answer.values.length : _Answer.values.length - 1) * _answerHeight;
+    return min(min(_most, room), max(_least + answers, _ticks.lineCount * _rowHeight + _frame));
   }
 
   @override
@@ -264,7 +146,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     canFocus: false,
     onPress: _onPress,
     child: _isSheet
-        ? Panel(title: _question, foot: _buildFoot(), child: _buildOptions())
+        ? Panel(title: _ticks.question, foot: _buildFoot(), child: _buildOptions())
         : FadeTransition(
             opacity: ModalRoute.of(context)!.animation!,
             child: ColoredBox(
@@ -278,20 +160,20 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     focusNode: _list,
     isAutofocused: !_isAnswering,
     options: [
-      if (_missing.isNotEmpty)
+      if (_ticks.missing.isNotEmpty)
         Option(
           value: 0,
           label: t('all_missing'),
-          detail: formatNumber(_missing.length),
-          icon: _tickIcon(isTicked: _isAllTicked),
+          detail: formatNumber(_ticks.missing.length),
+          icon: _tickIcon(isTicked: _ticks.isAllTicked),
         ),
-      for (final (index, season) in _seasons.indexed)
-        if (_open.contains(season.indexNumber))
+      for (final (index, season) in _ticks.seasons.indexed)
+        if (_ticks.canTick(season))
           Option(
             value: index + 1,
             label: nameSeason(season),
-            detail: _describe(season),
-            icon: _tickIcon(isTicked: _ticked.contains(season.indexNumber)),
+            detail: _ticks.describe(season, isShort: _isLow),
+            icon: _tickIcon(isTicked: _ticks.isTicked(season)),
           )
         else
           _barredOption(index + 1, season),
@@ -300,12 +182,12 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   );
 
   Option<int> _barredOption(int line, BaseItemDto season) {
-    final standing = _standingOf(season);
+    final standing = _ticks.standingOf(season);
     return Option(
       value: line,
       label: nameSeason(season),
-      detail: describeSeason(standing, isKept: _isKept(season)),
-      picture: switch (signOf(standing, isKept: _isKept(season))) {
+      detail: describeSeason(standing, isKept: _ticks.isKept(season)),
+      picture: switch (signOf(standing, isKept: _ticks.isKept(season))) {
         (:final icon, :final color) => Icon(icon, size: OptionRow.iconSize, color: color),
         null => null,
       },
@@ -319,11 +201,11 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     children: [
       for (final text in [
         [
-          if (_ticked.isNotEmpty) ...[plural('season_count', _ticked.length), plural('episode_count', _episodes)],
-          if (_ticked.isEmpty && _open.isEmpty) t('request_error_no_seasons'),
-          ?_left,
+          if (!_ticks.isEmpty) ...[_ticks.seasonCount, _ticks.episodeCount],
+          if (_ticks.isEmpty && _ticks.open.isEmpty) t('request_error_no_seasons'),
+          ?_ticks.left,
         ].join(' · '),
-        if (_ticked.isNotEmpty || _reason != null) ?_note,
+        if (!_ticks.isEmpty || _ticks.hasReason) ?_ticks.note,
       ])
         if (text.isNotEmpty)
           Padding(
@@ -343,8 +225,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
                 onPress: () => _choose(answer),
                 child: answer == _Answer.request
                     ? BroadButton(
-                        label: t(_ticked.isEmpty ? 'request_choose_one' : 'request'),
-                        isFocused: _isOnSide && index == _answer || _ticked.isNotEmpty && Hands.areFingers(context),
+                        label: t(_ticks.isEmpty ? 'request_choose_one' : 'request'),
+                        isFocused: _isOnSide && index == _answer || !_ticks.isEmpty && Hands.areFingers(context),
                       )
                     : _buildAnswer(index, answer),
               ),
@@ -376,7 +258,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
         if (!_isLow)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: _inset),
-            child: Text(_question, style: TextStyles.title),
+            child: Text(_ticks.question, style: TextStyles.title),
           ),
         Expanded(
           child: Row(
@@ -385,16 +267,13 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
             children: [
               Expanded(
                 child: RowList(
-                  count: _seasons.length + 1,
-                  index: _line,
+                  count: _ticks.lineCount,
+                  index: _ticks.line,
                   extent: _rowHeight,
                   top: 0,
                   focusNode: _list,
                   isAutofocused: !_isAnswering,
-                  onMove: (line) => setState(() {
-                    _line = line;
-                    _reason = null;
-                  }),
+                  onMove: (line) => setState(() => _ticks.moveTo(line)),
                   onSelect: _toggle,
                   builder: _row,
                 ),
@@ -408,23 +287,25 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   );
 
   Widget _row(BuildContext context, int line, {required bool isFocused}) {
-    final season = _seasonAt(line);
+    final season = _ticks.seasonAt(line);
     if (season == null) {
       return _SeasonRow(
         name: t('all_missing'),
-        detail: formatNumber(_missing.length),
-        icon: _tickIcon(isTicked: _isAllTicked),
+        detail: formatNumber(_ticks.missing.length),
+        icon: _tickIcon(isTicked: _ticks.isAllTicked),
         isFocused: isFocused,
       );
     }
 
-    final standing = _standingOf(season);
-    final isOpen = _open.contains(season.indexNumber);
-    final sign = signOf(standing, isKept: _isKept(season));
+    final standing = _ticks.standingOf(season);
+    final isOpen = _ticks.canTick(season);
+    final sign = signOf(standing, isKept: _ticks.isKept(season));
     return _SeasonRow(
       name: nameSeason(season),
-      detail: isOpen ? _describe(season) : describeSeason(standing, isKept: _isKept(season)),
-      icon: isOpen ? _tickIcon(isTicked: _ticked.contains(season.indexNumber)) : sign?.icon,
+      detail: isOpen
+          ? _ticks.describe(season, isShort: _isLow)
+          : describeSeason(standing, isKept: _ticks.isKept(season)),
+      icon: isOpen ? _tickIcon(isTicked: _ticks.isTicked(season)) : sign?.icon,
       color: isOpen ? null : sign?.color,
       isFocused: isFocused,
       isMuted: !isOpen,
@@ -432,30 +313,6 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   }
 
   static IconData _tickIcon({required bool isTicked}) => isTicked ? AppIcons.ticked : AppIcons.unticked;
-
-  String _describe(BaseItemDto season) => switch (season.premiereDay) {
-    final DateTime release when release.isAfter(ServicesScope.of(context).now()) =>
-      // All of it would leave no room for the name.
-      _isLow ? formatDate(release) : t('comes_out_on', {'date': formatDate(release)}),
-    _ => plural('episode_count', season.childCount ?? 0),
-  };
-
-  /// In all that are ticked.
-  int get _episodes => _seasons
-      .where((season) => _ticked.contains(season.indexNumber))
-      .fold(0, (sum, season) => sum + (season.childCount ?? 0));
-
-  String? get _left => describeAllowance(widget.allowance, isSeries: true);
-
-  /// Why something cannot be ticked, or what will happen.
-  String? get _note {
-    if (_reason ?? (_isFull && _ticked.length < _open.length ? t('request_season_limit') : null)
-        case final String reason) {
-      return reason;
-    }
-
-    return widget.me.isApprovedAtOnce(OutsideKind.series, is4k: _is4k) ? t('request_right_away') : null;
-  }
 
   /// What will happen, and the answers below it.
   Widget _buildSide() => Column(
@@ -473,18 +330,18 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  if (_ticked.isEmpty)
+                  if (_ticks.isEmpty)
                     Text(
-                      t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'),
+                      t(_ticks.open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'),
                       style: TextStyles.heading,
                     )
                   else ...[
-                    Text(plural('season_count', _ticked.length), style: TextStyles.heading),
-                    Text(plural('episode_count', _episodes), style: TextStyles.body),
+                    Text(_ticks.seasonCount, style: TextStyles.heading),
+                    Text(_ticks.episodeCount, style: TextStyles.body),
                   ],
-                  if (_left case final String left)
+                  if (_ticks.left case final String left)
                     Text(left, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-                  if (_note case final String note)
+                  if (_ticks.note case final String note)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
@@ -518,7 +375,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   IconData _iconOf(_Answer answer) => switch (answer) {
     _Answer.request => AppIcons.add,
-    _Answer.in4k => _tickIcon(isTicked: _is4k),
+    _Answer.in4k => _tickIcon(isTicked: _ticks.is4k),
     _Answer.cancel => AppIcons.close,
   };
 

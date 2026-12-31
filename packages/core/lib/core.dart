@@ -238,6 +238,7 @@ export 'src/requests/coming_episodes.dart';
 export 'src/requests/discover.dart';
 export 'src/requests/download.dart';
 export 'src/requests/mixed_suggestions.dart';
+export 'src/requests/outside_facts.dart';
 export 'src/requests/outside_item.dart';
 export 'src/requests/own_requests.dart';
 export 'src/requests/request_news.dart';

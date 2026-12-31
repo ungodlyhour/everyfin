@@ -27,7 +27,7 @@ class MoreToAsk extends StatelessWidget {
   Widget build(BuildContext context) => Observe(
     SessionScope.of(context).requests.acts,
     builder: (context, acts) => QuietLoad(
-      load: () => loadOwn(context, item),
+      load: () => SessionScope.of(context).requests.getOwnFacts(item),
       isReady: isReady,
       about: (about, acts),
       keepsUp: (facts) => facts.title.coming != null,

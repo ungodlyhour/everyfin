@@ -208,6 +208,11 @@ class Requests {
 
   bool get _canBeKept => _profile.policy?.hidesAnything ?? false;
 
+  SeerrPerson? get person => _connection.person;
+
+  /// Whether some seasons of a series can come without the others.
+  bool get takesSingleSeasons => _connection.facts?.takesSingleSeasons ?? true;
+
   bool canAsk(BaseItemDto item, {bool is4k = false}) => switch (item.outside) {
     (:final kind, number: _) => _canAsk(kind, is4k: is4k),
     null => false,

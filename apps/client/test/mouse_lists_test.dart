@@ -6,6 +6,7 @@ import 'package:client/screens/photos/photo_grid.dart';
 import 'package:client/screens/requests/season_choice.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
+import 'package:core/season_ticks.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,17 +41,15 @@ Future<TestContext> _openSeasons(WidgetTester tester) async {
   await ctx.start(window: _window);
   chooseSeasons(
     tester.element(find.byType(HomeShell)),
-    title: OutsideTitle(
-      item: newOutsideSeries(),
-      seasons: [for (var number = 1; number <= 5; number++) newOutsideSeason(number)],
-      normal: const Report(),
-      in4k: const Report(),
+    SeasonTicks(
+      title: OutsideTitle(
+        item: newOutsideSeries(),
+        seasons: [for (var number = 1; number <= 5; number++) newOutsideSeason(number)],
+      ),
+      me: me,
+      allowance: const Allowance(),
+      now: () => today,
     ),
-    me: me,
-    allowance: const Allowance(),
-    ticked: const [],
-    is4k: false,
-    canAsk4k: false,
   ).ignore();
   await ctx.settle();
   return ctx;

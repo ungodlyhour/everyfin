@@ -149,7 +149,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
           final allowance = await _session.requests.getAllowance(widget.item.outside!.kind);
           facts = (title: shown.title, me: shown.me, allowance: allowance);
         } else {
-          facts = await loadOutside(context, widget.item, shown: shown?.title);
+          facts = await _session.requests.getFacts(widget.item, shown: shown?.title);
         }
       } on Exception {
         if (mounted && turn != _reload.value) {

@@ -2,6 +2,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/requests/season_choice.dart';
 import 'package:core/core.dart';
+import 'package:core/season_ticks.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,21 +43,24 @@ class _Window {
     ctx.services.zoomOf(ctx.session).value = zoom;
     final answer = chooseSeasons(
       tester.element(find.byType(HomeShell)),
-      title: OutsideTitle(
-        item: newOutsideSeries(),
-        seasons: [
-          for (var number = 1; number < count; number++) newOutsideSeason(number),
-          newOutsideSeason(count, release: DateTime.utc(2099, 3, 5)),
-          if (hasSpecials) newOutsideSeason(0),
-        ],
-        normal: Report(seasons: standings),
-        in4k: Report(seasons: standings4k),
+      SeasonTicks(
+        title: OutsideTitle(
+          item: newOutsideSeries(),
+          seasons: [
+            for (var number = 1; number < count; number++) newOutsideSeason(number),
+            newOutsideSeason(count, release: DateTime.utc(2099, 3, 5)),
+            if (hasSpecials) newOutsideSeason(0),
+          ],
+          normal: Report(seasons: standings),
+          in4k: Report(seasons: standings4k),
+        ),
+        me: person,
+        allowance: allowance,
+        ticked: ticked,
+        is4k: is4k,
+        canAsk4k: canAsk4k,
+        now: () => testNow(tester),
       ),
-      me: person,
-      allowance: allowance,
-      ticked: ticked,
-      is4k: is4k,
-      canAsk4k: canAsk4k,
     );
     await ctx.settle();
     return _Window._(ctx, answer);
