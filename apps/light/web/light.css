@@ -371,8 +371,6 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .options .button { background: var(--clear); color: var(--textMuted); display: flex; align-items: center; margin-right: var(--smallGap); }
 .options .button.favorite, .options .button.favoriteBorder { padding-left: var(--navPad); padding-right: var(--navPad); }
 .options .favorite .glyph, .options .favoriteBorder .glyph { margin: 0; }
-.library-options .button .glyph { position: absolute; left: var(--optionInset); }
-.library-options .glyph ~ div { margin-left: var(--navHeight); }
 .library-options.story .button { height: auto; padding: var(--optionInset); }
 .story .option-label { white-space: normal; }
 .options .button.selected { background: var(--focus); color: var(--onFocus); }
@@ -390,14 +388,28 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .library-options .name { margin-left: var(--optionInset); font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) Figtree; }
 .library-options .clip { height: calc(9 * var(--optionHeight)); }
 .library-options .button {
-  display: flex; flex-direction: column; justify-content: center; margin: var(--overlap) 0;
+  display: flex; align-items: center; margin: var(--overlap) 0;
   height: calc(var(--optionHeight) - var(--smallGap)); padding: 0 var(--optionInset);
 }
 .library-options .button:not(.selected) { background: var(--clear); }
 .library-options .chosen { padding-right: calc(var(--optionInset) + var(--tick) + var(--buttonGap)); }
 .library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0; font-size: var(--tick); }
-.library-options .selected .option-detail { color: var(--surfaceRaised); }
 .option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option-words { flex: 1; min-width: 0; }
+.option-chosen { flex: none; }
+.selected .option-detail, .selected .option-chosen, .selected .chevron { color: var(--surfaceRaised); }
+.setting > * + *, .library-options .button > * + * { margin-left: var(--optionGap); }
+.library-options .glyph, .setting-name .glyph { flex: none; width: var(--optionIcon); margin-right: 0; font-size: var(--optionIcon); }
+.setting .chevron, .library-options .chevron { flex: none; width: var(--optionArrow); margin-right: 0; font-size: var(--optionArrow); }
+.chevron { color: var(--textMuted); }
+.flag { flex: none; position: relative; width: var(--flag-w); height: var(--flag-h); border: var(--flagLine) solid var(--textMuted); border-radius: calc(var(--flag-h)/2); }
+.flag::after { content: ""; position: absolute; top: 50%; left: calc((var(--flag-h) - var(--flagOff))/2 - var(--flagLine)); width: var(--flagOff); height: var(--flagOff); border-radius: 50%; transform: translateY(-50%); background: var(--textMuted); }
+.flag.on { background: var(--accent); border-color: var(--accent); }
+.flag.on::after { left: auto; right: calc((var(--flag-h) - var(--flagOn))/2 - var(--flagLine)); width: var(--flagOn); height: var(--flagOn); background: var(--surface); }
+.selected .flag { border-color: var(--surfaceRaised); }
+.selected .flag::after { background: var(--surfaceRaised); }
+.selected .flag.on { background: var(--onFocus); border-color: var(--onFocus); }
+.selected .flag.on::after { background: var(--focus); }
 .drawer .chosen::before { content: var(--icon-check); display: inline-block; font: var(--icon)/1 Icons; vertical-align: middle; margin-right: var(--gap); color: var(--accent); }
 .drawer .chosen.selected::before { color: var(--onFocus); }
 .has-list .transport, .has-list .watch-info { display: none; }
@@ -444,28 +456,47 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .controls .playPause .glyph { font-size: var(--controlIcon); }
 .controls .selected::after { content: attr(data-label); text-align: center; white-space: nowrap; color: var(--text); position: absolute; top: calc((100% + var(--mainControl))/2 + var(--badgeGap)); left: 50%; transform: translateX(-50%); font: var(--small-fontWeight) var(--small-fontSize)/var(--controlLabel) Figtree; }
 
-.settings-list, .subject-name { position: absolute; left: 50%; width: var(--settingsWidth); transform: translateX(-50%); }
-.settings-list { top: var(--topBar); bottom: 0; overflow: hidden; }
-.setting-rows { position: relative; }
-.setting { position: absolute; width: 100%; display: flex; flex-direction: column; justify-content: center; height: calc(var(--settingHeight) - var(--smallGap)); margin: var(--overlap) 0; padding: 0 var(--optionInset); }
+.setting-names { position: absolute; left: calc(var(--gutter) - var(--optionInset)); top: var(--topBar); width: var(--namesWidth); display: flex; flex-direction: column; }
+.setting-name { flex: none; display: flex; align-items: center; height: calc(var(--nameRow) - var(--smallGap)); margin: var(--overlap) 0; padding: 0 var(--optionInset); }
+.setting-name:not(.selected) { background: var(--clear); }
+.setting-name.open:not(.selected) { background: var(--surfaceRaised); }
+.setting-name.apart { margin-top: calc(var(--cardSpace) + var(--overlap)); }
+.setting-name .glyph { margin-right: var(--optionGap); }
+.setting-pane { position: absolute; left: calc(var(--gutter) - var(--optionInset) + var(--namesWidth) + var(--namesGap)); top: var(--topBar); bottom: 0; width: var(--optionWidth); display: flex; flex-direction: column; }
+.alone .setting-pane { left: calc((var(--canvas-w) - var(--optionWidth))/2); top: var(--settingsAlone); }
+.setting-head { flex: none; padding-bottom: var(--settingsGap); }
+.alone .setting-head { padding-bottom: var(--settingsBelow); }
+.setting-text { margin-top: var(--settingsBelow); color: var(--textMuted); white-space: pre-line; }
+.setting-window { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.setting-sheet { position: relative; padding-bottom: var(--cardsFoot); }
+.setting-title { padding: 0 calc(var(--cardSide) + var(--optionInset)) var(--cardUnder); }
+.setting-card + .setting-title { margin-top: var(--cardTitle); }
+.setting-card { position: relative; padding: calc(var(--cardSide)/2) var(--cardSide); border-radius: calc(var(--radius) + var(--cardSide)); background: var(--surface); }
+.setting-card + .setting-card { margin-top: var(--cardSpace); }
+.setting { position: relative; overflow: visible; display: flex; align-items: center; min-height: calc(var(--cardRow) - var(--smallGap)); margin: var(--overlap) 0; padding: var(--optionAir) var(--optionInset); }
 .setting:not(.selected) { background: var(--clear); }
-.setting .glyph { position: absolute; left: var(--optionInset); }
-.setting .glyph ~ div { margin-left: calc(var(--icon) + var(--optionInset)); }
-.setting .option-detail { color: var(--textMuted); }
-.setting.selected .option-detail { color: var(--surfaceRaised); }
-.subject-name { top: var(--settingTop); }
-.subject > .avatar { position: absolute; top: var(--barTop); right: var(--gutter); }
-.subject .settings-list { top: calc(var(--settingTop) + var(--title-fontSize) * var(--title-height) + var(--settingGap)); }
-.subject .settings-list > .label { white-space: pre-line; overflow-wrap: break-word; }
-.subject .setting { height: calc(var(--optionHeight) - var(--smallGap)); }
+.setting + .setting { margin-top: calc(var(--cardLine) + var(--smallGap)); }
+.setting + .setting::before { content: ""; position: absolute; top: calc(0px - var(--cardLine) - var(--overlap)); left: var(--optionInset); right: var(--optionInset); height: var(--cardLine); background: var(--surfaceRaised); }
+.setting .option-label { white-space: nowrap; }
+.setting.crowded .option-label, .setting .option-detail { white-space: pre-wrap; overflow-wrap: break-word; }
+.setting-head.profile { display: flex; align-items: center; }
+.profile .avatar { flex: none; width: var(--profileFace); height: var(--profileFace); margin-right: var(--profileSpace); font: var(--title-fontWeight) calc(var(--profileFace) * .45)/var(--profileFace) Figtree; }
+.subtitle-example { position: relative; margin-bottom: calc(var(--exampleBelow) - var(--settingsGap)); width: var(--example-w); height: var(--example-h); margin-top: var(--settingsGap); overflow: hidden; border-radius: var(--radius); background: var(--example); }
+.subtitle-example > div { position: absolute; width: var(--canvas-w); height: var(--canvas-h); transform: scale(.25); transform-origin: 0 0; }
+.about-text { display: flex; justify-content: space-between; margin: var(--settingsGap) 0 calc(var(--settingsGap) + var(--noticeGap)); }
+.about-text .type-body { width: calc(100% - var(--asideGap) - var(--aboutCode)); color: var(--textMuted); overflow-wrap: break-word; }
+.about-text .qr { width: var(--aboutCode); height: var(--aboutCode); margin: 0; border-radius: var(--radius); }
+.tmdb-logo { width: var(--logoWide); height: calc(var(--logoWide) * .13); margin-bottom: var(--logoSpace); background: var(--tmdb) no-repeat; background-size: contain; }
 .saver, .saver-content { position: absolute; top: 0; right: 0; left: 0; bottom: 0; background: var(--black); z-index: 6; }
 .saver .moving { color: var(--text); }
 
 .person-actions { width: 100%; flex: 1; }
-.person-actions .setting { position: relative; height: calc(var(--optionHeight) - var(--smallGap)); }
-.person-actions .setting:not(.selected) { color: var(--text); }
-.person-actions .glyph { margin-left: var(--smallGap); }
-.person-actions .setting .glyph ~ div { margin-left: var(--navHeight); }
+.person-action { position: relative; display: flex; flex-direction: column; justify-content: center; height: calc(var(--optionHeight) - var(--smallGap)); margin: var(--overlap) 0; padding: 0 var(--optionInset); }
+.person-action:not(.selected) { background: var(--clear); color: var(--text); }
+.person-action .option-detail { color: var(--textMuted); }
+.person-action.selected .option-detail { color: var(--surfaceRaised); }
+.person-action .glyph { position: absolute; left: var(--optionInset); margin-left: var(--smallGap); }
+.person-action .glyph ~ div { margin-left: var(--navHeight); }
 .people .face:not(.selected):not(.present) { color: var(--textMuted); }
 .people .face .name .glyph { font-size: var(--pinLock); margin-left: var(--badgeGap); }
 .face-actions { display: flex; align-items: center; height: var(--personActions); margin-top: var(--actionsGap); }

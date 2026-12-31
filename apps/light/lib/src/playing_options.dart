@@ -1,9 +1,58 @@
 part of 'pages.dart';
 
-typedef _Option = ({String name, Action choose, String? detail, String? icon});
+/// A row in a menu or on a page of settings, as `Option` in the client. At its end stands what is [chosen], a switch that
+/// is on or off, or an arrow where something opens.
+typedef _Option = ({
+  String name,
+  Action choose,
+  String? detail,
+  String? icon,
+  String? chosen,
+  bool? isOn,
+  bool leadsOn,
+});
 
-_Option _option(String name, Action choose, {String? detail, String? icon}) =>
-    (name: name, choose: choose, detail: detail, icon: icon);
+_Option _option(
+  String name,
+  Action choose, {
+  String? detail,
+  String? icon,
+  String? chosen,
+  bool? isOn,
+  bool leadsOn = false,
+}) => (name: name, choose: choose, detail: detail, icon: icon, chosen: chosen, isOn: isOn, leadsOn: leadsOn);
+
+web.HTMLElement _optionRow(web.Element parent, _Option option, {String style = 'button'}) {
+  final row = add(parent, style);
+  if (option.icon case final icon?) add(row, 'glyph $icon');
+  final words = add(row, 'option-words');
+  add(words, 'option-label', option.name);
+  if (option.detail case final detail?) add(words, 'option-detail type-small', detail);
+  if (option.chosen case final chosen?) add(row, 'option-chosen type-small', chosen);
+  if (option.isOn case final isOn?) add(row, isOn ? 'flag on' : 'flag');
+  if (option.leadsOn) add(row, 'glyph chevron');
+  return row;
+}
+
+/// What is chosen goes below the name where that would not keep its line.
+void _tuckChosen(Iterable<web.HTMLElement> rows) {
+  final crowded = [
+    for (final row in rows)
+      if (row.querySelector('.option-chosen') case final chosen?)
+        if (row.querySelector('.option-label') case final label? when label.scrollWidth > label.clientWidth)
+          (row: row, chosen: chosen),
+  ];
+  for (final (:row, :chosen) in crowded) {
+    final words = row.querySelector('.option-words')!;
+    final detail = words.querySelector('.option-detail') ?? add(words, 'option-detail type-small');
+    detail.textContent = [
+      chosen.textContent!,
+      detail.textContent!,
+    ].where((part) => part.isNotEmpty).join('\u{A0} · \u{A0}');
+    chosen.remove();
+    row.classList.add('crowded');
+  }
+}
 
 /// Nested panels keep the position that opened each one. A change of title
 /// cancels the entire stack, including any choice about the old file.
@@ -40,8 +89,7 @@ class _PlayingOptions extends _Options {
       ],
       focus: focus,
       onBack: onBack,
-      detail: (i) => options[i].detail,
-      icon: (i) => options[i].icon,
+      look: (i) => options[i],
     );
   }
 
@@ -56,14 +104,21 @@ class _PlayingOptions extends _Options {
     Iterable<T> values,
     String Function(T) describe, {
     String? icon,
+    String? about,
   }) => _option(
     name,
     () => choose(name, values, setting.value, describe, (v) => setting.value = v),
-    detail: describe(setting.value),
+    detail: about,
+    chosen: describe(setting.value),
+    leadsOn: true,
     icon: icon,
   );
 
-  _Option flag(String name, Observable<bool> setting, {String? icon}) =>
+  _Option flag(String name, Observable<bool> setting, {String? icon, String? about}) =>
+      _option(name, () => setting.value = !setting.value, detail: about, isOn: setting.value, icon: icon);
+
+  /// The same in a menu of many things, where it stands below the name.
+  _Option wish(String name, Observable<bool> setting, {String? icon}) =>
       _option(name, () => setting.value = !setting.value, detail: setting.value ? t('on') : t('off'), icon: icon);
 
   _Option get sleep => _option(
@@ -188,7 +243,7 @@ class _PlayingOptions extends _Options {
         ),
       sleep,
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
-      if (session.canGoUnnoted) flag(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
+      if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)
         _option(
           t('how_played'),
@@ -202,7 +257,7 @@ class _PlayingOptions extends _Options {
           detail: delivery(playback.chosenDelivery),
           icon: 'server',
         ),
-      flag(t('playback_info'), person.isInfoShown, icon: 'statistics'),
+      wish(t('playback_info'), person.isInfoShown, icon: 'statistics'),
     ]);
   }
 
@@ -215,14 +270,12 @@ class _PlayingOptions extends _Options {
 
   List<_Option> get musicRows => [
     if (session.profile.policy?.enableAudioPlaybackTranscoding != false)
-      setting(
-        t('music_quality'),
-        session.platform.device.musicQuality,
-        [Quality.best, Quality.automatic, ...musicQualitySteps.map(Quality.upTo)],
-        describeQuality,
-        icon: 'quality',
-      ),
-    flag(t('lyrics_shown'), person.isShowingLyrics, icon: 'lyrics'),
+      setting(t('music_quality'), session.platform.device.musicQuality, [
+        Quality.best,
+        Quality.automatic,
+        ...musicQualitySteps.map(Quality.upTo),
+      ], describeQuality),
+    flag(t('lyrics_shown'), person.isShowingLyrics),
   ];
 
   void subtitles({bool timing = false}) => menu(t('subtitle_look'), subtitleRows(timing: timing));
@@ -239,18 +292,12 @@ class _PlayingOptions extends _Options {
         detail: describeSubtitleOffset(playback.subtitleOffset.value),
         icon: 'schedule',
       ),
-    setting(t('subtitle_size'), person.subtitleSize, subtitleSizeChoices, (size) => '$size %', icon: 'zoomIn'),
-    setting(t('subtitle_color'), person.subtitleColor, SubtitleColor.values, describeSubtitleColor, icon: 'edit'),
-    setting(
-      t('subtitle_background'),
-      person.subtitleBackground,
-      SubtitleBackground.values,
-      describeSubtitleBackground,
-      icon: 'photo',
-    ),
-    setting(t('subtitle_edge'), person.subtitleEdge, SubtitleEdge.values, describeSubtitleEdge, icon: 'filter'),
-    flag(t('subtitle_bold'), person.isSubtitleBold, icon: 'edit'),
-    setting(t('subtitle_position'), person.subtitleHeight, subtitleHeightChoices, describeSubtitleHeight, icon: 'sort'),
+    setting(t('subtitle_size'), person.subtitleSize, subtitleSizeChoices, (size) => '$size %'),
+    setting(t('subtitle_color'), person.subtitleColor, SubtitleColor.values, describeSubtitleColor),
+    setting(t('subtitle_background'), person.subtitleBackground, SubtitleBackground.values, describeSubtitleBackground),
+    setting(t('subtitle_edge'), person.subtitleEdge, SubtitleEdge.values, describeSubtitleEdge),
+    flag(t('subtitle_bold'), person.isSubtitleBold),
+    setting(t('subtitle_position'), person.subtitleHeight, subtitleHeightChoices, describeSubtitleHeight),
   ];
 
   void shift(Key key, bool repeated) {

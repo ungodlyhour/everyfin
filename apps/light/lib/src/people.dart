@@ -37,7 +37,7 @@ extension People on App {
       tool(add(head, 'button glyph settings'), () => settings(active, back));
       final rows = add(root, 'person-actions');
       void row(String icon, String title, String detail, Action action) {
-        final button = add(rows, 'button setting');
+        final button = add(rows, 'button person-action');
         add(button, 'glyph $icon');
         add(button, 'option-label', title);
         add(button, 'option-detail type-small', detail);

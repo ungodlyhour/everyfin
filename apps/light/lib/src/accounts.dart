@@ -145,23 +145,12 @@ extension Accounts on App {
       picture.hidden = codes.isEmpty.toJS;
       if (codes.isEmpty) return;
       final address = DeviceRequest.of(server, codes: codes, device: t('device_on_tv')).getAddress();
-      final QrCode code;
-      try {
-        code = QrCode(address.toString());
-      } on ArgumentError {
+      if (!paintCode(picture, address.toString())) {
         picture.hidden = true.toJS;
         instructions.textContent = t('sign_in_code_number');
         return;
       }
       instructions.textContent = t('sign_in_code_help', {'app': appName, 'action': t('sign_in_tv')});
-      final size = code.size + 2 * QrCode.margin;
-      picture.width = picture.height = size;
-      final context = picture.getContext('2d') as web.CanvasRenderingContext2D;
-      for (var y = 0; y < code.size; y++) {
-        for (var x = 0; x < code.size; x++) {
-          if (code.isDark(x, y)) context.fillRect(x + QrCode.margin, y + QrCode.margin, 1, 1);
-        }
-      }
     });
     form.page.leave = () {
       stop();
@@ -176,4 +165,23 @@ extension Accounts on App {
       },
     );
   }
+}
+
+/// Returns whether that much fits into a code.
+bool paintCode(web.HTMLCanvasElement picture, String text) {
+  final QrCode code;
+  try {
+    code = QrCode(text);
+  } on ArgumentError {
+    return false;
+  }
+  final size = code.size + 2 * QrCode.margin;
+  picture.width = picture.height = size;
+  final context = picture.getContext('2d') as web.CanvasRenderingContext2D;
+  for (var y = 0; y < code.size; y++) {
+    for (var x = 0; x < code.size; x++) {
+      if (code.isDark(x, y)) context.fillRect(x + QrCode.margin, y + QrCode.margin, 1, 1);
+    }
+  }
+  return true;
 }

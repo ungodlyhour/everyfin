@@ -4,8 +4,100 @@ extension Preferences on App {
   void settings(Session session, Action back) => _Settings(this, session, back).show();
 }
 
-typedef _Rows = List<_Option> Function(_PlayingOptions);
+/// Settings about one thing, and what that is.
+typedef _Group = ({String? title, List<_Option> options});
+typedef _Groups = List<_Group> Function(_PlayingOptions panel);
 
+_Group _group(List<_Option> options, {String? title}) => (title: title, options: options);
+
+/// Fills what stands above the settings of a page.
+typedef _Head = void Function(web.HTMLElement head);
+
+/// A page of settings, and how it stands in the list of them. The [head] goes up with the settings, and what is [still]
+/// stays.
+typedef _Subject = ({String name, String icon, _Groups groups, _Head? head, _Head? still});
+
+/// Settings under each other, each group on a card of its own: OptionList on cards in the client.
+class _SettingSheet {
+  _SettingSheet(this.page, Session session, this.pane, this.groups, {this.head, this.still, this.at = 0}) {
+    panel = _PlayingOptions(page, session, page.root, draw);
+    draw();
+  }
+
+  final Page page;
+  final web.HTMLElement pane;
+  final _Groups groups;
+  final _Head? head, still;
+  late final _PlayingOptions panel;
+  late web.HTMLElement _window, _sheet;
+  List<({_Option option, web.HTMLElement element})> _rows = [];
+
+  /// Which row the remote is on, or would come to.
+  int at;
+
+  /// Whether the remote is here, and not on the names beside it.
+  bool isLit = false;
+  bool get isEmpty => _rows.isEmpty;
+
+  void draw() {
+    if (!page.active) return;
+    panel.session.updateReading();
+    final held = _rows.elementAtOrNull(at)?.option.name;
+    pane.textContent = '';
+    if (still case final still?) still(add(pane, 'setting-head'));
+    _window = add(pane, 'setting-window');
+    _sheet = add(_window, 'setting-sheet');
+    if (head case final head?) head(add(_sheet, 'setting-head'));
+    _rows = [];
+    for (final (:title, :options) in groups(panel)) {
+      if (options.isEmpty) continue;
+      if (title != null) add(_sheet, 'setting-title type-small', title);
+      final card = add(_sheet, title == null ? 'setting-card plain' : 'setting-card');
+      for (final option in options) {
+        _rows.add((option: option, element: _optionRow(card, option, style: 'button setting')));
+      }
+    }
+    if (_rows.isEmpty) return;
+    _tuckChosen(_rows.map((row) => row.element));
+    // A choice can bring rows above this one, or take them away.
+    final same = _rows.indexWhere((row) => row.option.name == held);
+    at = same < 0 ? at.clamp(0, _rows.length - 1) : same;
+    if (isLit) _light();
+  }
+
+  void enter() {
+    isLit = true;
+    if (!isEmpty) _light();
+  }
+
+  void leave() => isLit = false;
+
+  /// The row stays near the middle. On the first one, what is above it is in sight if it can be.
+  void _light() {
+    final row = _rows[at].element;
+    page.select(row);
+    final room = _window.clientHeight - size('cardsFoot');
+    final top = row.offsetTop + (row.offsetParent! as web.HTMLElement).offsetTop;
+    final wanted = at == 0 ? top + row.offsetHeight - room : top + row.offsetHeight ~/ 2 - room ~/ 2;
+    final most = _sheet.offsetHeight - _window.clientHeight;
+    _sheet.style.transform = 'translateY(-${most > 0 ? wanted.clamp(0, most) : 0}px)';
+  }
+
+  void press(Key key) {
+    if (key == Key.up || key == Key.down) {
+      final next = at + (key == Key.up ? -1 : 1);
+      if (next < 0 || next >= _rows.length) return;
+      at = next;
+      _light();
+    } else if (key == Key.ok && !isEmpty) {
+      _rows[at].option.choose();
+      if (!panel.open && page.active) draw();
+    }
+  }
+}
+
+/// The names of the pages at the left, with the one that is highlighted beside them: SettingsView in the client. What a
+/// page leads to is a page by itself.
 class _Settings {
   _Settings(this.app, this.session, this.back);
   final App app;
@@ -15,128 +107,186 @@ class _Settings {
   Profile get profile => session.profile;
   DevicePreferences get device => app.platform.device;
   late final arrangement = LibraryArrangement(client: session.client, profile: profile);
-  late final about = "${t('about')} $appName";
-  late final build = t('about_version', {'version': version, 'name': t('device_on_tv')});
+
+  /// The page that is open, and the row there that the remote is on. None while it is on the names. Whoever comes back from
+  /// a page by itself finds both as they were.
   int subject = 0;
+  int? row;
+  String? _speed;
+  String? _server;
 
-  void show() => _list(
-    null,
-    back,
-    (_) => [
-      _option(t('profile'), () => _list(t('profile'), show, _profile), icon: 'person', detail: t('profile_detail')),
-      _option(t('display'), () => _list(t('display'), show, _display), icon: 'display', detail: t('display_detail')),
-      _option(t('home'), () => _list(t('home'), show, _home), icon: 'home', detail: t('home_detail')),
-      _option(t('playback'), () => _list(t('playback'), show, _playback), icon: 'play', detail: t('playback_detail')),
-      _option(
-        t('subtitles'),
-        () => _list(t('subtitles'), show, _subtitles),
-        icon: 'subtitles',
-        detail: t('subtitles_detail'),
-      ),
-      _option(t('music'), () => _list(t('music'), show, (p) => p.musicRows), icon: 'music', detail: t('music_detail')),
-      _option(
-        t('screensaver'),
-        () => _list(t('screensaver'), show, _saver),
-        icon: 'screensaver',
-        detail: t('screensaver_detail'),
-      ),
-      _option(t('server'), () => _server(), icon: 'server', detail: session.account.serverName),
-      _option(about, _about, icon: 'star', detail: build),
-    ],
-    focus: subject,
-  );
+  List<List<_Subject>> _subjects() {
+    _Subject page(String name, String icon, _Groups groups, {String? title, _Head? head, _Head? still}) => (
+      name: name,
+      icon: icon,
+      groups: groups,
+      head: still != null ? head : head ?? (parent) => add(parent, 'type-title', name),
+      still: still,
+    );
+    return [
+      [page(t('profile'), 'person', _profile, head: _face)],
+      [
+        page(t('home'), 'home', _home),
+        page(t('display'), 'display', _display),
+        page(t('screensaver'), 'screensaver', _saver),
+      ],
+      [
+        page(t('playback'), 'play', _playback),
+        page(t('subtitles'), 'subtitles', _subtitles, still: _example),
+        page(t('music'), 'music', (panel) => [_group(panel.musicRows)]),
+      ],
+      [page(t('server'), 'server', _connection, head: _place)],
+      [page("${t('about')} $appName", 'info', _help, head: _about)],
+    ];
+  }
 
-  void _list(String? title, Action previous, _Rows rows, {int focus = 0}) {
-    final main = title == null;
-    final page = app.open(main ? 'settings' : 'subject', previous);
-    if (!main) {
-      avatar(page.root, session, session.account);
-      add(page.root, 'subject-name type-title', title);
+  void show() {
+    final page = app.open('settings', back);
+    final list = add(page.root, 'setting-names');
+    final pane = add(page.root, 'setting-pane');
+    final names = <web.HTMLElement>[];
+    final subjects = <_Subject>[];
+    for (final group in _subjects()) {
+      for (final (index, each) in group.indexed) {
+        final isApart = index == 0 && names.isNotEmpty;
+        final name = add(list, isApart ? 'button setting-name apart' : 'button setting-name');
+        add(name, 'glyph ${each.icon}');
+        add(name, '', each.name);
+        names.add(name);
+        subjects.add(each);
+      }
     }
-    final body = add(page.root, 'settings-list');
-    final list = add(body, 'setting-rows');
-    final step = size(main ? 'settingHeight' : 'optionHeight');
-    var at = focus;
-    late final _PlayingOptions panel;
-    late List<_Option> options;
-    final window = Window<web.HTMLElement>();
-    void draw() {
-      final strip = Strip(count: options.length, step: step, extent: body.clientHeight, focus: at);
-      window.show(strip.kept, (i) {
-        final option = options[i];
-        final row = add(list, 'button setting');
-        row.style.top = '${i * step}px';
-        if (option.icon case final icon?) add(row, 'glyph $icon');
-        add(row, 'option-label', option.name);
-        if (option.detail case final text?) add(row, 'option-detail type-small', text);
-        return row;
-      }, (row) => row.remove());
-      list.style.transform = 'translateY(-${strip.offset}px)';
-      page.select(window[at]);
-    }
-
-    void refresh() {
-      if (!page.active) return;
-      session.updateReading();
-      options = rows(panel);
-      if (options.isEmpty) options = [_option(t('library_empty'), previous)];
-      window.clear((row) => row.remove());
-      at = at.clamp(0, options.length - 1);
-      draw();
+    var place = subject;
+    Timer? calm;
+    late _SettingSheet sheet;
+    void open() {
+      calm?.cancel();
+      names[subject].classList.remove('open');
+      if (place != subject) row = null;
+      subject = place;
+      names[subject].classList.add('open');
+      final (:groups, :head, :still, icon: _, name: _) = subjects[subject];
+      sheet = _SettingSheet(page, session, pane, groups, head: head, still: still, at: row ?? 0);
     }
 
-    panel = _PlayingOptions(page, session, page.root, refresh);
-    refresh();
+    void enter() {
+      if (place != subject) open();
+      if (sheet.isEmpty) return;
+      sheet.enter();
+      row = sheet.at;
+    }
+
+    open();
+    final stop = session.debugInformation.until.listen((_) {
+      if (!sheet.panel.open) sheet.draw();
+    });
+    page.leave = () {
+      calm?.cancel();
+      stop();
+    };
+    row == null ? page.select(names[place]) : enter();
     page.press = (key) {
-      if (panel.open) return panel.press(key);
+      if (sheet.panel.open) return sheet.panel.press(key);
       if (page.handleBar(key)) return;
-      if (key == Key.back) {
-        return previous();
+      if (row != null) {
+        if (key == Key.back || key == Key.left) {
+          row = null;
+          sheet.leave();
+          return page.select(names[place]);
+        }
+        // Whatever it leads to comes back to this row.
+        if (key == Key.ok) row = sheet.at;
+        sheet.press(key);
+        if (sheet.isEmpty) {
+          row = null;
+          page.select(names[place]);
+        }
+        return;
       }
-      if (key == Key.up && at == 0 && main) return page.upToMusic();
-      if (key == Key.up || key == Key.down) {
-        at = (at + (key == Key.up ? -1 : 1)).clamp(0, options.length - 1);
-        draw();
-      }
-      if (key == Key.ok) {
-        if (main) subject = at;
-        options[at].choose();
-        if (!panel.open && page.active) refresh();
-      }
+      if (key == Key.back) return back();
+      if (key == Key.up && place == 0) return page.upToMusic();
+      if (key == Key.right || key == Key.ok) return enter();
+      final next = place + (key == Key.up ? -1 : 1);
+      if (key != Key.up && key != Key.down || next >= names.length) return;
+      place = next;
+      page.select(names[place]);
+      // Whoever goes through the names sees each page once they stay there.
+      calm?.cancel();
+      calm = Timer(delay('namesCalm'), () {
+        if (page.active) open();
+      });
     };
   }
 
-  void _toProfile() => _list(t('profile'), show, _profile);
-
-  List<_Option> _profile(_PlayingOptions panel) => [
-    if (profile.canChange) _option(t('password_change'), () => _password(elsewhere: false), icon: 'password'),
-    _option(
-      t('approve_device'),
-      () => app._approve(session, _toProfile),
-      icon: 'devices',
-      detail: t('approve_device_detail'),
-    ),
-    _option(t('manage_people'), () => app.people(_toProfile), icon: 'group'),
-    if (app.accounts.all.value.length > 1) panel.flag(t('ask_who'), device.isAskingWho, icon: 'switchPerson'),
-    if (profile.canChange) _option(t('sign_out_elsewhere'), () => _password(elsewhere: true), icon: 'signOutAll'),
-    _option(
-      t('sign_out'),
-      () {
-        final account = app.accounts.find(session.account.id);
-        if (account != null) app._checked(account, _toProfile, () => app.begin(signOut: true));
+  /// What a page leads to stands by itself, in the middle.
+  void _alone(String title, Action previous, _Groups groups, {String? text, int at = 0}) {
+    final page = app.open('settings alone', previous);
+    final sheet = _SettingSheet(
+      page,
+      session,
+      add(page.root, 'setting-pane'),
+      groups,
+      still: (parent) {
+        add(parent, 'type-title', title);
+        if (text != null) add(parent, 'setting-text type-body', text);
       },
-      icon: 'signOut',
-      detail: session.account.userName,
-    ),
+      at: at,
+    );
+    if (sheet.isEmpty) add(sheet.pane, 'type-heading', t('library_empty'));
+    sheet.enter();
+    page.press = (key) {
+      if (sheet.panel.open) return sheet.panel.press(key);
+      if (key == Key.back) return previous();
+      sheet.press(key);
+    };
+  }
+
+  void _face(web.HTMLElement parent) {
+    parent.classList.add('profile');
+    avatar(parent, session, session.account);
+    final words = add(parent, '');
+    add(words, 'type-title', session.account.userName);
+    add(words, 'type-small', session.account.serverName);
+  }
+
+  List<_Group> _profile(_PlayingOptions panel) => [
+    _group([
+      if (profile.canChange) _option(t('password_change'), () => _password(elsewhere: false), leadsOn: true),
+    ], title: t('profile_own')),
+    _group([
+      _option(t('manage_people'), () => app.people(show), detail: t('manage_people_about'), leadsOn: true),
+      if (app.accounts.all.value.length > 1) panel.flag(t('ask_who'), device.isAskingWho),
+    ], title: t('this_device')),
+    _group([
+      _option(
+        t('approve_device'),
+        () => app._approve(session, show),
+        detail: t('approve_device_detail'),
+        leadsOn: true,
+      ),
+      if (profile.canChange)
+        _option(
+          t('sign_out_elsewhere'),
+          () => _password(elsewhere: true),
+          detail: t('sign_out_elsewhere_about'),
+          leadsOn: true,
+        ),
+    ], title: t('profile_elsewhere')),
+    _group([
+      _option(t('sign_out'), () {
+        final account = app.accounts.find(session.account.id);
+        if (account != null) app._checked(account, show, () => app.begin(signOut: true));
+      }),
+    ]),
   ];
 
   void _password({required bool elsewhere}) {
     final title = elsewhere ? t('sign_out_elsewhere') : t('password_change');
-    final form = app.menu('credentials', title, _toProfile);
+    final form = app.menu('credentials', title, show);
     final current = form.input(t('password_current'), secret: true);
     final next = elsewhere ? null : form.input(t('password_new'), secret: true);
     final confirm = elsewhere ? null : form.input(t('password_repeat'), secret: true);
-    form.page.onHide = _toProfile;
+    form.page.onHide = show;
     form.button(title, () {
       if ((next ?? current).value.isEmpty) {
         form.message.textContent = t('password_needed');
@@ -153,8 +303,7 @@ class _Settings {
             ? await session.own.signOutElsewhere(password: current.value)
             : await session.own.changePassword(current: current.value, next: next!.value);
         if (!form.page.active) return;
-        if (result == PasswordAnswer.accepted)
-          return app._tell(elsewhere ? t('done') : t('password_changed'), _toProfile);
+        if (result == PasswordAnswer.accepted) return app._tell(elsewhere ? t('done') : t('password_changed'), show);
         current.value = '';
         form.message.textContent = t('password_wrong');
         form.select(0);
@@ -162,143 +311,165 @@ class _Settings {
     });
   }
 
-  List<_Option> _display(_PlayingOptions panel) => [
-    panel.flag(t('clock_shown'), person.hasClock, icon: 'schedule'),
-    panel.flag(t('backdrops'), person.hasBackdrops, icon: 'photo'),
-    panel.flag(t('file_badges'), person.hasFileBadges, icon: 'quality'),
-    panel.setting(
-      t('clock_format'),
-      person.reading.clock,
-      ClockFormat.values,
-      (format) => format == ClockFormat.automatic
-          ? t('as_on_device')
-          : formatTime(app.platform.clock.now(), is24Hour: format == ClockFormat.hours24),
-      icon: 'timer',
-    ),
-    panel.setting(
-      t('date_format'),
-      person.reading.dates,
-      DateOrder.values,
-      (order) => order == DateOrder.automatic ? t('as_on_device') : formatDate(app.platform.clock.now(), order: order),
-      icon: 'date',
-    ),
-    panel.flag(t('episode_pictures'), profile.showsEpisodePictures, icon: 'movie'),
+  List<_Group> _display(_PlayingOptions panel) => [
+    _group([
+      panel.setting(
+        t('clock_format'),
+        person.reading.clock,
+        ClockFormat.values,
+        (format) => format == ClockFormat.automatic
+            ? t('as_on_device')
+            : formatTime(app.platform.clock.now(), is24Hour: format == ClockFormat.hours24),
+      ),
+      panel.setting(
+        t('date_format'),
+        person.reading.dates,
+        DateOrder.values,
+        (order) =>
+            order == DateOrder.automatic ? t('as_on_device') : formatDate(app.platform.clock.now(), order: order),
+      ),
+      panel.flag(t('clock_shown'), person.hasClock),
+    ], title: t('display_time')),
+    _group([
+      panel.flag(t('backdrops'), person.hasBackdrops, about: t('backdrops_about')),
+      panel.flag(t('file_badges'), person.hasFileBadges, about: t('file_badges_about')),
+    ], title: t('display_titles')),
+    _group([
+      panel.flag(t('episode_pictures'), profile.showsEpisodePictures, about: t('episode_pictures_about')),
+    ], title: t('episodes')),
   ];
 
-  void _toHome({int at = 0}) => _list(t('home'), show, _home, focus: at);
-
-  List<_Option> _home(_PlayingOptions panel) => [
-    _option(t('home_rows'), () => _list(t('home_rows'), _toHome, _homeRows), icon: 'look'),
-    _option(t('libraries'), _libraries, icon: 'folder', detail: t('libraries_detail')),
-    panel.setting(
-      t('next_up_days'),
-      person.nextUpDays,
-      [30, 90, 180, 365, 0],
-      (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
-      icon: 'next',
-    ),
-    panel.flag(t('home_merged'), person.isNextUpMerged, icon: 'collection'),
-    panel.flag(t('home_suggestions'), person.hasSuggestions, icon: 'star'),
-    panel.flag(t('next_up_rewatching'), person.isRewatching, icon: 'replay'),
-    if (profile.canChange) ...[
-      panel.flag(t('latest_hides_watched'), profile.configured('HidePlayedInLatest', initial: true), icon: 'watched'),
-      _option(t('libraries_combine'), _combine, icon: 'collection'),
-    ],
+  List<_Group> _home(_PlayingOptions panel) => [
+    _group([
+      _option(
+        t('home_rows'),
+        () => _alone(t('home_rows'), show, _homeRows, text: t('home_rows_text')),
+        detail: t('home_rows_about'),
+        leadsOn: true,
+      ),
+      panel.flag(t('home_suggestions'), person.hasSuggestions, about: t('home_suggestions_about')),
+      if (profile.canChange)
+        panel.flag(t('latest_hides_watched'), profile.configured('HidePlayedInLatest', initial: true)),
+    ], title: t('home_screen')),
+    _group([
+      panel.flag(t('home_merged'), person.isNextUpMerged),
+      panel.setting(t('next_up_days'), person.nextUpDays, [
+        30,
+        90,
+        180,
+        365,
+        0,
+      ], (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)})),
+      panel.flag(t('next_up_rewatching'), person.isRewatching, about: t('next_up_rewatching_about')),
+    ], title: t('home_going_on')),
+    _group([
+      _option(t('libraries_arrange'), _libraries, detail: t('libraries_detail'), leadsOn: true),
+      if (profile.canChange)
+        _option(t('libraries_combine'), _combine, detail: t('libraries_combine_about'), leadsOn: true),
+    ], title: t('libraries')),
   ];
 
-  List<_Option> _homeRows(_PlayingOptions panel) {
+  List<_Group> _homeRows(_PlayingOptions panel) {
     final home = session.home;
     return [
-      for (final (slot, _) in home.slots.indexed)
-        _option(
-          t('home_row', {'number': slot + 1}),
-          () => panel.choose(
+      _group([
+        for (final (slot, _) in home.slots.indexed)
+          _option(
             t('home_row', {'number': slot + 1}),
-            HomeSection.values.where(
-              (s) =>
-                  s == home.sectionIn(slot) ||
-                  !s.isLibraries &&
-                      s != HomeSection.continueReading &&
-                      (!s.isLiveTv || s == HomeSection.onNow && profile.policy?.enableLiveTvAccess == true),
+            () => panel.choose(
+              t('home_row', {'number': slot + 1}),
+              HomeSection.values.where(
+                (s) =>
+                    s == home.sectionIn(slot) ||
+                    !s.isLibraries &&
+                        s != HomeSection.continueReading &&
+                        (!s.isLiveTv || s == HomeSection.onNow && profile.policy?.enableLiveTvAccess == true),
+              ),
+              home.sectionIn(slot),
+              describeHomeSection,
+              (value) => home.place(slot, value),
             ),
-            home.sectionIn(slot),
-            describeHomeSection,
-            (value) => home.place(slot, value),
+            chosen: describeHomeSection(home.sectionIn(slot)),
+            leadsOn: true,
           ),
-          detail: describeHomeSection(home.sectionIn(slot)),
-        ),
+      ]),
     ];
   }
 
-  void _combine() {
-    void again() => _toHome(at: 7);
-    app.load(arrangement.getFolders, (folders) {
-      _list(
-        t('libraries_combine'),
-        again,
-        (panel) => [for (final folder in folders) panel.flag(folder.name, arrangement.isGrouped(folder))],
-      );
-    }, again);
-  }
+  void _combine() => app.load(
+    arrangement.getFolders,
+    (folders) => _alone(
+      t('libraries_combine'),
+      show,
+      (panel) => [
+        _group([for (final folder in folders) panel.flag(folder.name, arrangement.isGrouped(folder))]),
+      ],
+      text: t('libraries_combine_text'),
+    ),
+    show,
+  );
 
-  void _libraries() {
-    void again() => _toHome(at: 1);
-    app.load(arrangement.getLibraries, (all) {
-      final libraries = all.toList();
-      var index = 0;
-      void list() => _list(
-        t('libraries'),
-        again,
-        (panel) => [
+  void _libraries() => app.load(arrangement.getLibraries, (all) {
+    final libraries = all.toList();
+    var index = 0;
+    void list() => _alone(
+      t('libraries_arrange'),
+      show,
+      (panel) => [
+        _group([
           for (final (i, library) in libraries.indexed)
             _option(library.name ?? '', () {
               index = i;
-              final sections = LibrarySection.of(library);
-              _list(
+              _alone(
                 library.name ?? '',
                 list,
-                (panel) => [
-                  if (profile.canChange) ...[
-                    if (libraries.length > 1)
-                      _option(
-                        t('move'),
-                        () => panel.choose(t('move'), libraries, library, (v) => v.name ?? '', (place) {
-                          index = libraries.indexOf(place);
-                          libraries.remove(library);
-                          libraries.insert(index, library);
-                          arrangement.saveOrder(libraries);
-                        }),
-                        icon: 'move',
-                      ),
-                    panel.flag(t('library_hide'), arrangement.isHidden(library), icon: 'hidePicture'),
-                    if (hasNews(library))
-                      panel.flag(t('library_leave_out'), arrangement.isLeftOut(library), icon: 'home'),
-                  ],
-                  if (sections.length > 1 && library.collectionType != CollectionType.music)
-                    panel.setting(
-                      t('library_start'),
-                      profile.custom(LibrarySection.startSettingFor(library)),
-                      ['', for (final section in sections.skip(1)) section.stored],
-                      (value) => describeSection(
-                        sections.where((s) => s.stored == value).firstOrNull ?? sections.first,
-                        library,
-                      ),
-                      icon: 'look',
-                    ),
-                ],
+                (panel) => [_group(_library(panel, library, libraries, (i) => index = i))],
               );
-            }, icon: 'folder'),
-        ],
-        focus: index,
-      );
-      list();
-    }, again);
+            }, leadsOn: true),
+        ]),
+      ],
+      at: index,
+    );
+    list();
+  }, show);
+
+  List<_Option> _library(
+    _PlayingOptions panel,
+    BaseItemDto library,
+    List<BaseItemDto> libraries,
+    void Function(int) onMove,
+  ) {
+    final sections = LibrarySection.of(library);
+    return [
+      if (profile.canChange) ...[
+        if (libraries.length > 1)
+          _option(
+            t('move'),
+            () => panel.choose(t('move'), libraries, library, (v) => v.name ?? '', (place) {
+              final index = libraries.indexOf(place);
+              libraries.remove(library);
+              libraries.insert(index, library);
+              arrangement.saveOrder(libraries);
+              onMove(index);
+            }),
+            detail: t('library_move_about'),
+            leadsOn: true,
+          ),
+        panel.flag(t('library_hide'), arrangement.isHidden(library)),
+        if (hasNews(library)) panel.flag(t('library_leave_out'), arrangement.isLeftOut(library)),
+      ],
+      if (sections.length > 1 && library.collectionType != CollectionType.music)
+        panel.setting(t('library_start'), profile.custom(LibrarySection.startSettingFor(library)), [
+          '',
+          for (final section in sections.skip(1)) section.stored,
+        ], (value) => describeSection(sections.where((s) => s.stored == value).firstOrNull ?? sections.first, library)),
+    ];
   }
 
   final _names = <String, String>{};
   _Option _language(_PlayingOptions panel, Observable<String?> setting, {required bool audio}) {
     final title = audio ? t('audio_language') : t('subtitle_language');
-    String name(String? value) => value == null
+    String name(String? value) => value == null || value.isEmpty
         ? t('no_preference')
         : value == originalLanguage
         ? t('original_language')
@@ -328,188 +499,231 @@ class _Settings {
             panel.show(title, [(name: problem(error), on: false, choose: () {})]);
         }
       },
-      detail: name(setting.value),
-      icon: 'language',
+      chosen: name(setting.value),
+      leadsOn: true,
     );
   }
 
-  List<_Option> _playback(_PlayingOptions panel) {
+  List<_Group> _playback(_PlayingOptions panel) {
     final qualities = [Quality.best, Quality.automatic, ...qualitySteps.map(Quality.upTo)];
     return [
-      if (profile.policy?.enableVideoPlaybackTranscoding != false) ...[
-        panel.setting(t('quality_home'), device.quality, qualities, describeQuality, icon: 'quality'),
-        panel.setting(t('quality_away'), device.qualityAway, qualities, describeQuality, icon: 'quality'),
-      ],
-      if (profile.canChange) panel.flag(t('autoplay'), profile.isAutoplayOn, icon: 'play'),
-      panel.flag(t('offer_next'), person.isNextOffered, icon: 'next'),
-      panel.setting(
-        t('ask_still_watching'),
-        person.stillWatching,
-        StillWatchingLimit.values,
-        (limit) => limit == StillWatchingLimit.never
-            ? t('never')
-            : t('after_time', {'time': plural('minutes', limit.duration.inMinutes)}),
-        icon: 'visibility',
-      ),
-      panel.flag(t('cinema_mode'), person.isCinemaModeOn, icon: 'movie'),
-      _option(
-        t('skipping'),
-        () => panel.menu(t('skipping'), [
-          for (final type in PersonPreferences.segmentTypes)
-            panel.setting(
-              describeSegmentType(type),
-              person.segmentAction(type),
-              [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
-              (action) => switch (action) {
-                SegmentAction.ask => t('segment_ask'),
-                SegmentAction.skip => t('segment_skip'),
-                SegmentAction.none => t('segment_nothing'),
-              },
-            ),
-        ]),
-        icon: 'schedule',
-      ),
-      if (profile.canChange) ...[
-        _language(panel, profile.audioLanguage, audio: true),
-        panel.flag(t('play_default_audio'), profile.isDefaultAudioPlayed, icon: 'audio'),
-        panel.flag(t('remember_audio'), profile.isAudioRemembered, icon: 'audio'),
-      ],
-      for (final (label, setting) in [
-        (t('skip_back'), profile.skipBackSetting),
-        (t('skip_forward'), profile.skipForwardSetting),
-      ])
+      _group([
+        if (profile.policy?.enableVideoPlaybackTranscoding != false) ...[
+          panel.setting(t('quality_home'), device.quality, qualities, describeQuality),
+          panel.setting(t('quality_away'), device.qualityAway, qualities, describeQuality),
+        ],
+      ], title: t('quality')),
+      _group([
+        if (profile.canChange) panel.flag(t('autoplay'), profile.isAutoplayOn),
+        panel.flag(t('offer_next'), person.isNextOffered, about: t('offer_next_about')),
         panel.setting(
-          label,
-          setting,
-          [
-            for (final seconds in [5, 10, 15, 20, 25, 30]) '${seconds * 1000}',
-          ],
-          (value) => plural('seconds', (int.tryParse(value) ?? 0) ~/ 1000),
-          icon: 'schedule',
+          t('ask_still_watching'),
+          person.stillWatching,
+          StillWatchingLimit.values,
+          (limit) => limit == StillWatchingLimit.never
+              ? t('never')
+              : t('after_time', {'time': plural('minutes', limit.duration.inMinutes)}),
+          about: t('ask_still_watching_about'),
         ),
-      panel.flag(t('pause_step_back'), person.isSteppingBack, icon: 'pause'),
-      panel.setting(
-        t('resume_step_back'),
-        person.resumeStepBack,
-        [0, 5, 10, 30],
-        (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds),
-        icon: 'replay',
-      ),
+      ], title: t('next_episode')),
+      _group([
+        if (profile.canChange) ...[
+          _language(panel, profile.audioLanguage, audio: true),
+          panel.flag(t('play_default_audio'), profile.isDefaultAudioPlayed, about: t('play_default_audio_about')),
+          panel.flag(t('remember_audio'), profile.isAudioRemembered),
+        ],
+      ], title: t('audio')),
+      _group([
+        panel.flag(t('cinema_mode'), person.isCinemaModeOn, about: t('cinema_mode_about')),
+        _option(
+          t('skipping'),
+          () => _alone(t('skipping'), show, _skipping),
+          detail: t('skipping_about'),
+          leadsOn: true,
+        ),
+        for (final (label, setting) in [
+          (t('skip_back'), profile.skipBackSetting),
+          (t('skip_forward'), profile.skipForwardSetting),
+        ])
+          panel.setting(label, setting, [
+            for (final seconds in [5, 10, 15, 20, 25, 30]) '${seconds * 1000}',
+          ], (value) => plural('seconds', (int.tryParse(value) ?? 0) ~/ 1000)),
+      ], title: t('playback_skipping')),
+      _group([
+        panel.flag(
+          t('pause_step_back'),
+          person.isSteppingBack,
+          about: t('pause_step_back_about', {'time': plural('seconds', pauseStepBacks.last.back.inSeconds)}),
+        ),
+        panel.setting(t('resume_step_back'), person.resumeStepBack, [
+          0,
+          5,
+          10,
+          30,
+        ], (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds)),
+      ], title: t('playback_resuming')),
     ];
   }
 
-  List<_Option> _subtitles(_PlayingOptions panel) => [
-    if (profile.canChange) ...[
-      panel.setting(
-        t('subtitle_mode'),
-        profile.subtitleMode,
-        [for (final mode in SubtitleChoice.values) mode.value],
-        (mode) => describeSubtitleMode(SubtitleChoice.of(mode)),
-        icon: 'subtitles',
-      ),
-      _language(panel, profile.subtitleLanguage, audio: false),
-      panel.flag(t('remember_subtitles'), profile.areSubtitlesRemembered, icon: 'replay'),
-    ],
-    ...panel.subtitleRows(),
-    if (profile.policy?.enableVideoPlaybackTranscoding != false)
-      panel.setting(
-        t('drawn_in_subtitles'),
-        device.drawnInSubtitles,
-        DrawnInSubtitles.values,
-        describeDrawnIn,
-        icon: 'server',
-      ),
-  ];
-
-  List<_Option> _saver(_PlayingOptions panel) => [
-    panel.setting(
-      t('screensaver_kind'),
-      device.screensaver,
-      ScreensaverKind.values,
-      (kind) => switch (kind) {
-        ScreensaverKind.pictures => t('screensaver_pictures'),
-        ScreensaverKind.clock => t('screensaver_clock'),
-        ScreensaverKind.black => t('screensaver_black'),
-        ScreensaverKind.off => t('screensaver_off'),
-      },
-      icon: 'screensaver',
-    ),
-    if (device.screensaver.value != ScreensaverKind.off) ...[
-      panel.setting(
-        t('screensaver_after'),
-        device.screensaverMinutes,
-        [1, 2, 5, 10, 20, 30],
-        (m) => plural('minutes', m),
-        icon: 'timer',
-      ),
-      if (device.screensaver.value != ScreensaverKind.black)
-        panel.setting(t('brightness'), device.screensaverBrightness, [100, 60, 30], (v) => '$v %', icon: 'brightness'),
-      if (device.screensaver.value == ScreensaverKind.pictures) ...[
+  List<_Group> _skipping(_PlayingOptions panel) => [
+    _group([
+      for (final type in PersonPreferences.segmentTypes)
         panel.setting(
-          t('screensaver_every'),
-          device.screensaverSeconds,
-          [10, 30, 60, 300],
-          (seconds) => seconds < 60 ? plural('seconds', seconds) : plural('minutes', seconds ~/ 60),
-          icon: 'slideshow',
+          describeSegmentType(type),
+          person.segmentAction(type),
+          [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
+          (action) => switch (action) {
+            SegmentAction.ask => t('segment_ask'),
+            SegmentAction.skip => t('segment_skip'),
+            SegmentAction.none => t('segment_nothing'),
+          },
         ),
-        panel.flag(t('screensaver_all_ages'), device.isScreensaverForAllAges, icon: 'group'),
-      ],
-      _option(t('screensaver_now'), app.saver.rest, icon: 'play'),
-    ],
+    ]),
   ];
 
-  void _server({String? speed}) {
-    _list(
-      t('server'),
-      show,
-      (panel) => [
+  /// A small screen with a line of subtitles, just as they will be on the large one.
+  void _example(web.HTMLElement parent) {
+    add(parent, 'type-title', t('subtitles'));
+    final screen = add(add(parent, 'subtitle-example'), '');
+    _Captions(screen, person).show(SubtitleText(main: SubtitleWords.read(t('subtitle_example'))));
+  }
+
+  List<_Group> _subtitles(_PlayingOptions panel) => [
+    _group([
+      if (profile.canChange) ...[
+        panel.setting(t('subtitle_mode'), profile.subtitleMode, [
+          for (final mode in SubtitleChoice.values) mode.value,
+        ], (mode) => describeSubtitleMode(SubtitleChoice.of(mode))),
+        _language(panel, profile.subtitleLanguage, audio: false),
+        panel.flag(t('remember_subtitles'), profile.areSubtitlesRemembered),
+      ],
+    ], title: t('subtitles_when')),
+    _group(panel.subtitleRows(), title: t('subtitles_look')),
+    _group([
+      if (profile.policy?.enableVideoPlaybackTranscoding != false)
+        panel.setting(
+          t('drawn_in_subtitles'),
+          device.drawnInSubtitles,
+          DrawnInSubtitles.values,
+          describeDrawnIn,
+          about: t('drawn_in_subtitles_about'),
+        ),
+    ], title: t('from_server')),
+  ];
+
+  List<_Group> _saver(_PlayingOptions panel) {
+    final kind = device.screensaver.value;
+    return [
+      _group([
+        panel.setting(
+          t('screensaver_kind'),
+          device.screensaver,
+          ScreensaverKind.values,
+          (kind) => switch (kind) {
+            ScreensaverKind.pictures => t('screensaver_pictures'),
+            ScreensaverKind.clock => t('screensaver_clock'),
+            ScreensaverKind.black => t('screensaver_black'),
+            ScreensaverKind.off => t('screensaver_off'),
+          },
+        ),
+        if (kind != ScreensaverKind.off)
+          panel.setting(t('screensaver_after'), device.screensaverMinutes, [
+            1,
+            2,
+            5,
+            10,
+            20,
+            30,
+          ], (minutes) => plural('minutes', minutes)),
+        if (kind == ScreensaverKind.pictures || kind == ScreensaverKind.clock)
+          panel.setting(t('brightness'), device.screensaverBrightness, [100, 60, 30], (value) => '$value %'),
+      ]),
+      _group([
+        if (kind == ScreensaverKind.pictures) ...[
+          panel.setting(t('screensaver_every'), device.screensaverSeconds, [
+            10,
+            30,
+            60,
+            300,
+          ], (seconds) => seconds < 60 ? plural('seconds', seconds) : plural('minutes', seconds ~/ 60)),
+          panel.flag(t('screensaver_all_ages'), device.isScreensaverForAllAges, about: t('screensaver_all_ages_about')),
+        ],
+      ], title: t('pictures')),
+      _group([if (kind != ScreensaverKind.off) _option(t('screensaver_now'), app.saver.rest)]),
+    ];
+  }
+
+  /// Which version it has, and how it is reached.
+  void _place(web.HTMLElement parent) {
+    add(parent, 'type-title', session.account.serverName);
+    final facts = add(parent, 'type-small', _server ?? '\u{A0}');
+    if (_server == null) unawaited(_askServer(facts));
+  }
+
+  Future<void> _askServer(web.HTMLElement facts) async {
+    try {
+      final info = await session.client.system.getPublicSystemInfo();
+      final isAtHome = await session.connection.isAtHome();
+      _server = [
+        t('server_version', {'version': info.version ?? ''}),
+        isAtHome ? t('server_at_home') : t('server_away'),
+      ].join(' · ');
+      facts.textContent = _server;
+    } on Exception catch (error) {
+      facts.textContent = problem(error);
+    }
+  }
+
+  List<_Group> _connection(_PlayingOptions panel) {
+    final addresses = app.accounts.addressesOf(session.account.serverId)!;
+    final all = addresses.all.value;
+    return [
+      _group([
         _option(
           t('speed'),
-          () => app.load(
-            session.connection.measureSpeed,
-            (measured) => _server(speed: measured == null ? t('error_server_unreachable') : formatBitrate(measured)),
-            _server,
+          () => app.load(session.connection.measureSpeed, (measured) {
+            _speed = measured == null ? t('error_server_unreachable') : formatBitrate(measured);
+            show();
+          }, show),
+          detail: t('speed_measure'),
+          chosen: _speed,
+        ),
+        for (final address in all)
+          _option(
+            all.length == 1 ? t('server_address') : '$address',
+            () {},
+            detail: switch (address) {
+              _ when all.length == 1 => '$address',
+              _ when address == addresses.address => t('address_in_use'),
+              _ when isHomeAddress(address) => t('address_at_home'),
+              _ => t('address_away'),
+            },
           ),
-          detail: speed ?? t('speed_measure'),
-          icon: 'speed',
-        ),
+      ], title: t('server_connection')),
+    ];
+  }
+
+  void _about(web.HTMLElement parent) {
+    const source = String.fromEnvironment('SOURCE');
+    final hasHdr = session.platform.playing.capabilities.hdr.isNotEmpty;
+    add(parent, 'type-title', appName);
+    add(parent, 'type-small', t('about_version', {'version': version, 'name': t('device_on_tv')}));
+    add(parent, 'type-small', hasHdr ? t('about_hdr', {'kinds': 'HDR10'}) : t('no_hdr'));
+    final both = add(parent, 'about-text');
+    add(both, 'type-body', t('about_text', {'app': appName, 'address': source}));
+    paintCode(add(both, 'qr', null, 'canvas') as web.HTMLCanvasElement, 'https://$source');
+    add(parent, 'tmdb-logo');
+    add(parent, 'type-small', t('about_tmdb'));
+  }
+
+  List<_Group> _help(_PlayingOptions panel) => [
+    _group([
+      if (session.debugInformation.until.value case final DateTime end)
         _option(
-          t('server_address'),
-          () => panel.show(t('server_address'), [
-            for (final address in app.accounts.addressesOf(session.account.serverId)!.all.value)
-              (name: address.toString(), on: false, choose: () {}),
-          ]),
-          detail: session.account.serverName,
-          icon: 'server',
+          t('debug_until', {'time': formatDateTime(end)}),
+          session.debugInformation.turnOff,
+          detail: t('debug_off_here'),
         ),
-      ],
-    );
-  }
-
-  void _about() {
-    final page = app.open('subject', show);
-    add(page.root, 'subject-name type-title', about);
-    final text = add(page.root, 'settings-list');
-    add(text, 'type-heading', build);
-    final debug = session.debugInformation;
-    final sharing = add(text, '');
-    void showDebug(DateTime? end) {
-      sharing.textContent = '';
-      if (end == null) return;
-      add(sharing, 'label', t('debug_until', {'time': formatDateTime(end)}));
-      add(sharing, 'button selected', t('debug_off_here'));
-    }
-
-    showDebug(debug.until.value);
-    page.leave = debug.until.listen(showDebug);
-    add(text, 'label', t('about_text', {'app': appName, 'address': const String.fromEnvironment('SOURCE')}));
-    add(text, 'label', t('about_tmdb'));
-    page.press = (key) {
-      if (key == Key.ok && debug.until.value != null) {
-        debug.turnOff();
-      } else if (key == Key.back || key == Key.ok) {
-        show();
-      }
-    };
-  }
+    ], title: t('about_help')),
+  ];
 }

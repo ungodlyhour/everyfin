@@ -17,7 +17,8 @@ class _Options {
   late int at;
   Action? back;
   static const shown = 9;
-  String? Function(int)? detail, icon;
+  String? Function(int)? detail;
+  _Option Function(int)? look;
 
   void show(
     String title,
@@ -25,7 +26,7 @@ class _Options {
     int? focus,
     Action? onBack,
     String? Function(int)? detail,
-    String? Function(int)? icon,
+    _Option Function(int)? look,
   }) {
     clear();
     final panel = root = add(parent, 'drawer $style');
@@ -33,7 +34,7 @@ class _Options {
     list = add(add(panel, 'clip'), 'choices');
     choices = options;
     this.detail = detail;
-    this.icon = icon;
+    this.look = look;
     back = onBack;
     select((focus ?? choices.indexWhere((c) => c.on)).clamp(0, choices.length - 1));
   }
@@ -44,13 +45,15 @@ class _Options {
     final step = style == 'live-options' ? size('navHeight') + size('lineInset') : size('optionHeight');
     lines.show(Iterable.generate(shown, (i) => first + i).takeWhile((i) => i < choices.length), (i) {
       final choice = choices[i];
-      final row = add(list, choice.on ? 'button chosen' : 'button');
-      if (icon?.call(i) case final glyph?) add(row, 'glyph $glyph');
-      add(row, 'option-label', choice.name);
-      if (detail?.call(i) case final text?) add(row, 'option-detail type-small', text);
+      final row = _optionRow(
+        list,
+        look?.call(i) ?? _option(choice.name, choice.choose, detail: detail?.call(i)),
+        style: choice.on ? 'button chosen' : 'button',
+      );
       row.style.top = '${i * step}px';
       return row;
     }, (line) => line.remove());
+    if (look != null) _tuckChosen(lines.values);
     list.style.transform = 'translateY(-${first * step}px)';
     highlight(lines[at]);
   }
@@ -59,7 +62,8 @@ class _Options {
     root?.remove();
     root = null;
     choices = [];
-    detail = icon = null;
+    detail = null;
+    look = null;
     lines.clear((line) => line.remove());
     back = null;
   }

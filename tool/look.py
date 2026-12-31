@@ -821,7 +821,6 @@ def light(data):
         ("actionsGap", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: (\d+)"),
         ("pinWidth", "digit_input", r"_keyboardWidth = (\d+)"),
         ("pinLock", "../screens/people_screen", r"Icon\(AppIcons.lock, size: (\d+)"),
-        ("settingHeight", "option_menu", r"defaultRowHeight = (\d+)"),
         ("settingTop", "../screens/settings/settings_page", r"_buildHead\(top: (\d+)"),
         ("settingGap", "../screens/settings/settings_page", r"_buildHead\(top: \d+, bottom: (\d+)"),
         ("settingsWidth", "../screens/settings/settings_page", r"const width = (\d+)"),
@@ -870,6 +869,7 @@ def light(data):
         ("splitLeft", "split_page", r"copyWith\(start: (\d+)"),
         ("optionHeight", "option_menu", r"defaultRowHeight = (\d+)"),
         ("optionInset", "option_menu", r"const inset = (\d+)"),
+        ("cardLine", "option_menu", r"const _line = (\d+)"),
         ("allIcon", "shelf_row", r"Icon\(AppIcons.look, size: (\d+)"),
         ("allGap", "shelf_row", r"spacing: (\d+),\s*children: \[\s*Icon\(AppIcons.look"),
         ("letterSize", "letter_rail", r"_size = (\d+)"),
@@ -953,6 +953,32 @@ def light(data):
     return data
 
 
+def example_sky():
+    """Behind the example of subtitles, from subtitle_settings.dart."""
+    source = (CLIENT / "screens/settings/subtitle_settings.dart").read_text()
+    tones = re.findall(r"Color\(0xFF([0-9A-F]{6})\)", source)
+    stops = re.search(r"stops: \[(0, [\d.]+, 1)\]", source)[1].split(", ")
+    return f"linear-gradient({', '.join(f'#{tone} {float(stop):.0%}' for tone, stop in zip(tones, stops))})"
+
+
+def tmdb_logo():
+    """The logo of tmdb_logo.dart. Their rules keep its colours and shape."""
+    source = (CLIENT / "components/tmdb_logo.dart").read_text()
+    width, height = re.search(r"_size = Size\(([\d.]+), ([\d.]+)\)", source).groups()
+    tones = re.findall(r"Color\(0xFF([0-9A-F]{6})\)", source)
+    stops = re.search(r"const \[(0, [\d.]+, 1)\]", source)[1].split(", ")
+    path = ""
+    for step, inside in re.findall(r"\.\.(moveTo|lineTo|arcToPoint|close)\((.*)\)", source.split("final _logo")[1]):
+        numbers = re.findall(r"\d+(?:\.\d+)?", inside)
+        if step == "arcToPoint":
+            path += f"A{numbers[2]} {numbers[2]} 0 0 {int('clockwise: false' not in inside)} {numbers[0]} {numbers[1]}"
+        else:
+            path += {"moveTo": "M", "lineTo": "L", "close": "Z"}[step] + " ".join(numbers)
+    colours = "".join(f"<stop offset='{stop}' stop-color='%23{tone}'/>" for stop, tone in zip(stops, tones))
+    return (f"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {width} {height}'>"
+            f"<linearGradient id='g'>{colours}</linearGradient><path fill='url(%23g)' d='{path}'/></svg>")
+
+
 def css(data):
     def flatten(name, value, unit):
         if isinstance(value, (dict, list)):
@@ -975,6 +1001,7 @@ def css(data):
         painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
         for kind, index in re.findall(r"ProgrammeKind\.(\w+): Palette.people\[(\d+)\]", painter):
             yield f".live-cell.{kind} {{--genre: var(--people-{index})}}"
+        yield f":root {{--example: {example_sky()}; --tmdb: url(\"{tmdb_logo()}\")}}"
     for weight in (400, 500, 600, 700):
         yield f"@font-face {{font-family:Figtree;src:url(figtree-{weight}.ttf);font-weight:{weight}}}"
     yield "@font-face {font-family:Icons;src:url(icons.otf)}"

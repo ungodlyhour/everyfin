@@ -243,7 +243,7 @@ class NowPlaying {
       if (player.queue.state.value.entries.length > 1)
         _option(t('queue_clear'), player.queue.keepCurrent, icon: 'delete'),
       panel.sleep,
-      if (session.canGoUnnoted) panel.flag(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
+      if (session.canGoUnnoted) panel.wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       _option(t('music_settings'), panel.musicSettings, icon: 'volume'),
       _option(t('music_stop'), () => strip.control(const ControlPress(ControlButton.stop)), icon: 'stop'),
     ]);

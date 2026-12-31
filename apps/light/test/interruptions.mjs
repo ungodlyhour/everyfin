@@ -17,8 +17,8 @@ export async function checkSwitch(controls) {
   await press('Escape', 'Escape');
   await see('.home .card.selected');
   await settings(controls);
-  await press('Down', 'Enter');
-  await see('.subject .setting.selected');
+  await press('Down', 'Down', 'Enter', 'Down', 'Down');
+  await see('.setting.selected .flag');
   let release;
   server.followed = {};
   server.holdSettings = new Promise(resolve => release = resolve);
@@ -78,7 +78,7 @@ async function settings({run, press, see}) {
   await see('.home .card.selected');
   const index = await run('document.querySelectorAll(".bar .button").length - 1');
   await press('Up', ...Array(index - 2).fill('Right'), 'Enter');
-  await see('.settings .setting.selected');
+  await see('.settings .setting-name.selected');
 }
 
 export async function checkRows({run, press, see, server, wait, advance}) {
@@ -106,8 +106,8 @@ export async function checkOrder(controls) {
   await settings(controls);
   const names = () => run('Array.from(document.querySelectorAll(".bar [data-library]"), b => b.textContent)');
   const before = await names();
-  await press('Down', 'Down', 'Enter', 'Down', 'Enter');
-  await see('.subject .setting.selected');
+  await press('Down', 'Enter', ...Array(6).fill('Down'), 'Enter');
+  await see('.alone .setting.selected');
   assert.equal(await text('.setting.selected .option-label'), before[0]);
   await press('Enter', 'Enter');
   await see('.drawer .chosen.selected');
@@ -115,7 +115,7 @@ export async function checkOrder(controls) {
   server.holdOrder = new Promise(resolve => release = resolve);
   await press('Down', 'Enter');
   await wait(() => server.ordering);
-  await press('Escape', 'Escape', 'Escape', 'Up', 'Up', 'Up', 'Left', 'Enter');
+  await press('Escape', 'Escape', 'Escape', 'Up', 'Up', 'Left', 'Enter');
   await see('.favorites');
   assert.deepEqual(await names(), before);
   release();
