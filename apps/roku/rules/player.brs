@@ -1,7 +1,7 @@
 ' As in LineMark, only a settled mark asks the player to seek. Times on the remote
 ' are milliseconds, positions in the video are seconds.
 function seekLine(length as double, direct as boolean, chapters as dynamic) as object
-    line = {length:length, rest:700, edges:[], steps:[60,30,10,5,2], rung:-1, down:0, pace:0}
+    line = {length:length, rest:700, back:10, ahead:30, edges:[], steps:[60,30,10,5,2], rung:-1, down:0, pace:0}
     if direct then line.rest = 400
     addChapters(line, chapters)
     return line
@@ -52,8 +52,8 @@ sub moveMark(line as object, position as double, way as integer, now as integer)
     end if
     if line.down <> 0 then releaseMark(line, line.down, now)
     if line.place = invalid then line.place = position
-    stepSize = 30
-    if way < 0 then stepSize = 10
+    stepSize = line.ahead
+    if way < 0 then stepSize = line.back
     if line.rung >= 0
         if line.way <> way and line.rung < line.steps.count() - 1 then line.rung++
         stepSize = line.steps[line.rung]
@@ -239,6 +239,24 @@ sub addEdges(line as object, parts as object)
         line.edges.push(part.last)
     end for
 end sub
+
+' Where to go on after a pause of so many seconds, to pick up the thread: pauseStepBacks in constants.dart. Never to before
+' what was just seen.
+function placeAfterPause(rested as integer, position as double, watchedFrom as double) as double
+    back = 0
+    if rested >= 60 then back = 3
+    if rested >= 300 then back = 6
+    if rested >= 1200 then back = 10
+    target = position-back
+    if target < watchedFrom then target = watchedFrom
+    if position-target < 2 then return position
+    return target
+end function
+
+' Whether the server's trailers and intros come before this.
+function hasIntros(item as object, ticks as longinteger, who as dynamic) as boolean
+    return ticks = 0 and (item.type = "Movie" or item.type = "Episode") and setting(who,"cinema_mode") = "on"
+end function
 
 ' Below the name of the series.
 function captionOf(item as object) as string

@@ -1405,7 +1405,7 @@ sub settingsChecks()
     check(settingsRows(o,who,[],words).peek().key = "retry","a failed read offers another try")
     o.page = "libraries"
     check(settingsRows(o,who,[{id:"a",name:"A"}],words)[0].key = "retry","Libraries itself can recover from a failed read")
-    check(resumeTicks(25000000&,"10") = 0 and resumeTicks(500000000&,"10") = 400000000&,"resuming earlier never seeks before the beginning")
+    check(resumeTicks(25000000&,"10") = 10000000& and resumeTicks(500000000&,"10") = 400000000& and resumeTicks(0&,"10") = 0,"resuming earlier never leads to the very beginning, where trailers come first")
 end sub
 
 ' Run the production message-port scheduler against a counted, one-seat server.

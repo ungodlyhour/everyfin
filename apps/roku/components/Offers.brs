@@ -2,7 +2,7 @@
 ' the controls are hidden.
 sub followVideo()
     bar = m.controls
-    video = {length:bar.line.length, episode:m.playItem.type = "Episode", following:bar.following <> invalid and setting(m.current,"offer_next") = "on"}
+    video = {length:bar.line.length, episode:m.playItem.type = "Episode", following:m.film = invalid and bar.following <> invalid and setting(m.current,"offer_next") = "on"}
     found = followOffers(bar.offers, m.position, video, m.current)
     if found.skipped <> invalid
         passPart(found.skipped)
@@ -164,6 +164,11 @@ end sub
 
 ' What comes next starts by itself after it was offered. Otherwise an episode is announced. What was chosen starts at once.
 sub endReached(chosen = false as boolean)
+    if m.film <> invalid
+        closeFilm(true)
+        nextIntro()
+        return
+    end if
     queue = m.queue
     if queue = invalid or queue.count() = 0
         stopFilm(true)
@@ -254,6 +259,7 @@ sub countDown()
 end sub
 
 sub playAnnounced()
+    m.stepping = true
     startFilm(true, m.announced.item, m.queue)
 end sub
 

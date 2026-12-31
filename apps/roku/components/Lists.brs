@@ -129,9 +129,13 @@ end sub
 ' The official apps keep these under the same names, so a choice made there counts here too.
 sub keepList(part as string, value as string)
     name = keptName(m.grid.view,m.grid.sections[m.grid.section])
-    if name = "" or not isMap(m.memory.kept) then return
-    m.memory.kept[name + part] = value
-    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name + part,value:value})
+    if name <> "" then keepShared(name + part,value)
+end sub
+
+sub keepShared(name as string, value as string)
+    if not isMap(m.memory.kept) then return
+    m.memory.kept[name] = value
+    requestDocument("sections",{key:"custom",id:m.memory.keptId,name:name,value:value})
 end sub
 
 sub keptReply(reply as object, ok as boolean)

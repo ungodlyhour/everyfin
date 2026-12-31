@@ -46,8 +46,10 @@ end function
 function resumeTicks(ticks as longinteger, seconds as string) as longinteger
     back = int(val(seconds))
     if back < 0 then return ticks
+    if ticks <= 0 or back = 0 then return ticks
     ticks -= back * 10000000&
-    if ticks < 0 then return 0
+    ' From the very beginning a film would start with its trailers.
+    if ticks < 10000000& then return 10000000&
     return ticks
 end function
 
@@ -97,6 +99,7 @@ function choiceRow(key as string, icon as string, name as string, value as strin
             row.index = i
         end if
     end for
+    row.turns = choices[0].value = "on"
     return row
 end function
 
@@ -112,14 +115,38 @@ function fieldRow(field as string, icon as dynamic, name as string, configuratio
     end if
     row = choiceRow("field",icon,name,text,choices)
     row.field = field
-    row.flag = choices[0].value = "on"
     return row
 end function
 
 function fieldValue(row as object, value as string) as dynamic
-    if row.flag then return value = "on"
+    if row.turns then return value = "on"
     if value = "" then return invalid
     return value
+end function
+
+' One that the official apps share, where everything is a text.
+function sharedRow(name as string, icon as dynamic, caption as string, kept as object, usual as string, choices as object) as object
+    value = kept[name]
+    if not usableText(value) then value = usual
+    row = choiceRow("shared",icon,caption,value,choices)
+    row.shared = name
+    return row
+end function
+
+' How far a press goes, in seconds. They are written in milliseconds.
+function skipLength(kept as dynamic, name as string, usual as integer) as integer
+    if not isMap(kept) or not usableText(kept[name]) then return usual
+    length = int(val(kept[name])/1000)
+    if length > 0 then return length
+    return usual
+end function
+
+function skipRows(kept as object, words as object) as object
+    lengths = []
+    for each length in ["5","10","15","20","25","30"]
+        lengths.push({value:length+"000",name:words.seconds_other.replace("{count}",length)})
+    end for
+    return [sharedRow("skipBackLength","schedule",words.skip_back,kept,"10000",lengths),sharedRow("skipForwardLength","schedule",words.skip_forward,kept,"30000",lengths)]
 end function
 
 function skippingRows(who as object, words as object) as object
@@ -143,7 +170,12 @@ function playbackRows(o as object, who as object, words as object, flags as obje
         limits.push({value:limit,name:words.after_time.replace("{time}",words.minutes_other.replace("{count}",minutes[limit].toStr()))})
     end for
     rows.push(choiceRow("still_watching","visibility",words.ask_still_watching,setting(who,"still_watching"),limits))
+    rows.push(choiceRow("cinema_mode","movie",words.cinema_mode,setting(who,"cinema_mode"),flags))
     rows.push({key:"skipping",icon:"schedule",name:words.skipping})
+    if isMap(o.kept) then rows.append(skipRows(o.kept,words))
+    row = choiceRow("pause_step_back","pause",words.pause_step_back,setting(who,"pause_step_back"),flags)
+    row.detail += "  ·  "+words.pause_step_back_about.replace("{time}",words.seconds_other.replace("{count}","10"))
+    rows.push(row)
     steps = [{value:"0",name:words.off}]
     for each delay in ["5","10","30"]
         steps.push({value:delay,name:words.seconds_other.replace("{count}",delay)})

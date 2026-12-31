@@ -327,6 +327,8 @@ sub onReply()
         if m.pageName = "library" then listReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline" or kind = "following" or kind = "earlier"
         if m.pageName = "video" then playerReply(kind, ok, data)
+    else if kind = "intros"
+        introsReply(ok,data)
     else if kind = "pinIdentity"
         pinIdentityReply(data,ok)
     else if kind = "remember"
@@ -428,6 +430,8 @@ sub onReply()
         if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.versions[m.versionIndex]) then chooseVersion(m.item, data)
         m.versionIndex++
         finishTitle()
+    else if kind = "stream" and not ok and m.film <> invalid
+        nextIntro()
     else if not ok or not isMap(data)
         '@trial recordError(kind, reply.status)
         trouble(m.words.page_failed)
@@ -495,6 +499,8 @@ end sub
 sub returnToTitle()
     m.retry = invalid
     m.queue = invalid
+    m.film = invalid
+    m.opening = invalid
     m.earlier = []
     m.alone = false
     m.playItem = invalid

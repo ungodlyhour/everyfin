@@ -6,9 +6,12 @@ sub drawControls()
     chapters = invalid
     if hasOwnTimeline(m.playItem, m.plan.source) then chapters = m.playItem.chapters
     line = seekLine(length, m.plan.method = "DirectPlay", chapters)
-    bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers()}
+    line.back = skipLength(m.memory.kept, "skipBackLength", 10)
+    line.ahead = skipLength(m.memory.kept, "skipForwardLength", 30)
+    bar = {root:root, line:line, index:-1, watch:CreateObject("roTimespan"), buttons:[], paused:false, offers:newOffers(), watchedFrom:m.position}
     m.controls = bar
     bar.following = playNext(m.queue)
+    if m.film <> invalid and bar.following = invalid then bar.following = m.film.item
     nameVideo(chapters, m.playItem.id)
     bar.sheet = previewLayout(m.playItem, m.plan.source, s.playerPreview * m.scale)
     bar.y = s.canvas.h - s.playerBottom - s.playerButtons
@@ -78,7 +81,7 @@ sub refreshTracks()
     if bar.row.getChildCount() > 0 then bar.row.removeChildrenIndex(bar.row.getChildCount(), 0)
     bar.buttons = []
     x = m.s.gutter
-    way = {chapters:itemsOf(bar.chapters).count(), before:m.earlier.count() > 0, following:bar.following}
+    way = {chapters:itemsOf(bar.chapters).count(), before:m.earlier.count() > 0 and m.film = invalid, following:bar.following}
     for each action in playerActions(m.playItem, bar.subs, bar.audio, m.words, way)
         b = actionButton(bar.row, action, x, bar.y, true)
         if b.key = selected then bar.index = bar.buttons.count()
@@ -161,6 +164,11 @@ sub stateChanged(state as string)
     bar = m.controls
     if state <> "playing" and state <> "paused" then return
     bar.paused = state = "paused"
+    if not bar.paused
+        bar.rest = invalid
+    else if bar.rest = invalid
+        bar.rest = CreateObject("roTimespan")
+    end if
     if bar.wanted <> invalid
         if bar.paused = bar.wanted
             bar.wanted = invalid
@@ -232,6 +240,7 @@ end sub
 sub seekVideo(target as double)
     bar = m.controls
     jumpInOffers(bar.offers, m.position, target, m.current)
+    bar.watchedFrom = target
     bar.jump = target
     bar.seekTime = bar.watch.totalMilliseconds()
     m.video.seek = target
@@ -244,8 +253,19 @@ sub togglePause()
     if bar.wanted
         m.video.control = "pause"
     else
+        stepBack()
         m.video.control = "resume"
     end if
+end sub
+
+sub stepBack()
+    bar = m.controls
+    if bar.rest = invalid or bar.jump <> invalid or setting(m.current,"pause_step_back") <> "on" then return
+    from = bar.watchedFrom
+    target = placeAfterPause(bar.rest.totalSeconds(), m.position, from)
+    if target = m.position then return
+    seekVideo(target)
+    bar.watchedFrom = from
 end sub
 
 function videoKey(key as string, press as boolean) as boolean
@@ -341,6 +361,11 @@ sub playerAction(key as string)
         if fileBadges(m.playItem, m.words).count() > 0 then choices.push({key:"file", name:m.words.media_info})
         openMenu(m.words.more, choices)
     else if key = "next"
+        if m.film <> invalid
+            closeFilm(false)
+            nextIntro()
+            return
+        end if
         m.earlier.push(m.playItem)
         queue = m.queue
         stopFilm(false, queue.shift(), queue)

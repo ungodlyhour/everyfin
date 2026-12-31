@@ -1,5 +1,8 @@
 sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid as dynamic)
     if m.song <> invalid then stopSong()
+    first = m.stepping <> true
+    m.stepping = false
+    m.opening = invalid
     m.queue = queue
     if queue = invalid then m.alone = true
     m.playItem = m.item
@@ -13,7 +16,43 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.position = ticks / 10000000#
     '@trial trialStarting()
     jot("Open " + m.playItem.type + " " + m.playItem.id + " at " + int(m.position).toStr() + " s")
+    if first and m.film = invalid and hasIntros(m.playItem, ticks, m.current)
+        ' Both at once, so that a film without any does not wait longer.
+        m.opening = {}
+        ask("intros", "/Items/" + m.playItem.id + "/Intros?userId=" + m.user)
+    end if
     askStream()
+end sub
+
+' What the server plays before a film. Those that cannot be played are passed over.
+sub introsReply(ok as boolean, data as dynamic)
+    if m.opening = invalid then return
+    answer = m.opening.answer
+    m.opening = invalid
+    intros = []
+    if ok
+        for each item in itemsOf(data)
+            if validCard(item) then intros.push(item)
+        end for
+    end if
+    if intros.count() = 0
+        if answer <> invalid then beginVideo(answer)
+        return
+    end if
+    m.film = {item:m.playItem, queue:m.queue}
+    m.queue = intros
+    nextIntro()
+end sub
+
+sub nextIntro()
+    if m.queue.count() > 0
+        startFilm(true, m.queue.shift(), m.queue)
+        return
+    end if
+    film = m.film
+    m.film = invalid
+    m.stepping = true
+    startFilm(true, film.item, film.queue)
 end sub
 
 sub askStream()
@@ -21,12 +60,20 @@ sub askStream()
 end sub
 
 sub beginVideo(answer as object)
+    if m.opening <> invalid
+        m.opening.answer = answer
+        return
+    end if
     if recallsOther(answer)
         askStream()
         return
     end if
     m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem)
     if m.plan = invalid
+        if m.film <> invalid
+            nextIntro()
+            return
+        end if
         trouble(m.words.player_error_unplayable)
         return
     end if
@@ -64,7 +111,7 @@ sub beginVideo(answer as object)
     startVideo()
     ask("segments", "/MediaSegments/" + m.plan.source)
     path = followingPath(m.playItem, m.user)
-    if path = invalid then return
+    if path = invalid or m.film <> invalid then return
     if m.queue = invalid then ask("following", path)
     if m.alone and m.earlier.count() = 0 then ask("earlier", earlierPath(m.playItem, m.user))
 end sub
@@ -109,6 +156,9 @@ sub onVideoState()
         reportProgress("/Progress")
     else if state = "finished"
         endReached()
+    else if state = "error" and m.film <> invalid
+        closeFilm(false)
+        nextIntro()
     else if state = "stopped" or state = "error"
         stopFilm(false)
         if state = "error" then trouble(m.words.player_error_unplayable)
@@ -172,6 +222,7 @@ end sub
 sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
     closeFilm(finished)
     if following <> invalid
+        m.stepping = true
         startFilm(true, following, queue)
         return
     end if

@@ -23,6 +23,7 @@ sub drawSettings()
     end if
     if o.page = "about" then o.sharing = sharingWords()
     o.mayChange = m.mayChange = true
+    o.kept = m.memory.kept
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
@@ -101,10 +102,28 @@ sub chooseSetting(row as object)
         saveOption(row,"")
     else if row.choices = invalid
         settingsPage(row)
+    else if row.turns
+        ' Yes and no need no menu.
+        useSetting(row,row.choices[1-row.index].value)
     else
         openMenu(row.name,row.choices,row.index)
         m.menu.setting = row
     end if
+end sub
+
+sub useSetting(row as object, value as string)
+    if row.key = "section" or row.key = "field"
+        saveOption(row,value)
+        return
+    end if
+    if row.key = "pinned"
+        movePinned(row.pin,value)
+    else if row.key = "shared"
+        keepShared(row.shared,value)
+    else
+        saveChoice(row.key,value)
+    end if
+    drawSettings()
 end sub
 
 function settingsKey(key as string) as boolean
@@ -114,18 +133,7 @@ function settingsKey(key as string) as boolean
             menu = m.menu
             closeMenu()
             row = menu.setting
-            if row <> invalid and row.value <> menu.choices[menu.index].value
-                value = menu.choices[menu.index].value
-                if row.key = "pinned"
-                    movePinned(row.pin,value)
-                    drawSettings()
-                else if row.key = "section" or row.key = "field"
-                    saveOption(row,value)
-                else
-                    saveChoice(row.key,value)
-                    drawSettings()
-                end if
-            end if
+            if row <> invalid and row.value <> menu.choices[menu.index].value then useSetting(row,menu.choices[menu.index].value)
             return true
         end if
         return menuKey(key)

@@ -93,6 +93,7 @@ sub main()
     afterDeletionChecks()
     cardMendChecks()
     playingChecks()
+    introChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1047,7 +1048,7 @@ end sub
 
 sub configurationChecks()
     m.options = {page:"home",configuration:{hidePlayedInLatest:true,subtitleMode:"Smart"}}
-    saveOption({field:"HidePlayedInLatest",flag:true},"off")
+    saveOption({field:"HidePlayedInLatest",turns:true},"off")
     check(m.top.request.body = invalid,"a save reads the current server document before posting an edit")
     d = {documents:[m.top.request]}
     first = nextDocument(d)
@@ -1062,7 +1063,7 @@ sub configurationChecks()
     check(m.options.configuration.hidePlayedInLatest,"no confirmation means the old choice is still visible")
     m.turn++
     m.options.page = "subtitles"
-    saveOption({field:"SubtitleMode",flag:false},"None")
+    saveOption({field:"SubtitleMode",turns:false},"None")
     d.documents.push(m.top.request)
     check(nextDocument(d) = invalid,"Back and opening another page cannot overtake the previous write")
     deliver(m.top,d,posted,0,invalid)
@@ -1971,6 +1972,7 @@ sub titleChoiceChecks()
     source = sourceFixture("film")
     source.supportsDirectPlay = false
     source.transcodingUrl = "/Videos/film/master.m3u8"
+    onReplyOf("intros",{items:[]})
     onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
     onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
     check(m.pageName = "video" and m.plan.heard = 2 and m.plan.shown = 4,"the player knows what it plays")
@@ -3065,6 +3067,7 @@ end sub
 
 sub streamsNow(id as string)
     source = {id:id,container:"mp4",supportsDirectPlay:true,mediaStreams:[]}
+    if m.opening <> invalid then onReplyOf("intros",{items:[]})
     onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
     m.video.duration = 2700
     m.video.state = "playing"
@@ -3096,6 +3099,94 @@ end sub
 
 function announcedWords() as string
     return m.announced.line.text+": "+m.announced.buttons[0].label+" "+m.announced.buttons[1].label
+end function
+
+sub plays(item as object, fromStart = true as boolean)
+    m.info = deviceFixture()
+    m.item = item
+    m.details = invalid
+    m.queue = invalid
+    m.menu = invalid
+    m.earlier = []
+    m.alone = false
+    m.stepping = false
+    m.film = invalid
+    startFilm(fromStart)
+end sub
+
+sub introChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    film = {id:"film",name:"Film",type:"Movie",userData:{},runTimeTicks:72000000000&}
+    plays(film)
+    check(m.opening <> invalid and m.top.request.kind = "stream","a film from its beginning may have trailers, asked for at the same time")
+    source = {id:"film",container:"mp4",supportsDirectPlay:true,mediaStreams:[]}
+    onReplyOf("stream",{playSessionId:"one",mediaSources:[source]})
+    check(m.pageName = "loading","it waits for what the server has")
+    onReplyOf("intros",{items:[]})
+    check(m.pageName = "video" and m.playItem.id = "film","and starts without a second question when there is nothing")
+    endVideo()
+    plays(film)
+    onReplyOf("intros",{items:[{id:"t1",name:"T1",type:"Video"},{id:"t2",name:"T2",type:"Video"}]})
+    check(m.playItem.id = "t1" and m.top.request.kind = "stream","a trailer comes first")
+    streamsNow("t1")
+    check(playerKeys() = "next favorite" and m.controls.following.id = "t2","with a way past it")
+    playerAction("next")
+    check(m.playItem.id = "t2","to the second one")
+    onReplyOf("stream",invalid)
+    check(m.playItem.id = "film" and m.film = invalid and m.top.request.kind = "stream","one that cannot be played is passed over")
+    streamsNow("film")
+    check(m.pageName = "video" and m.earlier.count() = 0,"and then the film")
+    stopFilm(false)
+    plays(film)
+    onReplyOf("intros",{items:[{id:"t1",name:"T1",type:"Video"}]})
+    streamsNow("t1")
+    m.video.state = "finished"
+    onVideoState()
+    check(m.playItem.id = "film" and m.pageName = "loading","it goes on without announcing the film")
+    m.film = {item:film}
+    returnToTitle()
+    check(m.film = invalid,"Back ends all of it")
+    film.userData.playbackPositionTicks = 6000000000&
+    plays(film,false)
+    check(m.opening = invalid,"nobody sees trailers again in the middle of a film")
+    m.current.settings = {cinema_mode:["off",1&]}
+    plays(film)
+    check(m.opening = invalid,"or who does not want any")
+    m.current.settings = invalid
+
+    m.memory = {kept:{skipBackLength:"5000",skipForwardLength:"15000"}}
+    streamsNow("film")
+    m.controls.line.length = 7200
+    m.position = 100
+    playKeys("right")
+    check(m.controls.line.place = 115,"a press goes as far as they want")
+    playKeys("back left")
+    check(m.controls.line.place = 95,"and back")
+    playKeys("back")
+    m.memory = {}
+
+    showBar()
+    m.controls.watchedFrom = 0
+    reaches(600)
+    m.video.state = "paused"
+    onVideoState()
+    m.controls.rest = {totalSeconds:sixMinutes}
+    m.video.seek = invalid
+    togglePause()
+    check(m.video.seek = 594 and m.video.control = "resume","after a long pause it goes back a little")
+    m.video.state = "playing"
+    onVideoState()
+    check(m.controls.rest = invalid,"once")
+    check(placeAfterPause(59,600,0) = 600 and placeAfterPause(60,600,0) = 597 and placeAfterPause(1200,600,0) = 590,"the longer the pause, the further")
+    check(placeAfterPause(1200,600,595) = 595 and placeAfterPause(1200,600,599) = 600,"never to what was not just seen")
+    endVideo()
+    m.pageName = "home"
+    m.item = invalid
+    m.playItem = invalid
+end sub
+
+function sixMinutes() as integer
+    return 360
 end function
 
 sub playingChecks()
@@ -3236,6 +3327,7 @@ sub playingChecks()
     m.pageName = "home"
 
     m.chosen = {seriesId:"s",tracks:{subtitle:false}}
+    m.current.settings.cinema_mode = ["off",1&]
     startFilm(true,{id:"e5",name:"e5",type:"Episode",seriesId:"s",runTimeTicks:27000000000&})
     answer = {playSessionId:"one",mediaSources:[{id:"e5",container:"mp4",supportsDirectPlay:true,defaultSubtitleStreamIndex:3,mediaStreams:[{type:"Subtitle",index:3,language:"eng"}]}]}
     m.top.request = {}
