@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -251,6 +253,23 @@ void main() {
     final asked = server.to('/Items').map((request) => request.uri.queryParameters);
     expect(asked.where((query) => query['albumArtistIds'] == 'a1'), hasLength(1));
     expect(asked.where((query) => query['contributingArtistIds'] == 'a1'), hasLength(1));
+  });
+
+  test('getArtist says who it is before all that they have made has come', () async {
+    final held = Completer<Object?>();
+    final (sut, _) = newSut({
+      'GET /Items/a1': {'Id': 'a1', 'Type': 'MusicArtist', 'Name': 'Ada'},
+      'GET /Items': held,
+      'GET /Items/a1/Similar': newPage(const []),
+    });
+    final early = <String?>[];
+
+    final page = sut.getArtist('a1', onArtist: (artist) => early.add(artist.name));
+    await pumpEventQueue();
+
+    expect(early, ['Ada']);
+    held.complete(newPage([_album]));
+    expect((await page).albums, hasLength(1));
   });
 
   group('getSongs', () {

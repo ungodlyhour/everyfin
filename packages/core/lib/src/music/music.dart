@@ -265,7 +265,8 @@ class Music {
     );
   }
 
-  Future<ArtistPage> getArtist(String id) async {
+  /// [onArtist] gets who it is as soon as that is there, for a page that does not wait for all that they have made.
+  Future<ArtistPage> getArtist(String id, {void Function(BaseItemDto artist)? onArtist}) async {
     final albums = _optional(
       _getItems(
         kind: BaseItemKind.musicAlbum,
@@ -302,8 +303,10 @@ class Music {
       ),
     );
     final similar = _optional(_library.getSimilar(id));
+    final artist = await _library.getItem(id);
+    onArtist?.call(artist);
     return ArtistPage(
-      artist: await _library.getItem(id),
+      artist: artist,
       songs: await songs,
       albums: await albums,
       appearsOn: await appearsOn,
