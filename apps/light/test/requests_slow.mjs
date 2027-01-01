@@ -194,7 +194,7 @@ await Promise.all([
   }, { seerr: someOfSeries() }),
 
   walk('What a collection lacks comes also after somebody has come back to it', asks, async (app, seerr) => {
-    const { press, reads, see, wait } = app;
+    const { press, reads, rest, run, wait } = app;
     await reads('.navigation', 'Discover');
     const asking = seerr.hold(/^GET collection/);
     await openIn(app, 'Collections');
@@ -210,10 +210,15 @@ await Promise.all([
     assert.equal(asking.count, 1);
     await press('Down');
     await reads('.row.active .card.selected', 'Low Tide');
+    // It goes before the highlight has been there for long enough to fetch the pictures of the row.
+    await run('patience = 1500');
+    await press('Right');
     seerr.isTaken = true;
     await wait(`!${row('Not in your library')}`);
     await reads('.collection .card.selected', 'Big Buck Bunny');
-  }, { early: hurry }),
+    await rest(1500);
+    await wait('true');
+  }, { early: hurry + 'var patience = 0; { const later = setTimeout; setTimeout = (run, time, ...more) => later(run, time < 500 ? Math.max(time, patience) : time, ...more); }' }),
 
   walk('Nothing of it stays when it is taken from somebody', asks, async (app, seerr) => {
     const { press, read, reads, rest, see, wait, run } = app;

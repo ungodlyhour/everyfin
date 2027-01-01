@@ -56,6 +56,7 @@ class _BelowGrid {
 
   /// Puts it at [top] below the first row of the page, and moves that away while the highlight is here.
   void show(int top, {required bool isNear}) {
+    _rest?.cancel();
     final titles = _titles;
     if (titles == null) {
       _line?.remove();
@@ -67,7 +68,6 @@ class _BelowGrid {
     final line = _line ??= _Line(_session, _track, titles, top, widthOf('canvas') - size('gutter'));
     line.root.style.top = '${top}px';
     line.scroll(column ?? 0);
-    _rest?.cancel();
     if (isNear || column != null) _rest = Timer(delay('restDelay'), () => line.load(column ?? 0));
     if (column == null) return;
     (_track as web.HTMLElement).style.transform = 'translateY(${size('peek') - top}px)';
