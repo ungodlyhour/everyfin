@@ -21,6 +21,7 @@ extension DetailsPage on App {
     if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);
     if (item.type == BaseItemKind.season) return season(session, item, back);
-    load(() => session.details.load(item), (details) => _TitlePage(this, session, details, back).show(), back);
+    final place = _TitlePage(this, session, item, back);
+    load(() => session.details.load(item), place.arrive, back, meanwhile: place.wait);
   }
 }

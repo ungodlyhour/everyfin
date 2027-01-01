@@ -3,8 +3,16 @@ part of 'pages.dart';
 typedef _Season = ({BaseItemDto season, List<BaseItemDto> episodes});
 
 extension SeasonPage on App {
-  void season(Session session, BaseItemDto card, Action back) =>
-      load(() => session.details.loadSeason(card), (found) => _SeasonPlace(this, session, found, back).show(), back);
+  void season(Session session, BaseItemDto card, Action back) => load(
+    () => session.details.loadSeason(card),
+    (found) => _SeasonPlace(this, session, found, back).show(),
+    back,
+    meanwhile: () {
+      final page = open('season', back);
+      _SeasonPlace.split(page, session, card).wait();
+      return page;
+    },
+  );
 }
 
 /// All episodes of one season with what they are about, starting at the one to watch: SeasonScreen in the client.
@@ -26,6 +34,17 @@ class _SeasonPlace {
   int _option = 0;
   final _rows = Window<web.HTMLElement>();
 
+  static _Split split(Page page, Session session, BaseItemDto season, [List<String> facts = const []]) => _Split(
+    page,
+    session,
+    art: season.poster,
+    icon: 'series',
+    shape: 'splitPoster',
+    kicker: season.seriesName,
+    title: season.name,
+    facts: [?season.productionYear?.toString(), ...facts].join(' · '),
+  );
+
   BaseItemDto get season => _found.season;
   int get _step => heightOf('episode') + size('listExtra');
 
@@ -41,19 +60,9 @@ class _SeasonPlace {
       _index = _before?.placeIn(_episodes) ?? _index;
     }
     final page = _page = app.open('season', back);
-    _split = _Split(
-      page,
-      session,
-      art: season.poster,
-      icon: 'series',
-      shape: 'splitPoster',
-      kicker: season.seriesName,
-      title: season.name,
-      facts: [
-        ?season.productionYear?.toString(),
-        plural('episode_count', _episodes.where((episode) => !episode.isComing).length),
-      ].join(' · '),
-    );
+    _split = split(page, session, season, [
+      plural('episode_count', _episodes.where((episode) => !episode.isComing).length),
+    ]);
     _addOptions();
     _option = min(_option, _split.options.length - 1);
     if (_episodes.isEmpty) _split.tell(t('library_empty'));

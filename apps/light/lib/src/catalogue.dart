@@ -215,7 +215,8 @@ web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, i
 }
 
 web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, MissedPictures missed) {
-  final image = _picture(parent);
+  final carried = _carried.claim(uri);
+  final image = _picture(parent, carried);
   final giveUp = image.onerror;
   void miss(web.Event _) {
     image
@@ -228,13 +229,14 @@ web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, MissedPictures miss
     });
   }
 
-  return image
-    ..onerror = miss.toJS
-    ..src = '$uri';
+  image.onerror = miss.toJS;
+  if (carried == null) image.src = '$uri';
+  return image;
 }
 
-web.HTMLImageElement _picture(web.Element parent) {
-  final image = add(parent, 'art', null, 'img') as web.HTMLImageElement;
+web.HTMLImageElement _picture(web.Element parent, [web.HTMLImageElement? carried]) {
+  if (carried != null) parent.appendChild(carried);
+  final image = carried ?? add(parent, 'art', null, 'img') as web.HTMLImageElement;
   image.alt = '';
   image.onerror = ((web.Event _) => image.remove()).toJS;
   return image;
@@ -680,7 +682,7 @@ class _Card {
   }
 
   void remove() {
-    _image?.removeAttribute('src');
+    _letGo(_image);
     root.remove();
   }
 }

@@ -4,12 +4,14 @@ typedef _GoOn = ({BaseItemDto item, Duration position});
 
 /// The page of a film, an episode, a series or a video: DetailsScreen in the client.
 class _TitlePage {
-  _TitlePage(this.app, this.session, this._details, this.back);
+  /// The [_card] is what is known from the start.
+  _TitlePage(this.app, this.session, this._card, this.back);
 
   final App app;
   final Session session;
   final Action back;
-  ItemDetails _details;
+  final BaseItemDto _card;
+  late ItemDetails _details = ItemDetails(item: _card, version: _card);
 
   /// The version chosen here. Null leaves it to the server.
   String? _versionId;
@@ -52,11 +54,28 @@ class _TitlePage {
   Page get _page => _about.page;
   BaseItemDto get _item => _details.item;
   BaseItemDto get _version => _details.version;
+  Artwork? get _behind => _item.backdrop ?? _item.wide;
   bool get _isSeries => _item.type == BaseItemKind.series;
   bool get _isEpisode => _item.type == BaseItemKind.episode;
   String? get _seriesId => _isSeries ? _item.id : _item.seriesId;
   bool get _canPlay => _item.canPlay && session.profile.canPlayMedia;
   bool get _hasVersions => _item.mediaSources.length > 1;
+
+  /// Has its place for everything until the server has said the rest.
+  Page wait() {
+    _before = session.played;
+    _revision = session.library.revision.value;
+    _begin();
+    _about.wait(_card);
+    return _page;
+  }
+
+  void arrive(ItemDetails details) {
+    _details = details;
+    if (!_page.active) return show();
+    _page.isOnWay = false;
+    _fillIn();
+  }
 
   void show() {
     if (session.played != _before) {
@@ -64,8 +83,19 @@ class _TitlePage {
     } else if (_revision != session.library.revision.value) {
       _apply(session.library.change);
     }
+    _begin();
+    _fillIn();
+  }
+
+  void _begin() {
     final page = app.open('detail', back);
-    _about = _HeadedPage(page, session, _item.backdrop ?? _item.wide, stops: _stops)..onMove = _onMove;
+    _about = _HeadedPage(page, session, _behind, stops: _stops)..onMove = _onMove;
+    page.leave = _about.dispose;
+  }
+
+  void _fillIn() {
+    final page = _page;
+    _about.light(_behind);
     _drawHead();
     _showRows(_remote);
     final minutes = EveryMinute(session.platform.clock, () => _head.tellTime());
@@ -148,6 +178,7 @@ class _TitlePage {
       badges: source == null
           ? const []
           : describeFile(source, sound: _tracks.findSound(_item, source), is3D: _version.video3DFormat != null),
+      mayHaveTagline: _card.mayHaveTagline,
     );
     _about.tell(_head.story, () => app.about(_item, show));
     _addButtons();
@@ -317,6 +348,7 @@ class _TitlePage {
   /// Says everything above the rows anew. The highlight stays where it is.
   void _redraw() {
     _stop = _about.name ?? _stop;
+    _carried.take(_page.root);
     _drawHead();
     final cards = _about.cards;
     _rows = cards.rows;

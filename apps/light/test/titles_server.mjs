@@ -67,7 +67,10 @@ export async function serveTitles(folder) {
         '/Items/rich/SpecialFeatures': () => json([{ Id: 'extra', Name: 'Four winters', ExtraType: 'BehindTheScenes', Type: 'Video', MediaType: 'Video', RunTimeTicks: minutes(18) }]),
         '/Items/rich/Collections': () => json(list([{ Id: 'hollow', Name: 'Hollow', Type: 'BoxSet', ImageTags: {} }])),
         '/Items/rich/Similar': () => patch(answer => answer),
-        '/Items/person-nora': () => json({ Id: 'person-nora', Name: 'Nora', Type: 'Person' }),
+        '/Items/person-nora': async () => {
+          await state.hold?.(path);
+          json({ Id: 'person-nora', Name: 'Nora', Type: 'Person' });
+        },
         ['/LiveTv/Programs/' + state.programme]: () => state.isGone ? send(404) : patch(item => ({ ...item, ...programme })),
       };
       if (!answers[path] && !state.hold?.(path)) return false;

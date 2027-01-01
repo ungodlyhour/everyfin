@@ -76,11 +76,12 @@ class _Failure {
 }
 
 extension Failures on App {
-  /// Puts another page in the place of [page]. Whoever is on the places above it, on the face or on the song stays there.
+  /// Puts another page in the place of [page], unless that goes on itself. Whoever is on the places above it, on the face or on the song stays there.
   void _show(Page page, Action show) {
     if (page.bar case final bar?) places!.preview = bar.focused;
     final (wasOnFace, wasOnSong) = (page.corner.isSelected, music?.selected == true);
     show();
+    if (current == page) return;
     if (wasOnFace) current!.corner.enter();
     if (wasOnSong && !music!.selected) music!.select();
   }

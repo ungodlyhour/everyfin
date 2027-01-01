@@ -37,6 +37,9 @@ class _Split {
   void option(String icon, String label, Action invoke) =>
       options.add((button: _optionRow(_choices, _option(label, invoke, icon: icon)), invoke: invoke));
 
+  /// The list is on its way, and what can be done with it.
+  void wait() => waiting(_area);
+
   /// Takes the place of a list with nothing in it.
   void tell(String words) => add(_area, 'split-empty type-heading', words);
 

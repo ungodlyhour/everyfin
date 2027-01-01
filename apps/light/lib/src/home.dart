@@ -159,7 +159,21 @@ class Backdrop {
     if (_wanted == art || !session.preferences.hasBackdrops.value) return;
     _wanted = art;
     _rest?.cancel();
-    _rest = Timer(delay('backdropDelay'), _load);
+    if (!_isCarried(art)) _rest = Timer(delay('backdropDelay'), _load);
+  }
+
+  Uri? _uriOf(Artwork art) => readOutsideId(art.itemId) == null
+      ? art.uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
+      : null;
+
+  /// Whether it was on the page before this one, and is on this from the beginning.
+  bool _isCarried(Artwork? art) {
+    final uri = art == null || _image != null ? null : _uriOf(art);
+    final image = uri == null ? null : _carried.claim(uri);
+    if (image == null) return false;
+    _shown = art;
+    root.appendChild(_image = image);
+    return true;
   }
 
   Future<void> _load() async {
@@ -173,9 +187,7 @@ class Backdrop {
     }
     final image = _pending = web.HTMLImageElement();
     image.className = 'art';
-    final uri = readOutsideId(art.itemId) == null
-        ? art.uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
-        : null;
+    final uri = _uriOf(art);
     try {
       uri == null ? await session.outside.show(image, art, pixels(widthOf('backdrop'))) : image.src = '$uri';
       await image.decode().toDart;
@@ -203,7 +215,7 @@ class Backdrop {
   void dispose() {
     _rest?.cancel();
     _pending?.removeAttribute('src');
-    _image?.removeAttribute('src');
+    _letGo(_image);
     root.remove();
   }
 }

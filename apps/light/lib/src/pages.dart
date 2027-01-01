@@ -51,6 +51,7 @@ part 'below_grid.dart';
 part 'care.dart';
 part 'care_page.dart';
 part 'care_pick.dart';
+part 'carried.dart';
 part 'catalogue.dart';
 part 'collection.dart';
 part 'corner.dart';
@@ -392,6 +393,7 @@ class App {
     current?.cancelHold();
     current?.bar?.dispose();
     saver.touch();
+    _carried.take(screen);
     current?.leave();
     screen.textContent = '';
     enlarge(session?.preferences.zoom.value ?? DisplayZoom.usual);
@@ -424,7 +426,8 @@ class App {
   }
 
   /// [onFailure] hears of the page that says what went wrong, and [steps] are what helps besides another attempt. That
-  /// comes by itself as often as [every] says.
+  /// comes by itself as often as [every] says. [meanwhile] opens a page with what is known already, which [show] can go on
+  /// with. Otherwise there are only the fins.
   Future<void> load<T>(
     Future<T> Function() ask,
     void Function(T) show,
@@ -433,11 +436,20 @@ class App {
     List<_Step> Function(Object)? steps,
     void Function(Page page)? onFailure,
     _Again every = _onceThere,
+    Page Function()? meanwhile,
   }) async {
-    final page = open('loading', back);
-    _cornerOnWay(page);
-    waiting(page.root);
-    void again() => load(ask, show, back, describe: describe, steps: steps, onFailure: onFailure, every: every);
+    final page = meanwhile?.call() ?? _openWaiting(back);
+    page.isOnWay = true;
+    void again() => load(
+      ask,
+      show,
+      back,
+      describe: describe,
+      steps: steps,
+      onFailure: onFailure,
+      every: every,
+      meanwhile: meanwhile,
+    );
     try {
       final answer = await ask();
       page.whenInFront(() => _show(page, () => show(answer)));
@@ -455,6 +467,13 @@ class App {
         }),
       );
     }
+  }
+
+  Page _openWaiting(Action back) {
+    final page = open('loading', back);
+    _cornerOnWay(page);
+    waiting(page.root);
+    return page;
   }
 }
 
@@ -567,6 +586,9 @@ class Page {
   }
 
   void uncover() => highlight(_covered);
+
+  /// Whether what it is for has not come yet.
+  bool isOnWay = false;
 
   /// Under something else it is what has the highlight once that is gone.
   void highlight(web.HTMLElement? next) {

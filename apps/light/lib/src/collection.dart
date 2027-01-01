@@ -1,11 +1,10 @@
 part of 'pages.dart';
 
 extension CollectionPage on App {
-  void collection(Session session, BaseItemDto item, Action back) => load(
-    () => _findCollection(session, item.id!),
-    (found) => _CollectionPlace(this, session, found, back).show(),
-    back,
-  );
+  void collection(Session session, BaseItemDto card, Action back) {
+    final place = _CollectionPlace(this, session, back);
+    load(() => _findCollection(session, card.id!), place.arrive, back, meanwhile: () => place.wait(card));
+  }
 
   void playList(
     Session session,
@@ -59,12 +58,12 @@ Future<_Collected> _findCollection(Session session, String id) async {
 /// A collection with what is in it, in the order its maker chose: CollectionScreen in the client. All of one kind is a
 /// grid, and of several kinds each has a row.
 class _CollectionPlace {
-  _CollectionPlace(this.app, this.session, this._found, this.back);
+  _CollectionPlace(this.app, this.session, this.back);
 
   final App app;
   final Session session;
   final Action back;
-  _Collected _found;
+  late _Collected _found;
   late final _around = _DetailOutside(app, session, _item);
   late int _revision = session.library.revision.value;
   final _stops = Stops<web.HTMLElement>();
@@ -80,11 +79,41 @@ class _CollectionPlace {
   Page get _page => _about.page;
   bool get _canPlay => !_contents.isEmpty && session.profile.canPlayMedia;
 
+  Page wait(BaseItemDto card) {
+    _begin(card.backdrop);
+    _about.wait(card);
+    return _page;
+  }
+
+  void arrive(_Collected found) {
+    _found = found;
+    if (!_page.active) return show();
+    _page.isOnWay = false;
+    _fillIn();
+  }
+
   void show() {
     _found = (item: session.library.change.applyTo(_item), contents: _contents);
+    _begin(_behind);
+    _fillIn();
+  }
+
+  void _begin(Artwork? behind) {
+    final page = app.open('detail', back);
+    _about = _HeadedPage(page, session, behind, stops: _stops);
+    page.leave = _about.dispose;
+  }
+
+  Artwork? get _behind {
+    final first = _contents.list?[0] ?? _contents.groups.firstOrNull?.items.firstOrNull;
+    return _item.backdrop ?? first?.backdrop;
+  }
+
+  void _fillIn() {
     final list = _contents.list;
-    final first = list?[0] ?? _contents.groups.firstOrNull?.items.firstOrNull;
-    _about = _HeadedPage(app.open('detail', back), session, _item.backdrop ?? first?.backdrop, stops: _stops)..clear();
+    _about
+      ..light(_behind)
+      ..clear();
     _drawHead();
     _stop ??= _about.stops.nameAt(_about.first);
     list == null || _contents.isEmpty ? _showRows() : _showGrid(list);
@@ -187,7 +216,8 @@ class _CollectionPlace {
   void _showGrid(PagedList<BaseItemDto> list) {
     final page = _page;
     final stops = _about.stops;
-    final track = add(add(page.root, 'viewport'), 'track collection')..appendChild(_about.hero);
+    final track = add(add(page.root, 'viewport'), 'track collection');
+    _about.standOn(track);
     _about.hero.style.top = '-${_about.height}px';
     final format = _titles('', [], list[0]?.type);
     final space = widthOf('canvas') - 2 * size('gutter') + size('cardGap');

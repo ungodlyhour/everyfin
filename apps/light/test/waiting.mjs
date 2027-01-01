@@ -199,9 +199,10 @@ async function checkLate() {
   // The same goes for the face above a page that is still to come.
   late = /^GET \/Items\/[0-9a-f]{32}(\?|$)/;
   await press('Enter');
-  await see('.loading .fins');
+  await see('.detail .heading');
   await press('Up');
-  await see('.loading .corner.selected');
+  await see('.detail .corner.selected');
+  assert.equal(await run("document.querySelectorAll('.detail .button').length"), 0);
   await letGo();
   await see('.detail .actions .button');
   await see('.detail .corner.selected');

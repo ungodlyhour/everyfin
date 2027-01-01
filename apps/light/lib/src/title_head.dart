@@ -3,24 +3,35 @@ part of 'pages.dart';
 /// What a title is: its name, the facts worth knowing first, and the start of its story. DetailsHeading in the client.
 class _TitleHead {
   /// The [badges] are about its file. They have their place where there is to be a file, also while nobody knows more of
-  /// it.
-  _TitleHead(web.Element parent, this._session, this._item, {BaseItemDto? version, List<FileBadge> badges = const []})
-    : _version = version,
-      _hasBadges = _session.preferences.hasFileBadges.value && _item.hasFile {
+  /// it. What is [_isOnWay] is only what a card says, and nobody knew from that whether a title that [mayHaveTagline] has
+  /// one.
+  _TitleHead(
+    web.Element parent,
+    this._session,
+    this._item, {
+    BaseItemDto? version,
+    List<FileBadge> badges = const [],
+    bool isOnWay = false,
+    bool mayHaveTagline = false,
+  }) : _version = version,
+       _isOnWay = isOnWay,
+       _hasBadges = _session.preferences.hasFileBadges.value && _item.hasFile {
     final words = add(parent, 'copy-lines');
     final lines = [
       _addName(words),
       if (_item.type == BaseItemKind.episode) add(words, 'type-heading', _item.name),
       if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
         add(words, 'type-heading', _item.artists.join(', ')),
-      if (_item.taglines.firstOrNull case final tagline? when tagline.isNotEmpty) add(words, 'tagline', tagline),
+      if (_item.taglines.firstOrNull ?? '' case final tagline when tagline.isNotEmpty || mayHaveTagline)
+        add(words, 'tagline', tagline.isEmpty ? '\u00a0' : tagline),
       _facts = add(words, 'copy-facts'),
       if (_hasBadges) _addBadges(words, badges),
       add(words, 'credits type-credit', describeCredits(_item)),
     ];
     tellTime();
     final most = lines.length > (_hasBadges ? 5 : 4) ? 2 : 3;
-    story = _addStory(parent, describeSuggestion(_session.outside.mixed.reasonOf(_item)), _item, words, most: most);
+    final reason = describeSuggestion(_session.outside.mixed.reasonOf(_item));
+    story = _addStory(parent, reason, _item, words, most: most, isOnWay: isOnWay);
   }
 
   /// Longer names than this are written smaller, so they still fit.
@@ -29,7 +40,7 @@ class _TitleHead {
   final Session _session;
   final BaseItemDto _item;
   final BaseItemDto? _version;
-  final bool _hasBadges;
+  final bool _isOnWay, _hasBadges;
   late final web.HTMLElement _facts;
 
   /// Null when there is no more to say than is there.
@@ -40,7 +51,13 @@ class _TitleHead {
     _facts.textContent = '';
     factsLine(
       _facts,
-      describeFacts(_item, version: _version, now: _session.platform.clock.now(), hasPicture: !_hasBadges),
+      describeFacts(
+        _item,
+        version: _version,
+        now: _session.platform.clock.now(),
+        isWaiting: _isOnWay,
+        hasPicture: !_hasBadges,
+      ),
     );
   }
 
@@ -50,7 +67,8 @@ class _TitleHead {
     if (_item.logo case final logo?) {
       title.classList.add('logo');
       final image = picture(title, logo, _session, pixels(size('logoWidth')), pixels(size('logoHeight')));
-      image.onload = ((web.Event _) => title.classList.add('pictured')).toJS;
+      void show() => title.classList.add('pictured');
+      image.complete && image.naturalWidth > 0 ? show() : image.onload = ((web.Event _) => show()).toJS;
     }
     return title;
   }
@@ -72,6 +90,7 @@ web.HTMLElement? _addStory(
   BaseItemDto item,
   web.HTMLElement words, {
   required int most,
+  bool isOnWay = false,
 }) {
   final line = size('bodyLine') / 10;
   final around = 2 * size('storySpace');
@@ -80,7 +99,7 @@ web.HTMLElement? _addStory(
   final place = add(parent, 'story-place')..style.height = '${(lines * line).ceil() + around}px';
   final text = plainText([?reason, ?item.overview].join(' '));
   if (text.isNotEmpty) return _storyIn(place, text, lines: lines);
-  return hasAbout(item) ? _storyIn(place, t('about_more'), lines: lines, style: 'none') : null;
+  return !isOnWay && hasAbout(item) ? _storyIn(place, t('about_more'), lines: lines, style: 'none') : null;
 }
 
 /// The start of a longer [text] in so many [lines], for the remote to open the rest: Story in the client.
@@ -102,12 +121,22 @@ void _pressAbove(Stops<web.HTMLElement> stops, Cards cards, Key key) {
   cards.draw(moving: true);
 }
 
+/// Shows only [hero], which is above the rows of a page and so [high], where it stands once those are there.
+web.HTMLElement _standAlone(Page page, web.HTMLElement hero, int high) {
+  final viewport = add(page.root, 'viewport');
+  add(viewport, 'track')
+    ..appendChild(hero)
+    ..style.transform = 'translateY(${high}px)';
+  return viewport;
+}
+
 /// A page about one thing: what it is, what to do with it, and rows of what belongs to it. DetailsPage in the client. The
 /// remote starts on the buttons.
 class _HeadedPage {
   /// The [stops] of one that is opened again know where somebody was.
   _HeadedPage(this.page, this.session, Artwork? behind, {required this.stops}) {
-    _backdrop = Backdrop(page, session)..show(behind);
+    _backdrop = Backdrop(page, session);
+    light(behind);
     _face = _corner(page, session);
     hero = add(page.root, 'hero');
     copy = add(hero, 'copy titled');
@@ -125,6 +154,7 @@ class _HeadedPage {
   late final web.HTMLElement _face, hero, copy, _actions, _choices;
   late Cards cards;
   bool _hasCards = false;
+  web.HTMLElement? _waiting;
   Remote get remote => cards.remote;
 
   /// Hears whenever the highlight has moved.
@@ -132,8 +162,24 @@ class _HeadedPage {
 
   bool get isAbove => remote.row == 0;
 
+  /// A card may not have said which picture belongs behind it.
+  void light(Artwork? behind) => _backdrop.show(behind);
+
+  /// Says what the [card] of something knows, in its place already. There is nothing to do with it yet.
+  void wait(BaseItemDto card) {
+    _TitleHead(copy, session, card, isOnWay: true, mayHaveTagline: card.mayHaveTagline);
+    hero.style.top = '-${height}px';
+    _waiting = _standAlone(page, hero, height);
+  }
+
+  void standOn(web.Element track) {
+    track.appendChild(hero);
+    _waiting?.remove();
+  }
+
   /// Takes away what stands above the rows, to say it anew.
   void clear() {
+    _carried.take(copy);
     for (final part in [copy, _actions, _choices]) {
       part.textContent = '';
     }
@@ -196,7 +242,7 @@ class _HeadedPage {
     at.change(0, stops.elements.length, stops.find(name) ?? at.at(0));
     cards = Cards(page, session, at, rows, stops.elements, head: height, above: above, bind: false)
       ..onAction = () => stops.choose(at.column);
-    cards.track.appendChild(hero);
+    standOn(cards.track);
     _hasCards = true;
     page
       ..press = press

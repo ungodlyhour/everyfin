@@ -9,6 +9,7 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   await see('.grid .card.selected');
   await press('ok');
   await includes('.detail .heading', 'Animals with Plans');
+  await see('.detail .actions .selected');
   await press('down', 'right');
   await includes('.collection .card.selected', 'Cosmos Laundromat');
   await press('ok');

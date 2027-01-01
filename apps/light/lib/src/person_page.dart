@@ -13,12 +13,17 @@ extension PersonPages on App {
     }
 
     unawaited(
-      load(() => (session.library.getItem(card.id!), session.people.getWork(card.id!)).wait, (answer) {
-        final (person, work) = answer;
-        final page = _PersonPage(this, session, person, work, back);
-        if (before != null) page.keepPlaces(before);
-        page.show();
-      }, back),
+      load(
+        () => (session.library.getItem(card.id!), session.people.getWork(card.id!)).wait,
+        (answer) {
+          final (person, work) = answer;
+          final page = _PersonPage(this, session, person, work, back);
+          if (before != null) page.keepPlaces(before);
+          page.show();
+        },
+        back,
+        meanwhile: _PersonPage(this, session, card, const [], back).wait,
+      ),
     );
   }
 }
@@ -55,6 +60,16 @@ class _PersonPage {
   /// The same page as it was [before] something on it changed.
   void keepPlaces(_PersonPage before) =>
       _remote = _keepPlaces(before._remote, before._rows, _rows, buttons: before._remote.lengths[0]);
+
+  /// Only who it is.
+  Page wait() {
+    final page = app.open('detail', back);
+    _corner(page, session);
+    final hero = add(page.root, 'hero');
+    _describe(hero);
+    _standAlone(page, hero, size('detailHeight') + size('buttonsHeight') + size('detailSpace'));
+    return page;
+  }
 
   void show() {
     if (_revision != session.library.revision.value && !person.isOutside) {

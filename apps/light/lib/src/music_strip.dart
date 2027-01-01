@@ -69,7 +69,7 @@ class MusicStrip {
 
   void attach(Page next) {
     // What was being loaded has come, below the page of what plays.
-    final isInFront = _playing != null && page.root.className == 'loading';
+    final isInFront = _playing != null && page.isOnWay;
     _opening = null;
     _playing?.dispose();
     page = next;
