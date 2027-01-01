@@ -113,6 +113,7 @@ class _ItemActions {
         ),
       if (item.canFavorite) favorite,
     ],
+    if (_canPlay) _option(t('play_on'), () => unawaited(app.othersFor(session).send(item, back)), icon: 'cast'),
     if (session.care.canPut(item))
       _option(t('care_more'), () => unawaited(app.openCare(session, back, title: item)), icon: 'home'),
     ...lists,

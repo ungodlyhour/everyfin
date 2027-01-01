@@ -934,6 +934,24 @@ def light(data):
         ("noticeTop", "toasts", r"isAtFoot \? null : (\d+)"),
         ("programmeLogo", "../screens/live_tv/programme_screen", r"size: const Size\((\d+)"),
         ("programmeLogoHeight", "../screens/live_tv/programme_screen", r"size: const Size\(\d+, (\d+)"),
+        ("otherPicture", "../screens/remote/control_screen", r"_pictureWidth = (\d+)"),
+        ("otherSummary", "item_heading", r"_overviewLines = (\d+)"),
+        ("otherRow", "../screens/remote/control_screen", r"_rowHeight = (\d+)"),
+        ("otherTop", "../screens/remote/control_screen", r"_news\),\s+const SizedBox\(height: (\d+)"),
+        ("otherSide", "../screens/remote/control_screen", r"spacing: (\d+),\s+children: \[\s+if \(item != null\) _picture"),
+        ("otherIdle", "../screens/remote/control_screen", r"height: item == null \? (\d+)"),
+        ("otherHeading", "../screens/remote/control_screen", r"height: item == null \? \d+ : (\d+)"),
+        ("otherIcon", "../screens/remote/control_screen", r"Icon\(AppIcons.cast, size: (\d+)"),
+        ("otherLevel", "../screens/remote/control_screen", r"builder: \(focusNode, \{required isAutofocused\}\) => Row\(\s+spacing: (\d+)"),
+        ("otherTime", "../screens/remote/control_timeline", r"target \?\? position\), width: (\d+)"),
+        ("otherLeft", "../screens/remote/control_timeline", r"width: (\d+), isLeft: true"),
+        ("otherGap", "../screens/remote/control_timeline", r"spacing: isInHand \? \d+ : (\d+)"),
+        ("typingHelp", "../screens/text_entry_screen", r"EdgeInsets.only\(top: (\d+)\)"),
+        ("padFlash", "../screens/remote/remote_pad", r"_flash = Duration\(milliseconds: (\d+)\)"),
+        ("padKey", "../screens/remote/remote_pad", r"width: (\d+),\s+height: \d+,\s+margin"),
+        ("padGap", "../screens/remote/remote_pad", r"margin: const EdgeInsets.all\((\d+)"),
+        ("padIcon", "../screens/remote/remote_pad", r"Icon\(icon, size: (\d+)"),
+        ("padTop", "../screens/remote/remote_pad", r"isLow \? \d+ : (\d+)"),
         ("channelWide", "../screens/live_tv/channel_screen", r"_picture = Size\((\d+)"),
         ("channelHigh", "../screens/live_tv/channel_screen", r"_picture = Size\(\d+, (\d+)"),
         ("channelRow", "../screens/live_tv/channel_list", r"const extent = (\d+)"),
@@ -1275,6 +1293,8 @@ def simple_home(data):
     sizes["cornerPerson"] = measurement(CLIENT, corner, r"class _Person [\s\S]*?static const width = (\d+)\.0;", "person in the corner")
     sizes["aboveTop"] = measurement(CLIENT, "screens/under_title", r"top: \(room.isAmple \? (\d+) :", "name of a page")
     sizes["tones"] = len(palette["people"])
+    data["durations"]["panelRefresh"] = measurement(CLIENT, "constants", r"const panelRefresh = Duration\(seconds: (\d+)\);", "a list that stays current") * 1000
+    data["durations"]["refreshDelay"] = measurement(CLIENT, "constants", r"const refreshDelay = Duration\(seconds: (\d+)\);", "wait for the next programme") * 1000
     data["durations"]["reactionTime"] = measurement(CLIENT, "constants", r"const reactionTime = Duration\(milliseconds: (\d+)\);", "time after a press")
     sizes["largeOutside"] = sizes["largeRadius"] + sizes["largeOut"]
     height = float(re.search(r"height: ([\d.]+),\s+color: color", pages["large_buttons"])[1])

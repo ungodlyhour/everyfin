@@ -6,6 +6,7 @@ import 'package:core/about_words.dart';
 import 'package:core/arrival_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
+import 'package:core/core.dart' as core show Place;
 import 'package:core/file_words.dart';
 import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
@@ -76,6 +77,7 @@ part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
 part 'now_playing.dart';
+part 'other_devices.dart';
 part 'outside_list.dart';
 part 'outside_load.dart';
 part 'outside_menu.dart';
@@ -95,6 +97,8 @@ part 'playlist_access.dart';
 part 'programme.dart';
 part 'question.dart';
 part 'recordings.dart';
+part 'remote_controls.dart';
+part 'remote_menus.dart';
 part 'request_list.dart';
 part 'request_page.dart';
 part 'search_outside.dart';
@@ -194,6 +198,7 @@ class App {
   /// What people here should know, for the next page that is not busy with something else.
   final _news = <String>{};
   MusicStrip? music;
+  _OtherDevices? _others;
   late final saver = _Saver(this);
   Places? places;
   _SimpleStart? simpleStart;
@@ -235,10 +240,10 @@ class App {
     });
     keys.presses.listen((request) {
       if (noticePress()) return;
-      session?.callOff(request);
+      final isCalledOff = session?.callOff(request) ?? false;
       if (music case final strip? when strip.visible) {
         strip.control(request);
-      } else {
+      } else if (isCalledOff || !(_others?.answer(request) ?? false)) {
         current?.control?.call(request);
       }
     });
@@ -424,6 +429,12 @@ class Page {
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
   void Function(ControlRequest)? control;
+
+  /// Whether [control] is for all keys for playing, also while another device plays.
+  bool hasOwnKeys = false;
+
+  /// What Play would start, where that can be something on TV.
+  BaseItemDto? Function()? lit;
   void Function(int)? onChannel;
   void Function(String)? onDigit;
   _Bar? bar;

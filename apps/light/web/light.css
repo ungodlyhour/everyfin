@@ -55,7 +55,7 @@ html, body {
 .failure .button { margin-top: 0; }
 .button.selected { background: var(--focus); color: var(--onFocus); }
 .field.selected { background: var(--surfaceRaised); box-shadow: 0 0 0 var(--overlap) var(--accent); }
-.message { position: absolute; top: 100%; margin-top: var(--gap); color: var(--problem); white-space: pre-line; }
+.message:not(.glyph) { position: absolute; top: 100%; margin-top: var(--gap); color: var(--problem); white-space: pre-line; }
 .panel .number { color: var(--accent); font: var(--code-fontWeight) var(--code-fontSize)/var(--code-height) var(--typeface), sans-serif; letter-spacing: var(--code-letterSpacing); margin-bottom: var(--cardGap); }
 .qr { flex: none; width: var(--requestSize); height: var(--requestSize); background: var(--focus); margin-right: var(--requestGap); image-rendering: pixelated; }
 .instructions { white-space: pre-line; color: var(--textMuted); }
@@ -297,9 +297,9 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .empty > * + * { margin-top: var(--errorGap); }
 .empty .glyph { font-size: var(--errorSign); color: var(--textMuted); }
-.search .field, .keyboard { position: absolute; left: var(--gutter); width: calc(var(--keyboard) - var(--gutter)); }
+.search .field, .keyboard:not(.glyph) { position: absolute; left: var(--gutter); width: calc(var(--keyboard) - var(--gutter)); }
 .search .field { top: var(--topBar); background: var(--surface); color: var(--textMuted); white-space: nowrap; overflow: hidden; }
-.keyboard { top: calc(var(--topBar) + var(--keyHeight) + var(--cardGap)); }
+.keyboard:not(.glyph) { top: calc(var(--topBar) + var(--keyHeight) + var(--cardGap)); }
 .search .field { height: var(--keyHeight); }
 .keyboard .numberKeys { font-size: 0; }
 .keyboard .numberKeys::before { content: var(--icon-numberKeys); font: var(--icon)/1 Icons; }

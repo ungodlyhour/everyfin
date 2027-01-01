@@ -19,8 +19,7 @@ extension _ItemLists on _ItemActions {
     if (rows.has(item)) return _option(t('home_unpin'), () => rows.remove(item.id!), icon: 'home');
     return _option(t('home_pin'), () {
       rows.pin(item);
-      final toast = app.toasts.show(t('home_pinned'), subject: 'home');
-      toast.insertBefore(add(toast, 'glyph home'), toast.firstChild);
+      app.toasts.show(t('home_pinned'), subject: 'home', icon: 'home');
     }, icon: 'home');
   }
 

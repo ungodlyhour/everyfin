@@ -47,7 +47,7 @@ extension SimpleHomePage on App {
       return false;
     }
     if (item.isTvChannel) {
-      _SimpleWatch.open(this, session, back).tune(item);
+      tuneSimply(session, item, back);
       return true;
     }
     if (item.isMusic) {

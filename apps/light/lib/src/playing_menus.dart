@@ -11,10 +11,9 @@ extension PlayingMenus on NowPlaying {
 
   /// Whoever goes on from here comes back to this, over the page that was there before the one below it.
   Action get _back {
-    final under = page;
-    final isHome = under.root.classList.contains('home');
+    final leave = _app._beyond(page);
     return () {
-      isHome ? _app.places!.returnHome() : under.back();
+      leave();
       strip.open();
     };
   }

@@ -60,6 +60,17 @@ class _Captions {
   }
 }
 
+/// Where the mark of a line is, and how it gets on or where the next press leads.
+String _describeAim(LineMark mark, Duration target) {
+  final at = formatClock(target);
+  return switch ((mark.sign.value, mark.steps)) {
+    ((:final direction, :final pace), _) when direction > 0 => '$at  ${'›' * (pace.index + 1)}',
+    ((direction: _, :final pace), _) => '${'‹' * (pace.index + 1)}  $at',
+    (null, (:final back, :final on)) => '${formatClock(back.place)}  ‹  $at  ›  ${formatClock(on.place)}',
+    _ => at,
+  };
+}
+
 class _Preview {
   _Preview(web.Element marker, this.session) {
     bubble = add(marker, 'bubble')..concealed = true;
@@ -106,19 +117,7 @@ class _Preview {
     final x = fraction * width;
     final margin = size('preview') / 2 + size('badgeGap');
     bubble.style.transform = 'translateX(-50%) translateX(${x.clamp(margin, width - margin) - x}px)';
-    final at = formatClock(target);
-    final sign = mark.sign.value;
-    final steps = mark.steps;
-    _write(
-      label,
-      sign != null
-          ? sign.direction > 0
-                ? '$at  ${'›' * (sign.pace.index + 1)}'
-                : '${'‹' * (sign.pace.index + 1)}  $at'
-          : steps == null
-          ? at
-          : '${formatClock(steps.back.place)}  ‹  $at  ›  ${formatClock(steps.on.place)}',
-    );
+    _write(label, _describeAim(mark, target));
     final pictures = _pictures;
     if (pictures == null) return;
     final tile = pictures.at(target);

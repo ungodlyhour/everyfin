@@ -147,7 +147,7 @@ extension Catalogue on App {
   void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
     if (item.isOutside) return playOutside(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
-    if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder) {
+    if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder || BaseItemKind.person) {
       return playList(session, item, back);
     }
     if (item.isProgramme) return onAir(session, item, back);
@@ -222,6 +222,7 @@ class Cards {
     if (bind) {
       page.press = press;
       page.hold = () => onHold?.call(selected);
+      page.lit = () => lit;
       page.leave = dispose;
     }
   }
@@ -251,6 +252,9 @@ class Cards {
   late final web.HTMLElement track;
   late Action onAction;
   BaseItemDto get selected => rows[remote.row - 1].items[remote.column];
+
+  /// Null while the highlight is on a button, or on something beside them.
+  BaseItemDto? get lit => page.focus?.classList.contains('card') ?? false ? selected : null;
   void Function(BaseItemDto)? onHighlight, onHold;
 
   /// Hears of each row that comes near the screen.

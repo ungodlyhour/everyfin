@@ -196,6 +196,7 @@ class _LiveStrip {
         if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), _Menu.subtitles),
         if (session.platform.playing.capabilities.pictureShapes.length > 1) tracks(t('picture_size'), _Menu.shape),
       ],
+      (name: t('play_on'), on: false, choose: () => unawaited(_sendOn())),
       (
         name: t('playback_info'),
         on: visible.value,
@@ -205,6 +206,12 @@ class _LiveStrip {
         },
       ),
     ]);
+  }
+
+  /// Where another device has the channel, there is nothing more to see of it here.
+  Future<void> _sendOn() async {
+    await live.page.app.othersFor(live.session).open();
+    if (live.session.isDirected && live.strip == this) live.stop();
   }
 
   String _failure() {

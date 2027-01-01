@@ -43,6 +43,10 @@ extension People on App {
       }
 
       row('devices', t('sign_in_tv'), t('sign_in_tv_detail'), () => _approve(active, back));
+      row('cast', t('play_on'), _others?.chosen ?? '', () {
+        page.back();
+        unawaited(othersFor(active).open());
+      });
       if (active.canGoUnnoted) {
         final flag = active.player.isUnnoted;
         String detail() => flag.value ? t('on') : t('off');

@@ -2,19 +2,24 @@ part of 'pages.dart';
 
 extension Watch on App {
   void watch(Session session, BaseItemDto target, Action back, {Duration? position}) {
-    _screen(
+    _play(
       session,
       back,
-    ).start((player) => player.play(target, from: player.getResumePoint(target, position ?? target.resumePosition)));
+      (player) => player.play(target, from: player.getResumePoint(target, position ?? target.resumePosition)),
+    );
   }
 
   void watchAll(Session session, Lineup lineup, Action back, {required bool shuffle}) {
     if (lineup.items.any((item) => item.isHeard)) music ??= MusicStrip(this, session);
-    _screen(
+    _play(
       session,
       back,
-    ).start((player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle));
+      (player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle),
+    );
   }
+
+  void _play(Session session, Action back, Future<bool> Function(QueuePlayer) play) =>
+      session.isDirected ? othersFor(session).play(back, play) : _screen(session, back).start(play);
 
   _Watch _screen(Session session, Action back) =>
       session.usesSimpleHome ? _SimpleWatch.open(this, session, back) : _Watch(open('watch', back), session);

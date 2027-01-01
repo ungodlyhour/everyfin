@@ -111,6 +111,7 @@ class _LivePage {
         _press(key);
       }
       ..control = _control
+      ..lit = (() => listing == null ? null : guide.channels.value[cursor.place.value.row])
       ..onChannel = _step
       ..onDigit = (digit) {
         if (!options.open) dial.type(digit);
@@ -252,6 +253,10 @@ class _LivePage {
   }
 
   void tune(BaseItemDto channel, {bool playKey = false, Programme? show, bool liveOnly = false}) {
+    if (session.isDirected) {
+      unawaited(session.player.play(channel));
+      return fromCard ? page.back() : null;
+    }
     final current =
         show ??
         guide.lookAt(channel.id!, now).now.programme ??
