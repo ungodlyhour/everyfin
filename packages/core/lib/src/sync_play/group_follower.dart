@@ -403,7 +403,7 @@ class GroupFollower {
       // With no time left to get to where the group starts, meet it further on.
       final isShort = timeline.when.difference(_clock.now) < _seekTime;
       final place = isShort ? _expect(timeline) + _seekTime + _seekMargin : timeline.position;
-      if ((position - place).abs() > groupTolerance && !await _moveTo(place)) {
+      if ((position - place).abs() > groupTolerance && !_leadsHere(place) && !await _moveTo(place)) {
         return;
       }
 
@@ -450,7 +450,7 @@ class GroupFollower {
 
   /// Returns false when something newer came in the meantime.
   Future<bool> _moveTo(Duration position) async {
-    if (_isLive || (_playback.position.value - position).abs() < _nearly || _leadsHere(position)) {
+    if (_isLive || (_playback.position.value - position).abs() < _nearly) {
       return _whenSettled();
     }
 

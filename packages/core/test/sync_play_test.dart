@@ -822,6 +822,28 @@ void main() {
       expect(log.last, 'seek 64000', reason: 'the picture has moved on since');
     });
 
+    check('go further back with each press while everybody waits, where pictures are far apart', (ctx) async {
+      ctx.device.gap = const Duration(milliseconds: 10427);
+      const start = Duration(minutes: 5, seconds: 17);
+      await ctx.watch(from: start);
+      await ctx.command('Pause', position: start);
+
+      final sent = <int>[];
+      for (var press = 0; press < 5; press++) {
+        await ctx.player.seekBy(-_second * 10);
+        await ctx.time.pass(groupSeekRest * 2);
+        final place = Duration(microseconds: (ctx.lastTo('Seek')['PositionTicks']! as int) ~/ 10);
+        sent.add(place.inSeconds);
+        await ctx.command('Seek', position: place);
+        await ctx.time.pass(_second);
+        // Once everybody is there, the server says so to all of them.
+        await ctx.command('Pause', position: place);
+        await ctx.time.pass(_second * 2);
+      }
+
+      expect(sent, [307, 297, 287, 277, 267]);
+    });
+
     check('are waited for where the video can begin, and it stays there', (ctx) async {
       ctx.device.gap = const Duration(seconds: 10);
       await ctx.enter();
