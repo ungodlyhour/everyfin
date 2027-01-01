@@ -634,6 +634,12 @@ class _Card {
       add(root, 'note type-detail', describeCredit(credits[index]));
       return;
     }
+    // Genres of music seldom have a picture, so their name becomes one.
+    if (item.type == BaseItemKind.musicGenre && item.poster == null) {
+      frame.style.background = toneOf(item.name ?? '');
+      add(add(frame, 'name-picture'), 'type-heading', item.name);
+      return;
+    }
     final caption = now != null
         ? captionOnAir(item, now)
         : titles.episodes

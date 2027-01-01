@@ -38,8 +38,7 @@ class _WhoElse extends _Drawer {
       if (!lines.has(index) || lines[index].querySelector('.avatar') != null) continue;
       final face = add(lines[index], 'avatar')
         ..setAttribute('data-initial', String.fromCharCodes(account.userName.runes.take(1)));
-      face.style.background =
-          'var(--people-${account.id.codeUnits.fold(0, (sum, unit) => sum + unit) % size('tones')})';
+      face.style.background = toneOf(account.id);
       final route = app.accounts.addressesOf(account.serverId);
       if (route != null && account.imageTag != null) {
         _portrait(app.platform, face, app.platform.client(route), account.userId, account.imageTag!);

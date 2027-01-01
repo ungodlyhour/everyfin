@@ -2,7 +2,8 @@ part of 'pages.dart';
 
 extension SongsOf on App {
   /// Every song of an artist, in the order of somebody's choice.
-  void songsOf(Session session, BaseItemDto whole, Action back) => _SongList(this, session, whole, back).open();
+  void songsOf(Session session, BaseItemDto whole, Action back) =>
+      _SongList(this, session, back, MusicQuery(MusicKind.songs, artistId: whole.id), whole: whole).open();
 }
 
 /// A song in a list: its cover, or a sign while it plays, its album and its length.
@@ -105,18 +106,22 @@ class _SongRows extends _Line {
   }
 }
 
-class _SongList with _Narrowing {
-  _SongList(this.app, this.session, this.whole, this.back);
+/// All songs of an artist on a page of their own, or those of a library under one of its tabs.
+class _SongList with _Narrowing, _MusicOrder {
+  _SongList(this.app, this.session, this.back, this._start, {this.whole, this.sections});
 
   final App app;
   final Session session;
 
   /// Whose songs these are.
-  final BaseItemDto whole;
+  final BaseItemDto? whole;
+  final _MusicSections? sections;
   final Action back;
-  late final _sort = session.music.sortOf(null, MusicKind.songs);
-  late final _isReversed = session.music.isReversed(null, MusicKind.songs);
-  late var _query = MusicQuery(MusicKind.songs, artistId: whole.id, sort: _sort.value, isReversed: _isReversed.value);
+  final MusicQuery _start;
+  late final _kept = MusicListSettings(music: session.music, preferences: session.preferences, start: _start);
+
+  @override
+  late MusicQuery wish = _kept.restore();
   late PagedList<BaseItemDto> _songs;
   late int _revision;
   bool _isAbove = false;
@@ -136,35 +141,32 @@ class _SongList with _Narrowing {
   Timer? _rest;
 
   @override
-  late final filters = session.music.filterOptions(_query);
-  @override
-  List<FilterGroup> get filterGroups => _query.kind.filterGroups;
-  @override
-  FilterChoices get choices => _query.choices;
-  @override
-  void narrow(FilterChoices choices) => _change(_query.copyWith(choices: choices));
-  @override
-  void reset() => narrow(const FilterChoices());
+  late final filters = session.music.filterOptions(_start);
 
   int get _total => _songs.total ?? 0;
+  bool get _isOnSong => page.focus?.matches('.song-line') == true;
 
-  void _change(MusicQuery query) {
-    _query = query;
+  @override
+  void turnTo(MusicQuery next) {
+    _kept.save(next, before: wish);
+    wish = next;
     _index = 0;
     open();
   }
 
   void open() {
-    _songs = session.music.list(_query);
+    _songs = session.music.list(wish);
     _revision = session.library.revision.value;
     show();
   }
 
   void show() {
-    page = app.open('songs', back);
+    page = app.open(sections == null ? 'songs' : 'library songs tabbed', back);
     menu = _Options(page, 'library-options');
-    avatar(add(page.root, 'corner'), session, session.account);
-    add(page.root, 'songs-name type-title', whole.name);
+    if (whole case final whole?) {
+      _corner(page, session);
+      add(page.root, 'songs-name type-title', whole.name);
+    }
     final bar = add(page.root, 'tools');
     _bar = add(bar, 'tool-buttons');
     _count = add(bar, 'count type-small');
@@ -179,11 +181,12 @@ class _SongList with _Narrowing {
     ];
     page
       ..press = _press
-      ..repeat = ((key) => _press(key, isRepeat: true))
+      ..repeat = ((key) => sections?.above == true ? page.press(key) : _press(key, isRepeat: true))
       ..hold = (() => _songs[_index] == null ? null : app.itemMenu(session, _songs[_index]!, show))
-      ..onChannel = ((direction) => _isAbove ? null : _go(_index - direction * _linesInSight))
+      ..isBegun = (() => menu.open)
+      ..onChannel = ((direction) => _isOnSong ? _go(_index - direction * _linesInSight) : null)
       ..control = (request) {
-        if (request.isPlay) _playFrom(_index);
+        if (request.isPlay && _isOnSong) _playFrom(_index);
       }
       ..leave = () {
         _rest?.cancel();
@@ -192,6 +195,10 @@ class _SongList with _Narrowing {
         }
         _lines.clear((line) => line.remove());
       };
+    sections?.attach(page, () {
+      _isAbove = false;
+      _draw();
+    });
     _renew();
     _draw();
   }
@@ -200,18 +207,13 @@ class _SongList with _Narrowing {
     if (_revision != session.library.revision.value) {
       _revision = session.library.revision.value;
       // The server would mix them once more.
-      if (_query.sort != MusicSort.random) _songs.refresh(firstOnly: true);
+      if (wish.sort != MusicSort.random) _songs.refresh(firstOnly: true);
     }
     unawaited(_songs.visit(_index));
   }
 
   void _addTools() {
     final hasSongs = _total > 0;
-    final icon = _query.sort == MusicSort.random
-        ? 'sort'
-        : _query.order == SortOrder.ascending
-        ? 'ascending'
-        : 'descending';
     final tools = [
       if (hasSongs && session.profile.canPlayMedia) ...[
         (id: 'play', icon: 'play', label: t('play'), isOn: false, run: () => _playFrom(0)),
@@ -220,18 +222,12 @@ class _SongList with _Narrowing {
           icon: 'shuffle',
           label: t('shuffle'),
           isOn: false,
-          run: () => unawaited(_strip.playMixed(_query)),
+          run: () => unawaited(_strip.playMixed(wish)),
         ),
-        if (choices.isEmpty)
+        if (whole case final whole? when choices.isEmpty)
           (id: 'mix', icon: 'mix', label: t('instant_mix'), isOn: false, run: () => unawaited(_strip.playMix(whole))),
       ],
-      (
-        id: 'sort',
-        icon: icon,
-        label: "${t('sort')}: ${describeMusicSort(_query.sort)}",
-        isOn: false,
-        run: _chooseOrder,
-      ),
+      (id: 'sort', icon: order.icon, label: order.label, isOn: false, run: order.run),
       (id: 'filter', icon: 'filter', label: filterLabel(choices.count), isOn: !choices.isEmpty, run: filter),
     ];
     if (_tools.length == tools.length) return;
@@ -276,7 +272,7 @@ class _SongList with _Narrowing {
     for (final line in _lines.values) {
       line.showPlaying(session);
     }
-    if (!menu.open) {
+    if (!menu.open && sections?.above != true) {
       page.select(_isAbove ? _tools[_toolIndex].button : (_total == 0 ? _lit(_note) : _lines[_index].root));
     }
     if (_rest?.isActive == true) return;
@@ -294,13 +290,16 @@ class _SongList with _Narrowing {
     }
     if (key == Key.back) return back();
     _isAbove ? _pressAbove(key) : _pressSongs(key, isRepeat: isRepeat);
-    if (page.active) _draw();
+    if (!page.active) return;
+    // Others can come before it with the songs.
+    if (_isAbove) _tool = _tools[_toolIndex].id;
+    _draw();
   }
 
   void _pressAbove(Key key) {
     switch (key) {
       case Key.up:
-        page.upToMusic();
+        sections == null ? page.upToMusic() : sections!.focus();
       case Key.down when _songs.total != 0 || !choices.isEmpty:
         _isAbove = false;
       case Key.left || Key.right:
@@ -341,22 +340,6 @@ class _SongList with _Narrowing {
     _rest = Timer(delay('focusDuration'), _draw);
     unawaited(_songs.visit(next));
     _draw();
-  }
-
-  void _chooseOrder() {
-    final sorts = _query.kind.sorts;
-    menu.show(t('sort'), [
-      for (final sort in sorts)
-        (
-          name: describeMusicSort(sort),
-          on: sort == _query.sort,
-          choose: () {
-            _sort.value = sort;
-            _isReversed.value = sort == _query.sort && !_query.isReversed;
-            _change(_query.copyWith(sort: sort, isReversed: _isReversed.value));
-          },
-        ),
-    ], detail: (i) => sorts[i] == _query.sort && sorts[i] != MusicSort.random ? t('sort_turn') : null);
   }
 
   MusicStrip get _strip => app.music ??= MusicStrip(app, session);

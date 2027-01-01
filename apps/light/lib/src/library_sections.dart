@@ -53,34 +53,36 @@ class _LibrarySections extends _TabbedPlace {
     if (query != null) {
       _LibraryList(app, session, view, back, query, sections: this).open();
     } else {
-      _LibraryShelves(this).show();
+      _LibraryShelves(this, ask: _ask, describeEmpty: _describeEmpty).show();
     }
   }
+
+  Future<List<Shelf>> _ask() {
+    final browse = session.library.browse;
+    return switch (section) {
+      LibrarySection.genres => browse.getGenres(view),
+      LibrarySection.upcoming => browse.getUpcoming(view),
+      _ => browse.getSuggestions(view),
+    };
+  }
+
+  String _describeEmpty() => switch (section) {
+    LibrarySection.upcoming => t('upcoming_empty'),
+    LibrarySection.suggestions => t('suggestions_empty'),
+    _ => t('library_empty'),
+  };
 }
 
 /// The tabs that have rows: what to go on with, what comes, and each genre. There can be hundreds of those, and each is
 /// asked for as it comes near.
 class _LibraryShelves {
-  _LibraryShelves(this._tabs);
+  _LibraryShelves(this._tabs, {required this.ask, required this.describeEmpty, this.dress = _ShelfRows._asItIs});
 
-  final _LibrarySections _tabs;
-  late final _rows = _ShelfRows(
-    _tabs.session,
-    ask: () {
-      final browse = _tabs.session.library.browse;
-      return switch (_tabs.section) {
-        LibrarySection.genres => browse.getGenres(_tabs.view),
-        LibrarySection.upcoming => browse.getUpcoming(_tabs.view),
-        _ => browse.getSuggestions(_tabs.view),
-      };
-    },
-    describeEmpty: () => switch (_tabs.section) {
-      LibrarySection.upcoming => t('upcoming_empty'),
-      LibrarySection.suggestions => t('suggestions_empty'),
-      _ => t('library_empty'),
-    },
-    resume: show,
-  );
+  final _TabbedPlace _tabs;
+  final Future<List<Shelf>> Function() ask;
+  final String Function() describeEmpty;
+  final Titles Function(Titles row) dress;
+  late final _rows = _ShelfRows(_tabs.session, ask: ask, describeEmpty: describeEmpty, resume: show, dress: dress);
 
   void show() {
     final page = _tabs.app.open('library shelves', _tabs.back);

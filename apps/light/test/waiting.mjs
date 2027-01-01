@@ -174,11 +174,11 @@ async function checkLate() {
   // Down goes into a page that is still empty.
   late = /^GET \/Artists|^GET \/Items.*Audio/i;
   await goTo('Music');
-  await see('.loading .fins');
-  await press('Down');
-  assert.equal(await run("document.querySelectorAll('.selected').length"), 0);
+  await see('.library.shelves .empty .fins');
+  await press('Down', 'Down');
+  await see('.library.shelves .empty.selected');
   await letGo();
-  await see('.suggestions .selected');
+  await see('.library.shelves .card.selected');
   assert.ok(await run("!document.querySelector('.navigation .selected')"));
   await press('Escape', 'Escape');
   await see('.home .card.selected');
@@ -187,11 +187,11 @@ async function checkLate() {
   late = /^GET \/Artists|^GET \/Items.*Audio/i;
   await goTo('Music');
   await press('Enter');
-  await see('.loading .fins');
-  await press('Up');
+  await see('.library.shelves .empty.selected .fins');
+  await press('Up', 'Up');
   await isLit('Music');
   await letGo();
-  await see('.suggestions .card');
+  await see('.library.shelves .card');
   assert.ok(await run("document.querySelector('.navigation .selected').textContent === 'Music'"));
   await press('Escape');
   await see('.home .card.selected');

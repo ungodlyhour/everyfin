@@ -33,7 +33,8 @@ class _SimpleStage implements SimpleStage {
   Object? get viewer {
     final page = _app.current;
     if (page == null || _app.session != _session) return null;
-    final isAsking = _whoPages.contains(page.root.classList.item(0)) || page.root.querySelector('.people, .who') != null;
+    final isAsking =
+        _whoPages.contains(page.root.classList.item(0)) || page.root.querySelector('.people, .who') != null;
     return isAsking ? null : _session;
   }
 

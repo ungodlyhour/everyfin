@@ -51,8 +51,6 @@ class Places {
 
   void _visit(BaseItemDto view, Action back) {
     switch (view.collectionType) {
-      case CollectionType.music:
-        app.musicSuggestions(session, view, back);
       case CollectionType.homevideos:
         app.photoLibrary(session, view, back);
       default:

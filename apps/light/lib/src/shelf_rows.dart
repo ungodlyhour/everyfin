@@ -39,6 +39,9 @@ class _ShelfRows {
   final int Function()? width;
   static Titles _asItIs(Titles row) => row;
 
+  /// Whether what is in them came with them, so that only another answer has the news.
+  bool get _areGiven => _ask != null && _shelves.all.every((shelf) => shelf.isGiven);
+
   /// What stands above them.
   List<Titles> above = const [];
 
@@ -102,7 +105,7 @@ class _ShelfRows {
     _seen = _latest;
     _visits = _WhileSeen(page, every: () => retryDelay, onTurn: _tryAgain);
     if (_ask != null && !_hasAsked) unawaited(_askNow());
-    if (hasChanged && !_followsLibrary) unawaited(_shelves.renew());
+    if (hasChanged && !_followsLibrary) unawaited(_areGiven ? _askNow() : _shelves.renew());
     _update();
   }
 
@@ -137,7 +140,7 @@ class _ShelfRows {
       if (!_followsLibrary)
         session.library.revision.listen((_) {
           _seen = _latest;
-          unawaited(_shelves.refresh(session.library.change));
+          unawaited(_areGiven ? _askNow() : _shelves.refresh(session.library.change));
         }),
     ];
     _stop = () {
@@ -162,6 +165,7 @@ class _ShelfRows {
   Future<void> _askNow() async {
     if (_isAsking) return;
     _isAsking = true;
+    final change = session.library.revision.value;
     try {
       _shelves.show(await _ask!());
       _hasAsked = true;
@@ -172,6 +176,7 @@ class _ShelfRows {
       _isAsking = false;
     }
     if (_page.root.isConnected) _update();
+    if (_areGiven && change != session.library.revision.value) unawaited(_askNow());
   }
 
   void _tryAgain() {

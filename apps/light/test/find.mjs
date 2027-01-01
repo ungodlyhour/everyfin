@@ -93,7 +93,7 @@ async function bar(name, suggestions = false) {
   assert.equal(await text(), name);
   await press('ok');
   if (name === 'Music' && !suggestions) {
-    await see('.suggestions .card.selected');
+    await see('.library.shelves .card.selected');
     await press('up', 'right', 'ok');
   }
 }
@@ -376,7 +376,7 @@ async function shufflePlaylist() {
   await signIn();
   await bar('Music');
   await see('.grid .card.selected');
-  await press('up', 'right', 'right', 'ok');
+  await press('up', 'up', 'right', 'right', 'right', 'ok');
   await includes('.grid .card.selected', 'Quiet Evening');
   await press('ok');
   await includes('.playlist .entry.selected', 'Morning Mood');
@@ -419,17 +419,17 @@ async function play() {
   await press('back');
   await bar('Music');
   await see('.grid .card.selected');
-  await press('up', 'right', 'ok');
+  await press('up', 'up', 'right', 'right', 'ok');
   await see('.grid .card.selected');
   assert.match(await text(), /Grieg/);
   await press('ok');
   await see('.artist .actions .selected');
   await includes('.artist .viewport', 'Peer Gynt');
-  await press('back', 'up', 'right', 'ok');
+  await press('back', 'up', 'up', 'right', 'ok');
   await includes('.grid .card.selected', 'Quiet Evening');
   await press('ok');
   await includes('.playlist .entry.selected', 'Morning Mood');
-  await press('back', 'up', 'left', 'left', 'ok');
+  await press('back', 'up', 'left', 'left', 'left', 'ok');
   await includes('.grid .card.selected', 'Goldberg');
   await press('ok');
   await includes('.song.selected', 'Aria');
@@ -638,7 +638,7 @@ async function lateMusic(dismiss = false) {
   page = await openBrowser(browser, server.origin, { early: tv });
   await signIn();
   await bar('Music', true);
-  await see('.suggestions .card.selected');
+  await see('.library.shelves .card.selected');
   await press('down');
   let release;
   server.holdPlayback = new Promise(resolve => { release = resolve; });
@@ -655,7 +655,7 @@ async function lateMusic(dismiss = false) {
   assert.equal(await run('document.querySelectorAll(".listening").length'), 0);
   await see('.navigation .selected.current');
   await press('down', 'down');
-  await see('.suggestions .card.selected');
+  await see('.library.shelves .card.selected');
   console.log('A late song leaves only the page chosen from the music strip', { dismiss });
 }
 

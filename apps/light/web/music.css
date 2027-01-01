@@ -35,8 +35,16 @@
 .song-line.selected .type-small { color: var(--surfaceRaised); }
 .song-line.selected .song-heart { color: inherit; }
 
+.library.bare .tools { display: none; }
+.library.bare .grid { top: calc(var(--topBar) + var(--navHeight) + var(--buttonGap) - var(--overlap) / 2); }
+.library.titled { --tools: calc(var(--titleTop) + var(--title-fontSize) * var(--title-height) + var(--songsName)); }
+.library.titled .tools { top: var(--tools); }
+.library.titled .grid, .library.titled .alphabet { top: calc(var(--tools) + var(--navHeight) + var(--songsName) - var(--overlap) / 2); }
+.name-picture { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; padding: var(--namePad); text-align: left; }
+.name-picture > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .songs-name { position: absolute; left: var(--gutter); right: calc(var(--gutter) + var(--topBar)); top: var(--titleTop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .songs { --tools: calc(var(--titleTop) + var(--title-fontSize) * var(--title-height) + var(--songsName)); }
+.songs.tabbed { --tools: calc(var(--topBar) + var(--navHeight) + var(--buttonGap)); }
 .songs .tools { top: var(--tools); }
 .song-lines { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; top: calc(var(--tools) + var(--navHeight) + var(--songsName)); }
 .song-lines .track { margin: 0 var(--gutter); transition: none; }

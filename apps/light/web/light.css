@@ -480,7 +480,6 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .sub-bar { position: absolute; display: flex; top: var(--topBar); left: calc(var(--gutter) - var(--buttonPad)); }
 .sub-bar .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .sub-bar .button.current:not(.selected) { color: var(--text); }
-.suggestions .viewport { top: calc(var(--topBar) + var(--navHeight) + var(--buttonGap)); }
 .music-strip.glyph { font: var(--label-fontWeight) var(--label-fontSize)/var(--label-height) var(--typeface), sans-serif; }
 .music-strip::before { font: var(--icon)/1 Icons; margin-right: var(--gap); vertical-align: middle; }
 .listening .glow { position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: var(--coverOpacity); }

@@ -1015,6 +1015,7 @@ def light(data):
         ("labelHeight", "picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*"),
         ("belowShelf", "shelf_row", r"_bottomSpace = (\d+)"),
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
+        ("namePad", "item_card", r"class _NamePicture[\s\S]*?EdgeInsets.all\((\d+)\)"),
         ("songsName", "../screens/music/music_list_view", r"copyWith\(bottom: (\d+)\),\s*child: Text\(title"),
         ("waitWidth", "../screens/music/song_list", r"width: (\d+),\s*height: \d+,\s*decoration"),
         ("waitHeight", "../screens/music/song_list", r"width: \d+,\s*height: (\d+),\s*decoration"),

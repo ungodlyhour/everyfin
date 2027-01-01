@@ -1,15 +1,9 @@
 part of 'pages.dart';
 
 extension Libraries on App {
-  void libraryPage(
-    Session session,
-    BaseItemDto view,
-    Action back, {
-    ItemQuery? query,
-    MusicKind initial = MusicKind.albums,
-  }) {
-    final music = view.collectionType == CollectionType.music;
-    if (query == null && !music && LibrarySection.of(view).length > 1) {
+  void libraryPage(Session session, BaseItemDto view, Action back, {ItemQuery? query}) {
+    if (view.collectionType == CollectionType.music) return _MusicSections(this, session, view, back).open();
+    if (query == null && LibrarySection.of(view).length > 1) {
       return _LibrarySections(this, session, view, back).open();
     }
     final inside = ItemQuery.inside(view);
@@ -18,7 +12,7 @@ extension Libraries on App {
         (inside.kinds.isEmpty
             ? ItemQuery(parentId: view.id, kinds: const [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.video])
             : inside);
-    _LibraryList(this, session, view, back, base, kind: music ? initial : null, nested: query != null).open();
+    _LibraryList(this, session, view, back, base, nested: query != null).open();
   }
 
   /// Everything of a row that holds only the first of it, in the same shape.
@@ -36,7 +30,6 @@ class _LibraryList with _Narrowing {
     this.back,
     this.base, {
     this.sections,
-    this.kind,
     this.nested = false,
     this.shape = 'poster',
   });
@@ -45,16 +38,17 @@ class _LibraryList with _Narrowing {
   final Session session;
   final BaseItemDto view;
   final Action back;
-  final _LibrarySections? sections;
-  MusicKind? kind;
-  bool get music => kind != null;
+  final _TabbedPlace? sections;
   final bool nested;
 
   /// Of the cards, unless somebody wants them wide.
   final String shape;
   final ItemQuery base;
-  late final section = sections?.section ?? LibrarySection.mixed;
-  late final settings = music || nested
+  late final section = switch (sections) {
+    final _LibrarySections tabs => tabs.section,
+    _ => LibrarySection.mixed,
+  };
+  late final settings = nested
       ? null
       : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
   late ItemQuery query = settings?.restore(base) ?? base;
@@ -66,8 +60,7 @@ class _LibraryList with _Narrowing {
   late Future<int> Function(String) findLetter;
   late var shown = (session.played, session.library.revision.value);
   int get space => widthOf('canvas') - 2 * size('gutter') + size('cardGap');
-  static const musicTabs = [MusicKind.albums, MusicKind.artists, MusicKind.playlists];
-  late LibraryGrid grid = layout()..tool = music ? musicTabs.indexOf(kind!) : 0;
+  late LibraryGrid grid = layout();
 
   bool get _isWideAtFirst => switch (section) {
     LibrarySection.episodes || LibrarySection.studios || LibrarySection.musicVideos => true,
@@ -75,22 +68,48 @@ class _LibraryList with _Narrowing {
     _ => shape == 'wide',
   };
 
-  bool get square => music || !wide && (shape == 'square' || query.kinds.singleOrNull == BaseItemKind.playlist);
+  /// The letter that all of them begin with.
+  String? get startsWith => query.startsWith;
+  bool get isInNameOrder => query.isInNameOrder;
+  bool get isNarrowed => startsWith != null || !choices.isEmpty;
+  bool get canHaveLetters => query.term == null && query.kinds.singleOrNull != BaseItemKind.episode;
+  bool get isPlayable => query.playable != null && grid.total > 0;
+  bool get canSurprise => query.canSurprise && grid.total > 1;
+  void startWith(String? letter) => change(query.copyWith(startsWith: () => letter));
+
+  bool get square => !wide && (shape == 'square' || query.kinds.singleOrNull == BaseItemKind.playlist);
   Titles get format => Titles('', [], wide: wide, square: square);
+
+  /// The one that the remote was on last.
+  String? tool;
   LibraryGrid layout() =>
       LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: square || wide || !titles ? 3 : 2);
 
   void open() {
-    if (music) {
-      final request = MusicQuery(kind!, parentId: kind == MusicKind.playlists ? null : view.id);
-      list = session.music.list(request);
-      findLetter = (letter) => session.music.findLetter(request, letter);
-    } else {
-      list = session.library.list(query);
-      findLetter = (letter) => session.library.findLetter(query, letter);
-    }
+    list = session.library.list(query);
+    findLetter = (letter) => session.library.findLetter(query, letter);
     show();
   }
+
+  String get style => nested ? 'library alone' : 'library';
+
+  /// Whether there is anything to choose above them.
+  bool get hasTools => true;
+
+  /// What is above the first row, which [area] begins with.
+  int above(web.HTMLElement area) => nested
+      ? size('titleTop') + size('navHeight') + size('photoTools')
+      : size('topBar') + 2 * (size('navHeight') + size('buttonGap'));
+
+  void addName(web.HTMLElement bar) {
+    if (sections == null) add(bar, nested ? 'type-title' : 'name type-label', view.name);
+  }
+
+  void addTools(_AddTool button, {required bool playable, required bool surprise}) =>
+      addLibraryTools(button, playable: playable, surprise: surprise);
+
+  /// Asks again for what is in sight, because something has changed.
+  void refresh() => list.refresh(firstOnly: true);
 
   @override
   List<FilterGroup> get filterGroups => query.filterGroups;
@@ -111,6 +130,11 @@ class _LibraryList with _Narrowing {
 
   void change(ItemQuery next) {
     query = next;
+    restart();
+  }
+
+  /// Another list takes the place of this one.
+  void restart() {
     grid.index = 0;
     if (grid.part != GridPart.letters) grid.part = GridPart.tools;
     open();
@@ -123,15 +147,14 @@ class _LibraryList with _Narrowing {
   late Page page;
   late web.HTMLElement count;
   void show() {
-    final here = page = app.open(nested ? 'library alone' : 'library', back);
+    final here = page = app.open(style, back);
     // Everything can be larger since somebody was here last.
     if (layout() case final room when room.columns != grid.columns) grid = room..follow(grid);
     final drawer = menu = _Options(here, 'library-options');
-    if (music) here.root.classList.add('music');
     if (!titles) here.root.classList.add('pictures-only');
     if (nested) avatar(add(here.root, 'corner'), session, session.account);
     final bar = add(here.root, 'tools');
-    if (sections == null) add(bar, nested ? 'type-title' : 'name type-label', view.name);
+    addName(bar);
     final buttons = add(bar, 'tool-buttons');
     final highlighted = add(bar, 'highlighted type-label');
     count = add(bar, 'count type-small');
@@ -143,16 +166,13 @@ class _LibraryList with _Narrowing {
     final cards = Window<_Card>();
     final shape = format;
     final height = shape.height + (titles ? size('labelHeight') : 0) + size('gridGap');
-    final above = nested
-        ? size('titleTop') + size('navHeight') + size('photoTools')
-        : size('topBar') + 2 * (size('navHeight') + size('buttonGap'));
-    final room = heightOf('canvas') - above - size('gridTop');
+    final room = heightOf('canvas') - above(area) - size('gridTop');
     final viewport = room - size('gridBottom') + size('gridGap');
     final columns = grid.columns;
     var hasLetters = false;
     var turn = 0;
     Timer? rest;
-    final tools = <({web.HTMLElement button, Action run})>[];
+    final tools = <({String id, web.HTMLElement button, Action run})>[];
     (bool, bool)? availability;
 
     void pictures() {
@@ -170,36 +190,36 @@ class _LibraryList with _Narrowing {
     void draw() {
       if (!here.root.isConnected) return;
       grid.total = list.total ?? 0;
-      final playable = query.playable != null && grid.total > 0 && session.profile.canPlayMedia;
-      final surprise = query.canSurprise && grid.total > 1;
+      final playable = isPlayable && session.profile.canPlayMedia;
+      final surprise = canSurprise;
       if (availability != (playable, surprise)) {
         availability = (playable, surprise);
         buttons.textContent = '';
         tools.clear();
         addTools(
-          (label, run, {bool on = false, String? icon, bool symbol = false}) {
+          (label, run, {required String icon, String? id, bool on = false, bool symbol = false}) {
             final button = add(buttons, on ? 'button on' : 'button');
-            if (icon != null) add(button, 'glyph $icon');
+            add(button, 'glyph $icon');
             button.appendChild(web.Text(label));
             if (symbol) button.classList.add('symbol');
-            tools.add((button: button, run: run));
+            tools.add((id: id ?? icon, button: button, run: run));
           },
           playable: playable,
           surprise: surprise,
         );
-        if (list.total != null) grid.tool = grid.tool.clamp(0, tools.length - 1);
+        // Others can come before the one that somebody is on.
+        final same = tools.indexWhere((one) => one.id == tool);
+        if (same >= 0) grid.tool = same;
+        if (list.total != null && hasTools) grid.tool = grid.tool.clamp(0, tools.length - 1);
       }
       if (grid.index >= grid.total && list.total != null && grid.part == GridPart.covers && grid.total > 0)
         grid.jump(grid.index);
-      final reset = query.startsWith != null || !query.choices.isEmpty;
-      if (list.total == 0 && !reset && list.failure == null && grid.part == GridPart.covers) grid.part = GridPart.tools;
+      if (list.total == 0 && hasTools && !isNarrowed && list.failure == null && grid.part == GridPart.covers)
+        grid.part = GridPart.tools;
       count.textContent = grid.total == 0 ? '' : plural('items', grid.total);
-      hasLetters =
-          (grid.total >= 40 || query.startsWith != null || grid.part == GridPart.letters) &&
-          query.term == null &&
-          query.kinds.singleOrNull != BaseItemKind.episode;
+      hasLetters = canHaveLetters && (grid.total >= 40 || startsWith != null || grid.part == GridPart.letters);
       rail.concealed = !hasLetters;
-      if (query.startsWith case final String first) {
+      if (startsWith case final first?) {
         letters[LibraryGrid.alphabet.indexOf(first)].classList.add('current');
       }
       final item = list[grid.index];
@@ -212,7 +232,7 @@ class _LibraryList with _Narrowing {
           _say(note, '');
         case PagedList(:final failure?):
           _sign(note, failure);
-        case PagedList(total: 0) when reset:
+        case PagedList(total: 0) when isNarrowed:
           _offer(note, t('list_no_match'), t('filter_reset'));
         case PagedList(total: 0):
           _say(note, query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : t('library_empty'));
@@ -245,7 +265,7 @@ class _LibraryList with _Narrowing {
       final latest = (session.played, session.library.revision.value);
       if (shown == latest) return;
       shown = latest;
-      list.refresh(firstOnly: true);
+      refresh();
     }
 
     here.hold = () {
@@ -280,7 +300,7 @@ class _LibraryList with _Narrowing {
         return;
       }
       if (key == Key.back) return back();
-      if (key == Key.up && grid.part == GridPart.tools) {
+      if (key == Key.up && (grid.part == GridPart.tools || !hasTools && grid.row == 0)) {
         if (sections != null) return sections!.focus();
         return here.upToMusic();
       }
@@ -298,9 +318,7 @@ class _LibraryList with _Narrowing {
             return app.title(session, item, show);
           case GridPart.letters:
             final letter = LibraryGrid.alphabet[grid.letter];
-            if (!music && !query.isInNameOrder) {
-              return change(query.copyWith(startsWith: () => query.startsWith == letter ? null : letter));
-            }
+            if (!isInNameOrder) return startWith(startsWith == letter ? null : letter);
             try {
               final to = await findLetter(letter);
               if (!here.active || turn != request) return;
@@ -314,7 +332,7 @@ class _LibraryList with _Narrowing {
         }
       }
       if (key == Key.down && grid.part == GridPart.tools && grid.total == 0) {
-        if (list.failure != null || query.startsWith != null || !query.choices.isEmpty) {
+        if (list.failure != null || isNarrowed) {
           grid.part = GridPart.covers;
           draw();
         }
@@ -322,6 +340,7 @@ class _LibraryList with _Narrowing {
       }
       final before = grid.index;
       grid.move(key, tools.length, letters: hasLetters, repeat: repeat);
+      if (grid.part == GridPart.tools) tool = tools.elementAtOrNull(grid.tool)?.id;
       if (before != grid.index) {
         waitForRest();
         visit();
