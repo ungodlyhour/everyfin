@@ -81,7 +81,6 @@ extension HomePage on App {
         void replace() {
           // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
           if (!page.active ||
-              page.bar == null ||
               music?.selected == true ||
               page.root.querySelector('.side') != null ||
               rows.isNotEmpty && page.bar!.focused) {

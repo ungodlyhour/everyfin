@@ -54,18 +54,18 @@ Menu _choices(Page source, String title, {Action? dismiss, String style = ''}) {
   return menu;
 }
 
+/// A page over [source], which has neither keys nor the highlight until this is gone.
 Page _overlay(Page source, String name, {Action? onClose}) {
-  final focus = source.focus;
   final root = add(source.root, name);
   final app = source.app;
-  source.highlight(null);
+  source.cover();
   final overlay = app.current = Page(app, root, () {
     onClose?.call();
     root.remove();
     app.current = source;
-    source.highlight(focus);
+    source.uncover();
     if (source.root.classList.contains('live-tv')) source.onShow?.call();
-    if (source.root.classList.contains('home')) focus?.classList.add('enlarged');
+    if (source.root.classList.contains('home')) source.focus?.classList.add('enlarged');
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
     web.window.requestAnimationFrame(((num _) => app.current == source ? source.whenBrowsing?.call() : null).toJS);

@@ -343,31 +343,7 @@ class App {
 
   void askExit() {
     if (!platform.canExit) return;
-    final page = current!;
-    final previous = page.press;
-    final bar = page.bar;
-    page.bar = null;
-    final dialog = add(page.root, 'dialog');
-    add(dialog, 'heading', t('exit_question', {'app': appName}));
-    final cancel = add(dialog, 'button selected', t('stay'));
-    final exit = add(dialog, 'button', t('exit'));
-    final focus = page.focus;
-    page.select(null);
-    page.press = (key) {
-      if (key == Key.ok && exit.classList.contains('selected')) return platform.exit();
-      if (key == Key.back || key == Key.ok) {
-        dialog.remove();
-        page.bar = bar;
-        page.highlight(focus);
-        if (focus?.classList.contains('card') == true) focus!.classList.add('enlarged');
-        page.press = previous;
-        page.whenBrowsing?.call();
-      } else {
-        final yes = key == Key.down || key == Key.right;
-        exit.className = yes ? 'button selected' : 'button';
-        cancel.className = yes ? 'button' : 'button selected';
-      }
-    };
+    _ask(current!, t('exit_question', {'app': appName}), answers: [(t('exit'), platform.exit), (t('stay'), () {})]);
   }
 
   /// [onFailure] hears of the page that says what went wrong.
@@ -455,7 +431,22 @@ class Page {
     highlight(next);
   }
 
+  web.HTMLElement? _covered;
+
+  void cover() {
+    final lit = focus;
+    highlight(null);
+    _covered = lit;
+  }
+
+  void uncover() => highlight(_covered);
+
+  /// Under something else it is what has the highlight once that is gone.
   void highlight(web.HTMLElement? next) {
+    if (app.current != this) {
+      _covered = next;
+      return;
+    }
     if (next == focus) return;
     final row = next?.closest('.row');
     if (row != _activeRow) {

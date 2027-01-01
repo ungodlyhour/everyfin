@@ -387,7 +387,7 @@ async function play() {
   await press('right', 'right');
   await run("window.across = document.querySelector('.card.selected')");
   await press('back');
-  await see('.dialog .selected');
+  await see('.question .selected');
   await press('back');
   assert.ok(await run("across === document.querySelector('.card.selected')"));
   await press('left', 'left');
@@ -558,7 +558,7 @@ async function play() {
   await press(...pin);
   await see('.people .locked.selected');
   await press('back');
-  await see(".people .dialog");
+  await see(".people .question");
   await press("back");
   await see('.people .locked.selected');
   await press('ok', ...pin);

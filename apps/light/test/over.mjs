@@ -6,11 +6,25 @@ import { decides } from './requests_walk.mjs';
 import { SeerrServer } from './seerr_server.mjs';
 import { serveSimple } from './simple_server.mjs';
 
+const exits = `window.tizen = { application: { getCurrentApplication: () => ({ exit: () => { window.hasLeft = true; } }) } };`;
+/** Tells how many timers are running that take a while. */
+const counts = `{ const running = new Set;
+  for (const [set, clear] of [['setTimeout', 'clearTimeout'], ['setInterval', 'clearInterval']]) {
+    const [start, stop] = [window[set], window[clear]];
+    window[set] = (work, time, ...more) => {
+      const timer = start((...all) => { if (set === 'setTimeout') running.delete(timer); return work(...all); }, time, ...more);
+      if (time > 900) running.add(timer);
+      return timer;
+    };
+    window[clear] = timer => { running.delete(timer); stop(timer); };
+  }
+  window.countTimers = () => running.size;
+}`;
+
 /** The app of Alex, who decides about requests. */
-async function walk(what, steps) {
-  const seerr = new SeerrServer({ permissions: decides });
+async function walk(what, steps, seerr = new SeerrServer({ permissions: decides })) {
   const it = await serveSimple(process.env.LIGHT_BUILD, { on: false, features: seerr.about().features, reply: request => seerr.reply(request) });
-  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam']) });
+  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: counts + exits + it.signIn(['Alex', 'Sam']) });
   const hands = handsOn(page);
   const { all, down, press, rest, run, see, text, up, wait } = hands;
   const app = {
@@ -59,6 +73,13 @@ async function walk(what, steps) {
   }
 }
 
+/** A service for requests that says nothing to [questions] until it is let go. */
+function slow(questions) {
+  const seerr = new SeerrServer({ permissions: decides });
+  seerr.hold(questions);
+  return seerr;
+}
+
 /** Goes to a request of their own that waits. */
 async function goToRequest({ goTo, press, text }) {
   await goTo('Your requests');
@@ -99,5 +120,48 @@ await Promise.all([
     const [before] = await lit();
     await press('Up');
     await wait(async () => (await lit())[0] !== before);
+  }),
+
+  walk('What comes to Home behind the question about leaving has no highlight', async app => {
+    const { gone, goTo, lit, press, rest, run, see, seerr, wait } = app;
+    const [asking] = seerr.held;
+    await wait(() => asking.count);
+    await press('Escape');
+    await see('.question .button.selected');
+    asking.letGo();
+    await wait(() => seerr.asked.includes('movie/103'));
+    await rest(1200);
+    assert.equal((await lit()).length, 1);
+    await see('.question .button.selected');
+    await press('Escape');
+    await gone('.question');
+    await see('.home .card.selected');
+    await goTo('Your requests');
+    await press('Escape', 'Right', 'Enter');
+    await gone('.question');
+    assert.ok(!await run('window.hasLeft'));
+    await press('Escape', 'Enter');
+    assert.ok(await run('window.hasLeft'));
+  }, slow(/^GET user\/1\/requests/)),
+
+  walk('Nothing of the bar stays when the page changes behind the question about leaving', async app => {
+    const { it, press, rest, run, see } = app;
+    const change = async (isSimple, place) => {
+      it.on = isSimple;
+      it.tell('simple-switch');
+      await see(place);
+      await rest(1500);
+    };
+    const count = () => run('countTimers()');
+    await rest(1500);
+    await change(true, '.six-place.selected');
+    const usual = await count();
+    for (let i = 0; i < 2; i++) {
+      await change(false, '.home .card.selected');
+      await press('Escape');
+      await see('.question');
+      await change(true, '.six-place.selected');
+      assert.equal(await count(), usual);
+    }
   }),
 ]);

@@ -86,7 +86,7 @@ export async function checkRows({run, press, see, server, wait, advance}) {
   for (const panel of [true, false]) {
     if (panel) await press('Up', 'Left', 'Left', 'Enter');
     else await press('Escape');
-    const where = panel ? '.people.side .selected' : '.dialog .selected';
+    const where = panel ? '.people.side .selected' : '.question .selected';
     await see(where);
     const value = panel ? 'on' : 'off';
     server.followed = { merged_next_up: [value, panel ? 1 : 2] };

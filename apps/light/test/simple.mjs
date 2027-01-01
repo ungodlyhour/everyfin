@@ -42,7 +42,7 @@ async function checkPlaces() {
   await press('Down', 7);
   assert.match(await lit(), /^1/, 'Only the seven digits open something');
   await press('Escape');
-  assert.equal(await text('.dialog .selected'), null, 'A browser has no way out');
+  assert.equal(await text('.question .selected'), null, 'A browser has no way out');
   await see('.six-place.selected');
 }
 

@@ -26,7 +26,7 @@ html, body {
   transform: translate(-50%, -50%);
 }
 
-.brand, .actions, .bar, .faces, .dialog, .help, .navigation { display: flex; align-items: center; }
+.brand, .actions, .bar, .faces, .help, .navigation { display: flex; align-items: center; }
 .fins { width: var(--fins); height: var(--fins); background: var(--finsPicture) no-repeat; animation: due var(--finsDelay) step-end; }
 @keyframes due { from { visibility: hidden; } }
 .brand { position: absolute; left: var(--gutter); top: var(--barTop); font-size: var(--title-fontSize); font-weight: var(--title-fontWeight); }
@@ -59,18 +59,6 @@ html, body {
 .panel .number { color: var(--accent); font: var(--code-fontWeight) var(--code-fontSize)/var(--code-height) var(--typeface), sans-serif; letter-spacing: var(--code-letterSpacing); margin-bottom: var(--cardGap); }
 .qr { flex: none; width: var(--requestSize); height: var(--requestSize); background: var(--focus); margin-right: var(--requestGap); image-rendering: pixelated; }
 .instructions { white-space: pre-line; color: var(--textMuted); }
-.dialog {
-  position: absolute;
-  z-index: 6;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  flex-direction: column;
-  justify-content: center;
-  background: var(--scrim);
-}
-.dialog .button { text-align: center; width: var(--buttonWidth); margin-top: var(--gap); }
 .people { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; }
 .people .brand { display: none; }
 .people .heading { margin-bottom: var(--peopleGap); }
