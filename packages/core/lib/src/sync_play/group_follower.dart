@@ -356,6 +356,7 @@ class GroupFollower {
         return;
       }
 
+      _playback.takeStart();
       _openId = entry.id;
       _isLate = _isPastStart;
       // The group may have moved while this was loading.

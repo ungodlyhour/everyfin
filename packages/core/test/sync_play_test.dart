@@ -822,6 +822,17 @@ void main() {
       expect(log.last, 'seek 64000', reason: 'the picture has moved on since');
     });
 
+    check('are waited for where the video can begin, and it stays there', (ctx) async {
+      ctx.device.gap = const Duration(seconds: 10);
+      await ctx.enter();
+      await ctx.queue(['a1'], from: const Duration(minutes: 1, seconds: 2));
+      await ctx.command('Unpause', position: const Duration(minutes: 1, seconds: 2));
+      await ctx.time.pass(const Duration(seconds: 15));
+
+      expect(ctx.device.current.log.where((order) => order.startsWith('seek')), hasLength(1));
+      expect((ctx.position - const Duration(minutes: 1, seconds: 17)).inMilliseconds.abs(), lessThan(20));
+    });
+
     check('that come while the video loads are made good once it is there', (ctx) async {
       ctx.device.openTime = const Duration(seconds: 3);
       await ctx.enter();

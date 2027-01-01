@@ -1152,6 +1152,9 @@ class Playback {
     }
   }
 
+  /// Has the player stay where it began, also where that is later than it was told. Whoever can wait there misses nothing.
+  void takeStart() => _backTo = null;
+
   /// Nobody is to notice one that is [isUnasked], so nothing else changes for it, also when nothing comes of it.
   /// It may end up to [early] before the place, or up to [late] after it, where that is quicker.
   Future<void> _jumpTo(
