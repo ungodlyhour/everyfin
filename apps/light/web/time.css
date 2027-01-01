@@ -1,7 +1,7 @@
 /* How long somebody may watch today. */
 .time-left { flex: none; color: var(--textMuted); margin-left: var(--timeBefore); white-space: nowrap; }
 .time-left[hidden] { display: none; }
-.watch-title .time-left { color: inherit; margin-left: auto; }
+.watch-title .time-left { color: inherit; margin: 0 0 var(--clockFoot) var(--timeApart); }
 .watch-title .time-left:not([hidden]) + .ending { margin-left: var(--timeApart); }
 .title-note { height: var(--titleNote); }
 .title-note:empty { display: none; }

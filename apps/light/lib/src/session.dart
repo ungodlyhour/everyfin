@@ -546,6 +546,8 @@ class Session {
     _stopViews?.call();
     _stopHearing?.call();
     time.stop();
+    // Before the line goes, or the next person reads that the group was lost.
+    _together?.stop();
     follower.stop();
     board.close();
     debugInformation.close();
@@ -554,7 +556,6 @@ class Session {
     _keptRows.stop();
     home.shelves.dispose();
     _devices?.stop();
-    _together?.stop();
     await Future.wait([
       if (_player case final player?) endPlayer(player),
       ?_suspending,

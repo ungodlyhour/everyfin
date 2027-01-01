@@ -77,6 +77,9 @@ class _LivePage implements _Stage {
           if (page.active && listing?.drawn != place && cursor.place.value == place) listing?.draw();
         });
       }),
+      session.playback.state.listen((state) {
+        if (state.phase == PlaybackPhase.playing) _isAway = false;
+      }),
       guide.channels.listen((_) {
         listen();
         listing?.draw(refresh: true);
@@ -118,10 +121,11 @@ class _LivePage implements _Stage {
       ..onHome = () {
         if (!dial.open && !options.open) listing?.now();
       };
-    page.onHide = () => stop(hidden: true);
+    page.onHide = _hide;
     page.onShow = () {
       follow();
       if (listing == null) strip?.show(select: strip?.button);
+      if (_isAway) unawaited(session.resume());
     };
     page.leave = () {
       for (final cancel in updates) {
@@ -317,6 +321,8 @@ class _LivePage implements _Stage {
     options.clear();
     playing.remove();
     strip = null;
+    _isAway = false;
+    playing._timeOver.end();
     return playing.channel;
   }
 
@@ -328,7 +334,18 @@ class _LivePage implements _Stage {
 
   @override
   void checkWait() {
-    if (session.player.isIdle && !session.isComingAlong) stop();
+    final isLeftBehind = _isAway && session.group.value == null;
+    if (isLeftBehind || session.player.isIdle && !session.isComingAlong) stop();
+  }
+
+  /// Out of sight since the channel last played.
+  bool _isAway = false;
+
+  /// Gives the tuner back. A group has the channel again for whoever returns to it.
+  void _hide() {
+    if (strip == null || session.group.value == null) return stop(hidden: true);
+    _isAway = true;
+    session.suspend();
   }
 
   void returnToList() {

@@ -28,6 +28,11 @@ class NowPlaying {
       player.offer.listen(_hear),
     ];
     page.highlight(controls[button]);
+    // The card of the sleep timer is in front of these.
+    root
+      ..append(cover)
+      ..append(info)
+      ..append(side);
     _hear(player.offer.value);
   }
 

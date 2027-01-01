@@ -1,70 +1,10 @@
 // What a group goes on with while somebody is anywhere in the app: a film, a channel or a song, one after the other.
 import assert from 'node:assert/strict';
-import { isOn, openGroups, startGroup, world } from './group_walk.mjs';
+import { goOnWith, isOn, leave, look, openGroups, startGroup, welcome, world } from './group_walk.mjs';
 import { ordinary, walk } from './menus_walk.mjs';
 
 /** How long they stay without a press. */
 const CONTROLS = 4000;
-const PAGES = { film: 'watch', 'another film': 'watch', channel: 'live-tv', album: 'listening', 'another album': 'listening' };
-
-/** Somebody else in the group has chosen this. */
-function choose(it, kind) {
-  const { library, people, recorded } = it.answers;
-  const film = name => [library.all.find(one => one.Name === name).Id];
-  const album = name => library.all.filter(one => one.Type === 'Audio' && one.Album === name).map(one => one.Id);
-  const queues = {
-    film: () => film('Spring'),
-    'another film': () => film('Big Buck Bunny'),
-    channel: () => [recorded.channels[2].Id],
-    album: () => album('Goldberg Variations'),
-    'another album': () => album('Peer Gynt'),
-  };
-  const headers = { authorization: people.find(one => one.Name === 'Alex').token };
-  const body = { PlayingQueue: queues[kind](), PlayingItemPosition: 0, StartPositionTicks: 0 };
-  it.groups.answer({ method: 'POST', path: '/SyncPlay/SetNewQueue', headers, body });
-}
-
-/** The layers that are in sight, and the one in front where a menu would be. */
-const look = ({ run }) => run(`(() => {
-  const nameOf = layer => layer?.className.split(' ')[0];
-  const layers = Array.from(document.querySelectorAll('#screen > *')).filter(one => one.className && !one.matches('.toasts, .corner'));
-  return {
-    all: layers.filter(one => getComputedStyle(one).display !== 'none').map(nameOf),
-    front: nameOf(document.elementFromPoint(innerWidth * 0.8, innerHeight / 2).closest('#screen > *')),
-  };
-})()`);
-
-/** Each of them has the screen and the remote for itself. */
-async function goOnWith(app, ...kinds) {
-  const { all, it, wait } = app;
-  for (const kind of kinds) {
-    choose(it, kind);
-    const page = PAGES[kind];
-    try {
-      await wait(async () => (await look(app)).front === page && it.groups.all[0].state === 'Playing');
-    } catch (error) {
-      throw Error(`The ${kind} is not in front, but ${JSON.stringify(await look(app))}`, { cause: error });
-    }
-    await isOn(app);
-    if (page === 'listening') {
-      await app.see('.listening .controls .selected');
-      assert.equal((await all('.selected')).length, 1);
-    } else {
-      assert.deepEqual((await look(app)).all, [page], 'the picture is below the app');
-    }
-  }
-}
-
-/** Leads back from what plays, and returns what has the remote there. */
-async function leave({ gone, leaveVideo, lit, press, run }) {
-  if (await run('!!document.querySelector(".watch")')) {
-    await leaveVideo();
-  } else {
-    await press('Escape');
-    await gone('.listening');
-  }
-  return lit();
-}
 
 async function openSintel({ find, goTo, press, see }) {
   await press('Down');
@@ -86,6 +26,43 @@ await walk('A film, a channel and an album follow each other in any order, over 
   await goOnWith(app, 'film');
   assert.equal(await app.text('.watch-name'), 'Spring');
   assert.equal(await leave(app), lit);
+}, world());
+
+await walk('A TV that was away for a moment has the channel of the group again', async app => {
+  const { it, rest, run, see, toast } = app;
+  await startGroup(app);
+  await goOnWith(app, 'channel');
+  await welcome(it, 'Sam', async sam => {
+    await openGroups(sam);
+    await sam.press('Enter');
+    await sam.see('.live-tv');
+    await isOn(sam);
+    await run('visible(false)');
+    await app.wait("tv.state === 'none'");
+    await app.wait(() => it.lines.size === 1);
+    it.groups.sweep();
+    await sam.says('Alex left');
+    await rest(1000);
+    await run('visible(true)');
+    await toast("You are back in Alex's group");
+    await see('.live-tv .live-strip');
+    await isOn(app);
+    await goOnWith(app, 'film');
+    await isOn(sam);
+  });
+}, world());
+
+await walk('A channel of a group that has ended meanwhile gives way to the guide', async app => {
+  const { gone, it, run, see, toast } = app;
+  await startGroup(app);
+  await goOnWith(app, 'channel');
+  await run('visible(false)');
+  await app.wait("tv.state === 'none'");
+  await app.wait(async () => (it.groups.sweep(), !it.groups.all.length));
+  await run('visible(true)');
+  await toast('The group has ended');
+  await gone('.live-strip');
+  await see('.home .selected');
 }, world());
 
 await walk('What somebody has open is still there after a film and a song of the group', async app => {

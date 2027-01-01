@@ -239,6 +239,19 @@ await walk('The sleep timer asks on the page of a song, and only says so anywher
   await sleepSoon(app);
   await press('Escape');
   await isLit('10 more minutes');
+  // What stands at the right is behind it.
+  const inFront = () => run(`(({ left, right, top, bottom }) => [0.1, 0.5, 0.9].every(part =>
+    document.elementFromPoint(left + (right - left) * part, top + (bottom - top) / 2).closest('.offer')))(document.querySelector('${OFFER}').getBoundingClientRect())`);
+  await press('Down', 'Down');
+  for (let i = 0; i < 9 && !await run("!!document.querySelector('.listening .queue.selected')"); i++) await press('Left');
+  await press('Enter');
+  await see('.song-side .queue-lines');
+  assert.ok(await inFront());
+  await shot('song-sleep-queue');
+  await press('Enter');
+  await gone('.song-side .queue-lines');
+  await press('Up', 'Up');
+  await isLit('10 more minutes');
   await press('Enter');
   await gone(OFFER);
   await press('Escape');

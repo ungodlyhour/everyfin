@@ -32,7 +32,7 @@ class _LiveStrip {
       }),
       player.state.listen((_) => draw()),
       playback.state.listen((_) => draw()),
-      _TimeOver(live.page, live.session).dispose,
+      _timeOver.dispose,
     ];
     tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       unawaited(player.tick());
@@ -42,6 +42,7 @@ class _LiveStrip {
 
   final _LivePage live;
   BaseItemDto channel;
+  late final _timeOver = _TimeOver(live.page, live.session);
   LiveWatch get watch => live.session.watching;
   QueuePlayer get player => live.session.player;
   Playback get playback => player.playback;

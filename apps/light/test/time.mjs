@@ -70,6 +70,10 @@ await walkLimited('Little is left while a film plays, and then it waits for more
   limit.hear({ left: 10 });
   await toast('10 min left today');
   await wait(async () => await text('.watch .time-left') === '10 min left today');
+  const line = await run(`['.watch-names', '.watch .time-left', '.watch .ending'].map(one => document.querySelector(one).getBoundingClientRect()).map(({ left, right, bottom }) => ({ left, right, bottom }))`);
+  const [names, left, ending] = line;
+  assert.ok(Math.abs(left.bottom - ending.bottom) < 1, JSON.stringify(line));
+  assert.ok(left.left - names.right > 20 && ending.left - left.right > 20, JSON.stringify(line));
   await shot('time-controls');
   assert.ok(await run(state('playing')));
   limit.hear({ state: 'finishing', left: 0 });
@@ -171,6 +175,30 @@ await walkLimited('A channel stops, and Back leads to where it was chosen', asyn
   await press('Enter');
   await see('.guide .live-cell.selected');
   assert.ok(await run("!document.querySelector('.time-over, .live-tv.tuned')"));
+}, { onTv: true });
+
+for (const from of ['the guide', 'a card']) await walkLimited(`The time is over on a channel from ${from}, and the TV was off for a moment`, async app => {
+  const { find, gone, goTo, goToPlace, it, limit, press, rest, run, see, wait } = app;
+  await see('.navigation .time-left:not([hidden])');
+  if (from === 'a card') await goTo('On now');
+  else {
+    await goToPlace('Live TV');
+    await see('.guide .live-cell.selected');
+    await find('Down', ordinary(it).now);
+  }
+  await press('Enter');
+  await wait(state('playing'));
+  limit.end();
+  await see('.time-over');
+
+  await run('visible(false)');
+  await rest(500);
+  await run('visible(true)');
+
+  await gone('.time-over');
+  await see('.guide .live-cell.selected');
+  await press('Up', 'Down');
+  await see('.guide .live-cell.selected');
 }, { onTv: true });
 
 const give = { asked: [], who: [] };

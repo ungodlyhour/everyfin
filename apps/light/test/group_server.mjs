@@ -99,7 +99,10 @@ export class Groups {
     if (what === 'New' || what === 'Join') {
       if (member) this.#leave(member);
       const old = this.all.find(({ id }) => id === body.GroupId);
-      if (what === 'Join' && !old) return void who.line.say({ MessageType: 'SyncPlayGroupUpdate', Data: { GroupId: '', Type: 'GroupDoesNotExist', Data: '' } });
+      if (what === 'Join' && !old) {
+        who.line.say({ MessageType: 'SyncPlayGroupUpdate', Data: { GroupId: '', Type: 'GroupDoesNotExist', Data: '' } });
+        return null;
+      }
       if (!old) this.all.push({ id: 'g' + this.asked.length, name: body.GroupName, state: 'Idle', members: [], queue: [], index: 0, at: 0, since: 0 });
       this.#join(old ?? this.all.at(-1), who);
       return null;

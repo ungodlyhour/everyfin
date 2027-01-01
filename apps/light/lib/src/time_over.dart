@@ -34,6 +34,13 @@ class _TimeOver {
     _next?.stop();
   }
 
+  /// Nothing plays below it any more, and the page there stays.
+  void end() {
+    final page = _page;
+    _page = null;
+    page?.whenInFront(page.back);
+  }
+
   void _look() {
     final waits = _session.player.waitsForTime;
     if (waits == null) return _close();

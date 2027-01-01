@@ -1,24 +1,9 @@
 // Watching together: two people at a TV each, in a group that a pretended server leads.
 import assert from 'node:assert/strict';
-import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { isOn, openGroups, startGroup, world } from './group_walk.mjs';
-import { handsOn } from './hands.mjs';
+import { isOn, openGroups, startGroup, welcome, world } from './group_walk.mjs';
 import { ordinary, walk } from './menus_walk.mjs';
-import { television } from './watch_tv.mjs';
 
 const BADGE = '.group-badge:not([hidden])';
-
-/** Somebody else, at another TV. */
-async function welcome(it, name, steps) {
-  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: `(${television})(true);` + it.signIn([name]) });
-  const hands = handsOn(page);
-  try {
-    await hands.see('.home .card.selected');
-    await steps({ ...hands, page });
-  } finally {
-    await page.close();
-  }
-}
 
 const asked = (it, what, who) => it.groups.asked.filter(one => one.what === what && (!who || one.who === who));
 const told = (it, what, who, count = 1) => async () => asked(it, what, who).length >= count;
@@ -342,6 +327,21 @@ await walk('A group that begins meanwhile is in the list, and the settings are f
     await wait(async () => (await text('.group-words')) === 'Nobody is watching together right now.');
   });
 }, world());
+
+await walk('Whoever takes over the TV hears nothing of the group that the other one was in', async app => {
+  const { choose, press, rest, run, see } = app;
+  await openGroups(app);
+  await press('Enter');
+  await see('.navigation .to-group');
+  await press('Left', 'Enter');
+  await see('.drawer .selected');
+  await choose('Sam');
+  await see('.home .card.selected');
+  for (let i = 0; i < 5; i++) {
+    assert.equal(await run("document.querySelector('.recording-notice')"), null);
+    await rest(300);
+  }
+}, { ...world(), people: ['Alex', 'Sam'] });
 
 await walk('Whoever may only join starts no group, and somebody who may not do that hears nothing of them', async app => {
   const { all, it, press, text } = app;
