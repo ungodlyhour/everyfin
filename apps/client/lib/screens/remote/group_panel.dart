@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/group_words.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
@@ -27,13 +27,6 @@ Future<void> openGroups(BuildContext context) => showPanel<void>(
     builder: (context, group) => group == null ? const _Groups() : _OwnGroup(group: group),
   ),
 );
-
-String describeActivity(GroupStateType? activity) => switch (activity) {
-  GroupStateType.playing => t('group_playing'),
-  GroupStateType.paused => t('group_paused'),
-  GroupStateType.waiting => t('group_waiting'),
-  _ => t('group_idle'),
-};
 
 enum _Choice { join, create, comeBack, leave, settings }
 
@@ -67,7 +60,7 @@ class _Groups extends StatelessWidget {
             Option(
               value: (_Choice.join, group.groupId),
               label: group.groupName ?? '',
-              detail: [describeActivity(group.state), ...group.participants].join('  ·  '),
+              detail: describeOtherGroup(group),
               icon: AppIcons.group,
             ),
           if (syncPlay.canCreate)
@@ -106,13 +99,7 @@ class _OwnGroup extends StatelessWidget {
       syncPlay.isAside,
       builder: (context, isAside) => PanelPage(
         heading: group.name,
-        text: [
-          group.members.join(', '),
-          if (group.isLost)
-            t('group_lost')
-          else
-            group.activity == GroupStateType.idle ? t('group_idle_help') : describeActivity(group.activity),
-        ].join('\n'),
+        text: describeOwnGroup(group),
         onSelect: (choice) => _choose(context, choice),
         options: [
           if (isAside) Option(value: _Choice.comeBack, label: t('group_come_back'), icon: AppIcons.play),
@@ -132,25 +119,21 @@ void _openSettings(BuildContext context) => unawaited(
   ),
 );
 
-/// What someone may be off by before the picture skips, and how late speakers can be, in milliseconds.
-const _tolerances = [500, 1000, 2000, 3000, 5000];
-const _delays = [0, 50, 100, 150, 200, 250, 300, 400, 500];
-
 List<SettingRow> _settingRows(GroupSettings settings) => [
   SettingRow.flag(settings.isCatchingUp, label: t('group_catch_up'), icon: AppIcons.next),
   SettingRow.choice(
     settings.catchUpAfter,
     label: t('group_catch_up_after'),
     icon: AppIcons.timer,
-    choices: _tolerances,
-    describe: (milliseconds) => milliseconds < 1000 ? t('half_second') : plural('seconds', milliseconds ~/ 1000),
+    choices: groupSteps,
+    describe: describeGroupStep,
   ),
   SettingRow.choice(
     settings.lead,
     label: t('group_lead'),
     icon: AppIcons.volume,
-    choices: _delays,
-    describe: (milliseconds) => milliseconds == 0 ? t('off') : t('milliseconds', {'count': milliseconds}),
+    choices: groupLeads,
+    describe: describeGroupLead,
   ),
   SettingRow.flag(settings.isWaitedFor, label: t('group_waits'), icon: AppIcons.pause),
 ];

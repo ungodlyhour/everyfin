@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/group_words.dart';
 import 'package:core/server_words.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -338,25 +339,9 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
       _toasts.show(Toast(describeNotice(notice), icon: AppIcons.server, subject: 'server ${notice.name}'));
 
   void _onGroupNotice(GroupNotice notice) {
-    final values = {'name': notice.name};
     final isAboutMember = notice.kind == GroupNoticeKind.memberJoined || notice.kind == GroupNoticeKind.memberLeft;
     _toasts.show(
-      Toast(
-        switch (notice.kind) {
-          GroupNoticeKind.joined => t('group_joined', values),
-          GroupNoticeKind.returned => t('group_returned', values),
-          GroupNoticeKind.left => t('group_left', values),
-          GroupNoticeKind.memberJoined => t('group_member_joined', values),
-          GroupNoticeKind.memberLeft => t('group_member_left', values),
-          GroupNoticeKind.over => t('group_over'),
-          GroupNoticeKind.notAllowed => t('group_not_allowed'),
-          GroupNoticeKind.refused => t('group_refused'),
-          GroupNoticeKind.failed => t('group_failed'),
-          GroupNoticeKind.lost => t('group_lost'),
-        },
-        icon: AppIcons.group,
-        subject: isAboutMember ? null : groupSubject,
-      ),
+      Toast(describeGroupNotice(notice), icon: AppIcons.group, subject: isAboutMember ? null : groupSubject),
     );
   }
 

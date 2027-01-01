@@ -87,6 +87,13 @@ class _Loss {
   final bool wasAside;
 }
 
+/// Known before anything of a group is there.
+extension GroupRights on Profile {
+  bool get canJoinGroups => canCreateGroups || policy?.syncPlayAccess == SyncPlayUserAccessType.joinGroups;
+
+  bool get canCreateGroups => policy?.syncPlayAccess == SyncPlayUserAccessType.createAndJoinGroups;
+}
+
 /// Watching together. In a group the viewer's wishes go to the group instead of the player here,
 /// and the player does what the group says. That includes this device's own wishes coming back.
 class SyncPlay implements PlaybackDirector {
@@ -156,11 +163,9 @@ class SyncPlay implements PlaybackDirector {
   /// Stop still counts between sending a new queue and hearing it from the group.
   bool get isComingAlong => _follower.isComingAlong;
 
-  bool get canJoin => canCreate || _access == SyncPlayUserAccessType.joinGroups;
+  bool get canJoin => _profile.canJoinGroups;
 
-  bool get canCreate => _access == SyncPlayUserAccessType.createAndJoinGroups;
-
-  SyncPlayUserAccessType? get _access => _profile.policy?.syncPlayAccess;
+  bool get canCreate => _profile.canCreateGroups;
 
   void start() {
     final commands = _events.on(SessionMessageType.syncPlayCommand).listen(_onCommand);
