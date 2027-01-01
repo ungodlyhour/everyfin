@@ -1465,6 +1465,21 @@ def fins_picture(data):
             f"<mask id='m'><path fill='%23fff' d='M0 0H512V512H0Z'/><path d='{wave}'/></mask><g mask='url(%23m)'>{drawn}</g></svg>")
 
 
+def sinks(styles, face):
+    """How much lower the client writes a line than a browser does. What a line is higher than its letters, or lower, Flutter
+    shares in proportion to what is above and below their foot. A browser does it by halves and in whole pixels."""
+    font = (FONTS / f"{face}-400.ttf").read_bytes()
+    tables = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
+              for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
+    units = struct.unpack_from(">H", font, tables[b"head"] + 18)[0]
+    above, below = (abs(part) / units for part in struct.unpack_from(">hh", font, tables[b"hhea"] + 4))
+    for name in ("small", "label", "body", "heading", "title", "display"):
+        size = styles[name]["fontSize"]
+        line = size * styles[name]["height"]
+        top, foot = (math.floor(part * size + .5) for part in (above, below))
+        yield name, line * above / (above + below) - top - math.floor((line - top - foot) / 2)
+
+
 def css(data):
     def flatten(name, value, unit):
         if isinstance(value, (dict, list)):
@@ -1495,6 +1510,10 @@ def css(data):
     yield "@font-face {font-family:Icons;src:url(icons.otf)}"
     for key in data["icons"]:
         yield f".glyph.{key}::before {{content:var(--icon-{key})}}"
+    for root, face in ((":root", "figtree"), (":root.atkinson", "atkinson")):
+        yield root + " {" + "".join(f"--{name}-sink:{low:.2f}px;" for name, low in sinks(data["styles"], face)) + "}"
+    for name, _ in sinks(data["styles"], "figtree"):
+        yield f".type-{name} {{--sink:var(--{name}-sink)}}"
     for name in data["styles"]:
         yield (f".type-{name} {{font:var(--{name}-fontWeight) var(--{name}-fontSize)/var(--{name}-height) var(--typeface),sans-serif;"
                f"color:var(--{name}-color)}}")

@@ -21,7 +21,7 @@
 .live-tools, .live-scale, .live-info, .live-match, .live-buttons, .station, .live-until { display: flex; align-items: center; }
 .live-tools { align-self: flex-start; }
 .live-tools .button, .live-buttons .button {
-  display: flex; align-items: center; height: var(--navHeight); padding: 0 var(--buttonPad); flex: none;
+  display: flex; align-items: center; height: var(--navHeight); padding: calc(2 * var(--sink)) var(--buttonPad) 0; flex: none;
 }
 .live-tools .button + .button { margin-left: var(--buttonGap); }
 .tool-label { margin-left: var(--buttonIconGap); }

@@ -46,8 +46,13 @@ html, body {
   border: 0;
   outline: 0;
   border-radius: var(--radius);
-  padding: calc((var(--navHeight) - var(--label-fontSize) * var(--label-height))/2) var(--buttonPad);
+  --above: calc((var(--navHeight) - var(--label-fontSize) * var(--label-height))/2);
+  padding: var(--above) var(--buttonPad);
 }
+/* Words stand as low in their line as in the client, and signs stay where they are. */
+.button { --sink: var(--label-sink); padding-top: calc(var(--above) + var(--sink)); padding-bottom: calc(var(--above) - var(--sink)); }
+.button.symbol { --sink: 0px; }
+.button > .glyph, .button > .flag, .button > .avatar { position: relative; bottom: var(--sink); }
 .field { display: block; width: 100%; font-weight: var(--body-fontWeight); }
 .field::placeholder { color: var(--textMuted); }
 .panel .button { margin-top: var(--gap); text-align: center; }
@@ -171,8 +176,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .copy .facts, .credits { height: var(--icon); }
 .copy .logo { bottom: var(--overlap); }
 .copy .tagline, .copy .facts, .copy .file { position: relative; bottom: calc(var(--overlap)/2); }
-.hero .button { height: var(--navHeight); }
-.hero .button .glyph { vertical-align: text-bottom; }
+.hero .button { display: flex; align-items: center; height: var(--navHeight); }
 .grid .caption { top: var(--overlap); }
 .card.selected .caption { color: var(--text); }
 .copy .overview { height: calc(var(--body-height) * var(--body-fontSize) * 3 + var(--lineInset) + var(--overlap)); -webkit-line-clamp: 3; margin-top: var(--buttonGap); }
@@ -314,7 +318,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .key-row + .key-row { margin-top: var(--keyGap); }
 .key-row .button {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
-  height: var(--keyHeight); padding: 0; border-radius: var(--keyRadius);
+  height: var(--keyHeight); --sink: 0px; padding: 0; border-radius: var(--keyRadius);
 }
 .key-row .button + .button { margin-left: var(--keyGap); }
 .keyboard .button > * { color: inherit; margin: 0; }
@@ -408,15 +412,15 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .library-options .clip { flex: 1; min-height: 0; }
 .library-options .button {
   display: flex; align-items: center; margin: var(--overlap) 0;
-  height: calc(var(--optionHeight) - var(--smallGap)); padding: 0 var(--optionInset);
+  height: calc(var(--optionHeight) - var(--smallGap)); padding: calc(2 * var(--sink)) var(--optionInset) 0;
 }
 .library-options .button:not(.selected) { background: var(--clear); }
 .library-options .chosen { padding-right: calc(var(--optionInset) + var(--tick) + var(--buttonGap)); }
-.library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0; font-size: var(--tick); }
+.library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0 0 calc(2 * var(--sink)); font-size: var(--tick); }
 .library-options .empty { max-width: 100%; }
 .library-options .nothing { margin-left: var(--optionInset); }
 .library-options .empty .glyph { width: auto; font-size: var(--errorSign); }
-.library-options .empty .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: 0 var(--buttonPad); }
+.library-options .empty .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: calc(2 * var(--sink)) var(--buttonPad) 0; }
 .library-options .empty .button:not(.selected) { background: var(--surfaceRaised); }
 .option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option-words { flex: 1; min-width: 0; }
@@ -460,7 +464,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .song-timeline.selected .rail { height: var(--railLit); }
 .song-timeline.selected .marker::after { width: var(--songKnob); height: var(--songKnob); }
 .controls { top: auto; bottom: var(--buttons); display: flex; align-items: center; width: calc(var(--canvas-w) - var(--gutter) * 2); justify-content: center; }
-.controls .button { position: relative; overflow: visible; display: flex; justify-content: center; align-items: center; width: var(--control); height: var(--control); border-radius: 50%; padding: 0; }
+.controls .button { --sink: 0px; position: relative; overflow: visible; display: flex; justify-content: center; align-items: center; width: var(--control); height: var(--control); border-radius: 50%; padding: 0; }
 .controls .button + .button { margin-left: var(--controlGap); }
 .controls .button:not(.selected) { background: var(--clear); }
 .controls .button .glyph { font-size: calc(var(--control)/2); margin: 0; }

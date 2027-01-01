@@ -22,7 +22,8 @@ double scale = 1;
 int pixels(int logical) => (logical * scale).round();
 
 const _families = {Typeface.ordinary: 'figtree', Typeface.readable: 'atkinson'};
-web.CSSStyleDeclaration get _style => (web.document.documentElement! as web.HTMLElement).style;
+web.HTMLElement get _root => web.document.documentElement! as web.HTMLElement;
+web.CSSStyleDeclaration get _style => _root.style;
 
 Future<void> _written = Future.value();
 
@@ -31,6 +32,7 @@ Future<void> write(Typeface typeface) {
   final family = _families[typeface]!;
   if (_style.getPropertyValue('--typeface') == family) return _written;
   _style.setProperty('--typeface', family);
+  _root.className = family;
   return _written = [
     for (final weight in const [400, 500, 600, 700]) web.document.fonts.load('$weight 1em $family').toDart,
   ].wait;

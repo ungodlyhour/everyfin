@@ -17,6 +17,9 @@
 .ground .recorded { background: var(--lineThere); }
 .ground .sought { background: var(--accent); opacity: var(--lineSought); }
 
+/* They stand as low in their line as in the client. */
+.watch-names > *, .watch-title .ending, .readout > .place, .readout > .length, .offer-words > .type-small, .offer-title, .between > [class*="type-"] { position: relative; top: var(--sink); }
+
 /* What the player offers, and what takes the place of the picture until somebody has answered. */
 .offer { position: absolute; right: var(--gutter); bottom: var(--gutter); }
 .has-bar .offer { bottom: var(--transport); }
