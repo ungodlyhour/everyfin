@@ -22,6 +22,13 @@ _Option _option(
   bool leadsOn = false,
 }) => (name: name, choose: choose, detail: detail, icon: icon, chosen: chosen, isOn: isOn, leadsOn: leadsOn);
 
+/// A button with a sign before its words.
+web.HTMLElement _signed(web.Element parent, String style, String? icon, String label) {
+  final button = add(parent, style);
+  if (icon != null) add(button, 'glyph $icon');
+  return button..appendChild(web.Text(label));
+}
+
 web.HTMLElement _optionRow(web.Element parent, _Option option, {String style = 'button'}) {
   final row = add(parent, style);
   if (option.icon case final icon?) add(row, 'glyph $icon');

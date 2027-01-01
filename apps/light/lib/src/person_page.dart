@@ -89,11 +89,7 @@ class _PersonPage {
     _describe(hero);
     final line = add(hero, 'actions');
     final actions = _actions(page);
-    final buttons = [for (final _ in actions) add(line, 'button')];
-    for (final (index, (:icon, :label, choose: _)) in actions.indexed) {
-      add(buttons[index], 'glyph $icon');
-      buttons[index].appendChild(web.Text(label));
-    }
+    final buttons = [for (final (:icon, :label, choose: _) in actions) _signed(line, 'button', icon, label)];
     _remote.change(0, buttons.length, _remote.at(0));
     late final Cards cards;
 

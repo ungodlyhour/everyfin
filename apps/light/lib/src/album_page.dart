@@ -185,10 +185,7 @@ class _AlbumPlace {
     final buttons = <web.HTMLElement>[];
     _commands.clear();
     void button(String icon, String label, Action run, [String style = 'symbol']) {
-      final button = add(actions, 'button $style $icon');
-      add(button, 'glyph $icon');
-      button.appendChild(web.Text(label));
-      buttons.add(button);
+      buttons.add(_signed(actions, 'button $style $icon', icon, label));
       _commands.add(run);
     }
 

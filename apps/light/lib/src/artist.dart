@@ -190,13 +190,9 @@ class _ArtistPlace {
   (List<web.HTMLElement>, List<Action>) _addButtons(Page page, web.Element actions) {
     final buttons = <web.HTMLElement>[];
     final commands = <Action>[];
-    web.HTMLElement button(String icon, String label, Action run, [String style = 'button']) {
-      final button = add(actions, style);
-      add(button, 'glyph $icon');
-      button.appendChild(web.Text(label));
-      buttons.add(button);
+    void button(String icon, String label, Action run, [String style = 'button']) {
+      buttons.add(_signed(actions, style, icon, label));
       commands.add(run);
-      return button;
     }
 
     if (_found.songs.isNotEmpty) {

@@ -249,9 +249,7 @@ class _SongList with _Narrowing, _MusicOrder {
     _bar.textContent = '';
     _tools.clear();
     for (final (:id, :icon, :label, :isOn, :run) in tools) {
-      final button = add(_bar, isOn ? 'button on' : 'button');
-      add(button, 'glyph $icon');
-      button.appendChild(web.Text(label));
+      final button = _signed(_bar, isOn ? 'button on' : 'button', icon, label);
       _tools.add((id: id, button: button, run: run));
     }
   }

@@ -198,9 +198,7 @@ class _LibraryList with _Narrowing {
         tools.clear();
         addTools(
           (label, run, {required String icon, String? id, bool on = false, bool symbol = false}) {
-            final button = add(buttons, on ? 'button on' : 'button');
-            add(button, 'glyph $icon');
-            button.appendChild(web.Text(label));
+            final button = _signed(buttons, on ? 'button on' : 'button', icon, label);
             if (symbol) button.classList.add('symbol');
             tools.add((id: id ?? icon, button: button, run: run));
           },

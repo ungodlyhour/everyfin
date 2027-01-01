@@ -128,9 +128,7 @@ class _PhotoList {
   List<({web.HTMLElement button, Action run})> _addTools(web.Element parent) {
     final tools = <({web.HTMLElement button, Action run})>[];
     void tool(String label, Action run, {String? icon, bool isOn = false}) {
-      final button = add(parent, isOn ? 'button on' : 'button');
-      if (icon != null) add(button, 'glyph $icon');
-      button.appendChild(web.Text(label));
+      final button = _signed(parent, isOn ? 'button on' : 'button', icon, label);
       tools.add((button: button, run: run));
     }
 

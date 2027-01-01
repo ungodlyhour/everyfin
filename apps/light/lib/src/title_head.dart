@@ -197,7 +197,7 @@ class _HeadedPage {
   /// The highlight finds a button by its [id] when its icon or its words are others.
   void button(String icon, String label, Action act, {String? id}) {
     if (buttons.isEmpty) stops.line();
-    buttons.add(_signed(_actions, icon, label));
+    buttons.add(_signed(_actions, 'button $icon', icon, label));
     stops.add(id ?? icon, buttons.last, act);
   }
 
@@ -219,14 +219,7 @@ class _HeadedPage {
   /// What is in force before playing, and the way to something else.
   void choice(String icon, String label, Action act) {
     if (_choices.childElementCount == 0) stops.line();
-    stops.add(icon, _signed(_choices, icon, label), act);
-  }
-
-  web.HTMLElement _signed(web.Element parent, String icon, String label) {
-    final button = add(parent, 'button $icon');
-    add(button, 'glyph $icon');
-    button.appendChild(web.Text(label));
-    return button;
+    stops.add(icon, _signed(_choices, 'button $icon', icon, label), act);
   }
 
   /// Everything above the rows.

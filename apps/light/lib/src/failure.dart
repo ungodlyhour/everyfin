@@ -16,11 +16,7 @@ class _Failure {
     add(panel, 'glyph error');
     _words = add(panel, 'heading');
     final line = add(panel, 'answers');
-    final buttons = [
-      for (final (:label, :icon, choose: _) in steps)
-        (icon == null ? add(line, 'button') : add(add(line, 'button'), 'glyph $icon').parentElement! as web.HTMLElement)
-          ..appendChild(web.Text(label)),
-    ];
+    final buttons = [for (final (:label, :icon, choose: _) in steps) _signed(line, 'button', icon, label)];
     var at = 0;
     page
       ..select(buttons.first)

@@ -75,10 +75,8 @@ class _ButtonLine implements _Row {
     titles.note == null ? _addRowTitle(root, titles) : _explain(titles);
     track = add(root, 'track strip');
     for (final (index, item) in titles.items.indexed) {
-      final button = add(track, index == titles.current ? 'button current' : 'button');
-      if (titles.icons?[index] case final icon?) add(button, 'glyph $icon');
-      button.appendChild(web.Text(item.name ?? ''));
-      buttons.add(button);
+      final style = index == titles.current ? 'button current' : 'button';
+      buttons.add(_signed(track, style, titles.icons?[index], item.name ?? ''));
     }
   }
 
