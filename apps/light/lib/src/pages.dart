@@ -44,6 +44,7 @@ import 'words.dart';
 
 part 'accounts.dart';
 part 'album_page.dart';
+part 'answers.dart';
 part 'arrivals.dart';
 part 'artist.dart';
 part 'asking.dart';
@@ -87,6 +88,7 @@ part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
 part 'now_playing.dart';
+part 'offers.dart';
 part 'other_devices.dart';
 part 'outside_list.dart';
 part 'outside_load.dart';

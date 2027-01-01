@@ -158,12 +158,8 @@
 .live-info .station-icon { width: var(--stripLogo-w); height: var(--stripLogo-h); margin-left: var(--buttonGap); }
 .live-strip .facts { margin-bottom: var(--lineInset); }
 .live-clock { position: absolute; bottom: calc(var(--transportBottom) + var(--options) + var(--radius) + var(--timeline) + var(--lineInset)); right: var(--gutter); }
-.live-strip .readout .rail { margin-left: var(--liveSpacing); height: var(--liveRail); background: var(--liveTrack); }
-.live-strip .state { font-size: var(--liveSign); margin-right: var(--liveSpacing); }
-.live-strip .readout .place { width: var(--liveStart); }
-.live-strip .readout .length { width: var(--liveEnd); margin-left: var(--liveSpacing); text-align: right; }
+.live-strip .readout .rail { background: var(--liveTrack); }
 .live-strip .readout.selected .rail { height: var(--liveRailFocus); }
-.live-strip .readout { font-variant-numeric: tabular-nums; }
 .live-strip .elapsed { border-radius: 0; }
 .live-strip .readout.selected .marker::after {
   content: ""; position: absolute; transform: translate(-50%,-50%); width: var(--icon); height: var(--icon); background: var(--focus); border-radius: 50%;

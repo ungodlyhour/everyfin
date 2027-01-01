@@ -263,13 +263,13 @@ await walk('A channel has the same menu as a film, and goes to sleep in time', a
   assert.match(await detail('Sleep timer'), /^Stops in 30m/);
   await press('Escape');
   await run('sleep(29.5 * 60000)');
-  await see('.offer.selected:not([hidden])');
-  assert.match(await text('.offer'), /^Stops in 0:\d\d$/);
+  await see('.offer:not([hidden]) .selected');
+  assert.match(await text('.offer-title'), /^Stops in 0:\d\d$/);
   await shot('sleep-channel');
   await press('Enter');
   await wait(hasNoOffer);
   await run('sleep(10 * 60000)');
-  await see('.offer.selected:not([hidden])');
+  await see('.offer:not([hidden]) .selected');
   await press('Escape');
   await wait(hasNoOffer);
   assert.equal(await run('tv.state'), 'playing', 'Back is for the question and not for the channel');

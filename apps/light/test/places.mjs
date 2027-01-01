@@ -90,8 +90,8 @@ export async function checkPlaylist({ run, press, wait, see, advance, text, keyE
   await press('Enter');
   await wait("tv.state === 'playing'");
   await press('Up');
-  assert.match(await text('.watch-title .name'), /Spring/);
-  await press('Escape');
+  assert.match(await text('.watch-name'), /Spring/);
+  await press('Escape', 'Escape');
   await see('.playlist .entry.selected');
   assert.match(await text('.entry.selected'), /Spring/);
   let release;

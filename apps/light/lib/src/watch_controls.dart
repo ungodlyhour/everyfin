@@ -5,9 +5,15 @@ enum _Menu { live, audio, subtitles, chapters, previous, next, heart, more }
 /// What stands over a film, and has the keys while somebody chooses something there.
 abstract interface class _WatchBar {
   bool get visible;
+
+  /// Whether the remote is on the buttons below the line.
   bool get inMenu;
+  _PlayingOptions get panel;
   void show();
   void hide();
+
+  /// Says what is on its way, until there is something to control.
+  void introduce(BaseItemDto item);
   void update(PlaybackState state);
   void time();
   void tick();
@@ -31,18 +37,22 @@ class _Controls implements _WatchBar {
   _Controls(this.page, this.session, this.mark) {
     bar = add(page.root, 'transport')..concealed = true;
     final line = add(bar, 'watch-title');
-    title = add(line, 'name type-title');
+    final names = add(line, 'watch-names');
+    title = add(names, 'watch-name type-title');
+    detail = add(names, 'type-body');
     end = add(line, 'ending type-label');
     final row = add(bar, 'readout type-label');
     play = add(row, 'state');
     place = add(row, 'place');
     final rail = add(row, 'rail');
-    recorded = add(rail, 'recorded');
-    fill = add(rail, 'elapsed');
+    ground = add(rail, 'ground');
+    recorded = add(ground, 'recorded');
+    sought = add(ground, 'sought');
+    fill = add(ground, 'elapsed');
     marker = add(rail, 'marker');
     preview = _Preview(marker, session);
     length = add(row, 'length');
-    note = add(bar, 'watch-note');
+    note = add(bar, 'watch-note type-small');
     buttons = add(bar, 'options');
   }
 
@@ -50,31 +60,56 @@ class _Controls implements _WatchBar {
   final Session session;
   final Scrubber mark;
   Playback get playback => session.playback;
-  late final web.HTMLElement bar, title, end, recorded, fill, marker, play, place, length, note, buttons;
+  late final web.HTMLElement bar,
+      title,
+      detail,
+      end,
+      ground,
+      recorded,
+      sought,
+      fill,
+      marker,
+      play,
+      place,
+      length,
+      note,
+      buttons;
   late final _Preview preview;
   final _buttons = <_Menu, web.HTMLElement>{};
+  @override
   late final panel = _PlayingOptions(page, session, page.root, _returnToBar);
   _Menu? _menu;
+
+  /// Where somebody was last while the bar was there.
+  _Menu? _last;
   bool _saving = false;
-  Timer? _notice;
+  (List<Chapter>, Duration)? _cutFor;
   @override
   bool get visible => !bar.concealed;
   @override
   bool get inMenu => _menu != null;
 
   @override
+  void introduce(BaseItemDto item) {
+    _name(item);
+    bar.classList.add('coming');
+    show();
+  }
+
+  void _name(BaseItemDto item) {
+    final caption = captionAnywhere(item);
+    _write(title, caption.title);
+    _write(detail, item.episodeCode == null ? '' : caption.detail ?? item.episodeCode!);
+  }
+
+  @override
   void update(PlaybackState state) {
     final item = state.item;
-    if (item != null) {
-      final caption = captionAnywhere(item);
-      title.textContent = [
-        caption.title,
-        if (item.episodeCode != null) caption.detail ?? item.episodeCode,
-      ].join('  ·  ');
-    }
-    play.className = state.phase == PlaybackPhase.paused ? 'state paused glyph play' : 'state glyph pause';
-    play.title = state.phase == PlaybackPhase.paused ? t('play') : t('pause');
+    if (item != null) _name(item);
+    bar.classList.remove('coming');
+    play.className = state.phase == PlaybackPhase.paused ? 'state paused glyph pause' : 'state glyph play';
     preview.update(item, state.source);
+    _cut(session.player.chapters.value);
     _offer(state);
     time();
   }
@@ -130,6 +165,7 @@ class _Controls implements _WatchBar {
   @override
   void hide() {
     closeMenu();
+    _last = null;
     bar.concealed = true;
     page.root.classList.remove('has-bar');
     preview.clear();
@@ -143,10 +179,13 @@ class _Controls implements _WatchBar {
     final target = mark.target.value;
     final at = target ?? playback.position.value;
     final duration = mark.length;
-    final fraction = _recordedShare(at);
-    final amount = '${fraction * 100}%';
-    fill.style.transform = 'scaleX($fraction)';
-    marker.style.transform = 'translateX($amount)';
+    final span = TimelineSpan.of(playback, now: session.liveTv.now());
+    final fraction = span.shareOf(at);
+    final seen = span.shareOf(playback.position.value);
+    recorded.style.transform = 'scaleX(${playback.isComingIn ? span.shareOf(playback.reach.value) : 1})';
+    fill.style.transform = 'scaleX(${min(fraction, seen)})';
+    sought.style.transform = 'scaleX(${max(fraction, seen)})';
+    marker.style.transform = 'translateX(${fraction * 100}%)';
     _write(place, formatClock(at));
     if (target == null) {
       preview.hide();
@@ -176,29 +215,41 @@ class _Controls implements _WatchBar {
   void tick() {
     if (!visible) return;
     if (playback.isPaused.value) time();
-    if (_notice == null) _write(note, playback.subtitlesWaited >= subtitlePatience ? t('player_subtitles_wait') : '');
+    _write(note, playback.subtitlesWaited >= subtitlePatience ? t('player_subtitles_wait') : '');
+  }
+
+  /// The line has a gap where a chapter begins.
+  void _cut(List<Chapter> chapters) {
+    final length = mark.length;
+    if (_cutFor == (chapters, length)) return;
+    _cutFor = (chapters, length);
+    final places = [
+      if (length > Duration.zero)
+        for (final Chapter(:start) in chapters)
+          if (start > Duration.zero) 100 * start.inMilliseconds / length.inMilliseconds,
+    ];
+    final parts = [
+      for (final place in places)
+        'var(--black) calc($place% - var(--lineCut) / 2), var(--clear) 0, '
+            'var(--clear) calc($place% + var(--lineCut) / 2), var(--black) 0',
+    ];
+    ground.style.setProperty(
+      '-webkit-mask-image',
+      parts.isEmpty ? '' : 'linear-gradient(90deg, ${parts.join(', ')}, var(--black) 100%)',
+    );
   }
 
   @override
   void notice(PlaybackNotice event) {
-    if (_describeNotice(event) case final text?) _say(text);
-  }
-
-  void _say(String text) {
-    note.textContent = text;
-    _notice?.cancel();
-    _notice = Timer(delay('noticeDuration'), () {
-      _notice = null;
-      note.textContent = '';
-    });
+    if (_describeNotice(event) case final text?) page.app.toasts.show(text, subject: 'player');
   }
 
   @override
-  void openMenu() => _select(_buttons.keys.first);
+  void openMenu() => _select(_buttons.containsKey(_last) ? _last! : _buttons.keys.first);
 
   void _select(_Menu menu) {
     page.root.classList.add('buttons-focused');
-    _menu = menu;
+    _last = _menu = menu;
     page.select(_buttons[menu]);
   }
 
@@ -209,7 +260,7 @@ class _Controls implements _WatchBar {
 
   @override
   void closeMenu() {
-    if (!inMenu) return;
+    if (!inMenu && !panel.open) return;
     panel.clear();
     page.root.classList.remove('has-list');
     page.root.classList.remove('buttons-focused');
@@ -227,7 +278,7 @@ class _Controls implements _WatchBar {
         playback.updateItem(BaseItemDto({...current.json, 'UserData': data.json}));
       }
     } on Exception {
-      if (page.active) _say(t('error_unexpected'));
+      if (page.active) page.app.toasts.show(t('error_unexpected'));
     } finally {
       _saving = false;
     }
@@ -235,13 +286,12 @@ class _Controls implements _WatchBar {
 
   @override
   void press(Key key, {required bool repeat}) {
-    final menu = _menu!;
     if (panel.open) {
       panel.press(key);
-      if (!panel.open && key == Key.ok) closeMenu();
+      if (!panel.open) _returnToBar();
       return;
     }
-    if (key == Key.up || key == Key.back) return closeMenu();
+    final menu = _menu!;
     if (key == Key.left || key == Key.right) {
       final menus = _buttons.keys.toList();
       final index = menus.indexOf(menu) + (key == Key.right ? 1 : -1);
@@ -273,7 +323,6 @@ class _Controls implements _WatchBar {
   @override
   void dispose() {
     closeMenu();
-    _notice?.cancel();
     preview.clear();
   }
 }

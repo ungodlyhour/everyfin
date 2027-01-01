@@ -56,6 +56,12 @@ async function more(label) {
   }
   assert.fail('Missing ' + label);
 }
+/** To one of the buttons below the line, from wherever the remote is. */
+async function toButton(name) {
+  await press('Down', ...Array(8).fill('Left'));
+  for (let i = 0; i < 8 && !await run(`!!document.querySelector('.options .${name}.selected')`); i++) await press('Right');
+  await see(`.options .${name}.selected`);
+}
 async function type(text) {
   for (const key of text) {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
@@ -174,7 +180,7 @@ async function checkFilm() {
   assert.ok(await run("document.querySelector('.offer').hidden"));
   await press('Up');
   await see('.offer:not([hidden])');
-  await press('Enter');
+  await press('Up', 'Enter');
   assert.equal(await run('tv.time'), 110000);
   await run('tv.move(111000)');
   await advance(500);
@@ -227,7 +233,8 @@ async function checkFilm() {
   await press('Enter');
   await wait(`document.querySelector('.options .selected').title === ${JSON.stringify(favorite)}`);
   await press('Escape');
-  await press('Down', 'Enter', 'Down', 'Enter');
+  await toButton('audio');
+  await press('Enter', 'Down', 'Enter');
   assert.equal(await run('tv.audio'), 2);
   await more('Picture size');
   await press('Down', 'Enter');
@@ -236,7 +243,8 @@ async function checkFilm() {
   await see('.watch-info');
   assert.match(await text('.watch-info'), /original file/);
   await more('Playback information');
-  await press('Down', 'Right', 'Enter', 'Down', 'Enter');
+  await toButton('subtitles');
+  await press('Enter', 'Down', 'Enter');
   await wait("document.querySelector('.lower').textContent === 'Across\\nthe river'");
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '40px');
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).color"), 'rgb(255, 228, 92)');
@@ -248,13 +256,13 @@ async function checkFilm() {
   await press('Right', 'Enter');
   await shot('controls');
   await run("window.words = document.querySelector('.lower span')");
-  await press('Down', 'Right', 'Enter');
-  await press(...Array(10).fill('Down'));
+  await toButton('subtitles');
+  await press('Enter', ...Array(10).fill('Down'));
   assert.ok(await run("words === document.querySelector('.lower span')"));
   await shot('tracks');
   assert.match(await text('.drawer .selected'), /Dialogue 11/);
   assert.ok(await run("document.querySelector('.drawer .selected').getBoundingClientRect().bottom < innerHeight"));
-  await press('MediaPause', 'Escape', 'Escape');
+  await press('MediaPause', 'Escape', 'Up');
   assert.equal(await run('tv.state'), 'paused');
   await press(...Array(19).fill('Left'), 'Enter');
   await wait("document.querySelector('.lower').textContent === 'In the valley'");
@@ -263,7 +271,8 @@ async function checkFilm() {
   assert.equal(await text('.lower'), 'In the valley');
   await press('Right', 'Enter');
   assert.equal(await text('.lower'), 'Across\nthe river');
-  await press('Down', 'Right', 'Enter', 'Up', 'Enter');
+  await toButton('subtitles');
+  await press('Enter', 'Up', 'Enter', 'Up');
   assert.equal(await text('.lower'), '');
   await keyEvent('Right', 'keyDown');
   for (let i = 0; i < 9; i++) {
@@ -275,7 +284,8 @@ async function checkFilm() {
   assert.ok(await run('tv.time < 32000'));
   await press('Enter');
   assert.ok(await run('tv.time > 60000'));
-  await press('Down', 'Right', 'Enter', ...Array(13).fill('Down'), 'Enter');
+  await toButton('subtitles');
+  await press('Enter', ...Array(13).fill('Down'), 'Enter');
   await wait("tv.opens.some(url => url.includes('.m3u8'))");
   const request = requests.at(-1);
   assert.equal(request.SubtitleStreamIndex, 15);
@@ -297,7 +307,7 @@ async function checkClose() {
   await run('tv.hold = true');
   await press('Right', 'Enter');
   await wait('!!tv.reply');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.detail .play.selected');
   const before = await run('tv.opens.length');
   await press('Enter');
@@ -313,7 +323,7 @@ async function checkClose() {
   await wait(`tv.opens.length === ${before + 2}`);
   await advance(12500);
   await wait("document.body.innerText.includes('Try again')");
-  assert.match(await text('.watch-message'), /Spring didn't start playing/);
+  assert.match(await text('.between'), /Spring didn't start playing/);
   await press('Enter');
   await wait("tv.state === 'playing'");
   await press('MediaStop');
@@ -369,7 +379,7 @@ async function checkEpisodes() {
   await wait("tv.state === 'playing' && tv.audio === 1");
   await run('tv.move(24000)');
   await advance(500);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.detail .next.selected');
   assert.match(await text('.next.selected'), /Resume/);
   await press('MediaPlay');
@@ -377,7 +387,7 @@ async function checkEpisodes() {
   await press('Up');
   assert.match(await text('.watch-title'), /Llamigos/);
   assert.equal(await run('tv.time'), 21000, 'resume the following episode with one step back');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.detail .next.selected');
   await press('Escape');
   await see('.season .entry.selected');

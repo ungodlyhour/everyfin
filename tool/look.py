@@ -1009,6 +1009,10 @@ def light(data):
         ("control", "../screens/music/transport", r"usualSize = (\d+)"),
         ("preview", "../screens/player/seek_preview", r"const usualWidth = (\d+)"),
         ("transport", "../screens/player_controls", r"const height = (\d+)"),
+        ("clockFoot", "../screens/player_controls", r"only\(bottom: (\d+)\),\s+child: VideoClock"),
+        ("clockSpace", "../screens/player_controls", r"CrossAxisAlignment.end,\s+spacing: (\d+)"),
+        ("lineCut", "../screens/player/timeline", r"_cutWidth = (\d+)"),
+        ("offerCard", "../screens/player/offer_view", r"cardHeight = (\d+)"),
         ("transportBottom", "../screens/player_controls", r"marginsOf\(context, bottom: (\d+)"),
         ("timeline", "../screens/player_controls", r"_timelineRoom = (\d+)"),
         ("options", "../screens/player_controls", r"_buttonsRoom = (\d+)"),
@@ -1094,6 +1098,9 @@ def light(data):
     timeline = (CLIENT / "screens/player/timeline.dart").read_text()
     ink = re.search(r"drawRect\(line, Paint\(\)..color = const (Color\(0x\w+\))", timeline)
     data["palette"]["liveTrack"] = colour(ink[1], data["palette"])
+    there = re.search(r"between\(first, last\), Paint\(\)..color = const (Color\(0x\w+\))", timeline)
+    data["palette"]["lineThere"] = colour(there[1], data["palette"])
+    data["palette"]["lineSought"] = float(re.search(r"Palette.accent.withValues\(alpha: ([\d.]+)\)\)\s+..drawRect\(between\(first, min", timeline)[1])
     band = (tv / "programme_band.dart").read_text()
     for name, value in re.findall(r"_Ink\.(\w+): .*?color: const (Color\(0x\w+\))", painter):
         data["palette"]["guide-" + name] = colour(value, data["palette"])

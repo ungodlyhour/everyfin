@@ -36,11 +36,6 @@ class _SimpleWatch extends _Watch {
   /// A change belongs to this video alone.
   SimpleSubtitles choice = SimpleSubtitles.off;
 
-  late final _refusal = add(_offers, 'button', t('hide'))..concealed = true;
-  late final _offers = add(page.root, 'simple-offers')..appendChild(prompt);
-  bool _isOnOffer = false;
-  bool _isRefusing = false;
-
   @override
   _SimpleBar newBar() => _SimpleBar(this);
   _SimpleBar get _bar => controls as _SimpleBar;
@@ -55,19 +50,19 @@ class _SimpleWatch extends _Watch {
       watching.channel.listen((_) {
         mark.cancel();
         controls.hide();
-        _showOffer();
+        _settle();
       }),
     );
     page
       ..onChannel = _step
       ..onDigit = (digit) {
-        if (_active && !controls.inMenu) _dial.type(digit);
+        if (_active && !controls.panel.open) _dial.type(digit);
       };
     start((_) => watching.goTo(channel));
   }
 
   void _step(int by) {
-    if (!_active || _dial.open || controls.inMenu) return;
+    if (!_active || _dial.open || controls.panel.open) return;
     player.noteActivity();
     unawaited(live!.step(by));
   }
@@ -111,17 +106,9 @@ class _SimpleWatch extends _Watch {
   }
 
   @override
-  void _showOffer() {
-    super._showOffer();
-    if (prompt.concealed) {
-      _isOnOffer = _isRefusing = false;
-    } else if (!controls.visible) {
-      _isOnOffer = true;
-    }
-    _refusal.concealed = prompt.concealed || player.offer.value is SkipOffer;
-    prompt.classList.toggle('selected', _isOnOffer && !_isRefusing);
-    _refusal.classList.toggle('selected', _isOnOffer && _isRefusing);
-    _bar.light(isOnOffer: _isOnOffer);
+  void _settle() {
+    super._settle();
+    if (_active && !_bar.panel.open && !_busy) _bar.light(isOnOffer: _isOnOffer);
   }
 
   void pause() {
@@ -132,13 +119,13 @@ class _SimpleWatch extends _Watch {
   void resume() {
     unawaited(player.unpause());
     controls.hide();
-    _showOffer();
+    _settle();
   }
 
   void _toButtons() {
     controls.show();
-    _isOnOffer = _isRefusing = false;
-    _showOffer();
+    _isOnOffer = false;
+    _settle();
     _rest();
   }
 
@@ -147,19 +134,17 @@ class _SimpleWatch extends _Watch {
     if (!_active) return;
     player.noteActivity();
     if (_dial.open) return _dial.press(key);
-    if (controls.inMenu) return controls.press(key, repeat: repeat);
+    if (controls.panel.open) return controls.press(key, repeat: repeat);
     if (key == Key.back) return goHome();
     if (live != null && (key == Key.up || key == Key.down)) return _step(key == Key.up ? 1 : -1);
-    if (_busy) {
-      if (key == Key.ok) unawaited(player.unpause());
-      return;
-    }
-    if (_isOnOffer && _answer(key)) return;
+    if (_busy) return cover.press(key);
+    if (_isOnOffer && offers.press(key)) return _rest();
+    if (_isOnOffer && key == Key.down) return _toButtons();
     if (_bar.hasButtons) {
-      if (key == Key.up && !prompt.concealed) {
+      if (key == Key.up && offers.isShown) {
         _isOnOffer = true;
-        _showOffer();
-      } else {
+        _settle();
+      } else if (!_isOnOffer) {
         _bar.buttons.press(key);
       }
       return _rest();
@@ -171,24 +156,6 @@ class _SimpleWatch extends _Watch {
     } else if (key == Key.ok) {
       _winding ? mark.confirm() : pause();
     }
-  }
-
-  /// Returns whether the offer had any use for this key.
-  bool _answer(Key key) {
-    switch (key) {
-      case Key.ok:
-        _isRefusing ? player.dismissOffer() : unawaited(player.acceptOffer());
-      case Key.down:
-        _toButtons();
-      case Key.left when _isRefusing:
-        _isRefusing = false;
-      case Key.right when !_isRefusing && !_refusal.concealed:
-        _isRefusing = true;
-      default:
-        return false;
-    }
-    _showOffer();
-    return true;
   }
 
   @override
@@ -232,14 +199,19 @@ class _SimpleBar implements _WatchBar {
   final web.HTMLElement root;
   late final web.HTMLElement _name, _hour, _line, _elapsed, _left;
   late final _LargeButtons buttons;
-  late final _panel = _PlayingOptions(watch.page, watch.session, watch.page.root, _closed);
+  @override
+  late final panel = _PlayingOptions(watch.page, watch.session, watch.page.root, _closed);
   bool _isWanted = false;
 
   @override
   bool get visible => _isWanted;
   bool get hasButtons => _isWanted && !watch._winding;
   @override
-  bool get inMenu => _panel.open;
+  bool get inMenu => false;
+
+  /// Nothing stands over a film here before somebody asks for it.
+  @override
+  void introduce(BaseItemDto item) {}
 
   @override
   void show() {
@@ -275,7 +247,7 @@ class _SimpleBar implements _WatchBar {
   void light({required bool isOnOffer}) {
     if (hasButtons && !isOnOffer) return buttons.enter();
     buttons.leave();
-    watch.page.select(null);
+    if (watch.page.focus?.closest('.large-row') != null) watch.page.select(null);
   }
 
   @override
@@ -316,7 +288,7 @@ class _SimpleBar implements _WatchBar {
       return _notice(watch.page, t('simple_no_subtitles'));
     }
     watch.page.root.classList.add('has-list');
-    _panel.show(t('subtitles'), [
+    panel.show(t('subtitles'), [
       for (final choice in SimpleSubtitles.values)
         (
           name: switch (choice) {
@@ -337,17 +309,17 @@ class _SimpleBar implements _WatchBar {
 
   void _closed() {
     watch.page.root.classList.remove('has-list');
-    watch._showOffer();
+    watch._settle();
     watch._rest();
   }
 
   @override
-  void press(Key key, {required bool repeat}) => _panel.press(key);
+  void press(Key key, {required bool repeat}) => panel.press(key);
 
   @override
   void closeMenu() {
-    if (!inMenu) return;
-    _panel.clear();
+    if (!panel.open) return;
+    panel.clear();
     watch.page.root.classList.remove('has-list');
   }
 

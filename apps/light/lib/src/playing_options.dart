@@ -161,12 +161,6 @@ class _PlayingOptions extends _Options {
     final versions = state.item?.mediaSources.where((v) => v.id != null).toList() ?? [];
     final capabilities = session.platform.playing.capabilities;
     final shift = playback.subtitleOffset.value;
-    String delivery(Delivery? way) => switch (way) {
-      null => t('automatic'),
-      Delivery.original => t('info_original'),
-      Delivery.repackaged => t('info_repackaged'),
-      Delivery.converted => t('music_converted'),
-    };
     String repeat(RepeatMode mode) => switch (mode) {
       RepeatMode.repeatOne => t('repeat_this'),
       RepeatMode.repeatAll => t('repeat_queue'),
@@ -256,21 +250,26 @@ class _PlayingOptions extends _Options {
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
       if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)
-        _option(
-          t('how_played'),
-          () => choose<Delivery?>(
-            t('how_played'),
-            [null, ...player.deliveries],
-            playback.chosenDelivery,
-            delivery,
-            player.selectDelivery,
-          ),
-          detail: delivery(playback.chosenDelivery),
-          icon: 'server',
-        ),
+        _option(t('how_played'), deliveries, detail: _describeDelivery(playback.chosenDelivery), icon: 'server'),
       wish(t('playback_info'), person.isInfoShown, icon: 'statistics'),
     ]);
   }
+
+  /// How it is to get here.
+  void deliveries() => choose<Delivery?>(
+    t('how_played'),
+    [null, ...player.deliveries],
+    playback.chosenDelivery,
+    _describeDelivery,
+    player.selectDelivery,
+  );
+
+  static String _describeDelivery(Delivery? way) => switch (way) {
+    null => t('automatic'),
+    Delivery.original => t('info_original'),
+    Delivery.repackaged => t('info_repackaged'),
+    Delivery.converted => t('music_converted'),
+  };
 
   Future<void> sendOn() => page.app.othersFor(session).open();
 

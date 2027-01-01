@@ -24,7 +24,10 @@ class _LiveStrip {
         if (item == null) return live.stop();
         if (item.id != channel.id) _change(item);
       }),
-      player.offer.listen((_) => _showOffer()),
+      player.offer.listen((offer) {
+        offers.hear(offer);
+        _settle();
+      }),
       player.state.listen((_) => draw()),
       playback.state.listen((_) => draw()),
     ];
@@ -41,7 +44,7 @@ class _LiveStrip {
   Playback get playback => player.playback;
   late final web.HTMLElement root, icon, station, clock, title, progress, next, message, actions;
   late final _fins = _waitingPicture(live.page);
-  late final _prompt = add(live.page.root, 'button offer')..concealed = true;
+  late final offers = _Offers(live.page, live.session, onAge: _settle);
   late final web.HTMLElement timeline, stateIcon, start, end, marker;
   Record? layout;
   late final List<Action> updates;
@@ -92,19 +95,15 @@ class _LiveStrip {
     button = null;
     _fins.concealed = true;
     root.style.display = 'none';
-    _showOffer();
     if (live.listing == null && !live.dial.open) live.page.select(null);
+    _settle();
   }
 
-  /// Whether to stay awake. It has OK and Back as long as nobody is on the buttons or in a list.
-  void _showOffer() {
-    final offer = player.offer.value;
-    if (offer is SleepOffer) {
-      _write(_prompt, t('sleep_ends', {'time': formatClock(Duration(seconds: offer.secondsLeft))}));
-    }
-    _prompt.concealed =
-        offer is! SleepOffer || button != null || live.listing != null || live.options.open || live.dial.open;
-    _prompt.classList.toggle('selected', !_prompt.concealed);
+  /// What is offered has the remote as long as nothing else is over the picture.
+  void _settle() {
+    offers.show(isWanted: true);
+    final isBare = !visible && live.listing == null && !live.options.open && !live.dial.open;
+    isBare ? offers.enter() : offers.leave();
     live.page.root.classList.toggle('has-bar', visible);
   }
 
@@ -137,9 +136,8 @@ class _LiveStrip {
   }
 
   void press(Key key) {
-    if (!_prompt.concealed && (key == Key.ok || key == Key.back)) {
-      return key == Key.ok ? unawaited(player.acceptOffer()) : player.dismissOffer();
-    }
+    if (offers.isIn && key == Key.back) return player.dismissOffer();
+    if (offers.isIn && offers.press(key)) return;
     switch (key) {
       case Key.back:
         if (button != null && !player.hasFailed) return hide();
@@ -225,7 +223,7 @@ class _LiveStrip {
   }
 
   void draw() {
-    _showOffer();
+    _settle();
     if (live.strip != this || live.listing?.narrow == false || live.dial.open) return;
     if (live.options.open) {
       if (!player.hasFailed) return;
@@ -337,7 +335,7 @@ class _LiveStrip {
     tick.cancel();
     info.hide();
     _fins.remove();
-    _prompt.remove();
+    offers.dispose();
     live.page.root.classList.remove('has-bar');
     root.remove();
   }

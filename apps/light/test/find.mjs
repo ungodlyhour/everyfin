@@ -369,14 +369,14 @@ async function playLibrary() {
   await press('ok');
   await wait('state === "PLAYING"');
   await press('up');
-  await includes('.watch-title .name', first);
-  await press('back');
+  await includes('.watch-name', first);
+  await press('back', 'back');
   await see('.tools .selected .play');
   const start = server.queries.length;
   await press('right', 'ok');
   await wait('state === "PLAYING"');
   assert.ok(server.queries.slice(start).some(q => q.get('sortBy') === 'Random'));
-  await press('back');
+  await press('back', 'back');
   await see('.tools .selected .shuffle');
   console.log('A short list has no letters, plays in order and can be shuffled');
 }
@@ -540,7 +540,7 @@ async function play() {
   await wait('advance(elapsed + 500) && position >= 17500');
   let finishHome;
   server.holdResume = new Promise(resolve => { finishHome = resolve; });
-  await press('back');
+  await press('back', 'back');
   await see('.detail .play');
   assert.ok(server.stop >= 162000000, String(server.stop));
   await press('back');
