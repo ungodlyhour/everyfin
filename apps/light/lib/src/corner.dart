@@ -53,7 +53,7 @@ class _CornerStop {
     if (!isSelected) return false;
     switch (key) {
       case Key.ok:
-        _page.app.offerPeople(_page, _page.back);
+        _page.app.offerPeople(_page);
       case Key.left when _page.song != null:
         leave();
         _page.song!.select();

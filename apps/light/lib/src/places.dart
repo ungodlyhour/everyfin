@@ -268,7 +268,7 @@ class _Bar {
         _reveal();
         page.select(under);
         if (!places.down) page.enterContent?.call();
-        if (page.root.classList.contains('home')) under?.classList.add('enlarged');
+        if (page.isA('home')) under?.classList.add('enlarged');
         page.whenBrowsing?.call();
       }
       return;

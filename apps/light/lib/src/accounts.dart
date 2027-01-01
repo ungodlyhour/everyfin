@@ -4,13 +4,14 @@ extension Accounts on App {
   void _showNews() {
     final page = current;
     if (_news.isEmpty || away || page == null || session?.hasVideo == true) return;
-    if (page.root.classList.contains('watch') || page.root.classList.contains('loading')) return;
+    if (page.isA('watch') || page.isA('loading')) return;
     _notice(page, _news.join(' · '));
     _news.clear();
   }
 
   Future<void> begin({bool signOut = false}) async {
     places = null;
+    _letGoBelow();
     if (session case final old?) {
       final waiting = open('loading', () {});
       music?.dispose();

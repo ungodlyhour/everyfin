@@ -47,7 +47,7 @@ class MusicStrip {
   Duration get now => app.platform.clock.steady;
   late final rest = MusicRest(now);
   BaseItemDto? get song => session.listening.song.value;
-  bool get _isAtVideo => page.root.classList.contains('watch');
+  bool get _isAtVideo => page.isA('watch');
   bool get visible => song != null && !_isAtVideo;
   bool get _hasSign => visible || session.listening.isFetching.value && !_isAtVideo;
 

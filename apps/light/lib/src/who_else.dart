@@ -2,13 +2,17 @@ part of 'pages.dart';
 
 /// The others who can take over here: choosePerson in the client.
 class _WhoElse extends _Drawer {
-  _WhoElse(this.app, this.session, Page source) : super(source, style: 'who') {
+  _WhoElse(this.app, this.session, this._source, {this.isOver = false}) : super(_source, style: 'who') {
     // Somebody can get here from the bar before the page below it has anything to show.
-    if (source.bar != null) page.behind = source;
+    if (_source.bar != null) page.behind = _source;
   }
 
   final App app;
   final Session session;
+  final Page _source;
+
+  /// Whether the pages that follow lie over that one.
+  final bool isOver;
   late final _others = [
     for (final account in app.accounts.all.value)
       if (account.id != session.account.id) account,
@@ -19,17 +23,22 @@ class _WhoElse extends _Drawer {
     for (final account in _others)
       _option(
         account.userName,
-        () => app._switchTo(account, back),
+        _next(() => app._switchTo(account, back)),
         detail: account.isSignedOut ? t('signed_out') : account.serverName,
       ),
     ...more,
     _option(
       t('add_person'),
-      () => app.address(back, '${app.accounts.addressesOf(session.account.serverId)!.address}'),
+      _next(() => app.address(back, '${app.accounts.addressesOf(session.account.serverId)!.address}')),
       icon: 'add',
     ),
-    _option(t('manage_people'), () => app.people(back), icon: 'person'),
+    _option(t('manage_people'), _next(() => app.people(back)), icon: 'person'),
   ]);
+
+  Action _next(Action open) => () {
+    if (isOver) app._below = _source;
+    open();
+  };
 
   @override
   void select(int index) {

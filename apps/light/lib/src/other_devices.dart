@@ -99,7 +99,7 @@ extension on App {
   _OtherDevices othersFor(Session session) => _others ??= _OtherDevices(this, session);
 
   /// The way back for whoever goes on from something over [page]: to the page before it, but for Home.
-  Action _beyond(Page page) => page.root.classList.contains('home') ? places!.returnHome : page.back;
+  Action _beyond(Page page) => page.isA('home') ? places!.returnHome : page.back;
 }
 
 /// Everything that what plays here can go to, for as long as somebody looks at it.

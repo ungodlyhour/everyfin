@@ -27,7 +27,7 @@ const UNDER = `(() => {
 
 const LONG = 'The winter in which the lighthouse keeper, his daughter and the dog waited for a ship';
 
-async function walk(what, steps, { zoom = 100, named, ...world } = {}) {
+async function walk(what, steps, { zoom = 100, named, pins, ...world } = {}) {
   const calls = { hold: null, refused: false };
   const it = await serveSimple(process.env.LIGHT_BUILD, { on: false, ...world, reply({ path, send, state, method, body, search, headers, server, json }) {
     if (named) server.library.items.get(state.titles('Spring').Id).Name = named;
@@ -38,7 +38,7 @@ async function walk(what, steps, { zoom = 100, named, ...world } = {}) {
   } });
   const places = it.fill;
   it.fill = (of, at) => [at([...it.answers.library.items.values()].find(item => item.Name === 'Peer Gynt').Id), ...places(of, at).slice(1)];
-  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam'], { display_size: zoom }) });
+  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam'], { display_size: zoom }, { pins }) });
   const app = handsOn(page);
   const { press, run, see, text, wait } = app;
   Object.assign(app, {
@@ -170,6 +170,62 @@ await Promise.all([
     await press('Escape');
     await see('.music-strip .glyph.error');
   }),
+
+  walk('Back from the people leads to the face on the page somebody was on, and that is still the same', async ({ find, gone, goToPlace, lit, play, press, run, see, wait }) => {
+    const toPeople = async (name, place) => {
+      await press('Enter');
+      await see('.who .selected');
+      await find('Down', name);
+      await press('Enter');
+      await see(place);
+    };
+    const comesBack = async (page, times = 1) => {
+      await press(...Array(times).fill('Escape'));
+      await see(`${page} .corner.selected`);
+      assert.equal(await run(`document.querySelector('${page}').isOld`), true);
+      assert.equal(await run("document.querySelectorAll('#screen > .people, #screen > .address, #screen > .pin').length"), 0);
+    };
+    await play();
+    await run("document.querySelector('.album').isOld = true");
+    await press('Up', 'Right');
+    await see('.corner.selected');
+    await toPeople('Manage people', '.people');
+    await comesBack('.album');
+    await toPeople('Add someone', '.address');
+    await comesBack('.album');
+    await toPeople('Sam', '.pin');
+    await comesBack('.album');
+    await press('Left');
+    await see('.music-strip.selected');
+    await press('Down');
+    assert.equal(await lit(), 'Play');
+
+    await press('Escape');
+    await goToPlace('Home');
+    await see('.home .card.selected');
+    await press('Enter');
+    await see('.detail .play.selected');
+    await find('Right', 'More');
+    await press('Enter');
+    await see('.drawer .selected');
+    await find('Down', 'About the file');
+    await press('Enter');
+    await see('.story');
+    await run("document.querySelectorAll('.detail, .story').forEach(page => page.isOld = true)");
+    for (let i = 0; i < 4 && !await run("!!document.querySelector('.story .corner.selected')"); i++) await press('Up', 'Right');
+    await toPeople('Manage people', '.people');
+    await comesBack('.story');
+    await press('Escape', 'Escape');
+    await gone('.story');
+    await see('.detail .selected');
+    await wait("document.querySelector('.detail').isOld");
+
+    for (let i = 0; i < 4 && !await run("!!document.querySelector('.detail .corner.selected')"); i++) await press('Up', 'Right');
+    await toPeople('Sam', '.pin');
+    await press(1, 2, 3, 4);
+    await see('.home .card.selected');
+    await gone('.detail');
+  }, { pins: { Sam: '1234' } }),
 
   ...[80, 100, 125].map(zoom => walk(`Nothing lies under the song at ${zoom} percent`, async ({ goToPlace, isClear, play, press, rest, see, wait }) => {
     await play();

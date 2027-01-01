@@ -376,10 +376,10 @@ class App {
       final before = accounts.active.value;
       accounts.reread();
       final after = accounts.active.value;
-      if (before?.pin != after?.pin || before?.token != after?.token || current?.root.className == 'pin') {
+      if (before?.pin != after?.pin || before?.token != after?.token || current?.isA('pin') == true) {
         lock();
-      } else if (current?.root.className == 'people') {
-        people(askExit);
+      } else if (current case final page? when page.isA('people')) {
+        people(page.back);
       }
     });
     begin();
@@ -389,11 +389,48 @@ class App {
   bool get _isOnBar =>
       (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
+  /// The page that somebody went to the people from, by the face in its corner. It stays as it is below theirs.
+  Page? _below;
+  web.Element? _aside;
+
+  /// What [name] is about concerns those who are here and not the page below.
+  Page _openAside(Page below, String name, Action back) {
+    if (current == below) {
+      below.cover();
+    } else {
+      current!.leave();
+      _aside!.remove();
+    }
+    final root = _aside = add(screen, '$name covering');
+    toasts.over(screen);
+    return current = Page(this, root, back);
+  }
+
+  /// Leads back to [page], with the remote on the face in its corner. Without that page, to the one before it.
+  void _comeBack(Page page) {
+    if (_below != page) return page.back();
+    _below = null;
+    current!.leave();
+    _aside!.remove();
+    _uncover(page);
+  }
+
+  /// Somebody else can be here next, or another page comes.
+  void _letGoBelow() {
+    final below = _below;
+    _below = null;
+    if (below != current) below?.leave();
+  }
+
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
     saver.touch();
+    if (_below case final below? when _whoPages.contains(name) || _onTheWay.contains(name)) {
+      return _openAside(below, name, back);
+    }
     _carried.take(screen);
+    _letGoBelow();
     current?.leave();
     screen.textContent = '';
     enlarge(session?.preferences.zoom.value ?? DisplayZoom.usual);
@@ -408,7 +445,7 @@ class App {
     _showNews();
     arrivals?.check();
     // Requests can have been taken from somebody while another page was in front of this one, or this was on its way.
-    if (root.classList.contains('outside')) scheduleMicrotask(_closeLost);
+    if (page.isA('outside')) scheduleMicrotask(_closeLost);
     return page;
   }
 
@@ -493,6 +530,7 @@ class Page {
   /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
   Page? behind;
   bool get active => app.current == this || app.current?.behind == this;
+  bool isA(String name) => root.classList.contains(name);
   bool get isSeen => active && !app.away && !app.saver.idle.isIdle.value;
   late void Function(Key) press;
   void Function(Key)? repeat, release;

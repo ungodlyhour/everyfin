@@ -3,6 +3,9 @@ part of 'pages.dart';
 /// These ask who is there, or let somebody else in. They are about nobody yet, so there is no bar.
 const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in', 'login-list', 'quick', 'remove-person'};
 
+/// What stands between two of these.
+const _onTheWay = {'loading', 'failure'};
+
 /// A colour of its own for every [name].
 String toneOf(String name) => 'var(--people-${name.codeUnits.fold(0, (sum, unit) => sum + unit) % size('tones')})';
 
@@ -19,11 +22,12 @@ extension People on App {
     unawaited(begin());
   }
 
-  /// Offers somebody else and what is about whoever is watching, over [page]: openPersonMenu in the client.
-  void offerPeople(Page page, Action back) {
+  /// Offers somebody else and what is about whoever is watching, over [page]: openPersonMenu in the client. Without [back]
+  /// what comes next lies over that page too.
+  void offerPeople(Page page, [Action? back]) {
     final session = this.session!;
-    _WhoElse(this, session, page).offer(
-      back,
+    _WhoElse(this, session, page, isOver: back == null).offer(
+      back ?? () => _comeBack(page),
       more: [
         _option(t('play_on'), () => unawaited(othersFor(session).open()), detail: _others?.chosen, icon: 'cast'),
         if (session.canGoUnnoted)
@@ -147,6 +151,7 @@ extension People on App {
       return;
     }
     _checked(account, back, () async {
+      _letGoBelow();
       final waiting = open('loading', () {});
       await accounts.activate(account);
       if (waiting.active) await begin();

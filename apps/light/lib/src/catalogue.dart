@@ -302,7 +302,7 @@ class Cards {
   /// Whether the highlight is on them, and not on something beside them.
   bool Function() isLit = () => true;
   Timer? _rest;
-  bool get isDetail => page.root.classList.contains('detail');
+  bool get isDetail => page.isA('detail');
   int? _top;
   int _first = 0;
   late int _bottom;
@@ -403,7 +403,7 @@ class Cards {
   void draw({bool moving = false, bool? select}) {
     if (rows.isEmpty && actions.isEmpty) return;
     final index = remote.row == 0 ? 0 : remote.row - 1;
-    final home = page.root.classList.contains('home');
+    final home = page.isA('home');
     var inset = home ? size('rowsTop') : size('topBar');
     if (isDetail) {
       final first = head ?? size('detailHeight') + size('buttonsHeight') + size('detailSpace');

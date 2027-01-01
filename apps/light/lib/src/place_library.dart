@@ -51,6 +51,19 @@ class _Sections {
 /// A page that covers [source], and also the song that plays over that. It stays when the song is over.
 Page _above(Page source, String name) => _overlay(source, '$name covering', on: source.app.screen);
 
+extension Layers on App {
+  /// Nothing lies over [page] any more.
+  void _uncover(Page page) {
+    current = page;
+    page.uncover();
+    // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
+    // anew waits for that as well.
+    web.window.requestAnimationFrame(
+      ((num _) => current == page && !(music?.selected ?? false) ? page.whenBrowsing?.call() : null).toJS,
+    );
+  }
+}
+
 /// A page over [source], which has neither keys nor the highlight until this is gone.
 Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final app = source.app;
@@ -59,15 +72,9 @@ Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final overlay = app.current = Page(app, root, () {
     onClose?.call();
     root.remove();
-    app.current = source;
-    source.uncover();
-    if (source.root.classList.contains('live-tv')) source.onShow?.call();
-    if (source.root.classList.contains('home')) source.focus?.classList.add('enlarged');
-    // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
-    // anew waits for that as well.
-    web.window.requestAnimationFrame(
-      ((num _) => app.current == source && !(app.music?.selected ?? false) ? source.whenBrowsing?.call() : null).toJS,
-    );
+    app._uncover(source);
+    if (source.isA('live-tv')) source.onShow?.call();
+    if (source.isA('home')) source.focus?.classList.add('enlarged');
   });
   overlay.controlBelow = source.controlBelow;
   overlay.onHide = () => source.onHide?.call();
