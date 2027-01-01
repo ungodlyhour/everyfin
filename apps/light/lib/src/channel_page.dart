@@ -161,6 +161,8 @@ class _ChannelPage {
     } else if (key == Key.right) {
       if (_items.failure != null && _items.total == null) return unawaited(_items.retry(0));
       isOnList = list != null;
+    } else if (key == Key.up && action == 0) {
+      return page.upToMusic();
     } else {
       final by = switch (key) {
         Key.up => -1,

@@ -59,6 +59,10 @@ await walk('A film goes to another TV, which is controlled from here, and comes 
   assert.ok(await run('!document.querySelector(".watch")'), 'Nothing plays here');
   await wait(async () => (await text('.other-at')).startsWith('6:0'));
   await shot('control');
+  await press('Up');
+  await see('.remote-controls .corner.selected');
+  await press('Down');
+  await see('.remote-controls .other-time.selected');
   await press('Enter');
   await told('Pause');
   await press('Right');
@@ -91,6 +95,7 @@ await walk('A film goes to another TV, which is controlled from here, and comes 
   await press('Escape');
   await choose('Send a message');
   await see('.typing input');
+  assert.ok(await run("document.querySelector('.typing').offsetWidth === document.querySelector('#screen').offsetWidth"), 'The form covers the page');
   await shot('control-message');
   await type('Supper');
   await press('Enter', 'Enter');

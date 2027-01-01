@@ -130,7 +130,7 @@ class _SearchPage {
     _rows.open(page, isLit: () => _isAmongResults);
     _outside.open();
     _session.names.want();
-    if (_typed.trim() != _searched) _findSoon();
+    if (_typed.trim() != _answered) _findSoon();
     _draw();
     unawaited(_settle());
   }

@@ -334,6 +334,7 @@ class _RemoteControls {
       final direction = key == Key.right ? 1 : -1;
       return isHeld ? _mark.repeat(direction) : _mark.press(direction);
     }
-    if (_places.move(key)) page.select(_buttons[_places.row][_places.column]);
+    if (_places.move(key)) return page.select(_buttons[_places.row][_places.column]);
+    if (key == Key.up && !isHeld) page.upToMusic();
   }
 }

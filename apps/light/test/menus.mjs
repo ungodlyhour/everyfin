@@ -248,7 +248,9 @@ await walk('A channel has a page with what comes up on it', async app => {
   assert.equal(await text('.channel-page .name'), show.channel);
   await rest(500);
   await shot('channel-page');
-  await press('Down');
+  await press('Up');
+  await see('.channel-page .corner.selected');
+  await press('Down', 'Down');
   await isLit('Add to favourites');
   await press('Enter');
   await isLit('Remove from favourites');

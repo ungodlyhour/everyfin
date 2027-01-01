@@ -283,7 +283,9 @@ class MusicStrip {
     if (visible) session.suspend();
   }
 
+  /// Time out of sight is not time that somebody sat there without touching anything.
   void resume() {
+    wake();
     if (visible) unawaited(session.resume());
   }
 

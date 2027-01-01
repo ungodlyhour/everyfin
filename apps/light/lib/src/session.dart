@@ -42,8 +42,8 @@ class Session {
 
   void watched() {
     played = player.lastPlayed.value;
-    // Nobody sees its rows where the six places are the first page.
-    if (usesSimpleHome) return;
+    // The server says so by itself as long as it can. Nobody sees these rows where the six places are the first page.
+    if (events.isConnected.value || usesSimpleHome) return;
     unawaited(home.shelves.renew());
   }
 
