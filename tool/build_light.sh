@@ -35,7 +35,7 @@ layout=$(python3 ../../tool/look.py layout)
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
 cp ../client/web/icon.png ../../tool/fonts/{figtree-?00.ttf,atkinson-?00.ttf,icons.otf} "$out/"
 python3 ../../tool/look.py css >"$out/light.css"
-cat web/{light,live,places,simple,care,music,photos,titles,outside,remote}.css >>"$out/light.css"
+cat web/{light,live,places,simple,care,music,photos,books,titles,outside,remote}.css >>"$out/light.css"
 sed "s/@VERSION@/$version/" web/config.xml >"$out/config.xml"
 # What others made of all this, and their terms. The page for that loads the file.
 python3 - "$licence" >"$out/licences.js" <<'PY'

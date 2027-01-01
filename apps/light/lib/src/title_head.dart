@@ -22,6 +22,7 @@ class _TitleHead {
       if (_item.type == BaseItemKind.episode) add(words, 'type-heading', _item.name),
       if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
         add(words, 'type-heading', _item.artists.join(', ')),
+      if (_item.wholeName case final whole?) add(words, 'type-heading', whole),
       if (_item.taglines.firstOrNull ?? '' case final tagline when tagline.isNotEmpty || mayHaveTagline)
         add(words, 'tagline', tagline.isEmpty ? '\u00a0' : tagline),
       _facts = add(words, 'copy-facts'),
@@ -204,7 +205,7 @@ class _HeadedPage {
   /// Says whether [item] was watched, and [mark]s it otherwise.
   void watched(BaseItemDto item, _Mark mark) => button(
     item.isPlayed ? 'watched' : 'check',
-    t('watched'),
+    describePlayed(item),
     () => mark(() => session.library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
     id: 'watched',
   );

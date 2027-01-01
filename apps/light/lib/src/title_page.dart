@@ -192,6 +192,12 @@ class _TitlePage {
   }
 
   void _addButtons() {
+    if (_canRead(session, _item)) {
+      _about.button('book', describeReading(_item), () => app.read(session, _item, show));
+      if (_item.isStarted) {
+        _about.button('replay', t('read_from_start'), () => app.readFromStart(session, _item, show));
+      }
+    }
     if (_target case (:final item, :final position)?) {
       _about.button('play', _playLabel(item, position), () => _goOn(item, position));
       if (position > Duration.zero) {
@@ -308,13 +314,15 @@ class _TitlePage {
   void _goOn(BaseItemDto target, Duration position) => _play(target, session.player.getResumePoint(target, position));
 
   /// Another episode is another file.
-  void _play(BaseItemDto target, Duration position) => app.watch(
-    session,
-    target,
-    _onWatched,
-    position: position,
-    tracks: target.id == _item.id ? _tracks.choiceOf(_hasVersions ? _version.id : null) : const TrackChoice(),
-  );
+  void _play(BaseItemDto target, Duration position) => target.isBook
+      ? app.hear(session, target, show, from: position)
+      : app.watch(
+          session,
+          target,
+          _onWatched,
+          position: position,
+          tracks: target.id == _item.id ? _tracks.choiceOf(_hasVersions ? _version.id : null) : const TrackChoice(),
+        );
 
   void _onWatched() {
     session.watched();
@@ -494,16 +502,25 @@ class _TitlePage {
     final similar = [...?related?.similar.where((item) => app.platform.canOpen(item) || canListen(item))];
     return [
       if (parts.isNotEmpty) Titles(t('parts'), parts, wide: true, caption: (part) => captionPart(part, parts)),
+      if (related?.volumes ?? const [] case final volumes when volumes.isNotEmpty)
+        Titles(
+          _item.wholeName!,
+          volumes,
+          caption: captionVolume,
+          start: max(0, volumes.indexWhere((volume) => volume.id == _item.id)),
+        ),
       ?_around.showSeasons(seasons, current: place),
       ?_episodeRow(seasons.elementAtOrNull(max(0, place))?.indexNumber),
-      if (_item.castAndCrew case final credits when credits.isNotEmpty) Titles.credits(t('cast_and_crew'), credits),
+      if (_item.castAndCrew case final credits when credits.isNotEmpty)
+        Titles.credits(_item.isBook ? t('people') : t('cast_and_crew'), credits),
       if (_item.guestStars case final credits when credits.isNotEmpty) Titles.credits(t('guest_stars'), credits),
-      // The server makes these pictures only when it is told to.
-      if (_canPlay && chapters.firstOrNull?.picture != null)
+      // The server makes these pictures only when it is told to. An audiobook has none, and its chapters matter more.
+      if (_canPlay && (chapters.firstOrNull?.picture != null || _item.isBook && chapters.length > 1))
         Titles(
           t('chapters'),
           [for (final (index, chapter) in chapters.indexed) BaseItemDto.of(name: chapter.name, indexNumber: index)],
-          wide: true,
+          wide: chapters.any((chapter) => chapter.picture != null),
+          numbered: chapters.every((chapter) => chapter.picture == null),
           start: max(0, chapters.indexAt(_item.resumePosition)),
           caption: (item) => (title: item.name ?? '', detail: formatClock(chapters[item.indexNumber!].start)),
           picture: (item) => chapters[item.indexNumber!].picture,
@@ -604,8 +621,10 @@ class _TitlePage {
     } else if (row.name == t('parts') || row.name == t('extras')) {
       app.playCard(session, entry, show);
     } else if (entry.id != null) {
-      // From one episode to the next, Back still leads out of the series in one step.
-      app.title(session, entry, row.episodes && _isEpisode ? back : show);
+      // From one episode or volume to the next, Back still leads out of the series in one step.
+      final isVolume = row.name == _item.wholeName;
+      if (isVolume && entry.id == _item.id) return;
+      app.title(session, entry, row.episodes && _isEpisode || isVolume ? back : show);
     }
   }
 

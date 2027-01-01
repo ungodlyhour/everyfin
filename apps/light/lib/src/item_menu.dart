@@ -97,7 +97,7 @@ class _ItemActions {
       if (!item.isSong) _option(t('open_details'), _open, icon: 'info'),
       if (item.canMarkPlayed)
         _option(
-          item.isPlayed ? t('mark_unwatched') : t('mark_watched'),
+          describeMark(item),
           () => _change(() => session.library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
           icon: item.isPlayed ? 'watched' : 'check',
         ),
@@ -118,6 +118,12 @@ class _ItemActions {
   );
 
   List<_Option> get _plays {
+    if (_canRead(session, item)) {
+      return [
+        _option(describeReading(item), () => app.read(session, item, back), icon: 'book'),
+        if (item.isStarted) _option(t('read_from_start'), () => app.readFromStart(session, item, back), icon: 'replay'),
+      ];
+    }
     if (!_canPlay) return const [];
     final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
     return [

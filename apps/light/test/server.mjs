@@ -100,7 +100,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
       return json({ Id: 'settings', CustomPrefs: { settings: JSON.stringify(state.followed) } });
     }
     if (live?.answer(path, search, body, json, send)) return;
-    if (reply?.({ method: request.method, headers: request.headers, path, search, body, send, json, server })) return;
+    if (reply?.({ method: request.method, headers: request.headers, path, search, body, send, json, server, response })) return;
     if (path === '/report') {
       state.reports.push(body);
       console.log(JSON.stringify(body));

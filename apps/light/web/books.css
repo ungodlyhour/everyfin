@@ -1,0 +1,56 @@
+.book-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: var(--black); }
+.book-page ~ .corner { display: none; }
+.book-over[hidden] { display: none; }
+.book-head, .book-controls { position: absolute; left: 0; right: 0; }
+.book-head { top: 0; display: flex; align-items: center; padding: var(--bookTop) var(--gutter) var(--bookTopShade); background: var(--bookAbove); }
+.book-words { flex: 1; min-width: 0; }
+.book-words > * { overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.book-head .unnoted { margin-left: var(--unnotedGap); }
+.book-controls { bottom: 0; padding: var(--bookFootShade) var(--gutter) var(--bookFoot); background: var(--bookBelow); }
+.book-controls .actions { margin-top: var(--bookButtons); }
+.book-controls .button { display: flex; align-items: center; height: var(--navHeight); }
+.place-bar { position: relative; height: var(--bookBarHeight); display: flex; align-items: center; }
+.place-rail { flex: 1; height: var(--bookBarThin); border-radius: var(--bookBarRadius); background: var(--bookBarTrack); overflow: hidden; }
+.place-bar.selected .place-rail { height: var(--bookBarLit); }
+.place-rail .filled { height: 100%; background: var(--accent); transform-origin: left; }
+.mirrored .place-rail .filled { transform-origin: right; }
+.place-mark { position: absolute; width: var(--bookBarMark); height: var(--bookBarMark); border-radius: 50%; background: var(--focus); }
+.place-label { position: absolute; bottom: calc(100% + var(--bookBarAbove)); max-width: var(--bookBarWidest); padding: var(--bookBarPad) var(--bookBarSide); border-radius: var(--radius); background: var(--surfaceRaised); overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.place-bar:not(.selected) .place-mark, .place-bar:not(.selected) .place-label { display: none; }
+.book-missing { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.book-missing > * + * { margin-top: var(--bookMissingGap); }
+.book-missing .glyph { font-size: var(--bookMissing); color: var(--textMuted); }
+.book-missing .type-heading { max-width: var(--bookMissingWidth); }
+
+.galley { position: absolute; left: 0; top: 0; width: var(--canvas-w); height: var(--canvas-h); overflow: hidden; visibility: hidden; contain: strict; }
+.book-text { position: absolute; white-space: pre-wrap; overflow-wrap: break-word; font-weight: var(--body-fontWeight); text-align: start; }
+.book-text.centre { text-align: center; }
+.book-text.end { text-align: end; }
+.book-text.titled { font-weight: var(--title-fontWeight); }
+.book-sheet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.book-sheet.of-dark { background: var(--page-dark-paper); color: var(--page-dark-ink); --ink: var(--page-dark-ink); --quietInk: var(--page-dark-quiet); }
+.book-sheet.of-sepia { background: var(--page-sepia-paper); color: var(--page-sepia-ink); --ink: var(--page-sepia-ink); --quietInk: var(--page-sepia-quiet); }
+.book-sheet.of-light { background: var(--page-light-paper); color: var(--page-light-ink); --ink: var(--page-light-ink); --quietInk: var(--page-light-quiet); }
+.book-lines { position: absolute; overflow: hidden; }
+.book-lines .book-text { left: var(--bookOverhang); margin-top: .0875em; }
+.book-lines .titled { margin-top: .015em; }
+.book-rule { position: absolute; display: flex; align-items: center; justify-content: center; }
+.book-dot { width: calc(2 * var(--bookDot)); height: calc(2 * var(--bookDot)); margin: 0 calc(var(--bookDots) / 2 - var(--bookDot)); border-radius: 50%; background: var(--quietInk); }
+.book-foot { position: absolute; display: flex; color: var(--quietInk); }
+.book-foot .words { flex: 1; min-width: 0; margin-right: var(--bookBeside); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.book-plate { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--quietInk); }
+.book-plate .book-picture { width: 100%; height: 100%; }
+.book-plate .type-small { color: inherit; }
+.book-picture { position: relative; flex: none; }
+.book-picture canvas { position: absolute; left: 0; width: 100%; }
+.book-picture.grounded { background: var(--ink); box-shadow: 0 0 0 var(--bookGround) var(--ink); }
+.comic-sheet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; --ink: var(--page-dark-ink); }
+.comic-sheet[hidden], .comic-number[hidden] { display: none; }
+.comic-slot { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.comic-slot:first-child:not(:last-child) { align-items: flex-end; }
+.comic-slot:last-child:not(:first-child) { align-items: flex-start; }
+.comic-slot .glyph { font-size: var(--comicMissing); color: var(--textMuted); margin-bottom: var(--comicMissingGap); }
+.comic-slot .book-picture .book-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: none; box-shadow: none; }
+.turning > .book-sheet, .turning > .comic-sheet { transition: transform var(--scrollDuration) cubic-bezier(.215,.61,.355,1); will-change: transform; }
+.long .book-picture { transition: transform var(--scrollDuration) cubic-bezier(.215,.61,.355,1); }
+.comic-number { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }

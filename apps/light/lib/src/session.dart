@@ -78,6 +78,19 @@ class Session {
 
   late final library = Library(client: client, logger: _journal);
   late final photos = Photos(client: client, library: library, preferences: PhotoPreferences(settings, account.id));
+  Books? _books;
+  Books get books => _books ??= Books(
+    client: client,
+    library: library,
+    files: platform.network,
+    background: const PageBackground(),
+    inflater: OwnInflater(),
+    logger: _journal,
+    isPlayerBusy: () => isAnythingOn,
+    isUnnoted: () => isUnnoted.value,
+    now: platform.clock.now,
+    preferences: BookPreferences(settings, account.id),
+  );
   late final people = People(client: client);
   late final outside = Outside(this, isKnown: _known, logger: _journal);
   late final own = OwnAccount(client: client, userId: account.userId);
@@ -231,7 +244,6 @@ class Session {
     profile: profile,
     logger: _journal,
     preferences: preferences,
-    include: platform.canShow,
     liveTv: liveTv,
     kept: KeptViews(store: platform.store, accountId: account.id, isKnown: _known),
     keptRows: _keptRows,
@@ -313,7 +325,7 @@ class Session {
     if (home.shelves.failure case final Exception error) throw error;
   }
 
-  /// Whether [item] leads somewhere here. There are no books, and not everybody may watch television.
+  /// Whether [item] leads somewhere here. Not everybody may watch television.
   bool canReach(BaseItemDto item) {
     if (item.isOutside) return true;
     if (isLibrary(item)) return canBrowse(item);
@@ -483,9 +495,11 @@ class Session {
     _keptRows.stop();
     home.shelves.dispose();
     _devices?.stop();
-    if (_player case final player?) {
-      await Future.wait([endPlayer(player), ?_suspending]);
-    }
+    await Future.wait([
+      if (_player case final player?) endPlayer(player),
+      ?_suspending,
+      if (_books case final books?) books.leave(),
+    ]);
     await events.close();
   }
 

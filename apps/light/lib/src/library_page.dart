@@ -190,7 +190,8 @@ class _LibraryList with _Narrowing {
     void draw() {
       if (!here.root.isConnected) return;
       grid.total = list.total ?? 0;
-      final playable = isPlayable && session.profile.canPlayMedia;
+      // A folder of books has nothing to play.
+      final playable = isPlayable && list[0]?.type != BaseItemKind.book && session.profile.canPlayMedia;
       final surprise = canSurprise;
       if (availability != (playable, surprise)) {
         availability = (playable, surprise);

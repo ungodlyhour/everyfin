@@ -11,6 +11,7 @@ class Titles {
     this.episodes = false,
     this.seasons = false,
     this.songs = false,
+    this.numbered = false,
     this.caption,
     this.credits,
     this.shared,
@@ -128,6 +129,9 @@ class Titles {
   final bool wide;
   final bool seriesArt;
   final bool latest, episodes, seasons, songs;
+
+  /// Its cards are low, and have a number in the place of a picture.
+  final bool numbered;
   final Captioner? caption;
   final List<Credit>? credits;
   final List<Shared>? shared;
@@ -137,6 +141,8 @@ class Titles {
       ? 'square'
       : wide
       ? 'wide'
+      : numbered
+      ? 'strip'
       : 'poster';
 
   /// Whether [other] has the same to say, as far as nobody has to ask for what is on its cards.
@@ -182,12 +188,14 @@ extension Catalogue on App {
       return playList(session, item, back);
     }
     if (item.isProgramme) return onAir(session, item, back);
+    if (_canRead(session, item)) return read(session, item, back);
     if (!item.canPlay) return;
     if (!session.profile.canPlayMedia) return title(session, item, back);
     if (canListen(item)) {
       final strip = music ??= MusicStrip(this, session);
       return unawaited(strip.playWhole(item));
     }
+    if (item.isBook) return hear(session, item, back, from: restart ? Duration.zero : null);
     load(
       () => session.details.load(item),
       (details) {
@@ -569,6 +577,13 @@ class _Card {
       return;
     }
     if (titles.waiting) return;
+    if (titles.numbered) {
+      final caption = titles.caption!(item);
+      add(frame, 'placeholder number type-heading', '${index + 1}');
+      add(root, 'caption type-small', caption.title);
+      add(root, 'note type-detail', caption.detail);
+      return;
+    }
     if (titles.dress?.call(item) case final dress?) {
       _putOn(dress);
       return;
@@ -662,7 +677,9 @@ class _Card {
     if (dress != _dress) _putOn(dress);
   }
 
-  Artwork? get _art => titles.picture != null
+  Artwork? get _art => titles.numbered
+      ? null
+      : titles.picture != null
       ? titles.picture!(item)
       : titles.wide
       ? (titles.seriesArt ? item.seriesWide : item.wide)
