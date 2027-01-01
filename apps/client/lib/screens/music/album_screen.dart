@@ -40,10 +40,18 @@ import 'song_sections.dart';
 
 /// An album: its cover and what to do with it on one side, its tracks on the other, related music below. Where that
 /// leaves the tracks too little, everything is below each other.
-class AlbumScreen extends StatelessWidget {
+class AlbumScreen extends StatefulWidget {
   const AlbumScreen({super.key, required this.albumId});
 
   final String albumId;
+
+  @override
+  State<AlbumScreen> createState() => _AlbumScreenState();
+}
+
+class _AlbumScreenState extends State<AlbumScreen> {
+  /// What is on the screen. An answer that came too late never gets there.
+  AlbumPage? _page;
 
   @override
   Widget build(BuildContext context) {
@@ -51,9 +59,9 @@ class AlbumScreen extends StatelessWidget {
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
-        load: () => session.musicLibrary.getAlbum(albumId),
+        load: () => session.musicLibrary.getAlbum(widget.albumId, known: _page),
         reloadOn: session.library.revision,
-        builder: (context, page) => _AlbumView(page: page),
+        builder: (context, page) => _AlbumView(page: _page = page),
       ),
     );
   }

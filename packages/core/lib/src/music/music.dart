@@ -229,8 +229,8 @@ class Music {
 
   /// The page is useful without its extras, so only the album and its tracks may fail it. [onTracks] gets it as soon as
   /// those are there, for a page that does not wait for what is further down.
-  Future<AlbumPage> getAlbum(String id, {void Function(AlbumPage page)? onTracks}) async {
-    final similar = _optional(_library.getSimilar(id));
+  Future<AlbumPage> getAlbum(String id, {AlbumPage? known, void Function(AlbumPage page)? onTracks}) async {
+    final similar = _getSimilar(id, known?.similar);
     final videos = _optional(
       _getItems(
         kind: BaseItemKind.musicVideo,
@@ -266,7 +266,8 @@ class Music {
   }
 
   /// [onArtist] gets who it is as soon as that is there, for a page that does not wait for all that they have made.
-  Future<ArtistPage> getArtist(String id, {void Function(BaseItemDto artist)? onArtist}) async {
+  /// [known] is what the page shows already.
+  Future<ArtistPage> getArtist(String id, {ArtistPage? known, void Function(BaseItemDto artist)? onArtist}) async {
     final albums = _optional(
       _getItems(
         kind: BaseItemKind.musicAlbum,
@@ -302,7 +303,7 @@ class Music {
         order: SortOrder.ascending,
       ),
     );
-    final similar = _optional(_library.getSimilar(id));
+    final similar = _getSimilar(id, known?.similar);
     final artist = await _library.getItem(id);
     onArtist?.call(artist);
     return ArtistPage(
@@ -313,6 +314,21 @@ class Music {
       videos: await videos,
       similar: await similar,
     );
+  }
+
+  /// The server draws lots for what music is like this, so each answer has others in another order. Who has the page open
+  /// keeps those that are [known], as they are by now and without what is gone.
+  Future<List<BaseItemDto>> _getSimilar(String id, List<BaseItemDto>? known) async {
+    if (known == null || known.isEmpty) {
+      return _optional(_library.getSimilar(id));
+    }
+
+    try {
+      return await _library.getItems([for (final item in known) ?item.id]);
+    } on Exception catch (error, stack) {
+      _logger.error('Part of the page failed', error, stack);
+      return [...known.map(_library.change.applyTo)];
+    }
   }
 
   /// The songs that play when someone plays [item] as a whole. An audiobook goes on with the files after it.

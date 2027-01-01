@@ -241,6 +241,88 @@ void main() {
     });
   });
 
+  group('music like what is on a page', () {
+    Map<String, Object?> like(int number, {bool isFavorite = false}) => {
+      'Id': 'x$number',
+      'Type': 'MusicAlbum',
+      'UserData': {'IsFavorite': isFavorite},
+    };
+
+    /// What is there the second time, when the server has drawn [first], then draws [then], and has these in its [library].
+    Future<(List<String?>, List<BaseItemDto>)> ask(List<int> first, List<int> then, {Object? library}) async {
+      Object? answer(ApiRequest request) =>
+          request.uri.queryParametersAll.containsKey('ids') ? library : newPage([_song(1)]);
+      final (sut, server) = newSut({
+        'GET /Items/al1': _album,
+        'GET /Items': answer,
+        'GET /Items/al1/Similar': newPage([...first.map(like)]),
+      });
+      final known = await sut.getAlbum('al1');
+      server.answers['GET /Items/al1/Similar'] = newPage([...then.map(like)]);
+
+      final page = await sut.getAlbum('al1', known: known);
+
+      return ([for (final item in page.similar) item.id], page.similar);
+    }
+
+    test('stays in its order when the server draws lots again, and says what is new of it', () async {
+      final library = newPage([like(3, isFavorite: true), like(1), like(2)]);
+
+      final (ids, items) = await ask([1, 2, 3], [3, 1, 2], library: library);
+
+      expect(ids, ['x1', 'x2', 'x3']);
+      expect(items.last.isFavorite, isTrue);
+    });
+
+    test('loses what is gone, also out of more than there is room for', () async {
+      final some = [for (var i = 0; i < shelfLimit; i++) i];
+      final library = newPage([...some.where((i) => i != 4).map(like)]);
+
+      final (ids, _) = await ask(some, [for (final i in some) i + 10], library: library);
+
+      expect(ids, [
+        for (final i in some)
+          if (i != 4) 'x$i',
+      ]);
+    });
+
+    test('is nothing once the last of it is gone', () async {
+      final (ids, _) = await ask([1], [], library: newPage(const []));
+
+      expect(ids, isEmpty);
+    });
+
+    test('stays when it cannot be had again', () async {
+      final (ids, _) = await ask([1, 2], [2, 1], library: 500);
+
+      expect(ids, ['x1', 'x2']);
+    });
+
+    test('is asked for once more where there was none', () async {
+      final (ids, _) = await ask([], [2, 1]);
+
+      expect(ids, ['x2', 'x1']);
+    });
+  });
+
+  test('getArtist keeps the order of those like them that the page has', () async {
+    final others = [
+      {'Id': 'a2'},
+      {'Id': 'a3'},
+    ];
+    final (sut, server) = newSut({
+      'GET /Items/a1': {'Id': 'a1', 'Type': 'MusicArtist'},
+      'GET /Items': newPage(others),
+      'GET /Items/a1/Similar': newPage(others),
+    });
+    final known = await sut.getArtist('a1');
+    server.answers['GET /Items/a1/Similar'] = newPage([...others.reversed]);
+
+    final page = await sut.getArtist('a1', known: known);
+
+    expect([for (final item in page.similar) item.id], ['a2', 'a3']);
+  });
+
   test('getArtist keeps what it is on apart from what it made', () async {
     final (sut, server) = newSut({
       'GET /Items/a1': {'Id': 'a1', 'Type': 'MusicArtist'},

@@ -435,8 +435,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A song on its own, such as one in a row on the home screen, is where an instant mix starts.
 - Shuffling can be turned off again while the music plays, and the songs go back to their order.
 - The queue can be changed while it plays: move, take out, play next, clear, save as a playlist. The song that plays is not interrupted.
+- What is like an album or an artist stays in its order for as long as their page is open. The server makes up another order each time it is asked.
 
-**Check:** select the third song of an album, shuffle, and turn shuffling off. In a library of 20,000 songs hold the down key, then select a song.
+**Check:** select the third song of an album, shuffle, and turn shuffling off. In a library of 20,000 songs hold the down key, then select a song. Press the heart of an album, go straight down to "More like this" and wait a few seconds: the same albums stand there in the same order.
 
 ### MUS-3: lyrics
 

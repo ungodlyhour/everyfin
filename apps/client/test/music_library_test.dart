@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/letter_rail.dart';
 import 'package:client/constants.dart';
@@ -331,6 +333,68 @@ void main() {
       expect(focusedSong(tester), 'Song 3');
       await ctx.finish();
     });
+
+    for (final (what, id, page) in [
+      ('an album', 'al1', newAlbum(1)),
+      ('an artist', 'ar1', const {'Id': 'ar1', 'Name': 'Ada', 'Type': 'MusicArtist'}),
+    ]) {
+      final like = [for (var i = 30; i < 34; i++) newAlbum(i)];
+      List<String?> shown(WidgetTester tester) => [
+        for (final card in tester.widgetList<ItemCard>(find.byType(ItemCard, skipOffstage: false)))
+          if (like.any((album) => album['Id'] == card.item.id)) card.item.name,
+      ];
+
+      testWidgets('what is like $what stays in its order, and goes once it is deleted', (tester) async {
+        var turn = 0;
+        final server = MusicServer(
+          answers: {
+            'GET /Items/$id/Similar': (_) => newPage([...like.skip(turn % 4), ...like.take(turn++ % 4)]),
+          },
+        );
+        final ctx = await _openPage(tester, page, server);
+        await ctx.press([for (var i = 0; i < 8; i++) down]);
+        expect(shown(tester), ['Album 30', 'Album 31', 'Album 32', 'Album 33']);
+
+        ctx.session.library.revision.value++;
+        await ctx.settle();
+        expect(shown(tester), ['Album 30', 'Album 31', 'Album 32', 'Album 33']);
+        expect(_focusedCard(tester), 'Album 30');
+
+        server.gone.add('al30');
+        ctx.session.library.revision.value++;
+        await ctx.settle();
+        expect(shown(tester), ['Album 31', 'Album 32', 'Album 33']);
+        await ctx.finish();
+      });
+
+      testWidgets('an answer that comes too late does not change what is like $what', (tester) async {
+        final slow = Completer<Object?>();
+        var asked = 0;
+        final ctx = await _start(
+          tester,
+          MusicServer(
+            answers: {
+              'GET /Items/$id/Similar': (_) => asked++ == 0 ? slow.future : newPage([...like.reversed]),
+            },
+          ),
+        );
+        openItem(tester.element(find.byType(ItemCard).first), BaseItemDto(page));
+        await tester.pump();
+        ctx.session.library.revision.value++;
+        await ctx.settle();
+        await ctx.press([for (var i = 0; i < 8; i++) down]);
+        expect(shown(tester), ['Album 33', 'Album 32', 'Album 31', 'Album 30']);
+
+        slow.complete(newPage(like));
+        await ctx.settle();
+        ctx.session.library.revision.value++;
+        await ctx.settle();
+
+        expect(asked, 2);
+        expect(shown(tester), ['Album 33', 'Album 32', 'Album 31', 'Album 30']);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('can be made a favourite', (tester) async {
       final ctx = await _openPage(tester, newAlbum(1));

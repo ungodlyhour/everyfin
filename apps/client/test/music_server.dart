@@ -65,6 +65,9 @@ class MusicServer {
   final int albums;
   final Map<String, Object?> answers;
 
+  /// What was deleted meanwhile, by id.
+  final gone = <String>{};
+
   Map<String, Object?> all() => {
     'GET /UserViews': newPage([
       {'Id': 'music', 'Name': 'Music', 'Type': 'CollectionFolder', 'CollectionType': 'music'},
@@ -102,7 +105,11 @@ class MusicServer {
       for (var i = start; i < min(start + limit, total); i++) build(i + 1),
     ];
     if (request.uri.queryParametersAll['ids'] case final List<String> ids) {
-      return newPage([for (final id in ids) newSong(int.parse(id.substring(1)))]);
+      return newPage([
+        for (final id in ids)
+          if (!gone.contains(id))
+            id.startsWith('al') ? newAlbum(int.parse(id.substring(2))) : newSong(int.parse(id.substring(1))),
+      ]);
     }
 
     return switch (asked['includeItemTypes']) {

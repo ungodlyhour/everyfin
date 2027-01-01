@@ -34,10 +34,18 @@ import 'song_list.dart';
 import 'song_sections.dart';
 
 /// An artist, with their songs, albums and music like theirs.
-class ArtistScreen extends StatelessWidget {
+class ArtistScreen extends StatefulWidget {
   const ArtistScreen({super.key, required this.artistId});
 
   final String artistId;
+
+  @override
+  State<ArtistScreen> createState() => _ArtistScreenState();
+}
+
+class _ArtistScreenState extends State<ArtistScreen> {
+  /// What is on the screen. An answer that came too late never gets there.
+  ArtistPage? _page;
 
   @override
   Widget build(BuildContext context) {
@@ -45,9 +53,9 @@ class ArtistScreen extends StatelessWidget {
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
-        load: () => session.musicLibrary.getArtist(artistId),
+        load: () => session.musicLibrary.getArtist(widget.artistId, known: _page),
         reloadOn: session.library.revision,
-        builder: (context, page) => _ArtistView(page: page),
+        builder: (context, page) => _ArtistView(page: _page = page),
       ),
     );
   }
