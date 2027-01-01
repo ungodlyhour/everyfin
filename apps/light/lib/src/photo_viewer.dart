@@ -231,6 +231,7 @@ class _PhotoViewer {
     if (picture != null) _stage.appendChild(picture);
     _image?.remove();
     _image = picture;
+    _pictures.sweep();
     _middle.classList.toggle('over', picture != null);
   }
 

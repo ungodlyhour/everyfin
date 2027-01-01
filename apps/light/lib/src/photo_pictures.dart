@@ -7,11 +7,13 @@ class _PhotoPictures {
 
   final Session session;
   final _kept = <String, _PhotoPicture>{};
+  final _wanted = <String>{};
 
   /// Returns what went wrong, or null when there is a picture to show.
   Future<PictureProblem?> load(BaseItemDto item) async {
     final art = item.wide;
     if (art == null) return PictureProblem.broken;
+    _wanted.add(item.id!);
     final picture = _kept[item.id!] ??= _PhotoPicture(
       art.uriWithin(session.client, width: pixels(widthOf('canvas')), height: pixels(heightOf('canvas'))),
     );
@@ -41,9 +43,17 @@ class _PhotoPictures {
   };
 
   void keepOnly(Iterable<BaseItemDto> items) {
-    final wanted = {for (final item in items) item.id};
-    [..._kept.keys].where((id) => !wanted.contains(id)).forEach(_drop);
+    _wanted
+      ..clear()
+      ..addAll([for (final item in items) item.id!]);
+    sweep();
   }
+
+  /// The one on the page stays until another has taken its place, and goes with the next call.
+  void sweep() => [
+    for (final MapEntry(key: id, value: picture) in _kept.entries)
+      if (!_wanted.contains(id) && !picture.image.isConnected) id,
+  ].forEach(_drop);
 
   void _drop(String id) => _kept.remove(id)?.drop();
 

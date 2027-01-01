@@ -437,6 +437,39 @@ async function checkShow() {
   console.log('Passed the slideshow, with a video in it, and that it waits while nobody can see it');
 }
 
+/** Round and round, each picture stays until the next can be drawn, also where the two are not beside each other. */
+async function checkRound() {
+  await toTools();
+  await press('Down', ...Array(6).fill('Left'), 'Enter');
+  await see('.alone .photo-tile.selected');
+  await wait("document.querySelectorAll('.photo-tile').length === 9");
+  await press('Down', ...Array(6).fill('Right'), 'Enter');
+  await shows(albumPhotoId(9));
+  await run(`(() => {
+    const { decode } = HTMLImageElement.prototype;
+    const isReady = new Promise(done => { window.letGo = done; });
+    window.coming = '';
+    HTMLImageElement.prototype.decode = function () {
+      coming = this.src;
+      return isReady.then(() => decode.call(this));
+    };
+    window.gone = document.querySelector('.stage img');
+  })()`);
+  await press('MediaPlayPause');
+  await advance(3000);
+  await wait(`coming.includes('${albumPhotoId(1)}')`);
+  await advance(300);
+  await shows(albumPhotoId(9));
+  await run('letGo()');
+  await shows(albumPhotoId(1));
+  assert.equal(await run('gone.isConnected || gone.hasAttribute("src")'), false, 'It is let go of once another is there');
+  await press('Escape');
+  await see('.alone .photo-tile.selected');
+  await press('Escape');
+  await see('.photos:not(.alone) .photo-tile.selected');
+  console.log('Passed a slideshow that goes from the last photo to the first');
+}
+
 async function checkTrouble() {
   await toTools();
   broken.add(photoId(2));
@@ -792,6 +825,7 @@ try {
   await checkPhoto();
   await checkButtons();
   await checkShow();
+  await checkRound();
   await checkTrouble();
   await checkClips();
   await checkArtist();
