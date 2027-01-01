@@ -20,7 +20,7 @@ extension LiveTvPages on App {
         enableUserData: false,
       );
       session.hasChannels = first.items.isNotEmpty;
-      if (!isKnown && session.hasChannels && page.active) offer();
+      if (!isKnown && session.hasChannels && page.root.isConnected) offer();
     } on ApiException {
       // The rows on Home can still be used.
     }
