@@ -10,7 +10,7 @@ const list = Items => ({ Items, TotalRecordCount: Items.length });
 /** The sample library with titles of which a lot is known, and others of which nothing is. Home has nothing but what [show]
  * puts there, and what matches [away] has only a [refusal], usually that the server is out of reach. Nobody may see the title [unseen] any more. */
 export async function serveTitles(folder) {
-  const state = { shown: [], asked: [], unseen: null, isGone: true, plays: [], starts: [], hold: null, away: null, refusal: 503 };
+  const state = { shown: [], asked: [], unseen: null, isGone: true, plays: [], starts: [], hold: null, away: null, refusal: 503, alike: null, library: null, lacks: null };
   let named;
   const server = await serve(folder, 0, {
     sample: true,
@@ -38,6 +38,7 @@ export async function serveTitles(folder) {
       Object.assign(recorded.display.CustomPrefs, { homesection0: 'latestmedia', homesection1: 'livetv', ...Object.fromEntries([2, 3, 4, 5, 6, 7, 8, 9].map(i => ['homesection' + i, 'none'])) });
     },
     reply({ path, search, json, send, server, method, body, headers }) {
+      state.library ??= server.library;
       if (!state.programme) {
         const channel = server.library.recorded?.channels?.[0]?.Id;
         state.programme = server.guide.onNow(channel ?? 'a82ef0b0624a7311832f8f5c05e606c6', Date.now()).id;
@@ -46,6 +47,10 @@ export async function serveTitles(folder) {
       }
       if (state.away?.test(path)) {
         send(state.refusal);
+        return true;
+      }
+      if (state.alike && path.endsWith('/Similar')) {
+        json(list(state.alike()));
         return true;
       }
       if (path.endsWith('/PlaybackInfo')) state.plays.push(body);

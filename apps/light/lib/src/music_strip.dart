@@ -208,7 +208,7 @@ class MusicStrip {
     if (words == null) return;
     _opening = null;
     app._news.add(words);
-    page.whenBrowsing?.call();
+    page.goOn();
     app._showNews();
   }
 
@@ -229,7 +229,7 @@ class MusicStrip {
     _selected = false;
     page.highlight(_saved);
     _saved = null;
-    page.whenBrowsing?.call();
+    page.goOn();
   }
 
   bool press(Key key, {required bool repeat}) {

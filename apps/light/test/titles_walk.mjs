@@ -8,11 +8,11 @@ export const ALL = '.detail .row-title';
 export const LIT = '.selected';
 
 /** Opens the page of [name], with everything drawn at [zoom] percent and these [settings], and goes through it. What is
- * [late] comes with it.release(), and what is [away] stays so until it.away is null. */
-export async function walk(what, name, steps, { zoom = 100, settings = {}, late, away, refusal = 503 } = {}) {
+ * [late] comes with it.release(), and what is [away] stays so until it.away is null. Music is like what it.alike says. */
+export async function walk(what, name, steps, { zoom = 100, settings = {}, late, away, refusal = 503, alike } = {}) {
   const it = await serveTitles(process.env.LIGHT_BUILD);
   if (late) it.release = it.keepBack(late);
-  Object.assign(it, { away, refusal });
+  Object.assign(it, { away, refusal, alike });
   it.show(name);
   const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn({ display_size: zoom, ...settings }) });
   const app = handsOn(page);

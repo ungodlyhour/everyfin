@@ -78,3 +78,63 @@ await Promise.all(Object.entries(pages).flatMap(([what, { name, page, mark: { ac
     await see('.corner.selected');
   }),
 ]));
+
+const CANNOT_REACH = "Can't reach your server";
+const byItself = Object.entries({ film: 'Spring', collection: 'Animals with Plans', playlist: 'Quiet Evening', season: 'Series 2', artist: 'Edvard Grieg', album: 'Peer Gynt' })
+  .map(([what, name]) => walk(`The page of this ${what} says that the server is out of reach, and comes by itself once it is back`, name, async ({ gone, see, text }, it) => {
+    await see('.failure .selected');
+    assert.equal((await text('.failure .heading')).split('\n')[0], CANNOT_REACH);
+    it.away = null;
+    await gone('.failure');
+    await see('.selected');
+  }, { away: /^\/Items\/(?!Latest)[^/]+$/ }));
+
+const like = ['One', 'Two', 'Three', 'Four', 'Five'].map(word => ({ Id: 'like-' + word, Name: word, Type: 'MusicAlbum', ImageTags: {}, UserData: {}, AlbumArtists: [] }));
+
+/** The same ones in another order each time, as Jellyfin draws lots for music. */
+function drawLots() {
+  let turn = 0;
+  return () => (turn++, [...like.slice(turn % 5), ...like.slice(0, turn % 5)]);
+}
+
+const isOnCard = async ({ run }) => run("document.querySelector('.row.active .card.selected .caption')?.textContent");
+
+await Promise.all([
+  ...byItself,
+
+  ...[['album', 'Peer Gynt'], ['artist', 'Edvard Grieg']].map(([what, name]) => walk(`What is like this ${what} stays in its order, which the server makes up each time`, name, async (app, it) => {
+    const { press, rest, run, see, text } = app;
+    for (const album of like) it.library.items.set(album.Id, album);
+    await see(`.${what} .selected`);
+    await rest(500);
+    for (let i = 0; i < 12 && await text('.row.active .row-title') !== 'More like this'; i++) await press('Down'), await rest(120);
+    assert.equal(await text('.row.active .row-title'), 'More like this');
+    await press('Right', 'Right');
+    await rest(200);
+    const names = () => run("Array.from(document.querySelectorAll('.row.active .card .caption'), one => one.textContent)");
+    const [before, on] = [await names(), await isOnCard(app)];
+    const asked = it.asked.length;
+    await it.mark('/UserFavoriteItems/Spring');
+    await rest(2600);
+    assert.ok(it.asked.length > asked, 'They were asked for once more');
+    assert.deepEqual([await names(), await isOnCard(app)], [before, on]);
+
+    it.library.items.delete('like-One');
+    await it.mark('/UserFavoriteItems/Spring');
+    await rest(2600);
+    assert.deepEqual(await names(), before.filter(name => name !== 'One'), 'What was deleted goes');
+  }, { alike: drawLots() })),
+
+  walk('A season that loses its last episode leaves the remote on what there is to do with it', 'Series 2', async ({ press, rest, see, text, wait }, it) => {
+    await see('.season .entry.selected');
+    await rest(500);
+    const { items } = it.library;
+    for (const id of [...items.keys()]) if (id.startsWith('second-')) items.delete(id);
+    await it.mark('/UserFavoriteItems/Spring');
+    await wait(async () => (await text('.season')).includes('Nothing here yet'));
+    assert.equal(await text('.season .selected'), 'Mark as watched');
+    await press('Down', 'Up', 'Right');
+    await rest(150);
+    assert.equal(await text('.season .selected'), 'Mark as watched');
+  }),
+]);

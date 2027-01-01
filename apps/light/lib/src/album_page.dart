@@ -4,12 +4,21 @@ extension AlbumPages on App {
   /// It opens with its songs, and what is further down comes once it is there.
   void album(Session session, BaseItemDto card, Action back) {
     _AlbumPlace? place;
-    _AlbumPlace placeOf(AlbumPage found) =>
-        _AlbumPlace(this, session, _Latest(session, found, () => session.music.getAlbum(card.id!)), back);
+    Future<void>? first;
+    _AlbumPlace placeOf(AlbumPage found) => _AlbumPlace(
+      this,
+      session,
+      _Latest(session, found, () async {
+        // What is like it is in no order before that.
+        await first;
+        return session.music.getAlbum(card.id!, known: place!._found);
+      }),
+      back,
+    );
     load(
       () {
         final songs = Completer<_AlbumPlace>();
-        session.music
+        first = session.music
             .getAlbum(card.id!, onTracks: (found) => songs.complete(place = placeOf(found)))
             .then((found) => place!.take(found))
             .onError<Exception>(songs.completeError);
@@ -93,9 +102,10 @@ class _AlbumPlace {
   }
 
   void show() {
-    _latest.found = _mark(_found, session.library.change);
+    _latest.resume(_mark);
     _discs = mapDiscs(_tracks);
     _index = _index.clamp(0, max(0, _tracks.length - 1));
+    if (_tracks.isEmpty) _isAmongSongs = false;
     final hero = _begin();
     final page = _page!;
     final side = _addAbout(hero, _facts);
@@ -107,14 +117,7 @@ class _AlbumPlace {
     _addHeadings();
 
     final rows = _rows();
-    final before = _cards?.remote;
-    final remote = Remote([
-      buttons.length,
-      for (final row in rows) row.items.length,
-    ], row: min(before?.row ?? 0, rows.length));
-    for (var row = 0; row < min(remote.lengths.length, before?.lengths.length ?? 0); row++) {
-      remote.remember(row, before!.at(row));
-    }
+    final remote = _keepPlaces(_cards?.remote ?? Remote([1]), _cards?.rows ?? const [], rows, buttons: buttons.length);
     final cards = _cards = Cards(page, session, remote, rows, buttons, head: _height)
       ..onTitle = ((item) => app.title(session, item, show))
       ..onAction = () => _commands[remote.column]();

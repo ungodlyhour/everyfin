@@ -271,7 +271,7 @@ class _Bar {
         page.select(under);
         if (!places.down) page.enterContent?.call();
         if (page.isA('home')) under?.classList.add('enlarged');
-        page.whenBrowsing?.call();
+        page.goOn();
       }
       return;
     }

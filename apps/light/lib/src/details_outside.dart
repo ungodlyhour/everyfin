@@ -152,11 +152,7 @@ class _DetailOutside {
   void _tell() {
     final page = _page;
     if (page == null || !page.root.isConnected) return;
-    if (page.active) return _onChange();
-    page.whenBrowsing ??= () {
-      page.whenBrowsing = null;
-      _tell();
-    };
+    page.active ? _onChange() : page.whenInFront(_tell);
   }
 
   /// What the library lacks around it. Null without any, or as long as nobody has looked.

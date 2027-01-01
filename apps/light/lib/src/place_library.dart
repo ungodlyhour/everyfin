@@ -59,7 +59,7 @@ extension Layers on App {
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
     web.window.requestAnimationFrame(
-      ((num _) => current == page && !(music?.selected ?? false) ? page.whenBrowsing?.call() : null).toJS,
+      ((num _) => current == page && !(music?.selected ?? false) ? page.goOn() : null).toJS,
     );
   }
 }

@@ -1,4 +1,5 @@
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
+import { linesOf } from './lines.mjs';
 import { SeerrServer } from './seerr_server.mjs';
 import { serve } from './server.mjs';
 
@@ -43,6 +44,7 @@ async function open(seerr, early) {
       return true;
     },
   });
+  const lines = linesOf(server.http);
   const page = await openBrowser(process.env.BROWSER || 'chromium', server.origin, { width: 1280, height: 720, early });
   const run = expression => page.run(expression);
   const event = (type, name) => {
@@ -82,7 +84,7 @@ async function open(seerr, early) {
     await page.close?.();
     server.close();
   };
-  return { run, event, press, type, rest, wait, see, read, reads, server, close };
+  return { run, event, press, type, rest, wait, see, read, reads, server, lines, close };
 }
 
 export async function openDiscover({ press, reads, see }) {

@@ -4,7 +4,7 @@ extension CollectionPage on App {
   void collection(Session session, BaseItemDto card, Action back) {
     final place = _CollectionPlace(this, session, back);
     load(
-      () => _Latest.load(session, () => _findCollection(session, card.id!)),
+      () => _Latest.load(session, () => place.find(card.id!)),
       place.arrive,
       back,
       meanwhile: () => place.wait(card),
@@ -55,11 +55,6 @@ extension CollectionPage on App {
 
 typedef _Collected = ({BaseItemDto item, CollectionContents contents});
 
-Future<_Collected> _findCollection(Session session, String id) async {
-  final (item, contents) = await (session.library.getItem(id), session.collections.getContents(id)).wait;
-  return (item: item, contents: contents);
-}
-
 /// A collection with what is in it, in the order its maker chose: CollectionScreen in the client. All of one kind is a
 /// grid, and of several kinds each has a row.
 class _CollectionPlace {
@@ -75,13 +70,26 @@ class _CollectionPlace {
 
   /// Where the remote is, and above the rows on what.
   Remote _remote = Remote([1]);
+  List<Titles> _rows = const [];
   String? _stop;
   LibraryGrid? _grid;
+
+  /// The title the remote is on, to stay on when a grid becomes rows or those a grid. Null above all of them.
+  String? _lit;
+
+  /// Goes on with the list that the grid is of by now.
+  Action? _relist;
 
   BaseItemDto get _item => _latest.found.item;
   CollectionContents get _contents => _latest.found.contents;
   Page get _page => _about.page;
   bool get _canPlay => !_contents.isEmpty && session.profile.canPlayMedia;
+
+  Future<_Collected> find(String id) async {
+    final (item, contents) = await _both(session.library.getItem(id), session.collections.getContents(id));
+    if (contents.list case final list?) await _loadAround(list, () => _grid?.index ?? 0);
+    return (item: item, contents: contents);
+  }
 
   Page wait(BaseItemDto card) {
     _begin(card.backdrop);
@@ -97,7 +105,7 @@ class _CollectionPlace {
   }
 
   void show() {
-    _latest.found = _mark(_latest.found, session.library.change);
+    _latest.resume(_mark);
     _begin(_behind);
     _fillIn();
   }
@@ -120,10 +128,10 @@ class _CollectionPlace {
     ),
   );
 
-  static List<Object?> _say(_Collected found) => [
+  List<Object?> _say(_Collected found) => [
     _visible(found.item),
     for (final group in found.contents.groups) group.items.map(_visible).toList(),
-    if (found.contents.list case final list?) _visibleIn(list),
+    if (found.contents.list case final list?) _visibleIn(list, _grid?.index ?? 0),
   ];
 
   Artwork? get _behind {
@@ -138,8 +146,9 @@ class _CollectionPlace {
       ..clear();
     _drawHead();
     _stop ??= _about.stops.nameAt(_about.first);
+    _relist = null;
     list == null || _contents.isEmpty ? _showRows() : _showGrid(list);
-    final (stop, leave) = (_latest.follow(_page, mark: _mark, say: _say, show: show), _page.leave);
+    final (stop, leave) = (_latest.follow(_page, mark: _mark, say: _say, show: show, onSame: _relist), _page.leave);
     _page.leave = () {
       stop();
       leave();
@@ -188,12 +197,19 @@ class _CollectionPlace {
         _titles(group.kind == null ? t('other') : describeKind(group.kind!), group.items, group.kind),
       ?_around.missingRow,
     ];
-    final remote = Remote([1, for (final row in rows) row.items.length], row: min(_remote.row, rows.length));
-    for (var row = 1; row < min(remote.lengths.length, _remote.lengths.length); row++) {
-      remote.remember(row, _remote.at(row));
+    final remote = _remote = _keepPlaces(_remote, _rows, rows, buttons: 1);
+    _rows = rows;
+    if (_grid != null) {
+      _grid = null;
+      for (final (i, row) in rows.indexed) {
+        final column = row.items.indexWhere((item) => item.id == _lit);
+        if (_lit == null || column < 0) continue;
+        remote
+          ..row = i + 1
+          ..remember(i + 1, column);
+      }
     }
     final cards = _about.show(rows, remote, name: _stop, above: _contents.isEmpty ? size('emptyCollection') : 0);
-    _remote = remote;
     if (_contents.isEmpty) {
       final words = session.profile.canManageCollections ? t('collection_empty') : t('nothing_in_it');
       add(cards.track, 'row-title type-heading', words);
@@ -233,7 +249,16 @@ class _CollectionPlace {
     final height = format.height + size('labelHeight') + size('gridGap');
     final before = _grid;
     final grid = _grid = LibraryGrid(columns: space ~/ (format.width + size('cardGap')))..part = GridPart.tools;
-    if (before != null) grid.follow(before);
+    if (before != null) {
+      grid.follow(before);
+    } else if (_remote.row > 0) {
+      final lit = _rows[_remote.row - 1].items[_remote.column].id;
+      grid
+        ..part = GridPart.covers
+        ..index = list.find((item) => item.id == lit, near: _remote.column) ?? 0;
+      _remote = Remote([1]);
+      _rows = const [];
+    }
     grid
       ..total = list.total ?? 0
       ..index = grid.index.clamp(0, max(0, (list.total ?? 1) - 1))
@@ -261,11 +286,19 @@ class _CollectionPlace {
       } else {
         page.select(cards.has(grid.index) ? cards[grid.index].root : note);
       }
+      _lit = isAbove ? null : list[grid.index]?.id ?? _lit;
       _about.reveal(isAbove ? grid.tool : null);
       below.show(size('gridTop') + height * grid.rowCount, isNear: grid.first + grid.rows >= grid.rowCount);
     }
 
-    final stop = list.revision.listen((_) => draw());
+    Action listen() => list.revision.listen((_) => draw());
+    var stop = listen();
+    _relist = () {
+      stop();
+      list = _contents.list!;
+      stop = listen();
+      unawaited(list.visit(grid.index));
+    };
     BaseItemDto? selected() => below.selected ?? (grid.part == GridPart.covers ? list[grid.index] : null);
     page
       ..hold = () {

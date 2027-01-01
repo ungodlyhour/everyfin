@@ -337,8 +337,11 @@ class App {
             music?._playing?.release(key);
             return;
           }
-          if (key == Key.ok && current?.finishHold() == true) return;
-          current?.release?.call(key);
+          final page = current;
+          if (key != Key.ok) return page?.release?.call(key);
+          if (page?.finishHold() != true) page?.release?.call(key);
+          // What came while it was down.
+          if (page?.hold != null && page == current) page!.goOn();
         }
       }).toJS,
     );
@@ -570,22 +573,34 @@ class Page {
   bool saving = false;
   Action? hold, enterContent, whenBrowsing;
 
+  /// What waits until somebody is on the page again, besides [whenBrowsing].
+  final _waiting = <Action>[];
+
+  /// Somebody is on the page again, or is done with what was over it or at its side.
+  void goOn() {
+    final works = [..._waiting];
+    _waiting.clear();
+    for (final work in works) {
+      work();
+    }
+    if (app.current == this) whenBrowsing?.call();
+  }
+
+  /// Nor is the screensaver, which only somebody who is back may end.
+  bool get _isInFront => app.current == this && !app.saver.idle.isIdle.value;
+
   /// Does [work], which opens another page in place of this one, as soon as nothing is in front of it. Nobody needs that
   /// any more once somebody has left.
-  void whenInFront(Action work) => app.current == this ? work() : _later(work);
+  void whenInFront(Action work) => _isInFront ? work() : _later(() => whenInFront(work));
 
   /// The same for what makes this page anew while somebody is on it. It waits as well for whoever chooses something at the
-  /// side of it, or is with the song that plays.
-  void whenFree(Action work) => app.current == this && isBegun?.call() != true && app.music?.isBusy != true
+  /// side of it, holds OK down, or is with the song that plays.
+  void whenFree(Action work) => _isInFront && _held == null && isBegun?.call() != true && app.music?.isBusy != true
       ? work()
       : _later(() => whenFree(work));
 
   void _later(Action work) {
-    if (!root.isConnected) return;
-    whenBrowsing = () {
-      whenBrowsing = null;
-      work();
-    };
+    if (root.isConnected) _waiting.add(work);
   }
 
   Timer? _held;

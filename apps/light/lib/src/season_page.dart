@@ -51,7 +51,7 @@ class _SeasonPlace {
   List<BaseItemDto> get _all => _around.withThoseComing(_latest.found.episodes, season.indexNumber);
 
   void show() {
-    _latest.found = _mark(_latest.found, session.library.change);
+    _latest.resume(_mark);
     _take(_all);
     if (session.played != _before) {
       _before = session.played;
@@ -114,6 +114,7 @@ class _SeasonPlace {
   void _take(List<BaseItemDto> latest) {
     final current = _episodes.elementAtOrNull(_index)?.id;
     _episodes = latest;
+    if (latest.isEmpty) _isBeside = false;
     final moved = current == null ? -1 : latest.indexWhere((episode) => episode.id == current);
     _index = moved < 0 ? _index.clamp(0, max(0, latest.length - 1)) : moved;
   }

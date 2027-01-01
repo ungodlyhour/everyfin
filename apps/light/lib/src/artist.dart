@@ -7,7 +7,13 @@ extension Artists on App {
       () async {
         final since = session.library.revision.value;
         final found = await session.music.getArtist(card.id!, onArtist: (artist) => head.describe(artist));
-        return _Latest(session, found, () => session.music.getArtist(card.id!), since: since);
+        late final _Latest<ArtistPage> latest;
+        return latest = _Latest(
+          session,
+          found,
+          () => session.music.getArtist(card.id!, known: latest.found),
+          since: since,
+        );
       },
       (latest) => _ArtistPlace(this, session, latest, back).show(),
       back,
@@ -87,7 +93,7 @@ class _ArtistPlace {
   ];
 
   void show() {
-    _latest.found = _mark(_found, session.library.change);
+    _latest.resume(_mark);
     final page = app.open('detail artist', back);
     final backdrop = Backdrop(page, session)..show(artist.backdrop);
     final corner = _corner(page, session);

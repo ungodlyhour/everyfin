@@ -24,7 +24,7 @@ extension PersonPages on App {
 typedef _Known = ({BaseItemDto person, List<Work> work});
 
 Future<_Known> _findPerson(Session session, String id) async {
-  final (person, work) = await (session.library.getItem(id), session.people.getWork(id)).wait;
+  final (person, work) = await _both(session.library.getItem(id), session.people.getWork(id));
   return (person: person, work: work);
 }
 
@@ -80,7 +80,7 @@ class _PersonPage {
   }
 
   void show() {
-    _latest.found = _mark(_latest.found, session.library.change);
+    _latest.resume(_mark);
     _arrange();
     final page = app.open(person.isOutside ? 'detail outside' : 'detail', back);
     final backdrop = Backdrop(page, session);

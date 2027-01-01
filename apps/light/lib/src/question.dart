@@ -71,8 +71,10 @@ Future<T?> _hold<T extends Object>(
     try {
       found = await act();
       if (done != null) say(done);
-    } on Exception catch (error) {
-      say(describe(error));
+    } on Object catch (error, stack) {
+      // Whatever it is, nothing may stay over the page.
+      if (error is! Exception) app.platform.log.error('Something went wrong', error, stack);
+      say(error is Exception ? describe(error) : t('error_unexpected'));
     }
     if (over.active) return over.back();
     // Somebody did not wait, or another page has opened.

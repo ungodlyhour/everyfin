@@ -12,6 +12,8 @@ class _Saver {
         _image = null;
         _root?.remove();
         _root = null;
+        // What came meanwhile. Another page can be about to open.
+        scheduleMicrotask(() => app.current?.goOn());
       }
     });
   }

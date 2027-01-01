@@ -34,9 +34,10 @@ class _PlaylistPlace {
   late bool _isBeside = _total == 0;
   int _option = 0;
 
-  /// The entry that somebody carries to another place, and where it was. It stays there while the server hears of it.
-  ({BaseItemDto entry, int from})? _lifted;
-  bool _isPlacing = false;
+  /// The entry that somebody carries to another place, and where it is in [_entries]. Once they have let go of it, also
+  /// where it belongs, for as long as the list does not say so itself.
+  ({BaseItemDto entry, int from, int? to})? _move;
+  bool get _isCarrying => _move != null && _move!.to == null;
 
   Playlists get _lists => session.playlists;
   BaseItemDto get _list => _latest.found.list;
@@ -47,12 +48,13 @@ class _PlaylistPlace {
   int get _height => size(_isHeard ? 'songCover' : 'entryHeight');
   int get _step => _height + size('listExtra');
 
-  /// The entries around the one somebody is on come first, so nothing goes blank when the playlist is another one.
+  /// The entries around the one somebody is on come with it, so nothing goes blank when the playlist is another one.
   Future<_Listed> find() async {
     final entries = _lists.entries(_id);
-    await entries.visit(_index);
-    if (entries.failure case final error?) throw error;
-    final (list, access) = await (session.library.getItem(_id), _lists.getAccess(_id)).wait;
+    final ((list, access), _) = await _both(
+      _both(session.library.getItem(_id), _lists.getAccess(_id)),
+      _loadAround(entries, () => _index),
+    );
     return (list: list, access: access, entries: entries);
   }
 
@@ -62,7 +64,8 @@ class _PlaylistPlace {
   }
 
   void show() {
-    _latest.found = _mark(_latest.found, session.library.change);
+    _latest.resume(_mark);
+    _move = null;
     final page = _page = app.open(_isHeard ? 'playlist heard' : 'playlist', back);
     _index = _index.clamp(0, max(0, _total - 1));
     if (_total == 0) _isBeside = true;
@@ -73,32 +76,46 @@ class _PlaylistPlace {
     _addOptions();
     _option = min(_option, _split.options.length - 1);
     if (_total == 0) _split.tell(_access.canEdit ? t('playlist_empty') : t('nothing_in_it'));
-    final stops = [
-      _entries.revision.listen((_) => _draw(isNew: true)),
-      _latest.follow(
-        page,
-        mark: _mark,
-        say: (found) => [_visible(found.list), found.access.canEdit, found.access.isOwner, _visibleIn(found.entries)],
-        show: show,
-      ),
-    ];
+    var entries = _entries;
+    Action listen() => entries.revision.listen((_) => _draw(isNew: true));
+    var stopEntries = listen();
+    final stop = _latest.follow(
+      page,
+      mark: _mark,
+      say: (found) => [
+        _visible(found.list),
+        found.access.canEdit,
+        found.access.isOwner,
+        _visibleIn(found.entries, _index),
+      ],
+      show: show,
+      onSame: () {
+        if (identical(entries, _entries)) return;
+        stopEntries();
+        entries = _entries;
+        stopEntries = listen();
+        _move = null;
+        _draw(isNew: true);
+        unawaited(entries.visit(_index));
+      },
+    );
     page
       ..press = _press
-      ..isBegun = (() => _lifted != null)
+      ..isBegun = (() => _isCarrying)
       ..hold = () {
-        if (_lifted != null) return;
-        if (_entries[_index] case final entry?) app.itemMenu(session, entry, show, special: _choicesFor(entry));
+        if (_isCarrying) return;
+        if (_entryAt(_index) case final entry?) app.itemMenu(session, entry, show, special: _choicesFor(entry));
       }
       ..control = (request) {
-        if (request.isPlay && _total > 0) _start(_isBeside ? 0 : _index);
+        if (request.isPlay && _total > 0 && !_isCarrying) _start(_isBeside ? 0 : _index);
       }
       ..leave = () {
-        for (final stop in stops) {
-          stop();
-        }
+        stop();
+        stopEntries();
         _rows.clear((line) => line.remove());
       };
     _draw();
+    unawaited(_entries.visit(_index));
   }
 
   static _Split split(Page page, Session session, BaseItemDto list, [List<String> facts = const []]) => _Split(
@@ -151,21 +168,21 @@ class _PlaylistPlace {
 
   void _start(int from) {
     if (!session.profile.canPlayMedia) return;
-    final entry = _entries[from];
+    final (at, entry) = (_sourceOf(from), _entryAt(from));
     if (_isHeard) {
-      unawaited(app.stripFor(session).playFrom(_entries, from));
+      unawaited(app.stripFor(session).playFrom(_entries, at));
     } else if (entry != null || from == 0) {
       app.playList(session, _list, show, index: from, entry: entry);
     } else {
-      unawaited(_entries.retry(from));
+      unawaited(_entries.retry(at));
     }
   }
 
   List<MenuChoice> _choicesFor(BaseItemDto entry) => [
     if (session.profile.canPlayMedia) (icon: 'playlist', label: t('play_from_here'), choose: () => _start(_index)),
     if (_access.canEdit) ...[
-      if (_total > 1) (icon: 'move', label: t('move'), choose: () => _lift(entry)),
-      if (_total > shortPlaylist) ...[
+      if (_total > 1 && _move == null) (icon: 'move', label: t('move'), choose: () => _lift(entry)),
+      if (_total > shortPlaylist && _move == null) ...[
         if (_index > 0) (icon: 'moveToTop', label: t('move_to_top'), choose: () => _moveTo(entry, 0)),
         if (_index < _total - 1) (icon: 'moveToEnd', label: t('move_to_end'), choose: () => _moveTo(entry, _total - 1)),
       ],
@@ -178,44 +195,69 @@ class _PlaylistPlace {
   ];
 
   void _lift(BaseItemDto entry) {
-    _lifted = (entry: entry, from: _index);
+    _move = (entry: entry, from: _index, to: null);
     _draw(isNew: true);
   }
 
   void _moveTo(BaseItemDto entry, int to) {
-    _lifted = (entry: entry, from: _index);
+    _move = (entry: entry, from: _index, to: null);
     _index = to;
     unawaited(_place());
   }
 
   /// Until the server has done it, the list looks as if it had.
   Future<void> _place() async {
-    final (:entry, :from) = _lifted!;
-    final (page, to) = (_page, _index);
-    _isPlacing = true;
+    final (:entry, :from, to: _) = _move!;
+    final (page, to, at) = (_page, _index, _findPlace(entry, from));
+    _move = (entry: entry, from: from, to: to);
     _draw(isNew: true);
+    var hasWorked = false;
     if (from != to) {
-      var hasWorked = false;
       await _attempt(page, () async {
-        await _lists.move(_id, itemId: entry.id!, from: from, to: to);
+        await _lists.move(_id, itemId: entry.id!, from: from, to: at);
         await _latest.settled;
         hasWorked = true;
       });
-      if (!hasWorked) _index = from;
     }
-    _isPlacing = false;
-    _lifted = null;
+    if (!hasWorked) {
+      _move = null;
+      _index = from;
+    } else if (!identical(_latest.newest.entries, _entries)) {
+      _index = at;
+    }
     if (!page.root.isConnected) return;
-    page.whenBrowsing == null ? _draw(isNew: true) : page.whenBrowsing!();
+    _draw(isNew: true);
+    page.goOn();
   }
 
-  /// What is at the place [i] as long as somebody carries another one over the list.
-  BaseItemDto? _entryAt(int i) => switch (_lifted) {
-    (:final entry, from: _) when i == _index => entry,
-    (entry: _, :final from) when from < _index && i >= from && i < _index => _entries[i + 1],
-    (entry: _, :final from) when from > _index && i > _index && i <= from => _entries[i - 1],
-    _ => _entries[i],
-  };
+  /// Where [entry] belongs in the list as it is by now, when it stands where somebody carried it. Another device can have
+  /// taken out what came before. What it stands behind says where that is.
+  int _findPlace(BaseItemDto entry, int from) {
+    final latest = _latest.newest.entries;
+    final before = _index == 0 ? null : _entryAt(_index - 1)?.id;
+    if (before == null || identical(latest, _entries)) return _index;
+    final at = latest.find((other) => other.id == before, near: _index);
+    if (at == null) return _index;
+    final own = latest.find((other) => other.id == entry.id, near: from) ?? from;
+    return at < own ? at + 1 : at;
+  }
+
+  /// Where in [_entries] that is what stands at the place [i].
+  int _sourceOf(int i) {
+    if (_move == null) return i;
+    final (:from, :to, entry: _) = _move!;
+    final at = to ?? _index;
+    if (i == at) return from;
+    if (i >= from && i < at) return i + 1;
+    if (i > at && i <= from) return i - 1;
+    return i;
+  }
+
+  /// What stands at the place [i]. The list may have let go of what somebody carries far away.
+  BaseItemDto? _entryAt(int i) {
+    final at = _sourceOf(i);
+    return at == _move?.from ? _move!.entry : _entries[at];
+  }
 
   web.HTMLElement _newRow(int i) {
     final entry = _entryAt(i);
@@ -227,7 +269,7 @@ class _PlaylistPlace {
       final caption = entry.isSong
           ? (title: entry.name ?? '', detail: [...entry.artists.take(2), ?entry.album].join(' · '))
           : captionAnywhere(entry);
-      final isLifted = _lifted != null && !_isPlacing && i == _index;
+      final isLifted = _isCarrying && i == _index;
       line = _split.row(
         entry,
         art: _isHeard ? entry.poster : entry.wide,
@@ -252,16 +294,16 @@ class _PlaylistPlace {
     _page.select(_isBeside ? _split.reveal(_option) : _rows[_index]);
   }
 
-  void _press(Key key) => _lifted == null ? _browse(key) : _carry(key);
+  void _press(Key key) => _isCarrying ? _carry(key) : _browse(key);
 
   void _carry(Key key) {
     switch (key) {
       case Key.back:
-        _index = _lifted!.from;
-        _lifted = null;
+        _index = _move!.from;
+        _move = null;
         unawaited(_entries.visit(_index));
         _draw(isNew: true);
-        return _page.whenBrowsing?.call();
+        return _page.goOn();
       case Key.ok:
         return unawaited(_place());
       case Key.up || Key.down:

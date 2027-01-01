@@ -220,6 +220,25 @@ await Promise.all([
     await wait('true');
   }, { early: hurry + 'var patience = 0; { const later = setTimeout; setTimeout = (run, time, ...more) => later(run, time < 500 ? Math.max(time, patience) : time, ...more); }' }),
 
+  walk('What a collection lacks comes also when the library changes while a menu is over it', asks, async (app, seerr) => {
+    const { event, lines, press, reads, rest, see, wait } = app;
+    await reads('.navigation', 'Discover');
+    const asking = seerr.hold(/^GET collection/);
+    await openIn(app, 'Collections');
+    await press('Down');
+    await wait(() => asking.count);
+    await rest(300);
+    await event('keyDown', 'Enter');
+    await see('.drawer .selected');
+    await event('keyUp', 'Enter');
+    for (const line of lines) line.say({ MessageType: 'LibraryChanged', Data: { FoldersAddedTo: [], FoldersRemovedFrom: [], ItemsAdded: [], ItemsRemoved: [], ItemsUpdated: [], CollectionFolders: [] } });
+    await rest(2600);
+    asking.letGo();
+    await rest(500);
+    await press('Escape');
+    await reads('.detail', 'Not in your library');
+  }),
+
   walk('Nothing of it stays when it is taken from somebody', asks, async (app, seerr) => {
     const { press, read, reads, rest, see, wait, run } = app;
     await reads('.navigation', 'Discover');

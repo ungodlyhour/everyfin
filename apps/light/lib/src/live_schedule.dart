@@ -161,7 +161,7 @@ extension SchedulePages on App {
   void seriesRule(Session session, String id, Action back, {_OnTv? over, int at = 0, int? timer}) {
     final tv = session.liveTv;
     Future<(SeriesTimerInfoDto, List<TimerInfoDto>)> find() =>
-        (tv.getSeriesRule(id), tv.getSchedule(seriesTimerId: id)).wait;
+        _both(tv.getSeriesRule(id), tv.getSchedule(seriesTimerId: id));
     void show((SeriesTimerInfoDto, List<TimerInfoDto>) found) {
       final (rule, timers) = found;
       late final Action stop;
