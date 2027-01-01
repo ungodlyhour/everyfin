@@ -164,6 +164,11 @@ jobs:
       - run: tool/test_server/start.py .test-server --version 10.11 --port 18097
       - run: tool/test_server/live_tv.py configure .test-server
       - run: tool/test_web.sh .test-server/server.json
+      # A server that no longer answers looks like a fault of the app.
+      - if: failure()
+        run: |
+          docker ps --all
+          docker ps --all --quiet --filter name=jellyfin-test | xargs --no-run-if-empty --max-args 1 docker logs --tail 80
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
         with:
