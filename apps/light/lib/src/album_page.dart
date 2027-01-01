@@ -78,8 +78,7 @@ class _AlbumPlace {
           .uri(session.client, width: size('glowWidth'), blur: size('glowBlur'))
           .toString();
     }
-    _face = add(page.root, 'corner');
-    avatar(_face, session, session.account);
+    _face = _corner(page, session);
     final hero = add(page.root, 'hero')
       ..style.top = '-${_height}px'
       ..style.height = '${_height}px';

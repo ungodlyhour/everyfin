@@ -912,12 +912,6 @@ def light(data):
         ("glowWidth", "../screens/music/cover", r"_width = (\d+)"),
         ("glowBlur", "../screens/music/cover", r"_blur = (\d+)"),
         ("panel", "panel", r"_ => (\d+),"),
-        ("smallFace", "face", r"const small = (\d+)"),
-        ("faceRing", "face", r"const _ring = (\d+)"),
-        ("faceName", "face", r"const _nameHeight = (\d+)"),
-        ("faceSpace", "face", r"const SizedBox\(height: (\d+)"),
-        ("faceCount", "face", r"const _most = (\d+)"),
-        ("faceAdd", "../screens/person_sheet", r"Icon\(AppIcons.add, size: (\d+)"),
         ("inList", "avatar", r"const inList = (\d+)"),
         ("guideRow", "../screens/live_tv/guide_painter", r"const rowHeight = (\d+)"),
         ("guideHeader", "../screens/live_tv/guide_painter", r"const headerHeight = (\d+)"),
@@ -1031,6 +1025,8 @@ def light(data):
         ("entryHeight", "../screens/details/playlist_screen", r"_wide = Size\(\d+, (\d+)"),
         ("entryWidth", "../screens/details/playlist_screen", r"_wide = Size\((\d+)"),
         ("songCover", "../screens/details/playlist_screen", r"_square = Size.square\((\d+)"),
+        ("libraryWidth", "../screens/settings/libraries_page", r"_picture = Size\((\d+),"),
+        ("libraryHeight", "../screens/settings/libraries_page", r"_picture = Size\(\d+, (\d+)"),
         ("rowExtra", "row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)"),
         ("splitLeft", "split_page", r"copyWith\(start: (\d+)"),
         ("optionHeight", "option_menu", r"defaultRowHeight = (\d+)"),
@@ -1057,6 +1053,7 @@ def light(data):
         ("labelHeight", "picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*"),
         ("belowShelf", "shelf_row", r"_bottomSpace = (\d+)"),
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
+        ("namePad", "item_card", r"class _NamePicture[\s\S]*?EdgeInsets.all\((\d+)\)"),
         ("songsName", "../screens/music/music_list_view", r"copyWith\(bottom: (\d+)\),\s*child: Text\(title"),
         ("waitWidth", "../screens/music/song_list", r"width: (\d+),\s*height: \d+,\s*decoration"),
         ("waitHeight", "../screens/music/song_list", r"width: \d+,\s*height: (\d+),\s*decoration"),
@@ -1064,6 +1061,14 @@ def light(data):
         *TITLES,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
+    data["palette"]["faintKey"] = sizes["faint"]
+    data["styles"]["alphabet"]["letterSpacing"] = float(re.search(r"height: 1\.2, letterSpacing: ([\d.]+)", keyboard)[1])
+    sizes["pictureFins"] = measurement(CLIENT, "screens/player_screen", r"Center\(child: Spinner\(size: (\d+)\)\)", "fins over a picture")
+    sizes["formatName"] = measurement(CLIENT, "screens/settings/device_formats", r"SizedBox\(width: (\d+), child: name\)", "name of a format")
+    sizes["unnotedSign"] = measurement(CLIENT, "screens/unnoted", r"static const size = (\d+)\.0;", "sign for what is not noted")
+    sizes["cornerGap"] = measurement(CLIENT, "screens/screen_corner", r"static const _gap = (\d+)\.0;", "space between the signs in the corner")
+    sizes["caretGap"] = measurement(CLIENT, "components/text_input", r"only\(left: 2, right: (\d+)\), color: Palette.accent", "space beside the caret")
     sizes["songSignless"] = round(min(0.55 * sizes["songPicture"], data["styles"]["missingSmall"]["fontSize"]))
     levels = [level for _, level in display_levels()]
     sizes.update(growth=1, requestWidth=round((sizes["canvas"]["w"] - sizes["signInLeft"]) / 2),
@@ -1146,6 +1151,7 @@ def light(data):
         ("emptySpace", "screens/shelves_view", r"EdgeInsetsDirectional.only\(bottom: (\d+)\)"),
         ("stripHeight", "screens/shelves_view", r"height: (\d+) \* RoomText.growthOf"),
         ("toastWidth", "components/toasts", r"_width = (\d+)"),
+        ("toastSign", "components/toasts", r"Icon\(icon, size: (\d+), color: Palette\.accent"),
         ("toastGap", "components/toasts", r"spacing: (\d+),\s+children: \[\s+for \(final toast"),
         ("standingHeight", "screens/requests/outside_screen", r"static const height = (\d+)"),
         ("standingLine", "screens/requests/outside_screen", r"_width = (\d+)"),
@@ -1315,7 +1321,6 @@ def simple_home(data):
     sizes["aboveTop"] = measurement(CLIENT, "screens/under_title", r"top: \(room.isAmple \? (\d+) :", "name of a page")
     sizes["tones"] = len(palette["people"])
     data["durations"]["panelRefresh"] = measurement(CLIENT, "constants", r"const panelRefresh = Duration\(seconds: (\d+)\);", "a list that stays current") * 1000
-    data["durations"]["refreshDelay"] = measurement(CLIENT, "constants", r"const refreshDelay = Duration\(seconds: (\d+)\);", "wait for the next programme") * 1000
     data["durations"]["reactionTime"] = measurement(CLIENT, "constants", r"const reactionTime = Duration\(milliseconds: (\d+)\);", "time after a press")
     sizes["largeOutside"] = sizes["largeRadius"] + sizes["largeOut"]
     height = float(re.search(r"height: ([\d.]+),\s+color: color", pages["large_buttons"])[1])

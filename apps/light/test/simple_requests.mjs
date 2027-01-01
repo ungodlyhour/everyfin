@@ -72,7 +72,7 @@ try {
   await press(0);
   await see('.large-card');
   await press(...Array(14).fill('Right'), 'Left', 'Enter');
-  await see('.search.bare .card');
+  await see('.search.alone .card');
   await rest(1500);
   const names = await all('.row-title');
   assert.ok(names.length && !names.some(name => /^(Your requests|Suggestions for you)/.test(name)), String(names));
@@ -86,7 +86,7 @@ try {
   await press('Enter');
   await wait(async () => (await text('.hero .heading')) === name);
   await press('Escape');
-  await see('.search.bare');
+  await see('.search.alone');
   await press('Escape', 'Escape');
   await see('.six .selected');
   await gone('.toasts > *');

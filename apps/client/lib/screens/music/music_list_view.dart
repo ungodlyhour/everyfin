@@ -86,22 +86,17 @@ class _MusicPage extends ChangeNotifier {
   final MusicQuery _start;
 
   // Each setting remembers its last value. Both views must read and write through the same one.
-  late final sort = _session.musicLibrary.sortOf(_start.parentId, _start.kind);
-  late final isReversed = _session.musicLibrary.isReversed(_start.parentId, _start.kind);
-  late final Setting<FilterChoices>? choices = switch (_start.parentId) {
-    final String id => _session.preferences.listChoices('$id-${_start.kind.name}'),
-    null => null,
-  };
-  late MusicQuery query = _start.kind.sorts.isEmpty
-      ? _start.copyWith(choices: choices?.value)
-      : _start.copyWith(sort: sort.value, isReversed: isReversed.value, choices: choices?.value);
+  late final _settings = MusicListSettings(
+    music: _session.musicLibrary,
+    preferences: _session.preferences,
+    start: _start,
+  );
+  late MusicQuery query = _settings.restore();
   late PagedList<BaseItemDto> items = _session.musicLibrary.list(query);
   int place = 0;
 
   void show(MusicQuery next) {
-    if (next.sort != query.sort) sort.value = next.sort;
-    if (next.isReversed != query.isReversed) isReversed.value = next.isReversed;
-    if (next.choices != query.choices) choices?.value = next.choices;
+    _settings.save(next, before: query);
     query = next;
     items = _session.musicLibrary.list(query);
     place = 0;

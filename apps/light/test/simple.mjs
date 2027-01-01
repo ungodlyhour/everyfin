@@ -127,9 +127,9 @@ async function checkFailure() {
   await press('Enter');
   await see('.large-failure .selected');
   await press('Right', 'Right', 'Enter');
-  await see('.people.side');
+  await see('.who .selected');
   await press('Escape');
-  await gone('.people');
+  await gone('.who');
   await see('.large-failure .selected');
   // The page looks by itself on coming back, and would have the places before anybody presses.
   await rest(500);
@@ -166,7 +166,7 @@ async function checkEverything() {
   assert.ok(await run("document.querySelector('.large-button.quiet').classList.contains('selected')"), 'Back leads to where Settings are');
   assert.equal(await text('.large-title'), 'Channels');
   await press('Left', 'Enter');
-  await see('.search.bare .card.wide, .search.bare .card .frame');
+  await see('.search.alone .card.wide, .search.alone .card .frame');
   await press('Escape', 'Escape');
   await see('.six');
 }

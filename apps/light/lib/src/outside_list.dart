@@ -11,6 +11,7 @@ extension OutsideLists on App {
     int index = 0,
   }) {
     final page = open('outside outside-list library', back);
+    if (page.bar == null) _corner(page, session);
     add(page.root, 'list-name type-title', title);
     final window = add(page.root, 'grid');
     final track = add(window, 'track');
@@ -39,8 +40,13 @@ extension OutsideLists on App {
         return card;
       }, (card) => card.remove());
       final isEmpty = list.total == 0 || list.total == null && list.failure != null;
-      note.textContent = isEmpty ? t('library_empty') : '';
-      if (list.failure case final failure? when isEmpty) _sign(note, failure);
+      if (list.failure case final failure? when isEmpty) {
+        _sign(note, failure);
+      } else if (list.total == null) {
+        _await(note);
+      } else {
+        _say(note, isEmpty ? t('library_empty') : '');
+      }
       page.select(
         isEmpty
             ? _lit(note)

@@ -46,8 +46,14 @@ web.HTMLImageElement? _pictureOr(
 }
 
 /// What is to be said of [item] on its picture: ItemPicture in the client. Of what [isLatest] it is how much came,
-/// and of an episode that is [coming] how far that is.
-void _addMarks(web.Element picture, BaseItemDto item, Session session, {bool isLatest = false, Download? coming}) {
+/// and of an episode that is [coming] how far that is. Returns what says how far it is, if anything does.
+web.HTMLElement? _addMarks(
+  web.Element picture,
+  BaseItemDto item,
+  Session session, {
+  bool isLatest = false,
+  Download? coming,
+}) {
   if (coming != null) {
     add(picture, 'sign glyph ${signIcon(TitleSign.onItsWay)}');
   } else if (item.isMissing) {
@@ -66,7 +72,7 @@ void _addMarks(web.Element picture, BaseItemDto item, Session session, {bool isL
   }
   final isOnAir = item.isProgramme || item.isRecordingNow;
   final progress = coming?.progress ?? (isOnAir ? item.airingProgress(session.liveTv.now()) : item.progress);
-  if (progress != null) add(add(picture, 'progress'), 'done').style.width = '${progress * 100}%';
+  return progress == null ? null : (add(add(picture, 'progress'), 'done')..style.width = '${progress * 100}%');
 }
 
 /// A number too large to fit says no more than that there are many.

@@ -48,6 +48,7 @@ class _Watch {
   late final message = add(page.root, 'watch-message');
   late final reason = add(message, 'name');
   late final action = add(message, 'button');
+  late final _fins = _waitingPicture(page);
   final _remove = <Action>[];
   Timer? _hide, _dismiss, _tick;
   bool _leaving = false, _offered = false;
@@ -197,11 +198,7 @@ class _Watch {
       reason.textContent = _following(player.queue.state.value.next?.item, queue.secondsLeft, queue.isAskingToGoOn);
       action.textContent = t('play_now');
     } else {
-      reason.textContent = queue.phase == QueuePhase.loading || state.phase == PlaybackPhase.loading
-          ? '…'
-          : state.isStalled
-          ? t('coming_stalled')
-          : '';
+      reason.textContent = '';
       action.textContent = '';
       if (player.canSelectTracks) {
         controls.update(state);
@@ -211,6 +208,8 @@ class _Watch {
       }
     }
     action.classList.toggle('selected', _busy);
+    _fins.concealed =
+        _busy || queue.phase != QueuePhase.loading && state.phase != PlaybackPhase.loading && !state.isStalled;
     _showOffer();
     info.update();
   }

@@ -61,7 +61,7 @@ export async function checkRecording({run, press, wait, see, advance, text, serv
   await press('Escape');
   await see('.grid .card.selected');
   live.holdOffer = true;
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   live.running = { TimerId: 'timer', Status: 'InProgress' };
   const channel = await run('Array.from(document.querySelectorAll(".navigation .button")).findIndex(b => b.textContent === "Live TV")');

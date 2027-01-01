@@ -59,6 +59,7 @@ class Titles {
     final wide =
         shelf.isWatching ||
         switch (shelf.kind) {
+          ShelfKind.libraries ||
           ShelfKind.onNow ||
           ShelfKind.programmes ||
           ShelfKind.recordings ||
@@ -205,21 +206,26 @@ extension Catalogue on App {
 
 web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) {
   if (readOutsideId(art.itemId) == null) {
-    return _pictureAt(parent, art.uriWithin(session.client, width: width, height: height), session);
+    final uri = art.uriWithin(session.client, width: width, height: height);
+    return _pictureAt(parent, uri, session.platform.missedPictures);
   }
   final image = _picture(parent);
   unawaited(session.outside.show(image, art, width));
   return image;
 }
 
-web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, Session session) {
+web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, MissedPictures missed) {
   final image = _picture(parent);
   final giveUp = image.onerror;
   void miss(web.Event _) {
     image
       ..onerror = giveUp
       ..remove();
-    session.platform.missedPictures.add(image, parent, uri);
+    missed.add(parent, () async {
+      if (!await missed.isThere(uri) || !parent.isConnected) return;
+      parent.appendChild(image);
+      image.src = '$uri';
+    });
   }
 
   return image
@@ -346,7 +352,8 @@ class Cards {
   /// unless it is to be [at] another one.
   void replace(int index, Titles row, {int? at}) {
     final id = rows[index].items[remote.at(index + 1)].id;
-    final same = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    final heir = id == null ? null : session.played?.heirOf(id) ?? id;
+    final same = heir == null ? -1 : row.items.indexWhere((item) => item.id == heir);
     rows[index] = row;
     remote.change(index + 1, row.items.length, at ?? (same < 0 ? remote.at(index + 1) : same));
     if (!_rows.has(index)) return;
@@ -547,7 +554,7 @@ class _Line implements _Row {
 }
 
 class _Card {
-  _Card(Session session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
+  _Card(this.session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
     : root = add(parent, 'card') {
     root.style.left = '${step * (columns == null ? index : index % columns)}px';
     root.style.width = '${titles.width}px';
@@ -584,6 +591,12 @@ class _Card {
       add(root, 'note type-detail', describeCredit(credits[index]));
       return;
     }
+    // Genres of music seldom have a picture, so their name becomes one.
+    if (item.type == BaseItemKind.musicGenre && item.poster == null) {
+      frame.style.background = toneOf(item.name ?? '');
+      add(add(frame, 'name-picture'), 'type-heading', item.name);
+      return;
+    }
     final caption = now != null
         ? captionOnAir(item, now)
         : titles.episodes
@@ -595,7 +608,7 @@ class _Card {
         ? add(frame, 'placeholder glyph person')
         : add(frame, 'placeholder type-small', isRound ? '' : caption.title);
     if (_art == null) _addSign();
-    _addMarks(frame, item, session, isLatest: titles.latest);
+    _done = _addMarks(frame, item, session, isLatest: titles.latest);
     add(root, 'caption type-small', caption.title);
     if (caption.detail != null) add(root, 'note type-detail', caption.detail);
   }
@@ -605,10 +618,14 @@ class _Card {
   final int index;
   final web.HTMLElement root;
   late final web.HTMLElement frame;
+  final Session session;
   web.HTMLImageElement? _image;
 
   /// In the place of the picture. Null on a card that says something else there.
   web.HTMLElement? _label;
+
+  /// How far it is.
+  web.HTMLElement? _done;
   Dress? _dress;
   List<web.HTMLElement> _worn = const [];
 
@@ -634,6 +651,10 @@ class _Card {
   }
 
   void refresh() {
+    if (item.isProgramme || item.isRecordingNow) {
+      final progress = item.airingProgress(session.liveTv.now());
+      if (progress != null) _done?.style.width = '${progress * 100}%';
+    }
     if (_dress == null) return;
     final dress = titles.dress!(item)!;
     if (dress != _dress) _putOn(dress);

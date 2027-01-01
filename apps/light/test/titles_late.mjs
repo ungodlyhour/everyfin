@@ -54,13 +54,13 @@ await Promise.all([
     assert.equal(it.starts.at(-1), 30);
   }, { settings: { resume_step_back: 30 } }),
 
-  walk('A film marked as watched in its menu begins at the start, also after it was watched here', 'The Lamp', async (app, it) => {
-    const { all, lit, menu, press, reads } = app;
+  walk('A film marked as watched begins at the start, also after it was watched here', 'The Lamp', async (app, it) => {
+    const { all, lit, press, reads } = app;
     await reads('.detail .play.selected', 'Resume');
     await watch(app, it);
-    for (let i = 0; i < 9 && await lit() !== 'More'; i++) await press('Right');
-    await menu('Mark as watched');
-    await reads('.detail .selected', 'More');
+    for (let i = 0; i < 9 && await lit() !== 'Watched'; i++) await press('Right');
+    await press('Enter');
+    await reads('.detail .selected.watched', 'Watched');
     assert.deepEqual((await all('.hero .button')).slice(0, 2), ['Play', 'Watched']);
   }),
 

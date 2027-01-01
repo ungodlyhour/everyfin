@@ -177,10 +177,8 @@ class _PlaceBox {
   /// Whoever has put it there. The plugin has their picture.
   void _face(web.Element line, SimplePlace place) {
     final face = add(line, 'six-face', String.fromCharCodes(place.from!.runes.take(1)).toUpperCase());
-    final image = add(face, 'art', null, 'img') as web.HTMLImageElement;
-    image.onerror = ((web.Event _) => image.remove()).toJS;
-    image.src = '${session.simple.picture(place).replace(queryParameters: {'ApiKey': session.account.token})}';
-    _pictures.add(image);
+    final uri = session.simple.picture(place).replace(queryParameters: {'ApiKey': session.account.token});
+    _pictures.add(_pictureAt(face, uri, session.platform.missedPictures));
   }
 
   void clear() {

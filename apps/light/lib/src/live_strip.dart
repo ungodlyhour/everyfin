@@ -37,6 +37,7 @@ class _LiveStrip {
   QueuePlayer get player => live.session.player;
   Playback get playback => player.playback;
   late final web.HTMLElement root, icon, station, clock, title, progress, next, message, actions;
+  late final _fins = _waitingPicture(live.page);
   late final web.HTMLElement timeline, stateIcon, start, end, marker;
   Record? layout;
   late final List<Action> updates;
@@ -85,6 +86,7 @@ class _LiveStrip {
   void hide() {
     visible = false;
     button = null;
+    _fins.concealed = true;
     root.style.display = 'none';
     if (live.listing == null && !live.dial.open) live.page.select(null);
   }
@@ -249,7 +251,7 @@ class _LiveStrip {
     final programme = showing.now.programme;
     if (!live.guide.isBusy) unawaited(live.guide.loadNext([channel.id!], at));
     _planMark(title, programme?.plan);
-    _write(title, programme?.name ?? (showing.now.isLoaded ? t('no_guide') : '…'));
+    _write(title, programme?.name ?? (showing.now.isLoaded ? t('no_guide') : ''));
     final now = live.now;
     final times = programme == null ? null : (start: programme.start, end: programme.end);
     final span = TimelineSpan.of(playback, now: now, programme: times);
@@ -276,10 +278,9 @@ class _LiveStrip {
           ? _failure()
           : windingFailed
           ? t('live_cannot_wind')
-          : !playing && !paused || state.isStalled
-          ? '…'
           : '',
     );
+    _fins.concealed = failed || !state.isStalled && (playing || paused);
     final choices = liveButtons(
       failed: failed,
       previous: watch.previous != null,
@@ -335,6 +336,7 @@ class _LiveStrip {
     rest?.cancel();
     tick.cancel();
     info.hide();
+    _fins.remove();
     root.remove();
   }
 }

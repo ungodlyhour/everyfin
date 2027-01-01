@@ -31,7 +31,7 @@ class _ChannelPage {
     required this.action,
     required this.isOnList,
   }) {
-    avatar(add(page.root, 'corner'), session, session.account);
+    _corner(page, session);
     final info = add(page.root, 'split-info');
     final logo = add(info, 'channel-picture type-small');
     if (channel.channelLogo case final art?) {

@@ -103,7 +103,7 @@ async function checkTitles() {
 async function checkLive() {
   await goTo('Live TV');
   await see('.guide .live-cell.selected');
-  await wait("Array.from(document.querySelectorAll('.live-cell')).every(cell => cell.textContent !== '…')");
+  await wait("!document.querySelector('.live-cell.pending')");
   status = 404;
   refused = /^GET \/LiveTv\/Programs\/[^/?]+/;
   await menu();
@@ -116,7 +116,7 @@ async function checkLive() {
 
   status = 403;
   refused = /^(POST|DELETE) \/UserFavoriteItems\//;
-  await press('Escape');
+  await press('Up', 'Up', 'Right', 'Right', 'Enter');
   await see('.channels .live-row.selected');
   await menu();
   await find('Down', /favourites$/);

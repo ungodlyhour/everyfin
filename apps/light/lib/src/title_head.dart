@@ -108,8 +108,7 @@ class _HeadedPage {
   /// The [stops] of one that is opened again know where somebody was.
   _HeadedPage(this.page, this.session, Artwork? behind, {required this.stops}) {
     _backdrop = Backdrop(page, session)..show(behind);
-    _face = add(page.root, 'corner');
-    avatar(_face, session, session.account);
+    _face = _corner(page, session);
     hero = add(page.root, 'hero');
     copy = add(hero, 'copy titled');
     _actions = add(hero, 'actions');

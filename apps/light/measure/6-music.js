@@ -1,7 +1,7 @@
 lightTrial('music', async ({ press, until, memory }) => {
   const has = query => !!document.querySelector(query);
   await lightBar(until, '[data-library="music"]');
-  const albums = await until('Enter', () => has('.suggestions .card.selected'));
+  const albums = await until('Enter', () => has('.library.shelves .card.selected'));
   const album = await until('Enter', () => has('.song.selected'));
   const [song, songPage] = await Promise.all([
     until('Enter', () => has('.music-strip.playing')),
@@ -9,7 +9,7 @@ lightTrial('music', async ({ press, until, memory }) => {
   ]);
   const listening = memory();
   await until('Back', () => has('.song.selected'));
-  await until('Back', () => has('.suggestions .card.selected'));
+  await until('Back', () => has('.library.shelves .card.selected'));
   await until('Back', () => has('.home .card.selected'));
   const pattern = ['Right', 'Right', 'Left', 'Left', 'Down', 'Right', 'Left', 'Down', 'Up', 'Up'];
   const moves = await press(...pattern, ...pattern, ...pattern, ...pattern);

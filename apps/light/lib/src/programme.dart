@@ -194,14 +194,14 @@ extension ProgrammePages on App {
     /// The server lets go of what is over.
     String explain(Object error) => error is RequestRejected ? t('programme_gone') : problem(error);
     void fail(Object error) {
-      final face = add(page.root, 'corner');
-      avatar(face, session, session.account);
+      final face = _corner(page, session);
       final note = add(page.root, 'empty');
       _offer(note, explain(error), t('try_again'));
       note.insertBefore(add(note, 'glyph error'), note.firstChild);
       page.highlight(_lit(note));
       page.press = (key) {
         if (key == Key.back) return dismiss();
+        if (key == Key.up) return page.upToMusic();
         if (key != Key.ok) return;
         note.remove();
         face.remove();

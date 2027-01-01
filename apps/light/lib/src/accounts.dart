@@ -28,8 +28,12 @@ extension Accounts on App {
     }
     if (accounts.active.value case final Account account) {
       accounts.leave(Absence.idle);
-      final next = session = Session(platform, account, begin);
+      final next = session = Session(platform, account, () => unawaited(_onSignedOut(account)));
       next.followLibraries(() => places?.rearrange());
+      next.followPerson();
+      next.notices.all.listen((notice) {
+        if (next == session) toasts.show(describeNotice(notice), icon: 'server', subject: 'server ${notice.name}');
+      });
       next.updateReading();
       next.debugInformation.until.listen((end) {
         if (next != session) return;
@@ -45,6 +49,11 @@ extension Accounts on App {
     } else {
       address(askExit);
     }
+  }
+
+  Future<void> _onSignedOut(Account account) async {
+    await begin();
+    toasts.show(t('signed_out_by_server', {'name': account.userName}), icon: 'signOut');
   }
 
   void address(Action back, [String initial = '']) {
@@ -104,7 +113,7 @@ extension Accounts on App {
             final button = form.button(label, () => choose(label));
             final face = add(button, 'avatar')..setAttribute('data-initial', String.fromCharCodes(label.runes.take(1)));
             if (user.id != null && user.primaryImageTag != null) {
-              _portrait(face, client, user.id!, user.primaryImageTag!);
+              _portrait(platform, face, client, user.id!, user.primaryImageTag!);
             }
           }
           final other = form.button(t('another_person'), () => choose(''));
@@ -151,16 +160,21 @@ extension Accounts on App {
     final form = menu('quick', t('sign_in_code_title'), back);
     final login = platform.signIn(server);
     final request = login.quickConnect();
-    final number = add(form.panel, 'number', '…');
+    final number = add(form.panel, 'number');
+    waiting(number);
     final help = add(form.panel, 'help');
     final picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
     final instructions = add(help, 'instructions type-body');
     form.button(t('back'), back);
     var isLed = page == null;
     final stop = request.codes.listen((codes) {
-      number.textContent = codes.firstOrNull ?? '…';
       picture.hidden = codes.isEmpty.toJS;
-      if (codes.isEmpty) return;
+      number.textContent = codes.firstOrNull ?? '';
+      if (codes.isEmpty) {
+        waiting(number);
+        return;
+      }
+
       final wish = DeviceRequest.of(server, codes: codes, device: t('device_on_tv'));
       if (!isLed) page?.leadOn(wish);
       isLed = true;

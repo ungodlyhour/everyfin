@@ -66,7 +66,7 @@ class _PickList extends _LargeList {
   void show() {
     super.show();
     page!.root.classList.add('picking');
-    avatar(add(page!.root, 'corner'), session, session.account);
+    _corner(page!, session);
   }
 
   @override

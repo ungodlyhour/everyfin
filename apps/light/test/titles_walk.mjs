@@ -29,7 +29,7 @@ export async function walk(what, name, steps, { zoom = 100, settings = {}, late,
   };
   try {
     await app.see('.home .card.selected');
-    await (name === 'programme' ? app.menu('Open details') : app.press('Enter'));
+    await (name === 'programme' ? app.menu('Details') : app.press('Enter'));
     await steps(app, it);
     assert.deepEqual(page.problems, []);
     console.log(what);

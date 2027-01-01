@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/server_words.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -333,26 +334,8 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     }, icon: AppIcons.error),
   );
 
-  void _onNotice(ServerNotice notice) {
-    final values = {'name': notice.name};
-    _toasts.show(
-      Toast(
-        switch (notice.kind) {
-          ServerNoticeKind.stopping => t('server_stopping'),
-          ServerNoticeKind.restarting => t('server_restarting'),
-          ServerNoticeKind.back => t('server_back'),
-          ServerNoticeKind.restartNeeded => t('server_restart_needed'),
-          ServerNoticeKind.pluginInstalling => t('plugin_installing', values),
-          ServerNoticeKind.pluginInstalled => t('plugin_installed', values),
-          ServerNoticeKind.pluginFailed => t('plugin_failed', values),
-          ServerNoticeKind.pluginCancelled => t('plugin_cancelled', values),
-          ServerNoticeKind.pluginRemoved => t('plugin_removed', values),
-        },
-        icon: AppIcons.server,
-        subject: 'server ${notice.name}',
-      ),
-    );
-  }
+  void _onNotice(ServerNotice notice) =>
+      _toasts.show(Toast(describeNotice(notice), icon: AppIcons.server, subject: 'server ${notice.name}'));
 
   void _onGroupNotice(GroupNotice notice) {
     final values = {'name': notice.name};

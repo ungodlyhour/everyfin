@@ -139,6 +139,9 @@ class Shelf {
   final Logger? _logger;
   final List<BaseItemDto>? _given;
 
+  /// Whether someone else keeps up to date what is in it.
+  bool get isGiven => _given != null;
+
   /// Null until the first answer. Stays as it is while loading again, and when that fails.
   /// A lazy row that fails keeps its place, because the remote may be on it.
   final Observable<List<BaseItemDto>?> items;

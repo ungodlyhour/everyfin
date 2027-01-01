@@ -3,6 +3,7 @@ import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player/subtitle_view.dart';
 import 'package:client/screens/settings/device_formats.dart';
 import 'package:core/core.dart';
+import 'package:core/device_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';

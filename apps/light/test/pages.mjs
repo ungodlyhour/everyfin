@@ -41,7 +41,7 @@ const address = process.env.LIGHT_PAGE || server.origin;
 const browser = await openBrowser(process.env.BROWSER, address);
 let page = browser;
 const run = code => page.run(code);
-const keys = { PageUp: 33, PageDown: 34, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+const keys = { PageUp: 33, PageDown: 34, Home: 36, MediaPlayPause: 10252, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
 for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 async function press(...names) {
   for (const name of names) {
@@ -189,9 +189,10 @@ try {
   await press('Escape', 'Escape');
   assert.match(await selected(), /Caminandes/);
   await press('Up', 'Up', 'Up', 'Up', 'Up', 'Left', 'Left', 'Enter');
-  await see('.people');
-  await press('Right', 'Enter');
+  await see('.who .selected');
+  await press(...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
+  assert.equal(await run("document.querySelector('.navigation')"), null, 'It is about nobody yet');
   await press('Enter', 'Enter');
   await see('.sign-in');
   await press('Enter');
@@ -333,8 +334,8 @@ try {
   while (page.problems.length < 2) await run('new Promise(requestAnimationFrame)');
   page.problems.length = 0;
   await press('Enter');
-  await see('.alone');
-  assert.equal(await heading(), 'The report is on your server');
+  await see('.question .selected');
+  assert.equal(await run("document.querySelector('.question-title').textContent"), 'The report is on your server');
   assert.match(await run('document.body.innerText'), /under Logs: upload_everyfin.log/);
   assert.match(report, /^Everyfin [\d.]+ on TV, software Mozilla/);
   assert.ok(report.includes('with Jellyfin') && !report.includes('films'), 'and it has no password');
@@ -366,7 +367,7 @@ try {
   await press('Enter');
   await see('.approval');
   await press(...'123456');
-  await see('.notice .selected');
+  await see('.question .selected');
   assert.match(await run('document.body.innerText'), /signing in as Alex/);
   await press('Enter');
   await see('.setting.selected');
@@ -374,12 +375,15 @@ try {
   await press(...Array(8).fill('Down'));
   assert.equal(await selected(), 'Sign out');
   await press('Enter');
+  await see('.question .selected');
+  assert.equal(await run("document.querySelector('.question-title').textContent"), 'Sign out Alex?');
+  await press('Enter');
   await see('.people');
   await press('Enter');
   await see('.home');
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
-  await press('Up', 'Left', 'Left', 'Enter', 'Enter');
+  await press('Up', 'Left', 'Left', 'Enter', 'Escape');
   await see('.bar .button.selected');
   assert.equal(await selected(), 'Sam', 'The panel leads back to the face');
   await see('.home .row + .row .card img');
@@ -393,7 +397,7 @@ try {
   assert.ok(await run("document.querySelector('.card.selected').getBoundingClientRect().right <= innerWidth"));
   assert.deepEqual(page.problems, []);
   assert.deepEqual(server.reports, []);
-  await press('Up', 'Up', 'Left', 'Left', 'Enter', 'Up', 'Enter');
+  await press('Up', 'Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Enter');
   await see('.people .face-actions');
   await press('Down', 'Right', 'Enter');
   await see('.remove-person .selected');

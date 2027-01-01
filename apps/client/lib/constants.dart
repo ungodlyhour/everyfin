@@ -82,8 +82,6 @@ const runSpeed = 45;
 const runPause = Duration(milliseconds: 1200);
 const runReturn = Duration(milliseconds: 500);
 
-const refreshDelay = Duration(seconds: 2);
-
 /// How long after the start what is on the device is read, so that nothing comes before the first page. And how often the
 /// system is told how far something is that is on its way.
 const downloadsDelay = Duration(seconds: 1);

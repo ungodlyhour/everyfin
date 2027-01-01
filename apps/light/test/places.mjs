@@ -44,6 +44,7 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   await press('back');
   await bar('Favourites');
   await includes('.favorites .card.selected', 'Big Buck Bunny');
+  await includes('.favorites .viewport', 'Goldberg Variations');
   await press('right', 'down');
   await includes('.card.selected', 'Goldberg Variations');
   await press('up');
@@ -54,6 +55,10 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   await includes('.favorites .card.selected', 'Spring');
   await press('up');
   assert.equal(await text(), 'Favourites');
+  await press('down');
+  assert.match(await text(), /Spring/);
+  await press('back');
+  assert.equal(await text('.favorites .bar .selected'), 'Favourites', 'Back leads to the places first');
   await press('back');
   await see('.home .card.selected');
   assert.equal(await run('document.querySelectorAll(".selected").length'), 1);
@@ -106,7 +111,7 @@ export async function checkPlaylist({ run, press, wait, see, advance, text, keyE
   assert.doesNotMatch(await text('.entries'), /Spring/);
   await press('Escape');
   await see('.grid .card.selected');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   console.log('Passed moving a playlist entry, starting at the second video and returning there');
 }

@@ -24,6 +24,23 @@ external _Application _application();
 @JS('tizen')
 external JSObject? get _tizen;
 
+bool canBrowse(BaseItemDto view) =>
+    view.id != null &&
+    switch (view.collectionType) {
+      CollectionType.movies ||
+      CollectionType.tvshows ||
+      CollectionType.boxsets ||
+      CollectionType.playlists ||
+      CollectionType.music ||
+      CollectionType.homevideos ||
+      CollectionType.musicvideos ||
+      CollectionType.unknown ||
+      null => true,
+      _ => false,
+    };
+
+bool isLibrary(BaseItemDto item) => const {BaseItemKind.collectionFolder, BaseItemKind.userView}.contains(item.type);
+
 bool canListen(BaseItemDto item) => item.id != null && item.isMusic && !item.isMissing;
 
 class LightPlatform {
@@ -48,18 +65,9 @@ class LightPlatform {
     BaseItemKind.person,
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
-  bool canShow(Shelf row) => switch (row.kind) {
-    ShelfKind.continueWatching ||
-    ShelfKind.keepWatching ||
-    ShelfKind.nextUp ||
-    ShelfKind.ownRequests ||
-    ShelfKind.pinned ||
-    ShelfKind.onNow ||
-    ShelfKind.recordings ||
-    ShelfKind.continueListening => true,
-    ShelfKind.latest => row.view?.collectionType != CollectionType.books,
-    _ => false,
-  };
+
+  /// Nobody reads a book on such a TV.
+  bool canShow(Shelf row) => row.kind != ShelfKind.continueReading && row.view?.collectionType != CollectionType.books;
 
   bool get canExit => _tizen != null;
   void exit() => _application().exit();

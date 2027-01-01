@@ -7,6 +7,7 @@ import 'package:core/arrival_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:core/core.dart' as core show Place;
+import 'package:core/device_words.dart';
 import 'package:core/file_words.dart';
 import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
@@ -17,6 +18,7 @@ import 'package:core/quality_words.dart' show describeQuality;
 import 'package:core/request_offers.dart';
 import 'package:core/request_words.dart';
 import 'package:core/season_ticks.dart';
+import 'package:core/server_words.dart';
 import 'package:core/simple_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
@@ -29,6 +31,7 @@ import 'every_minute.dart';
 import 'library_grid.dart';
 import 'live_rules.dart';
 import 'look.dart';
+import 'missed_pictures.dart';
 import 'music_rest.dart';
 import 'network.dart' show WebLetterBoxes;
 import 'outside.dart';
@@ -50,14 +53,16 @@ part 'care_page.dart';
 part 'care_pick.dart';
 part 'catalogue.dart';
 part 'collection.dart';
+part 'corner.dart';
 part 'details.dart';
 part 'details_outside.dart';
+part 'digits.dart';
 part 'discover.dart';
 part 'entry.dart';
+part 'failure.dart';
 part 'favorites.dart';
 part 'find_server.dart';
 part 'home.dart';
-part 'home_requests.dart';
 part 'instead.dart';
 part 'channel_page.dart';
 part 'item_files.dart';
@@ -75,6 +80,7 @@ part 'live_places.dart';
 part 'live_schedule.dart';
 part 'live_strip.dart';
 part 'live_tv.dart';
+part 'music_library.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
@@ -103,12 +109,18 @@ part 'remote_controls.dart';
 part 'remote_menus.dart';
 part 'request_list.dart';
 part 'request_page.dart';
+part 'search_keys.dart';
 part 'search_outside.dart';
 part 'search_page.dart';
 part 'season_page.dart';
 part 'season_window.dart';
 part 'settings.dart';
+part 'settings_libraries.dart';
+part 'settings_own.dart';
+part 'settings_playback.dart';
 part 'settings_requests.dart';
+part 'settings_server.dart';
+part 'shelf_rows.dart';
 part 'screensaver.dart';
 part 'simple_buttons.dart';
 part 'simple_home.dart';
@@ -131,6 +143,7 @@ part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
 part 'while_seen.dart';
+part 'who_else.dart';
 
 typedef Action = void Function();
 
@@ -213,6 +226,9 @@ class App {
   _Arrivals? arrivals;
 
   bool away = false;
+
+  /// Whether the key that is at work comes again because somebody holds it down.
+  bool isKeyHeld = false;
   int absences = 0;
   bool noticePress() {
     if (away) return true;
@@ -229,7 +245,7 @@ class App {
     platform.start();
     final keys = platform.playing.keys;
     keys.digits.listen((digit) {
-      if (noticePress() || music?.selected == true) return;
+      if (noticePress() || _isOnBar) return;
       final page = current;
       if (page?.onDigit != null) {
         page!.onDigit!(digit);
@@ -241,7 +257,7 @@ class App {
       if (noticePress()) return;
       if (music?._playing case final playing? when music!.selected) {
         playing.channel(direction);
-      } else if (music?.selected != true) {
+      } else if (!_isOnBar) {
         current?.onChannel?.call(direction);
       }
     });
@@ -250,7 +266,9 @@ class App {
       final isCalledOff = session?.callOff(request) ?? false;
       if (music case final strip? when strip.visible) {
         strip.control(request);
-      } else if (isCalledOff || !(_others?.answer(request) ?? false)) {
+      } else if (!isCalledOff && (_others?.answer(request) ?? false)) {
+        return;
+      } else if (!request.isPlay || !_isOnBar) {
         current?.control?.call(request);
       }
     });
@@ -274,6 +292,7 @@ class App {
           if (keys.press(name, repeat: event.repeat)) return event.preventDefault();
         }
         if (noticePress()) return event.preventDefault();
+        isKeyHeld = event.repeat;
         final page = current;
         if (page == null) return;
         if (key == null) {
@@ -286,9 +305,14 @@ class App {
         }
         if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
-        if (event.repeat && (key == Key.ok || key == Key.back)) return;
+        if (event.repeat && key == Key.back) return;
+        if (event.repeat && key == Key.ok) {
+          if (!_isOnBar) page.onHeldOk?.call();
+          return;
+        }
         if (music?.press(key, repeat: event.repeat) ?? false) return;
-        if (page.handleBar(key)) return;
+        if (page.handleBar(key) || page.corner.press(key)) return;
+        if (key == Key.back && page.bar != null && page.isBegun?.call() != true) return page.bar!.enter();
         if (key == Key.ok &&
             page.hold != null &&
             page.focus?.matches('.card, .large-card, .live-row, .live-cell, .station, .planned, .stage') == true) {
@@ -357,6 +381,10 @@ class App {
     begin();
   }
 
+  /// Whether the highlight is above the page, or on the song below it.
+  bool get _isOnBar =>
+      (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
+
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
@@ -367,7 +395,7 @@ class App {
     unawaited(write(session?.preferences.typeface.value ?? Typeface.ordinary));
     final root = add(screen, name);
     final page = current = Page(this, root, back);
-    if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {
+    if (places case final tabs? when name == 'home' || !_whoPages.contains(name) && back == tabs.returnHome) {
       page.bar = tabs.mount(page);
     }
     toasts.over(screen);
@@ -392,26 +420,37 @@ class App {
     _ask(current!, t('exit_question', {'app': appName}), answers: [(t('exit'), platform.exit), (t('stay'), () {})]);
   }
 
-  /// [onFailure] hears of the page that says what went wrong.
+  /// [onFailure] hears of the page that says what went wrong, and [steps] are what helps besides another attempt. That
+  /// comes by itself as often as [every] says.
   Future<void> load<T>(
     Future<T> Function() ask,
     void Function(T) show,
     Action back, {
     String Function(Object) describe = problem,
-    void Function(Page page, Object error)? onFailure,
+    List<_Step> Function(Object)? steps,
+    void Function(Page page)? onFailure,
+    _Again every = _onceThere,
   }) async {
     final page = open('loading', back);
+    _cornerOnWay(page);
     waiting(page.root);
+    void again() => load(ask, show, back, describe: describe, steps: steps, onFailure: onFailure, every: every);
     try {
       final answer = await ask();
-      page.whenInFront(() => show(answer));
-    } on Object catch (error) {
-      page.whenInFront(() {
-        final failed = menu('failure', describe(error), back)
-          ..button(t('try_again'), () => load(ask, show, back, describe: describe, onFailure: onFailure));
-        failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
-        onFailure?.call(failed.page, error);
-      });
+      page.whenInFront(() => _show(page, () => show(answer)));
+    } on Object catch (error, stack) {
+      platform.log.error('Loading failed', error, stack);
+      page.whenInFront(
+        () => _show(page, () {
+          final failed = _Failure(this, back, describe, [
+            (label: t('try_again'), icon: null, choose: again),
+            ...?steps?.call(error),
+            if (session != null && describe(error) == t('error_unexpected'))
+              (label: t('report_send'), icon: null, choose: () => unawaited(_report(current!))),
+          ])..follow(error, every, ask, show);
+          onFailure?.call(failed.page);
+        }),
+      );
     }
   }
 }
@@ -420,6 +459,7 @@ class Page {
   Page(this.app, this.root, this.back) {
     press = (key) {
       if (key == Key.back) back();
+      if (key == Key.up) upToMusic();
     };
     if (const String.fromEnvironment('MEASURE') != '' && root.className != 'loading') _mark('page');
   }
@@ -435,6 +475,12 @@ class Page {
   late void Function(Key) press;
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
+
+  /// Hears each time that OK comes again because somebody holds it down.
+  Action? onHeldOk;
+
+  /// Whether Back ends something on the page first. Otherwise it leads to the places above it, where there are any.
+  bool Function()? isBegun;
   void Function(ControlRequest)? control;
 
   /// Whether [control] is for all keys for playing, also while another device plays.
@@ -446,10 +492,14 @@ class Page {
   void Function(String)? onDigit;
   _Bar? bar;
   bool handleBar(Key key) => bar?.press(key) ?? false;
+  late final corner = _CornerStop(this);
   void upToMusic() {
     if (bar != null && !bar!.focused) return bar!.enter();
-    // It belongs to the page below, if this lies over one.
-    if (app.music case final strip? when strip.page == this) strip.select();
+    // Whoever holds the key to get to the top of a list wants to stop there.
+    if (app.isKeyHeld) return;
+    // The song belongs to the page below, if this lies over one.
+    final strip = app.music;
+    strip != null && strip.visible && strip.page == this ? strip.select() : corner.enter();
   }
 
   bool saving = false;
@@ -497,7 +547,7 @@ class Page {
       return;
     }
     if (app.music case final strip? when strip.isOver(this)) return strip.remember(next);
-    highlight(next);
+    corner.isSelected ? corner.remember(next) : highlight(next);
   }
 
   web.HTMLElement? _covered;
@@ -538,7 +588,7 @@ external void _mark(String event);
 
 class Menu {
   Menu(this.page, String title) {
-    if (!page.root.classList.contains('side')) logo(page.root);
+    logo(page.root);
     panel = add(page.root, 'panel');
     add(panel, 'heading', title);
     page.press = _press;
@@ -591,7 +641,7 @@ class Menu {
     if (busy) return;
     switch (key) {
       case Key.up:
-        if (_index == 0 && !page.root.classList.contains('side')) page.upToMusic();
+        if (_index == 0) page.upToMusic();
         select(_index - 1);
       case Key.down:
         select(_index + 1);
@@ -609,7 +659,8 @@ class Menu {
     final number = ++_tries;
     bool isNewest() => number == _tries;
     busy = true;
-    message.textContent = '…';
+    message.textContent = '';
+    final fins = waiting(message);
     try {
       await work();
       return isNewest();
@@ -617,6 +668,7 @@ class Menu {
       if (page.active && isNewest()) message.textContent = describe(error);
       return false;
     } finally {
+      fins.remove();
       if (isNewest()) busy = false;
     }
   }

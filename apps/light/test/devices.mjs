@@ -314,9 +314,9 @@ await walk('What is on here goes to another TV from the menu over it, and a chan
   await press('Escape');
   await see('.home .card.selected');
   await press('Up', 'Left', 'Left', 'Enter');
-  await see('.people.side');
-  await find('Up', 'Play on another device');
-  assert.equal(await text('.person-action.selected .option-detail'), 'Bedroom');
+  await see('.who .selected');
+  await find('Down', 'Play on another device');
+  assert.equal(await text('.who .selected .option-detail'), 'Bedroom');
   await shot('person-panel');
   await press('Enter');
   await wait(async () => (await all('.drawer .option-label')).includes('Bedroom'));

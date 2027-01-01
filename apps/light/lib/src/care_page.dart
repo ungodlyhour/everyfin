@@ -30,7 +30,7 @@ abstract class _CareForm {
 
   void show() {
     final here = page = app.open('care', back);
-    avatar(add(here.root, 'corner'), session, session.account);
+    _corner(here, session);
     _sheet = add(here.root, 'care-sheet');
     build(add(_sheet, 'care-row'));
     here

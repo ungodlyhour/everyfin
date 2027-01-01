@@ -1,11 +1,11 @@
 import 'package:core/core.dart';
+import 'package:core/device_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
@@ -181,24 +181,16 @@ class PlaybackSettings extends StatelessWidget {
     final services = ServicesScope.of(context);
     final device = services.preferences;
     final capabilities = services.platform.capabilities;
-    SettingRow codecRow(Setting<String> setting, List<String> codecs, {required String label}) => SettingRow.choice(
-      setting,
-      label: label,
-      choices: ['', ...codecs],
-      describe: (codec) => codec.isEmpty ? t('automatic') : formatCodec(codec),
-    );
+    SettingRow codecRow(Setting<String> setting, List<String> codecs, {required String label}) =>
+        SettingRow.choice(setting, label: label, choices: ['', ...codecs], describe: describeConvertedCodec);
 
     return [
       SettingGroup(title: t('picture'), [
         SettingRow.choice(
           device.maxConvertedWidth,
           label: t('max_width'),
-          choices: const [null, 3840, 1920, 1280, 854, 640],
-          describe: (width) => switch (width) {
-            null => t('as_the_file'),
-            3840 => '4K',
-            final int width => '${width * 9 ~/ 16}p',
-          },
+          choices: convertedWidths,
+          describe: describeConvertedWidth,
         ),
         SettingRow.flag(device.isWidthForAll, label: t('max_width_for_all'), about: t('max_width_for_all_about')),
         codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
@@ -207,13 +199,8 @@ class PlaybackSettings extends StatelessWidget {
         SettingRow.choice(
           device.maxAudioChannels,
           label: t('audio_channels'),
-          choices: const [null, 1, 2, 6, 8],
-          describe: (channels) => switch (channels) {
-            null => t('as_the_file'),
-            1 => t('mono'),
-            2 => t('stereo'),
-            final int channels => '${channels - 1}.1',
-          },
+          choices: convertedChannels,
+          describe: describeConvertedChannels,
         ),
         SettingRow.flag(
           device.areChannelsForAll,

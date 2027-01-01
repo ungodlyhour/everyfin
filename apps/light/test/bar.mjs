@@ -130,7 +130,7 @@ async function checkRoom(what) {
   await press('Down');
   await see('.setting-name.selected');
   await seesOpen();
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
 }
 
@@ -140,7 +140,7 @@ async function checkPeople() {
     for (let i = 0; i < 9 && !await run("!!document.querySelector('.navigation .selected')"); i++) await press('Up');
     await goTo('Alex');
     await press('Enter');
-    await see('.side .selected');
+    await see('.who .selected');
   };
   const isLeftAlone = async (what, behind) => {
     const before = await run(behind);
@@ -149,10 +149,10 @@ async function checkPeople() {
     await up('Down');
     await press('PageDown', 'MediaPlayPause', 5);
     await rest(500);
-    assert.ok(await run("!!document.querySelector('.side .selected') && document.querySelectorAll('.selected').length === 1"), what + ' takes the highlight');
+    assert.ok(await run("!!document.querySelector('.who .selected') && document.querySelectorAll('.selected').length === 1"), what + ' takes the highlight');
     assert.deepEqual(await run(behind), before, what);
     await press('Escape');
-    await gone('.side');
+    await gone('.who');
     assert.equal(await lit(), 'Alex', 'The panel leads back to the face');
   };
   await openPeople();
@@ -190,11 +190,61 @@ async function checkPeople() {
   assert.equal(await lit(), 'Alex');
 }
 
+/** What the panel leads to leads back to the face, above the place that was open. */
+async function checkWayBack() {
+  for (const place of ['Films', 'Live TV', 'Home']) {
+    await goTo(place);
+    await press('Enter');
+    await see('.library .card.selected, .live-cell.selected, .home .card.selected');
+    for (let i = 0; i < 9 && !await run("!!document.querySelector('.navigation .selected')"); i++) await press('Up');
+    await goTo('Alex');
+    await press('Enter');
+    await see('.who .selected');
+    for (let i = 0; i < 9 && await lit() !== 'Manage people'; i++) await press('Down');
+    await press('Enter');
+    await see('.people .selected');
+    await press('Escape');
+    await see('.navigation .selected');
+    assert.equal(await lit(), 'Alex');
+    assert.equal(await text('.navigation .current'), place);
+  }
+  await press('Down');
+  await see('.home .card.selected');
+}
+
+/** On a page without the bar the face is above it. */
+async function checkCorner() {
+  await press('Enter');
+  await see('.detail .actions .selected');
+  const before = await lit();
+  await down('Up');
+  await repeat('Up');
+  await repeat('Up');
+  await up('Up');
+  const isInCorner = () => run("!!document.querySelector('.detail .corner.selected')");
+  assert.ok(await run("!!document.querySelector('.detail .story-stop.selected')"), 'Whoever holds the key wants to stop at the top');
+  for (let i = 0; i < 3 && !await isInCorner(); i++) await press('Up');
+  await press(5, 'MediaPlayPause');
+  assert.ok(await isInCorner());
+  await press('Enter');
+  await see('.who .selected');
+  for (let i = 0; i < 9 && !(await lit()).startsWith("Don't note"); i++) await press('Down');
+  await press('Enter');
+  await gone('.who');
+  await wait("document.querySelector('.detail .corner.selected .unnoted').offsetWidth > 0");
+  await press('Escape');
+  assert.ok(!await isInCorner() && await run("!!document.querySelector('.detail .selected')"), 'Back leads to the page first');
+  for (let i = 0; i < 3 && await lit() !== before; i++) await press('Down');
+  assert.equal(await lit(), before);
+  await press('Escape');
+  await see('.home .card.selected');
+}
+
 try {
   await open();
   await checkPeople();
-  await press('Escape');
-  await see('.home .card.selected');
+  await checkWayBack();
+  await checkCorner();
   await checkRoom('At the usual size');
   await checkClock();
   assert.deepEqual(page.problems, []);

@@ -61,6 +61,8 @@ await Promise.all([
     assert.equal(await run(`document.querySelector('.hero .choices').childElementCount`), 0);
     assert.ok(!(await all(ALL)).some(name => ['Cast and crew', 'Guest stars', 'Chapters', 'Extras', 'Collections'].includes(name)));
     await press('Up');
+    await see('.detail .corner.selected');
+    await press('Down');
     await see('.detail .play.selected');
   }),
 

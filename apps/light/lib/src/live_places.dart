@@ -25,8 +25,8 @@ class _LivePlaces {
     session.events.open();
     final tab = tv.settings.landing.value ?? LiveTvTab.guide;
     final preview = app.places!.preview || app.places!.down;
-    if (tv.canRecord) return show(tab, preview);
-    app.load(tv.findFilledTabs, (_) => show(tab, preview), back);
+    unawaited(tv.findFilledTabs());
+    show(tab, preview);
   }
 
   /// New parts follow the others, so the highlight and the next key stay where they were.
@@ -62,41 +62,40 @@ class _LivePlaces {
       (index, preview) => show(tabs[index], preview),
       focused: preview,
     );
-    final note = add(page.root, 'empty type-body', '…');
+    final note = add(page.root, 'empty');
+    _await(note);
     final unfollow = follow((tab) => bar.buttons.add(add(bar.buttons.first.parentElement!, 'button', tab.label)));
     Action remove = () {};
     void refresh() => show(tab, bar.focused, row: row, column: column);
     void resume() => show(tab, false, row: row, column: column);
-    final stop = tv.revision.listen((_) => page.whenInFront(refresh));
+    final stop = tv.revision.listen((_) => page.whenInFront(() => app._show(page, refresh)));
+    _WhileSeen? attempts;
     page.leave = () {
       stop();
+      attempts?.stop();
       unfollow();
       bar.dispose();
       remove();
     };
-    void empty(String text) {
-      note.textContent = text;
-      bar.focus();
-      bar.enter = bar.focus;
-    }
 
-    void fail(Object failure) {
-      _sign(note, failure);
+    /// The remote goes on to what stands in the place of a list, where OK does [act].
+    void stand([Action? act]) {
       bar.enter = () => page.select(_lit(note));
       page.press = (key) {
         if (bar.focused) return bar.press(key);
         if (key == Key.back) return back();
         if (key == Key.up) return bar.focus();
-        if (key == Key.ok) refresh();
+        if (key == Key.ok) act?.call();
       };
       if (!bar.focused) bar.enter();
     }
 
-    bar.enter = () => bar.focus();
-    page.press = (key) {
-      if (key == Key.back) return back();
-      if (bar.focused) bar.press(key);
-    };
+    void empty(String text) {
+      _say(note, text);
+      stand();
+    }
+
+    stand();
 
     Future<void> rows() async {
       final programmes = tab == LiveTvTab.programmes;
@@ -185,9 +184,26 @@ class _LivePlaces {
       list.draw(select: !bar.focused);
     }
 
-    final load = tab == LiveTvTab.schedule || tab == LiveTvTab.series ? schedule() : rows();
-    load.onError<Exception>((error, _) {
-      if (page.active) fail(error);
-    });
+    var isAsking = false;
+    Future<void> ask() async {
+      if (isAsking) return;
+      isAsking = true;
+      try {
+        await (tab == LiveTvTab.schedule || tab == LiveTvTab.series ? schedule() : rows());
+        if (page.active) attempts?.stop();
+      } on Exception catch (error) {
+        if (!page.active) return;
+        _sign(note, error);
+        stand(refresh);
+        attempts?.stop();
+        attempts = error is ServerUnreachable
+            ? _WhileSeen(page, every: () => retryDelay, onTurn: () => unawaited(ask()))
+            : null;
+      } finally {
+        isAsking = false;
+      }
+    }
+
+    unawaited(ask());
   }
 }

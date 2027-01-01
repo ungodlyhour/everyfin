@@ -2,11 +2,11 @@ part of 'pages.dart';
 
 extension Stories on App {
   /// The whole story of an [item], and everything else the server knows about it, unless only these [facts] count.
-  void about(BaseItemDto item, Action back, {List<Fact>? facts}) => _read(
-    item.isOutside ? 'story outside' : 'story',
+  void about(BaseItemDto item, Action back, {List<Fact>? facts}) => _story(
+    item.name ?? '',
     back,
+    style: item.isOutside ? 'outside' : '',
     (text) {
-      add(text, 'type-title', item.name);
       if (item.type == BaseItemKind.person) {
         final life = describeLife(item, platform.clock.now());
         if (life.isNotEmpty) add(text, 'story-life type-body', life.join('\n'));
@@ -28,14 +28,15 @@ extension Stories on App {
     }
   }
 
-  /// Nothing but text that the remote moves up and down.
-  void _read(String name, Action back, void Function(web.Element text) fill) => _readOn(open(name, back), fill);
+  /// More text than fits on the screen, moved with Up and Down: ReadingPage in the client.
+  void _story(String title, Action back, void Function(web.HTMLElement text) write, {String style = ''}) =>
+      _tellOn(open('story $style', back), title, write);
 
-  void _readOn(Page page, void Function(web.Element text) fill) {
-    final face = add(page.root, 'corner');
-    avatar(face, session!, session!.account);
+  void _tellOn(Page page, String title, void Function(web.HTMLElement text) write) {
+    final face = _corner(page, session!);
     final text = add(page.root, 'story-text');
-    fill(text);
+    add(text, 'type-title', title);
+    write(text);
     var top = 0;
     page.press = (key) {
       if (key == Key.back) return page.back();

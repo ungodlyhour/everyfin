@@ -16,6 +16,12 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
     assert.equal(await selected(), 'Try again');
     assert.match(await run("document.querySelector('.live-message').textContent"), reason);
   };
+  const openChannels = async () => {
+    await press('1', 'Enter');
+    await on(1);
+    await press('Up', 'Up', 'Right', 'Right', 'Enter');
+    await see('.channels .live-row.selected');
+  };
   await wait("document.querySelector('.bar').innerText.includes('Live TV')");
   const across = await run("Array.from(document.querySelectorAll('.bar .button'), b => b.textContent).indexOf('Live TV')");
   await press('Up', ...Array(across - 2).fill('Right'), 'Enter');
@@ -29,6 +35,23 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   assert.deepEqual(await run('Array.from(document.querySelectorAll(".live-options .button"), b => b.textContent)'), all);
   await press('Escape', 'Escape', 'Down');
   await press('Escape');
+  assert.equal(await selected(), 'Live TV', 'Back leads to the places');
+  await press('MediaPlayPause', '2');
+  assert.equal(await run("!!document.querySelector('.tuned, .live-dial')"), false, 'where nothing tunes to a channel');
+  await press('Down');
+  await see('.guide .live-cell.selected');
+  const top = await run("document.querySelector('.live-track').style.transform");
+  await press('Up', 'Left', 'Left', 'Left');
+  for (const above of ['Today', 'Guide']) {
+    assert.equal(await selected(), above);
+    await press('MediaPlayPause', 'PageDown');
+    assert.equal(await run("!!document.querySelector('.tuned')"), false, `Play does nothing on ${above}`);
+    assert.equal(await run("document.querySelector('.live-track').style.transform"), top, `The guide stays under ${above}`);
+    await press('Up');
+  }
+  await press('Down', 'Down', 'Down');
+  await see('.guide .live-cell.selected');
+  await openChannels();
   await see('.channels .live-row.selected .progress');
   await on(1);
   await shot('channels');
@@ -57,7 +80,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await on(1);
   await press('Right');
   await see('.guide .live-cell.selected');
-  await wait("Array.from(document.querySelectorAll('.live-cell')).every(cell => cell.textContent !== '…')");
+  await wait("!document.querySelector('.live-cell.pending')");
   await shot('guide');
   const edges = name => run(`Array.from(document.querySelectorAll('.live-cell'), cell => cell.querySelector('.guide-detail') && cell.querySelector('${name}').offsetLeft).filter(edge => edge !== null)`);
   assert.ok((await edges('.guide-name')).length);
@@ -100,7 +123,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   const day = () => run("document.querySelector('.live-day').textContent");
   const today = await day();
   await press('Right');
-  await wait("document.querySelector('.live-cell.selected').textContent !== '…'");
+  await see('.live-cell.selected:not(.pending)');
   await press('Enter');
   await see('.programme .actions .selected');
   if (await selected() !== 'Record') {
@@ -124,8 +147,6 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('Escape');
   await see('.guide .live-cell.selected');
   await wait("!document.querySelector('.live-cell.selected .record-mark.single, .live-cell.selected .record-mark.series')");
-  await press('Escape');
-  await see('.guide .live-cell.selected');
   await press('Up', 'Up', 'Right', 'Enter');
   await see('.programmes .card.selected');
   await press('Up', 'Right', 'Right', 'Enter');
@@ -190,17 +211,20 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await see('.guide .live-cell.selected');
   await press(...Array(254).fill('Down'));
   await on(300);
-  await wait("document.querySelector('.live-cell.selected').textContent !== '…'");
+  await see('.live-cell.selected:not(.pending)');
   await shot('tomorrow');
   assert.notEqual(await day(), today);
   assert.ok(await run("document.querySelectorAll('.live-row').length <= 10 && document.querySelectorAll('.live-cell').length <= 110"));
   assert.ok(live.batches.every(b => b.ChannelIds.length <= 25 && Date.parse(b.MaxStartDate) - Date.parse(b.MinEndDate) <= 4 * 3600000));
-  await press('Escape');
+  await press('Escape', 'Down');
+  await on(300);
+  assert.notEqual(await day(), today, 'The guide stays at the time that somebody went to');
+  await press('Home');
   await on(300);
   assert.equal(await day(), today);
   await press('0', '1', 'Enter');
   await on(1);
-  await wait("document.querySelector('.live-cell.selected').textContent !== '…'");
+  await see('.live-cell.selected:not(.pending)');
   await press('Enter');
   await moving();
   await shot('channel');
@@ -282,8 +306,9 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await on('10.1');
   await wait(() => live.returned.length === 6);
   assert.equal(new Set(live.returned).size, 6);
-  await press('Escape');
-  await see('.channels .live-row.selected');
+  await openChannels();
+  await press('1', '0', '.', '1');
+  await on('10.1');
 
   live.reject = 'NotAllowed';
   await press('Enter');
@@ -347,7 +372,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   for (let i = 0; i < 8 && await selected() !== 'Guide'; i++) await press('Right');
   assert.equal(await selected(), 'Guide');
   await press('Enter', 'Right');
-  await wait("document.querySelector('.live-cell.selected').textContent !== '…'");
+  await see('.live-cell.selected:not(.pending)');
   await press('Enter');
   await see('.programme .actions .selected');
   assert.equal(await run("document.querySelector('video').paused"), false);
@@ -357,9 +382,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await run("window.dispatchEvent(new Event('pageshow'))");
   await press('Escape');
   await see('.guide .live-cell.selected');
-  await press('Escape');
-  if (await run("!!document.querySelector('.guide')")) await press('Escape');
-  await see('.channels .live-row.selected');
+  await openChannels();
   await press('Enter');
   await moving();
   const open = 'stream-' + live.opens.length;

@@ -70,7 +70,7 @@ class _LiveDial {
           ? problem(state.failure!)
           : state.isUnknown
           ? t('channel_number_unknown')
-          : '…';
+          : '';
     }
   }
 

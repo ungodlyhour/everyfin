@@ -1,0 +1,66 @@
+part of 'pages.dart';
+
+/// Who is here, in the corner of a page without the bar.
+web.HTMLElement _corner(Page page, Session session) {
+  final corner = add(page.root, 'corner');
+  avatar(corner, session, session.account);
+  return corner;
+}
+
+/// The same for a page that says how something goes, once there has been a first page. Until then nobody has gone anywhere.
+void _cornerOnWay(Page page) {
+  if (page.bar == null && page.app.places != null) _corner(page, page.app.session!);
+}
+
+/// The remote in the corner of a [page] without the bar. Up from the top of the page leads there, and OK to the people:
+/// ScreenCorner in the client.
+class _CornerStop {
+  _CornerStop(this._page);
+
+  final Page _page;
+  bool isSelected = false;
+
+  /// What has the highlight once the remote is back on the page.
+  web.HTMLElement? _under;
+
+  web.HTMLElement? get _corner => _page.root.querySelector('.corner:not([hidden])') as web.HTMLElement?;
+  bool get isThere => _corner != null;
+
+  void enter() {
+    final corner = _corner;
+    if (corner == null) return;
+    _under = _page.focus;
+    _page.highlight(corner);
+    isSelected = true;
+  }
+
+  void remember(web.HTMLElement? next) => _under = next;
+
+  /// Whether anything is noted can change while the page is there.
+  void update() {
+    final sign = _page.root.querySelector('.corner .unnoted') as web.HTMLElement?;
+    sign?.concealed = _page.app.session?.isUnnoted.value != true;
+  }
+
+  void leave() {
+    if (!isSelected) return;
+    isSelected = false;
+    _page.highlight(_under);
+  }
+
+  bool press(Key key) {
+    if (!isSelected) return false;
+    switch (key) {
+      case Key.ok:
+        _page.app.offerPeople(_page, _page.back);
+      case Key.left when _page.app.music?.visible == true:
+        leave();
+        _page.app.music!.select();
+      case Key.down || Key.left || Key.back:
+        leave();
+      case Key.up || Key.right:
+        break;
+    }
+    return true;
+  }
+}

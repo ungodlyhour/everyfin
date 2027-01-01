@@ -18,7 +18,6 @@ import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/setting_list.dart';
 import '../../components/spoken_heading.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';

@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/device_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/detail_text.dart';
@@ -57,10 +58,3 @@ String describeLayers(FilmLayers layers) => switch (layers) {
   FilmLayers.rewritten => t('uhd_disc_rewritten', {'app': appName}),
   FilmLayers.first || FilmLayers.missing => t('uhd_disc_first'),
 };
-
-String describeVideoSupport(VideoSupport video) => [
-  t('up_to', {'size': '${video.maxWidth} × ${video.maxHeight}'}),
-  if (video.rates.lastOrNull case final RateLimit rate) '${rate.perSecond} fps',
-  t('info_bits', {'count': video.maxBitDepth}),
-  if (video.ranges.length > 1) 'HDR',
-].join('  ·  ');

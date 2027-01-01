@@ -47,7 +47,7 @@ mixin _Narrowing {
 
     final List<FilterOption> options;
     if (group.isFromServer) {
-      menu.show(title, [(name: '…', on: false, choose: done)], onBack: done);
+      menu.wait(title, onBack: done);
       final waiting = menu.root;
       try {
         options = await filters.get(group);

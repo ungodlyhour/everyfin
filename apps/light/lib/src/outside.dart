@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:core/core.dart';
 import 'package:core/words.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:web/web.dart' as web;
 
 import 'session.dart';
@@ -95,25 +96,44 @@ class Outside {
   void Function()? _stopWaiting;
 
   /// Has [image] show what is at [art]. Our server wants to know who asks, which the source of a picture cannot say.
+  /// Where it cannot be reached an image that has its place already comes later, and for any other this throws.
   Future<void> show(web.HTMLImageElement image, Artwork art, int width) async {
     final uri = seerr.pictureUri(art.tag, width: width);
     if (uri == null) return image.remove();
+    final place = image.parentElement;
+    Future<void> bring() async {
+      final xhr = await _ask('$uri');
+      // Its card has left the screen meanwhile.
+      if (place != null && !place.isConnected) return;
+      if (xhr.status == 0 || xhr.status >= 500) throw ServerUnreachable('No picture: ${xhr.status}');
+      if (xhr.status != 200) return image.remove();
+      if (image.parentElement != place) place?.appendChild(image);
+      final source = web.URL.createObjectURL(xhr.response! as web.Blob);
+      void release(web.Event _) => web.URL.revokeObjectURL(source);
+      image
+        ..onload = release.toJS
+        ..src = source;
+    }
+
+    try {
+      await bring();
+    } on ServerUnreachable {
+      if (place == null) rethrow;
+      image.remove();
+      _session.platform.missedPictures.add(place, bring);
+    }
+  }
+
+  Future<web.XMLHttpRequest> _ask(String uri) async {
     final done = Completer<void>();
     final xhr = web.XMLHttpRequest();
     xhr
-      ..open('GET', '$uri')
+      ..open('GET', uri)
       ..responseType = 'blob'
       ..setRequestHeader('Authorization', _session.client.authorization)
       ..onloadend = ((web.Event _) => done.complete()).toJS
       ..send();
     await done.future;
-    if (xhr.status != 200) return image.remove();
-    // Its card has left the screen meanwhile.
-    if (image.parentElement != null && !image.isConnected) return;
-    final source = web.URL.createObjectURL(xhr.response! as web.Blob);
-    void release(web.Event _) => web.URL.revokeObjectURL(source);
-    image
-      ..onload = release.toJS
-      ..src = source;
+    return xhr;
   }
 }

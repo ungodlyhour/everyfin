@@ -537,7 +537,7 @@ const names = () => run("[...document.querySelectorAll('.grid .card .caption')].
 const opened = () => run("tv.opens.map(url => url.split('/')[url.split('/').indexOf('Videos') + 1])");
 
 async function checkClips() {
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   await press('Up', 'Right', 'Right', 'Enter');
   await see('.grid .card.selected');
@@ -579,7 +579,7 @@ async function checkClips() {
   await see('.alone .grid .card.selected');
   assert.equal(await text('.tools .type-title'), 'Live at Home');
   assert.deepEqual(await names(), ['Air for Six', 'Raindrops']);
-  await press('Escape', 'Escape');
+  await press('Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
   console.log('Passed music videos, one after another and in folders');
 }
@@ -587,10 +587,12 @@ async function checkClips() {
 /** Goes down to the row with this name, and says what its first card is called. */
 async function under(title) {
   await wait(`!!document.querySelector('.row .card.selected')`);
-  for (let i = 0; i < 8; i++) {
+  // One row comes after the other.
+  for (const end = Date.now() + 8000; Date.now() < end;) {
     const [name, first] = await run("(row => [row.querySelector('.row-title').innerText, row.querySelector('.card .caption').innerText])(document.querySelector('.card.selected').closest('.row'))");
     if (name === title) return first;
     await press('Down');
+    await advance(200);
   }
   assert.fail('No row ' + title);
 }
@@ -718,7 +720,7 @@ async function checkSongs() {
   await says(song, 'Morning Mood');
   await press('Escape');
   await see('.library .grid .card.selected');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   console.log('Passed all songs of an artist, in another order and narrowed down');
 }
@@ -759,7 +761,7 @@ async function checkLongList() {
   await says('.songs .tools .selected', 'Play');
   await press('Enter');
   await says('.listening .record .heading', 'Piece 1500');
-  await press('Escape', 'Escape', 'Escape', 'Escape');
+  await press('Escape', 'Escape', 'Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
   console.log('Passed a long list of songs, by the page and to its end');
 }
@@ -795,7 +797,7 @@ async function checkFinding() {
   await press('Escape');
   await see('.favorites .card.selected');
   assert.equal(await showAll(), 1);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
 
   await press('Up', 'Left', 'Enter');

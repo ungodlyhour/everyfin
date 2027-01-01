@@ -51,8 +51,6 @@ class Places {
 
   void _visit(BaseItemDto view, Action back) {
     switch (view.collectionType) {
-      case CollectionType.music:
-        app.musicSuggestions(session, view, back);
       case CollectionType.homevideos:
         app.photoLibrary(session, view, back);
       default:
@@ -69,8 +67,16 @@ class Places {
     tabs[place].open(returnHome);
   }
 
+  /// Opens the place once more, with the remote on the face. That has led to another page in between.
+  void returnToFace() {
+    preview = true;
+    at = 0;
+    tabs[current].open(returnHome);
+  }
+
   void returnHome() {
     preview = false;
+    _mounted?.focused = false;
     current = at = home;
     showHome();
   }
@@ -110,7 +116,13 @@ class _Bar {
     for (var i = 1; i < places.tabs.length; i++) {
       insert(i);
     }
+    final unnoted = add(line, 'unnoted glyph visibilityOff');
     final clock = add(line, 'clock type-label');
+
+    void note() {
+      unnoted.concealed = !places.session.isUnnoted.value;
+      _reveal();
+    }
 
     /// Another time can be wider, which leaves another room for the places.
     void tick() {
@@ -123,11 +135,14 @@ class _Bar {
       minute.stop,
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),
+      places.session.isUnnoted.listen((_) => note()),
+      page.app.accounts.all.listen((_) => _showFace()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
-    focused = places.preview;
+    note();
     tick();
+    focused = places.preview;
     if (focused) _select();
   }
 
@@ -138,6 +153,7 @@ class _Bar {
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
+  ({web.HTMLElement root, String? tag})? _face;
   bool focused = false;
 
   void insert(int i) {
@@ -147,7 +163,7 @@ class _Bar {
     buttons.insert(i, button);
     if (i == 0) {
       button.classList.add('symbol');
-      avatar(button, places.session, places.session.account);
+      _showFace();
     } else if (i == 1 || i >= places.tabs.length - 2) {
       button.classList.add('symbol');
       final icon = i == 1
@@ -164,7 +180,14 @@ class _Bar {
       final view = places.session.views.where((v) => v.id == place.id).firstOrNull;
       button.setAttribute('data-library', view?.collectionType?.value ?? '');
     }
-    if (i == places.current && places.current == places.at) button.classList.add('current');
+    if (i == places.current) button.classList.add('current');
+  }
+
+  void _showFace() {
+    final tag = places.session.person.imageTag;
+    if (buttons.isEmpty || _face?.tag == tag && _face != null) return;
+    _face?.root.remove();
+    _face = (root: avatar(buttons.first, places.session, places.session.account), tag: tag);
   }
 
   void rearrange() {
@@ -212,7 +235,7 @@ class _Bar {
   void _show({required bool preview}) {
     final at = places.at;
     if (at == 0 || at == places.current) {
-      if (!preview && under != null) {
+      if (!preview) {
         focused = places.preview = false;
         _reveal();
         page.select(under);
@@ -223,7 +246,7 @@ class _Bar {
       return;
     }
     places.current = at;
-    places.preview = preview;
+    focused = places.preview = preview;
     places.tabs[at].open(places.returnHome);
   }
 
@@ -237,7 +260,7 @@ class _Bar {
         places.returnHome();
       }
     } else if (key == Key.ok && places.at == 0) {
-      page.app.people(places.returnHome, over: page);
+      page.app.offerPeople(page, places.returnToFace);
     } else if (key == Key.down || key == Key.ok) {
       places.down = key == Key.down;
       _show(preview: false);
@@ -254,15 +277,16 @@ class _Bar {
   }
 }
 
-void avatar(web.Element parent, Session session, Account person) {
-  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(person.userName.runes.take(1)));
-  if (person.imageTag case final tag?) {
-    _portrait(face, session.client, person.userId, tag);
+/// The [person] with the name and the face that they have by now. In a corner a sign says whether nothing is noted.
+web.HTMLElement avatar(web.Element parent, Session session, Account person) {
+  if (parent.classList.contains('corner')) {
+    add(parent, 'unnoted glyph visibilityOff').concealed = !session.isUnnoted.value;
   }
+  final now = session.platform.accounts.find(person.id) ?? person;
+  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(now.userName.runes.take(1)));
+  if (now.imageTag case final tag?) _portrait(session.platform, face, session.client, now.userId, tag);
+  return face;
 }
 
-void _portrait(web.Element face, JellyfinClient client, String user, String tag) {
-  final image = add(face, 'art', null, 'img') as web.HTMLImageElement;
-  image.onerror = ((web.Event _) => image.remove()).toJS;
-  image.src = client.image.getUserImageUri(userId: user, tag: tag).toString();
-}
+void _portrait(LightPlatform platform, web.Element face, JellyfinClient client, String user, String tag) =>
+    _pictureAt(face, client.image.getUserImageUri(userId: user, tag: tag), platform.missedPictures);

@@ -75,28 +75,34 @@ class _PhotoList {
 
     final page = _page = app.open(tabs == null ? 'library photos alone' : 'library photos', back);
     _menu = _Options(page, 'library-options');
-    if (tabs == null) avatar(add(page.root, 'corner'), session, session.account);
+    if (tabs == null) _corner(page, session);
     final bar = add(page.root, 'tools');
     if (tabs == null) add(bar, 'type-title', parent.name);
     _tools = _addTools(add(bar, 'tool-buttons'));
     _area = add(page.root, 'photo-grid');
     _track = add(_area, 'track');
-    _note = add(_area, 'empty type-heading');
+    _note = add(_area, 'empty');
     final room = widthOf('canvas') - 2 * size('gutter') + size('photoGap');
     _columns = max(size('photoColumns'), (room / (size('photoWidth') + size('photoGap'))).round());
     _step = room / _columns;
     _area.style.setProperty('--tiles', '$_columns');
 
-    final stop = _items.revision.listen((_) {
-      _tiles.drop((tile) => !identical(_items[tile.index], tile.item), (tile) => tile.remove());
-      _draw();
-    });
+    final stops = [
+      _items.revision.listen((_) {
+        _tiles.drop((tile) => !identical(_items[tile.index], tile.item), (tile) => tile.remove());
+        _draw();
+      }),
+      session.library.revision.listen((_) => _renew()),
+    ];
     page
       ..press = _press
+      ..isBegun = (() => _menu.open)
       ..repeat = ((key) => tabs?.above == true ? page.press(key) : _press(key, isRepeat: true))
       ..hold = (() => _item == null ? null : app.itemMenu(session, _item!, show))
       ..leave = () {
-        stop();
+        for (final stop in stops) {
+          stop();
+        }
         _rest?.cancel();
         _tiles.clear((tile) => tile.remove());
       };
@@ -104,13 +110,17 @@ class _PhotoList {
       _isAbove = _items.total == 0;
       _draw();
     });
+    _renew();
+    _draw();
+  }
+
+  void _renew() {
     final latest = session.library.revision.value;
     if (_shown != latest) {
       _shown = latest;
       _items.refresh(firstOnly: true);
     }
     unawaited(_items.visit(_index));
-    _draw();
   }
 
   BaseItemDto? get _item => _items[_index];
@@ -145,18 +155,14 @@ class _PhotoList {
   }
 
   void _tell() {
-    _note.textContent = '';
-    if (_total > 0) return;
+    if (_total > 0) return _say(_note, '');
     if (_items.failure case final failure?) return _sign(_note, failure);
-    _note.textContent = switch (_items.total) {
-      null => '…',
-      _ when _isFavoritesOnly => t('favorites_empty'),
-      _ => t('library_empty'),
-    };
+    if (_items.total == null) return _await(_note);
+    _say(_note, _isFavoritesOnly ? t('favorites_empty') : t('library_empty'));
   }
 
   void _draw() {
-    if (!_page.active) return;
+    if (!_page.root.isConnected) return;
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_items.total == 0) _isAbove = true;
     _tell();
@@ -365,7 +371,11 @@ class _PhotoTile {
     if (_image != null) return;
     if (item?.wide case final art?) {
       // By the width alone, because an upright photo fills the tile too.
-      _image = _pictureAt(_frame, art.uri(session.client, width: pixels(size('photoWidth'))), session);
+      _image = _pictureAt(
+        _frame,
+        art.uri(session.client, width: pixels(size('photoWidth'))),
+        session.platform.missedPictures,
+      );
     }
   }
 

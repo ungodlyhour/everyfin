@@ -41,15 +41,10 @@ extension LiveTvPages on App {
     }, back);
   }
 
+  /// Its tabs and tools are there at once, and the channels as soon as they come.
   void _channels(Session session, Action back, _LivePlaces sections, LiveTvTab tab, bool preview) {
-    final guide = session.guide..refreshChannels();
-    load(() => guide.channels.value.take(1), (first) {
-      if (first.isEmpty && guide.filter.value == ChannelFilter.all) {
-        menu('failure', t('channels_none'), back).button(t('back'), back);
-      } else {
-        _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview);
-      }
-    }, back);
+    session.guide.refreshChannels();
+    _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview);
   }
 }
 
@@ -99,12 +94,13 @@ class _LivePage {
     ];
     page
       ..press = _press
+      ..isBegun = (() => strip != null || dial.open || options.open)
       ..hold = () {
         listing?.hold();
       }
       ..repeat = (key) {
         final list = listing;
-        if (!dial.open && !options.open && list != null && !list.bar && !list.inTools) {
+        if (!dial.open && !options.open && list != null && list.isOnRows) {
           if (key == Key.up && cursor.place.value.row == 0) return;
           if (key == Key.left && list.guideMode && !(cursor.cell?.start.isAfter(cursor.earliest) ?? false)) return;
         }
@@ -182,6 +178,7 @@ class _LivePage {
 
   /// What is over goes, also for whoever comes back hours later.
   void follow() {
+    if (guide.channels.value.failure != null) unawaited(guide.channels.value.retry(0));
     cursor.tick();
     listing?.draw(refresh: true);
   }
@@ -198,7 +195,7 @@ class _LivePage {
     if (request case ControlPress(button: ControlButton.stop)) return stop();
     if (dial.open || options.open) return;
     switch (request) {
-      case _ when request.isPlay && listing != null:
+      case _ when request.isPlay && listing?.isOnRows == true:
         final channel = guide.channels.value[cursor.place.value.row];
         if (channel != null) tune(channel, playKey: true);
       case ControlPress(button: ControlButton.play):
@@ -217,6 +214,7 @@ class _LivePage {
   void _step(int by) {
     if (dial.open || options.open) return;
     if (listing case final list?) {
+      if (!list.isOnRows) return;
       cursor.moveBy(-by * cursor.rows.floor());
       list.draw();
     } else {

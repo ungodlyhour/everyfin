@@ -35,6 +35,9 @@
 .story-tagline, .story-life, .story-label { color: var(--textMuted); }
 .story-overview, .story-life { white-space: pre-line; }
 .story-fact { display: flex; }
+.story-format { display: flex; }
+.format-name { flex: none; width: var(--formatName); }
+.format-words { color: var(--textMuted); white-space: pre-wrap; }
 .story-fact + .story-fact { margin-top: var(--storyLine); }
 .story-label { flex: none; width: var(--storyLabel); }
 .season-window { background: var(--surface); border-radius: var(--questionRadius); }
@@ -61,7 +64,7 @@
 .season-line:not(.selected) .onItsWay { color: var(--accent); }
 .toasts { position: absolute; z-index: 7; top: var(--noticeTop); right: var(--gutter); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
 .toasts .recording-notice { position: static; max-width: var(--toastWidth); display: flex; align-items: center; }
-.recording-notice > .glyph { flex: none; margin-right: var(--noticeSpace); font-size: var(--optionIcon); color: var(--accent); }
+.recording-notice > .glyph { flex: none; font-size: var(--toastSign); margin-right: var(--noticeSpace); color: var(--accent); }
 .recording-notice + .recording-notice { margin-top: var(--toastGap); }
 .toast-words { min-width: 0; white-space: pre-line; }
 .request-list { height: 100%; }

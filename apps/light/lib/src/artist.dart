@@ -44,8 +44,7 @@ class _ArtistPlace {
   void show() {
     final page = app.open('detail artist', back);
     final backdrop = Backdrop(page, session)..show(artist.backdrop);
-    final corner = add(page.root, 'corner');
-    avatar(corner, session, session.account);
+    final corner = _corner(page, session);
     final hero = add(page.root, 'hero');
     _addAbout(hero);
     final (buttons, commands) = _addButtons(add(hero, 'actions'));
@@ -124,7 +123,7 @@ class _ArtistPlace {
       final found = await session.music.getArtist(artist.id!);
       void change() {
         // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-        if (!page.active || app.music?.isBusy == true || page.bar?.focused == true || app.current != page) {
+        if (app.current != page || app.music?.isBusy == true || page.bar?.focused == true) {
           page.whenBrowsing = change;
           return;
         }

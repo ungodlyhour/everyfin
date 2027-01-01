@@ -227,7 +227,10 @@ class MusicStrip {
       playing.press(key, repeat);
     } else if (key == Key.ok) {
       open();
-    } else {
+    } else if (key == Key.right && page.corner.isThere) {
+      dismiss();
+      page.corner.enter();
+    } else if (key != Key.up) {
       dismiss();
     }
     return true;

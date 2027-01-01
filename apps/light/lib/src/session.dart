@@ -23,6 +23,9 @@ class Session {
 
   final LightPlatform platform;
   final Account account;
+
+  /// The same with the name and the picture that they have by now.
+  Account get person => platform.accounts.find(account.id) ?? account;
   final SignInCheck _signIn;
   JellyfinClient get client => _signIn.client;
   List<BaseItemDto> views = [];
@@ -34,7 +37,6 @@ class Session {
   }
 
   LastPlayed? played;
-  Future<void>? refreshingHome;
   final isHidden = Observable(false);
   bool get hidden => isHidden.value;
 
@@ -42,10 +44,7 @@ class Session {
     played = player.lastPlayed.value;
     // Nobody sees its rows where the six places are the first page.
     if (usesSimpleHome) return;
-    final refresh = refreshingHome = home.shelves.renew();
-    refresh.whenComplete(() {
-      if (refreshingHome == refresh) refreshingHome = null;
-    });
+    unawaited(home.shelves.renew());
   }
 
   late final _journal = Journal(also: platform.log)
@@ -73,7 +72,7 @@ class Session {
     player: player,
     music: music,
     library: library,
-    events: const Stream.empty(),
+    events: events.all,
     logger: _journal,
   );
 
@@ -166,6 +165,53 @@ class Session {
   bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
   late final events = ServerEvents(client: client, connector: const WebSocketConnector(), logger: _journal);
+
+  /// Behind a video nobody sees what is new, so it waits until the video is over.
+  late final _news = LibraryNews(
+    events: events,
+    library: library,
+    isBusy: () => hasVideo,
+    isOwnEcho: (event) => hasPlayer && listening.isOwnEcho(event),
+    onContent: names.noteChange,
+  );
+
+  bool _hadVideo = false;
+
+  void _noteVideo() {
+    if (_hadVideo && !hasVideo) _news.tellSoon();
+    _hadVideo = hasVideo;
+  }
+
+  /// Whoever is no longer known there cannot ask for anything either, so a question is enough to find that out.
+  late final notices = ServerNotices(events: events, profile: profile, onDeleted: () => unawaited(profile.reload()));
+  void Function()? _stopHearing;
+
+  /// Keeps a line open to the server while somebody sees the app, and with it what other devices change.
+  void hear() {
+    if (_ending != null || _stopHearing != null) return;
+    _news.start();
+    notices.start();
+    final stop = isHidden.listen((isHidden) => isHidden ? unawaited(events.close()) : events.open());
+    _stopHearing = () {
+      stop();
+      _news.stop();
+      notices.stop();
+    };
+    if (!hidden) events.open();
+  }
+
+  /// Keeps the name and the picture as they are on the server.
+  void followPerson() => profile.user.listen((user) {
+    final known = person;
+    if (user == null || known.userName == user.name && known.imageTag == user.primaryImageTag) return;
+    unawaited(
+      platform.accounts.update(
+        account,
+        (known) => known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag),
+      ),
+    );
+  });
+
   late final liveTv = LiveTv(
     client: client,
     userId: account.userId,
@@ -231,7 +277,7 @@ class Session {
     if (_kept?.readLeft() != null) playback.returnLeft();
   }
 
-  Future<List<Shelf>> loadHome() async {
+  Future<void> loadHome() async {
     returnLeft();
     if (home.shelves.failure != null) {
       await home.shelves.load();
@@ -242,19 +288,22 @@ class Session {
       await home.shelves.answer;
       // The first rows are in order already. Wait for the rest only if
       // nothing here can be opened on this TV.
-      if (home.shelves.visible.value?.any((row) => itemsOnHome(row).isNotEmpty) != true) {
+      if (!home.shelves.all.any((row) => row.items.value?.any((item) => canReach(item)) ?? false)) {
         await home.shelves.ensure();
       }
     }
     if (home.shelves.failure case final Exception error) throw error;
-    return home.shelves.visible.value ?? [];
   }
 
-  Iterable<BaseItemDto> itemsOnHome(Shelf row) => (row.items.value ?? const <BaseItemDto>[]).where(
-    (item) => row.kind == ShelfKind.onNow
-        ? item.channelId != null && profile.canPlayMedia
-        : platform.canOpen(item) || canListen(item),
-  );
+  /// Whether [item] leads somewhere here. There are no books, and not everybody may watch television.
+  bool canReach(BaseItemDto item) {
+    if (item.isOutside) return true;
+    if (isLibrary(item)) return canBrowse(item);
+    final canWatchLive = profile.policy?.enableLiveTvAccess == true && profile.canPlayMedia;
+    if (item.isProgramme) return item.channelId != null && canWatchLive;
+    if (item.isTvChannel) return canWatchLive;
+    return platform.canOpen(item) || canListen(item);
+  }
 
   late final settings = FollowingSettings(
     store: platform.store,
@@ -310,7 +359,8 @@ class Session {
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
   bool get isAnythingOn => _player?.isIdle == false;
-  QueuePlayer get player => _player ??= QueuePlayer(
+  QueuePlayer get player => _player ??= _newPlayer()..state.listen((_) => _noteVideo());
+  QueuePlayer _newPlayer() => QueuePlayer(
     playback: playback,
     queue: _queue,
     library: library,
@@ -321,7 +371,10 @@ class Session {
     person: preferences,
     logger: _journal,
     now: platform.clock.steadyNow,
-  );
+  )..isUnnoted.listen((value) => isUnnoted.value = value);
+
+  /// Whether nothing is noted of what somebody watches. Nobody needs a player to know.
+  final isUnnoted = Observable(false);
 
   /// Whether everything plays on another device.
   bool get isDirected => _player?.director != null;
@@ -403,6 +456,7 @@ class Session {
 
   Future<void> _close() async {
     _stopViews?.call();
+    _stopHearing?.call();
     follower.stop();
     board.close();
     debugInformation.close();

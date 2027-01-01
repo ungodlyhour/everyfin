@@ -52,19 +52,12 @@ const _strips = {ShelfKind.filmGenres, ShelfKind.studios, ShelfKind.seriesGenres
 /// A row with titles from outside. Empty cards hold its place until they are here.
 Titles _outsideTitles(Session session, Shelf shelf) {
   final items = shelf.items.value;
-  final name = describeShelf(shelf, today: session.platform.clock.now());
-  if (items == null) {
-    final failure = shelf.failure.value;
-    final count = (widthOf('canvas') - size('gutter')) ~/ (widthOf('poster') + size('cardGap'));
-    return Titles(
-      name,
-      note: failure == null ? null : problem(failure),
-      List.filled(count, BaseItemDto.of()),
-      shelf: shelf,
-      waiting: true,
-    );
+  if (items == null) return _openPlaces(session, shelf);
+  if (_strips.contains(shelf.kind)) {
+    final name = describeShelf(shelf, today: session.platform.clock.now());
+    return Titles(name, items, shelf: shelf, strip: true);
   }
-  if (_strips.contains(shelf.kind)) return Titles(name, items, shelf: shelf, strip: true);
+
   return Titles.fromShelf(
     session,
     shelf,

@@ -13,8 +13,7 @@ class _Split {
     required String? title,
     required String facts,
   }) {
-    _face = add(page.root, 'corner');
-    avatar(_face, _session, _session.account);
+    _face = _corner(page, _session);
     final info = add(page.root, 'split-info');
     _addCover(info, _session, art, icon, width: widthOf(shape), height: heightOf(shape));
     if (kicker != null) add(info, 'label type-small', kicker);

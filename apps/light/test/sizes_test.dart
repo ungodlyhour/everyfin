@@ -21,6 +21,7 @@ void main() {
     'labelHeight': 54,
     'belowShelf': 14,
     'keyHeight': 52,
+    'padHeight': 66,
     'albumSize': 300,
     'requestWidth': 585,
     'entryLeft': 110,

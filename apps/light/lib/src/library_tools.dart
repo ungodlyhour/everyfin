@@ -1,38 +1,27 @@
 part of 'pages.dart';
 
-typedef _AddTool = void Function(String label, Action run, {bool on, String? icon, bool symbol});
+/// The [id] finds a button whose [icon] changes.
+typedef _AddTool = void Function(String label, Action run, {required String icon, String? id, bool on, bool symbol});
 
 extension _LibraryTools on _LibraryList {
-  void addTools(_AddTool button, {required bool playable, required bool surprise}) {
-    if (music) {
-      void tab(MusicKind tab, String label) => button(label, () {
-        kind = tab;
-        grid.jump(0);
-        grid.part = GridPart.covers;
-        open();
-      }, on: kind == tab);
-      tab(MusicKind.albums, t('albums'));
-      tab(MusicKind.artists, t('artists'));
-      tab(MusicKind.playlists, t('playlists'));
-    } else {
-      if (query.sorts.length > 1) {
-        final icon = query.sort == ItemSort.random
-            ? 'sort'
-            : query.direction == SortOrder.ascending
-            ? 'ascending'
-            : 'descending';
-        button(sortLabel(query.sort), sort, icon: icon);
-      }
-      if (query.filterGroups.isNotEmpty) {
-        button(filterLabel(query.choices.count), filter, icon: 'filter', on: !query.choices.isEmpty);
-      }
-      button(t('view'), appearance, icon: 'look', symbol: true);
-      if (playable) {
-        button(t('play_all'), () => play(false), icon: 'play', symbol: true);
-        button(t('shuffle'), () => play(true), icon: 'shuffle', symbol: true);
-      }
-      if (surprise) button(t('surprise_me'), pick, icon: 'surprise', symbol: true);
+  void addLibraryTools(_AddTool button, {required bool playable, required bool surprise}) {
+    if (query.sorts.length > 1) {
+      final icon = query.sort == ItemSort.random
+          ? 'sort'
+          : query.direction == SortOrder.ascending
+          ? 'ascending'
+          : 'descending';
+      button(sortLabel(query.sort), sort, icon: icon, id: 'sort');
     }
+    if (query.filterGroups.isNotEmpty) {
+      button(filterLabel(query.choices.count), filter, icon: 'filter', on: !query.choices.isEmpty);
+    }
+    button(t('view'), appearance, icon: 'look', symbol: true);
+    if (playable) {
+      button(t('play_all'), () => play(false), icon: 'play', symbol: true);
+      button(t('shuffle'), () => play(true), icon: 'shuffle', symbol: true);
+    }
+    if (surprise) button(t('surprise_me'), pick, icon: 'surprise', symbol: true);
     if (!nested) button(t('search'), () => app.searchPage(session, show, view: view), icon: 'search', symbol: true);
   }
 

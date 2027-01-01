@@ -218,7 +218,7 @@ await walk('People and artists have a menu as well', async app => {
   await press('Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
   await goToPlace('Music');
-  await see('.suggestions .card.selected, .library .card.selected');
+  await see('.library .card.selected, .library .card.selected');
   const heart = async () => (await app.openMenu(), (await choices()).find(name => name.endsWith('favourites')));
   const before = await heart();
   await app.choose(before);
@@ -330,7 +330,7 @@ await walk('A list stands on Home for as long as somebody wants it there', async
   await choose('Show on the home screen');
   await toast('Now at the bottom of the home screen. You can move it in the settings for Home');
   await shot('home-pinned');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   for (let i = 0; i < 15 && (await text('.row.active .row-title')) !== 'Quiet Evening'; i++) await press('Down'), await rest(200);
   assert.equal(await text('.row.active .row-title'), 'Quiet Evening');
@@ -342,7 +342,7 @@ await walk('A list stands on Home for as long as somebody wants it there', async
   await find('Right', 'Quiet Evening');
   await openMenu();
   await choose('Remove from the home screen');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   await wait(async () => !(await rows()).includes('Quiet Evening'));
 });
@@ -421,7 +421,9 @@ await walk('A song that plays, and the ones that follow it, have a menu of their
   await choose('About the file');
   await see('.story-text');
   await shot('playing-file');
-  await press('Up', 'Escape');
+  await press('Up');
+  await see('.covering .corner.selected');
+  await press('Escape', 'Escape');
   await see('.listening .controls .selected.more');
   await press(...Array(7).fill('Left'), 'Enter');
   await wait(async () => (await queue()).length > 2);
@@ -473,7 +475,7 @@ await walk('Play in the menu of a song plays that song, and Instant mix goes on 
   const { all, choices, choose, gone, goToPlace, openMenu, press, see, text, type, wait } = app;
   const isPlaying = name => wait(async () => (await text('.listening .heading')) === name);
   await goToPlace('Music');
-  await see('.suggestions .card.selected');
+  await see('.library .card.selected');
   let names;
   for (let left = 8; left > 0; left--) {
     await openMenu();
@@ -507,5 +509,5 @@ await walk('Play in the menu of a song plays that song, and Instant mix goes on 
   await gone('.listening');
   await press('Enter');
   await app.toast('Added to Night');
-  await see('.suggestions .card.selected');
+  await see('.library .card.selected');
 });

@@ -42,11 +42,16 @@ void _askAbout<T>(Page page, Question<T> question, void Function(T) onAnswer) =>
   style: 'of-requests',
 );
 
+/// Says something that is worth reading before going on.
+void _inform(Page page, String title, {String? detail}) =>
+    _ask(page, title, detail: detail, answers: [(t('ok'), () {})]);
+
 /// Holds [page] until the server has answered, so that nothing is asked for twice. Back ends the wait and not the act,
-/// whose message still comes. Null if it did not work or nobody waited for it.
+/// whose message still comes. Null if it did not work or nobody waited for it. A [text] is for what can take long.
 Future<T?> _hold<T extends Object>(
   Page page,
   Future<T> Function() act, {
+  String? text,
   String? done,
   String Function(Exception) describe = _explain,
 }) {
@@ -56,6 +61,7 @@ Future<T?> _hold<T extends Object>(
   T? found;
   final over = _overlay(page, 'held', onClose: () => answer.complete(found));
   waiting(over.root);
+  if (text != null) add(over.root, 'looking type-heading', text);
   void say(String text) {
     // It is none of the business of whoever came next.
     if (session == app.session) app.toasts.show(text);

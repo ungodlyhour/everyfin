@@ -139,12 +139,12 @@ extension _ItemFiles on _ItemActions {
 
 extension MediaInfo on App {
   /// What is in the files of an item, for when it matters which codec or bitrate they have.
-  void mediaInfo(Session session, BaseItemDto item, Page over) => _readOn(_above(over, 'story'), (text) {
-    add(text, 'type-title', item.name);
-    for (final (:title, :facts) in describeMedia(item, hasPath: session.profile.isAdministrator)) {
-      final part = add(text, 'story-part');
-      if (title != null) add(part, 'type-heading', title);
-      _addFacts(part, facts);
-    }
-  });
+  void mediaInfo(Session session, BaseItemDto item, Page over) =>
+      _tellOn(_above(over, 'story'), item.name ?? '', (text) {
+        for (final (:title, :facts) in describeMedia(item, hasPath: session.profile.isAdministrator)) {
+          final part = add(text, 'story-part');
+          if (title != null) add(part, 'type-heading', title);
+          _addFacts(part, facts);
+        }
+      });
 }

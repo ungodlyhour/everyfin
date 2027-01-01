@@ -8,7 +8,7 @@ class _RemoteControls {
   /// [back] shows the page below it anew, for whoever goes on from here.
   _RemoteControls(this.others, {required this.back, required this.onClose}) {
     _backdrop = Backdrop(page, session);
-    avatar(add(page.root, 'corner'), session, session.account);
+    _corner(page, session);
     final head = add(page.root, 'other-head');
     add(head, 'glyph cast');
     add(head, 'type-heading', device.name);
@@ -300,7 +300,7 @@ class _RemoteControls {
       if (details.currentProgram?.endDate case final end?) {
         final left = end.difference(session.liveTv.now());
         // The server can be late with the next one.
-        _change = Timer(left.isNegative ? _late : left + delay('refreshDelay'), () => unawaited(_learn()));
+        _change = Timer(left.isNegative ? _late : left + refreshDelay, () => unawaited(_learn()));
       }
     } on Exception {
       // The device says enough to go by.
