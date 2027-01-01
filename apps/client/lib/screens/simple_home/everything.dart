@@ -22,6 +22,7 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
+import '../screen_corner.dart';
 import '../search_view.dart';
 import '../settings/settings_view.dart';
 import 'large_buttons.dart';
@@ -225,25 +226,33 @@ class _LargeListState extends State<LargeList> {
           children: [
             Padding(
               padding: Room.marginsOf(context, top: top),
-              child: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (hasTabs)
-                    LargeButtons(
-                      tabs: true,
-                      actions: widget.tabs,
-                      focusNode: _tabs,
-                      trailing: widget.trailing,
-                      waiting: widget.waiting,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (hasTabs)
+                          LargeButtons(
+                            tabs: true,
+                            actions: widget.tabs,
+                            focusNode: _tabs,
+                            trailing: widget.trailing,
+                            waiting: widget.waiting,
+                          ),
+                        if (widget.title.isNotEmpty && (!hasTabs || !room.isLow))
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: hasTabs ? (room.isAmple ? 24 : 12) : 0,
+                              bottom: room.isAmple ? 10 : 2,
+                            ),
+                            child: line(widget.title, room.isAmple ? 27 : 20, bold: false, color: light),
+                          ),
+                      ],
                     ),
-                  if (widget.title.isNotEmpty && (!hasTabs || !room.isLow))
-                    Padding(
-                      padding: EdgeInsets.only(
-                        top: hasTabs ? (room.isAmple ? 24 : 12) : 0,
-                        bottom: room.isAmple ? 10 : 2,
-                      ),
-                      child: line(widget.title, room.isAmple ? 27 : 20, bold: false, color: light),
-                    ),
+                  ),
+                  const CornerSpace.besideTitle(),
                 ],
               ),
             ),

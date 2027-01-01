@@ -125,8 +125,12 @@ class _LargeButtonsState extends State<LargeButtons> {
   void _move(int index, {bool pointed = false}) {
     if (index == _index) return;
     setState(() => _index = index);
-    if (pointed || index >= _trailingStart || !_scroll.hasClients) return;
-    final target = _keys[index]?.currentContext?.findRenderObject();
+    if (!pointed) _show();
+  }
+
+  void _show() {
+    if (_index >= _trailingStart || !_scroll.hasClients) return;
+    final target = _keys[_index]?.currentContext?.findRenderObject();
     if (target != null) {
       unawaited(
         _scroll.position.ensureVisible(
@@ -138,6 +142,12 @@ class _LargeButtonsState extends State<LargeButtons> {
         ),
       );
     }
+  }
+
+  /// Music that starts takes room from the row, and a library on its way adds to it.
+  bool _onMetrics(ScrollMetricsNotification change) {
+    _show();
+    return false;
   }
 
   bool _press(RemotePress press) {
@@ -207,12 +217,15 @@ class _LargeButtonsState extends State<LargeButtons> {
           Widget scrolling(double width) => RowEnds(
             size: 32,
             margin: EdgeInsets.zero,
-            child: SingleChildScrollView(
-              controller: _scroll,
-              scrollDirection: Axis.horizontal,
-              clipBehavior: inset == 0 ? Clip.none : Clip.hardEdge,
-              padding: EdgeInsets.all(inset),
-              child: Row(spacing: gap, children: buttons(0, _trailingStart, max(1, width - 2 * inset))),
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onMetrics,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: inset == 0 ? Clip.none : Clip.hardEdge,
+                padding: EdgeInsets.all(inset),
+                child: Row(spacing: gap, children: buttons(0, _trailingStart, max(1, width - 2 * inset))),
+              ),
             ),
           );
           if (widget.trailing == 0) return scrolling(bounds.maxWidth);

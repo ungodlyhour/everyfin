@@ -985,9 +985,9 @@ People who sit together in front of one device, each signed in on it, get films 
 
 ### SIM-2: everything else
 
-- The buttons at the top show the kinds of library this person has. Search and Settings stay in place while the list arrives, even if it is empty. Libraries of the same kind come together, from A to Z, in rows of four large pictures or two on an upright phone. More come as they are reached. Channels start live. Search has the usual choices and large pictures. Settings is last.
+- The buttons at the top show the kinds of library this person has. Search and Settings stay in place while the list arrives, even if it is empty. While music plays, they leave the corner to its sign. Libraries of the same kind come together, from A to Z, in rows of four large pictures or two on an upright phone. More come as they are reached. Channels start live. Search has the usual choices and large pictures. Settings is last.
 
-**Check:** give someone two film libraries and a library of books. Check that Channels is absent. Find a film from each library, scroll past the first answer and search for a book. Give them live TV and open a channel. With a slow server, highlight Search and let the list arrive. With no libraries, turn the page off in Settings. Try the numbers away from the six places.
+**Check:** give someone two film libraries and a library of books. Check that Channels is absent. Find a film from each library, scroll past the first answer and search for a book. Give them live TV and open a channel. With a slow server, highlight Search and let the list arrive. With no libraries, turn the page off in Settings. Play music and go from the first button to Settings, on a TV and in a window at 80, 100 and 125 percent. Try the numbers away from the six places.
 
 ### SIM-3: one title
 

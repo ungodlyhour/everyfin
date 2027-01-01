@@ -11,6 +11,7 @@ import 'package:client/screens/books/text_reader.dart';
 import 'package:client/screens/find_server.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/live_tv/guide_view.dart';
+import 'package:client/screens/music/music_sign.dart';
 import 'package:client/screens/music/music_strip.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/person_sheet.dart';
@@ -1740,6 +1741,72 @@ void main() {
       await ctx.finish();
     });
   }
+
+  for (final (name, phone, window) in [
+    ('TV', null, null),
+    ('phone', _phone, null),
+    ('phone on its side', const Size(844, 390), null),
+    ('tablet', const Size(768, 1024), null),
+    ('window', null, const Size(1080, 650)),
+    ('large window', null, const Size(1440, 900)),
+  ]) {
+    testWidgets('the music that plays covers nothing in Everything else on a $name at each zoom', (tester) async {
+      final home = _Home(tester)..places[0] = _place('al1');
+      final ctx = home.ctx;
+      await home.start(phone: phone, window: window);
+      await ctx.press([LogicalKeyboardKey.digit1]);
+      await ctx.back();
+      Rect playing() =>
+          tester.getRect(find.byType(MusicSign).evaluate().isEmpty ? find.byType(MusicStrip) : find.byType(MusicSign));
+      for (final zoom in [80, 100, 125]) {
+        ctx.session.preferences.zoom.value = zoom;
+        await ctx.settle();
+        await ctx.press([_zero]);
+        Finder inButtons(Finder what) => find.descendant(of: find.byType(LargeButtons), matching: what);
+        final buttons = inButtons(find.byType(LargeFocus));
+        for (final part in [
+          inButtons(find.byType(SingleChildScrollView)),
+          buttons.at(buttons.evaluate().length - 2),
+          buttons.last,
+        ]) {
+          expect(tester.getRect(part).overlaps(playing()), isFalse, reason: 'at $zoom');
+        }
+        await ctx.press([for (var i = 0; i < 16; i++) right]);
+        await home.shot('music-$name-$zoom'.replaceAll(' ', '-'));
+        await ctx.press([select]);
+        expect(find.byType(SettingsView), findsOneWidget);
+        await ctx.back();
+        await ctx.press([left, select]);
+        expect(find.byType(SearchView), findsOneWidget);
+        await ctx.back();
+        await ctx.back();
+        expect(find.byType(SixPlaces), findsOneWidget);
+      }
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('the library under the highlight is in sight once music has taken room from the row', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start();
+    ctx.session.preferences.zoom.value = 125;
+    await ctx.press([_zero]);
+    await ctx.press([right, right, right, right]);
+
+    unawaited(ctx.session.player.play(BaseItemDto(newSong(1))));
+    await ctx.settle();
+    await ctx.back();
+
+    expect(find.byType(MusicSign), findsOneWidget);
+    final row = tester.getRect(
+      find.descendant(of: find.byType(LargeButtons), matching: find.byType(SingleChildScrollView)),
+    );
+    final lit = tester.getRect(find.byWidgetPredicate((widget) => widget is LargeFocus && widget.on));
+    expect(lit.left, greaterThan(row.left));
+    expect(lit.right, lessThan(row.right));
+    await ctx.finish();
+  });
 
   testWidgets('empty places open Everything else. Digits here leave the places alone', (tester) async {
     final home = _Home(tester)..places = List.filled(6, null);
