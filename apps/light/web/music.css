@@ -12,7 +12,6 @@
 .storied .heading { white-space: nowrap; text-overflow: ellipsis; }
 .artist-words .genres { margin-top: var(--artistGenres); }
 .artist-words .overview { margin-top: var(--artistStory); -webkit-line-clamp: 3; }
-.artist .actions .symbol { font-size: 0; padding: calc((var(--navHeight) - var(--icon)) / 2) var(--navPad); }
 
 .song-line {
   display: flex; align-items: center; left: calc(0px - var(--songInset)); width: calc(100% + 2 * var(--songInset));

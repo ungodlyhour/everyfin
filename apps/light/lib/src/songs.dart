@@ -5,11 +5,18 @@ extension SongsOf on App {
   void songsOf(Session session, BaseItemDto whole, Action back) => _SongList(this, session, whole, back).open();
 }
 
-/// A song in a list: its cover, or a sign while it plays, its album and its length.
+/// A song in a list: its cover or its [number], or a sign while it plays, its album and its length.
 class _SongLine {
-  _SongLine(web.Element parent, this.song, this.index, {bool hasArtist = false})
-    : root = add(parent, 'card song-line') {
-    root.style.top = '${index * size('songRow')}px';
+  _SongLine(
+    web.Element parent,
+    this.song,
+    this.index, {
+    bool hasArtist = false,
+    bool hasAlbum = true,
+    this.number,
+    int? top,
+  }) : root = add(parent, 'card song-line') {
+    root.style.top = '${top ?? index * size('songRow')}px';
     _cover = add(root, 'cover');
     final words = add(root, 'song-words');
     final song = this.song;
@@ -19,7 +26,7 @@ class _SongLine {
     }
     add(words, 'type-label', song.name);
     if (hasArtist && song.artistLine.isNotEmpty) add(words, 'type-small', song.artistLine);
-    add(root, 'song-album type-small', song.album);
+    if (hasAlbum) add(root, 'song-album type-small', song.album);
     final heart = add(root, 'song-heart');
     if (song.isFavorite) add(heart, 'glyph favorite');
     add(root, 'song-length type-small', song.runtime == null ? '' : formatClock(song.runtime!));
@@ -28,6 +35,9 @@ class _SongLine {
   /// Null while it is still loading.
   final BaseItemDto? song;
   final int index;
+
+  /// Instead of its cover.
+  final int? number;
   final web.HTMLElement root;
   late final web.HTMLElement _cover;
   web.HTMLImageElement? _image;
@@ -41,13 +51,15 @@ class _SongLine {
     _drop();
     if (isPlaying) {
       add(_cover, 'glyph playing');
+    } else if (number != null) {
+      add(_cover, 'type-track', '$number');
     } else if (song != null && song!.poster == null) {
       add(_cover, 'glyph music');
     }
   }
 
   void load(Session session) {
-    if (_image != null || _isPlaying == true) return;
+    if (_image != null || _isPlaying == true || number != null) return;
     final side = pixels(size('songPicture'));
     if (song?.poster case final art?) _image = picture(_cover, art, session, side, side);
   }

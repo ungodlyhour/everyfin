@@ -418,7 +418,7 @@ async function play() {
   await press('back', 'up', 'left', 'left', 'ok');
   await includes('.grid .card.selected', 'Goldberg');
   await press('ok');
-  await includes('.song.selected', 'Aria');
+  await includes('.album .play.selected', 'Play');
   await press('ok');
   await see('.music-strip.playing');
   await see('.sung');
@@ -592,8 +592,8 @@ async function play() {
     await bar('Music');
     await see('.grid .card.selected');
     await press('ok');
-    await see('.song.selected');
-    await press('down', 'ok');
+    await see('.album .play.selected');
+    await press('right', 'right', 'right', 'right', 'right', 'down', 'ok');
     await see('.music-strip.playing');
     await includes('.record .heading', 'Variation 1');
     await press('back', 'back', 'back');

@@ -38,6 +38,7 @@ import 'stops.dart';
 import 'words.dart';
 
 part 'accounts.dart';
+part 'album_page.dart';
 part 'arrivals.dart';
 part 'artist.dart';
 part 'asking.dart';
