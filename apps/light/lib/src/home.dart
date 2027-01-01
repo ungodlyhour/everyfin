@@ -70,9 +70,7 @@ extension HomePage on App {
         };
         if (rows.isNotEmpty) cards.draw();
         page.control = (request) {
-          if (request case ControlPress(
-            button: ControlButton.play || ControlButton.playPause,
-          ) when page.bar?.focused == false && rows.isNotEmpty && cards.selected.id != null) {
+          if (request.isPlay && page.bar?.focused == false && rows.isNotEmpty && cards.selected.id != null) {
             playCard(session, cards.selected, show);
           }
         };

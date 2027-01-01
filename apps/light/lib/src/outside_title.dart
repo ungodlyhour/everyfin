@@ -205,7 +205,7 @@ class _OutsideTitle {
 
   /// The title itself, once it is there. On a card what that is about.
   void _onPlay(ControlRequest request) {
-    if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+    if (request.isPlay) {
       final row = _stand.remote.row;
       if (row == 0) {
         if (_title.inLibrary case final ours?) app.playCard(session, ours, show);

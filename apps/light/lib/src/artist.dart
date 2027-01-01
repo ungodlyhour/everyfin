@@ -78,7 +78,7 @@ class _ArtistPlace {
       // Whoever goes through the songs with the key held down wants to stop at the last one.
       ..repeat = ((key) => cards.isAtEndOfSongs(key) ? null : page.press(key))
       ..control = (request) {
-        if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+        if (request.isPlay) {
           if (cards.remote.row == 0) return _play();
           cards.isAmongSongs ? _playFrom(cards.remote.column) : app.playCard(session, cards.selected, show);
         }

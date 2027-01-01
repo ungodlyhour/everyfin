@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:core/core.dart';
+
 enum Key {
   left,
   right,
@@ -16,6 +18,14 @@ enum Key {
     13 || 65376 => ok,
     27 || 10009 || 65385 => back,
     _ => null,
+  };
+}
+
+extension PlayKey on ControlRequest {
+  /// Some remotes have a key that plays, others one that pauses as well.
+  bool get isPlay => switch (this) {
+    ControlPress(button: ControlButton.play || ControlButton.playPause) => true,
+    _ => false,
   };
 }
 

@@ -186,7 +186,7 @@ class _LivePage {
     if (request case ControlPress(button: ControlButton.stop)) return stop();
     if (dial.open || options.open) return;
     switch (request) {
-      case ControlPress(button: ControlButton.play || ControlButton.playPause) when listing != null:
+      case _ when request.isPlay && listing != null:
         final channel = guide.channels.value[cursor.place.value.row];
         if (channel != null) tune(channel, playKey: true);
       case ControlPress(button: ControlButton.play):

@@ -343,9 +343,7 @@ class _LibraryList with _Narrowing {
       visit();
     };
     here.control = (request) {
-      if (request case ControlPress(
-        button: ControlButton.play || ControlButton.playPause,
-      ) when here.focus?.matches('.grid .card') == true) {
+      if (request.isPlay && here.focus?.matches('.grid .card') == true) {
         app.playCard(session, list[grid.index]!, show);
       }
     };

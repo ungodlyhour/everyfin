@@ -88,7 +88,7 @@ class _PersonPage {
       if (page.active) update();
     };
     page.control = (request) {
-      if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when _remote.row > 0) {
+      if (request.isPlay && _remote.row > 0) {
         if (cards.selected.id != null) app.playCard(session, cards.selected, show);
       }
     };

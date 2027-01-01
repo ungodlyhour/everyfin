@@ -185,7 +185,7 @@ extension CollectionPage on App {
       below.look();
     };
     page.control = (request) {
-      if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+      if (request.isPlay) {
         if (below.selected case final missing?) return playCard(session, missing, again);
         if (grid.part == GridPart.tools && session.profile.canPlayMedia) return commands.first();
         if (list[grid.index] case final entry?) playCard(session, entry, again);

@@ -143,7 +143,7 @@ class _LivePlaces {
           app.itemMenu(session, cards.selected, resume);
       };
       page.control = (request) {
-        if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when !bar.focused) {
+        if (request.isPlay && !bar.focused) {
           if (cards.selected.id == null || titles[remote.row - 1].shelf?.kind == ShelfKind.recordingFolders)
             return cards.onTitle(cards.selected);
           app.playCard(session, cards.selected, resume);

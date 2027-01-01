@@ -1,3 +1,5 @@
+import 'package:core/core.dart';
+
 import '../lib/src/remote.dart';
 
 void check(bool holds, String what) {
@@ -8,6 +10,11 @@ void main() {
   check(Key.of(10009) == Key.back && Key.of(27) == Key.back, 'Back and Escape leave the same page');
   check(Key.of(13) == Key.ok && Key.of(65376) == Key.ok, 'Done on the keyboard is OK');
   check(Key.of(0) == null, 'Other keys stay with the TV');
+  check(
+    const ControlPress(ControlButton.play).isPlay && const ControlPress(ControlButton.playPause).isPlay,
+    'Play has a key of its own or one with pause',
+  );
+  check(!const ControlPress(ControlButton.pause).isPlay, 'Pause plays nothing');
 
   final remote = Remote([1, 10, 2, 1]);
   check(!remote.move(Key.left) && !remote.move(Key.up), 'The first button keeps the highlight');

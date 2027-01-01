@@ -257,7 +257,7 @@ class _RequestView {
 
   void _onControl(ControlRequest request) {
     if (tabs?.focused == true) return;
-    if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+    if (request.isPlay) {
       if (lines.cardAt(lines.index) case final card?) owner.app.playCard(owner.session, card, owner.show);
     }
   }

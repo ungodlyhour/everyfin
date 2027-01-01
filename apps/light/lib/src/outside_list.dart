@@ -89,7 +89,7 @@ extension OutsideLists on App {
       visit();
     };
     page.control = (request) {
-      if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+      if (request.isPlay) {
         if (list[grid.index] case final item?) playCard(session, item, resume);
       }
     };

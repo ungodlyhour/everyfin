@@ -69,9 +69,7 @@ abstract class _LargeList {
         if (_isBelow) _sheet?.turn(direction);
       }
       ..control = (request) {
-        if (request case ControlPress(
-          button: ControlButton.play || ControlButton.playPause,
-        ) when _isBelow && _sheet?.item != null) {
+        if (request.isPlay && _isBelow && _sheet?.item != null) {
           play(_sheet!.item!);
         }
       }

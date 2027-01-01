@@ -206,9 +206,7 @@ class _Discover {
       spotlight.dispose();
     };
     page.control = (request) {
-      if (request case ControlPress(
-        button: ControlButton.play || ControlButton.playPause,
-      ) when page.bar?.focused == false && cards.selected.id != null && !_rows[_remote.row - 1].strip) {
+      if (request.isPlay && page.bar?.focused == false && cards.selected.id != null && !_rows[_remote.row - 1].strip) {
         app.playCard(session, cards.selected, show);
       }
     };

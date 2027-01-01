@@ -31,9 +31,7 @@ extension Favorites on App {
         if (item.id != null) itemMenu(session, item, resume);
       };
       page.control = (request) {
-        if (request case ControlPress(
-          button: ControlButton.play || ControlButton.playPause,
-        ) when page.bar?.focused == false) {
+        if (request.isPlay && page.bar?.focused == false) {
           final item = cards.selected;
           if (item.id == null || item.isTvChannel) {
             cards.onTitle(item);

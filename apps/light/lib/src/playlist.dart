@@ -194,8 +194,7 @@ extension PlaylistPage on App {
         };
         page.control = (request) {
           if (page.saving) return;
-          if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when total > 0)
-            start(side ? 0 : index);
+          if (request.isPlay && total > 0) start(side ? 0 : index);
         };
         page.leave = entries.revision.listen((_) => draw(renew: true));
         draw();

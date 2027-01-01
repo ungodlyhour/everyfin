@@ -79,7 +79,7 @@ class _SimpleTitle {
         if (!buttons.press(key) && key == Key.up) page.upToMusic();
       }
       ..control = (request) {
-        if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+        if (request.isPlay) {
           unawaited(app.tryStart(session, item, show));
         }
       }

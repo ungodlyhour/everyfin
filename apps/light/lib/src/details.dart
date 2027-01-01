@@ -264,7 +264,7 @@ extension DetailsPage on App {
           backdrop.dispose();
         };
         page.control = (request) {
-          if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
+          if (request.isPlay) {
             if (remote.row != 0) return playCard(session, line.selected, show);
             if (canPlay) commands[buttons[remote.column].classList.contains('following') ? remote.column : 0]();
           }

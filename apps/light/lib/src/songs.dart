@@ -179,7 +179,7 @@ class _SongList with _Narrowing {
       ..hold = (() => _songs[_index] == null ? null : app.itemMenu(session, _songs[_index]!, show))
       ..onChannel = ((direction) => _isAbove ? null : _go(_index - direction * _linesInSight))
       ..control = (request) {
-        if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) _playFrom(_index);
+        if (request.isPlay) _playFrom(_index);
       }
       ..leave = () {
         _rest?.cancel();
