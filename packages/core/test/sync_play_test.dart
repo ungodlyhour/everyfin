@@ -49,6 +49,9 @@ class _ClockPlayer implements VideoPlayer {
 
   /// How far off seeking lands.
   Duration landing = Duration.zero;
+
+  /// How far apart the pictures are that the video can start with. Seeking lands on the next one.
+  Duration? gap;
   bool isBroken = false;
 
   _ClockSession get current => sessions.last;
@@ -137,7 +140,10 @@ class _ClockSession implements PlayerSession {
     final wasPlaying = isPlaying;
     freeze();
     await _player._wait(_player.seekTime);
-    _base = target + _player.landing;
+    _base = switch (_player.gap) {
+      null => target + _player.landing,
+      final gap => gap * (target.inMicroseconds / gap.inMicroseconds).ceil(),
+    };
     if (wasPlaying) {
       thaw();
     }
@@ -765,6 +771,55 @@ void main() {
       expect(log.where((order) => order == 'play'), hasLength(1));
       expect(log.last, 'play');
       expect(ctx.position, const Duration(minutes: 1, seconds: 15));
+    });
+
+    check('that come a little late do not stand in the way of going back later', (ctx) async {
+      await ctx.enter();
+      await ctx.queue(['a1'], from: const Duration(minutes: 5));
+      await ctx.command('Unpause', position: const Duration(minutes: 5), ahead: const Duration(milliseconds: -300));
+      await ctx.time.pass(const Duration(seconds: 15));
+      await ctx.command('Pause', position: const Duration(minutes: 5, seconds: 15));
+
+      await ctx.command('Seek', position: const Duration(minutes: 5, seconds: 5));
+
+      expect(ctx.position, const Duration(minutes: 5, seconds: 5));
+    });
+
+    check('for what plays here already go by its own pictures', (ctx) async {
+      ctx.device.gap = const Duration(seconds: 10);
+      await ctx.enter();
+      await ctx.queue(['a1'], from: const Duration(minutes: 1, seconds: 2));
+      await ctx.command('Pause', position: const Duration(minutes: 1, seconds: 2));
+      await ctx.sut.leave();
+      await ctx.player.play(BaseItemDto(_film('b')), from: const Duration(minutes: 1, seconds: 10));
+      await ctx.player.pause();
+      await ctx.enter();
+      ctx.device.gap = null;
+
+      await ctx.queue(['b1'], from: const Duration(minutes: 1, seconds: 5));
+
+      expect(ctx.position, const Duration(minutes: 1, seconds: 5));
+    });
+
+    check('are waited for where the next picture is, without another jump to the same one', (ctx) async {
+      ctx.device
+        ..seekTime = const Duration(milliseconds: 2500)
+        ..gap = const Duration(seconds: 10);
+      await ctx.watch(from: const Duration(minutes: 5));
+      final log = ctx.device.current.log..clear();
+
+      await ctx.command('Seek', position: const Duration(minutes: 1, seconds: 2));
+      await ctx.time.pass(const Duration(seconds: 3));
+      await ctx.command('Unpause', position: const Duration(minutes: 1, seconds: 2), ahead: -_second);
+      await ctx.time.pass(const Duration(seconds: 12));
+
+      expect(log.where((order) => order.startsWith('seek')), ['seek 62000']);
+      expect(log.last, 'play');
+      expect((ctx.position - const Duration(minutes: 1, seconds: 15)).inMilliseconds.abs(), lessThan(20));
+
+      await ctx.command('Seek', position: const Duration(minutes: 1, seconds: 4));
+      await ctx.time.pass(const Duration(seconds: 3));
+      expect(log.last, 'seek 64000', reason: 'the picture has moved on since');
     });
 
     check('that come while the video loads are made good once it is there', (ctx) async {
