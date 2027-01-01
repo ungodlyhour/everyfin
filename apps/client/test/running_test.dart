@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';

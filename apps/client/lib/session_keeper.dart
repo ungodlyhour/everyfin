@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'components/toasts.dart';
 import 'constants.dart';
@@ -37,7 +36,6 @@ class SessionKeeper {
   final MusicPlayer _music;
   late final List<void Function()> _stops;
   Timer? _ticker;
-  Timer? _refresh;
   Timer? _patience;
   bool _hadVideo = false;
   Toast? _debugNotice;
@@ -74,8 +72,14 @@ class SessionKeeper {
   /// When the small window was closed last.
   DateTime? _smallClosed;
 
-  /// What happened on the server and is not on screen yet.
-  LibraryChange? _pending;
+  /// Behind a video nobody sees what is new, so it waits until the video is over.
+  late final _news = LibraryNews(
+    events: _session.events,
+    library: _session.library,
+    isBusy: () => _player.isWatching,
+    isOwnEcho: _music.isOwnEcho,
+    onContent: _session.names.noteChange,
+  );
 
   ClientPlatform get _platform => _services.platform;
 
@@ -103,13 +107,12 @@ class SessionKeeper {
       ],
       if (_platform.car?.state case final Observable<CarState> car) car.listen(_onCar),
       if (_platform.smallWindow case final SmallWindow window) window.isOn.listen(_onSmallWindow),
-      _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
-      _session.events.all.listen(_onEvent).cancel,
-      _session.changes.stream.listen(_onChange).cancel,
+      _session.changes.stream.listen(_news.tell).cancel,
       if (_platform.page case final BrowserPage page) ...keepPageNew(page, _session, clock: _services.clock),
     ];
     _session.debugInformation.start();
+    _news.start();
     _session.events.open();
     _session.controls?.start();
     if (_platform.systemPlayer != null) {
@@ -144,7 +147,7 @@ class SessionKeeper {
     _session.notices.stop();
     _rest();
     _ticker?.cancel();
-    _refresh?.cancel();
+    _news.stop();
     _patience?.cancel();
     _session.controls?.stop();
     unawaited(_hangUp(_player.close()));
@@ -386,49 +389,6 @@ class SessionKeeper {
     await closed;
   }
 
-  /// Something was added, or watched on another device.
-  void _onEvent(ServerEvent event) {
-    final change = switch (event.type) {
-      SessionMessageType.libraryChanged => LibraryChange.fromContent(event.data),
-      SessionMessageType.userDataChanged when !_music.isOwnEcho(event) => LibraryChange.fromMarks(event.data),
-      _ => null,
-    };
-    if (change != null) {
-      _remember(change);
-      _refreshSoon();
-    }
-  }
-
-  /// Changes come in bursts, so wait for the end.
-  void _refreshSoon() {
-    _refresh?.cancel();
-    _refresh = Timer(refreshDelay, _refreshNow);
-  }
-
-  void _onChange(LibraryChange change) {
-    _remember(change);
-    _refreshNow();
-  }
-
-  void _remember(LibraryChange change) => _pending = switch (_pending) {
-    final LibraryChange pending => pending + change,
-    null => change,
-  };
-
-  /// Behind a video nobody sees it, so it waits until the video is over.
-  void _refreshNow() {
-    final change = _pending;
-    if (change == null || _player.isWatching) {
-      return;
-    }
-
-    _pending = null;
-    _session.library.markChanged(change);
-    if (change.isContent) {
-      _session.names.noteChange();
-    }
-  }
-
   void _follow() {
     if (_player.isIdle || _isLeaving) {
       _ticker?.cancel();
@@ -442,7 +402,7 @@ class SessionKeeper {
 
     if (_hadVideo && !_player.isWatching) {
       // The server is about to hear where the video stopped, which changes the same lists once more.
-      _refreshSoon();
+      _news.tellSoon();
     }
     _hadVideo = _player.isWatching;
     _stayAwake();

@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/server_picture.dart';
 import 'package:client/components/stored_picture.dart';
-import 'package:client/constants.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';

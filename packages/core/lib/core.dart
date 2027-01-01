@@ -81,6 +81,7 @@ export 'src/library/kept_views.dart';
 export 'src/library/library.dart';
 export 'src/library/library_arrangement.dart';
 export 'src/library/library_change.dart';
+export 'src/library/library_news.dart';
 export 'src/library/library_section.dart';
 export 'src/library/lineups.dart';
 export 'src/library/list_settings.dart';

@@ -95,6 +95,9 @@ const retryDelay = Duration(seconds: 5);
 /// How long to wait before each new attempt to open the event line. The last one repeats.
 const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
 
+/// How long nothing more may happen on the server before the lists that show it load again.
+const refreshDelay = Duration(seconds: 2);
+
 /// A server that has just started refuses ordinary requests for some seconds.
 const readyCheckInterval = Duration(seconds: 2);
 
