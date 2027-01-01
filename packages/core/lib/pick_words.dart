@@ -31,7 +31,7 @@ String describeCounting(PickKind kind, {required Account host, required bool isU
   }
 
   if (device != null) {
-    return t('picks_counts_elsewhere', {'device': device, 'name': host.userName});
+    return t('picks_counts_elsewhere', {'place': device, 'name': host.userName});
   }
 
   return kind == PickKind.series ? t('picks_counts_episode') : t('picks_counts');

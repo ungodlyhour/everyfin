@@ -1208,7 +1208,7 @@
   "picks_alone": "This version counts as watched for {name} alone",
   "picks_any_length": "Any length",
   "picks_counts": "Once you've seen it to its end, it counts as watched for all of you.",
-  "picks_counts_elsewhere": "This plays on {device}, so it counts as watched for {name} alone.",
+  "picks_counts_elsewhere": "This plays on {place}, so it counts as watched for {name} alone.",
   "picks_counts_episode": "Once you've seen the first episode to its end, it counts as watched for all of you.",
   "picks_counts_nobody": "It counts as watched for nobody, because “{setting}” is on.",
   "picks_detail": "A film or series that suits all of you",

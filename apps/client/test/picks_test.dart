@@ -530,6 +530,8 @@ void main() {
       await ctx.press([down, select]);
       final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
       expect((sent['itemIds']?.first, fake.played.length), ('f1-short', 0));
+      const alone = 'This plays on Bedroom, so it counts as watched for Zed alone.';
+      expect(find.text(alone, skipOffstage: false), findsOneWidget);
       await ctx.finish();
     });
 
