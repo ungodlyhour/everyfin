@@ -24,6 +24,11 @@ await Promise.all([
     await press('Right', 'Right', 'Enter');
     await reads('.list-name', 'Comedy');
     await wait(`document.querySelectorAll('.outside-list .card').length > 7`);
+    const first = await read('.card.selected');
+    await press('PageDown');
+    await wait(`document.querySelector('.card.selected').offsetTop > document.querySelector('.card').offsetTop`);
+    await press('PageUp');
+    await reads('.card.selected', first);
     await press('Escape');
     await reads('.strip .selected', 'Comedy');
     assert.equal(await read('.heading'), about, 'What the page is about is still there');

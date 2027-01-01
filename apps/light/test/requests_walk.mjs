@@ -2,7 +2,7 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { SeerrServer } from './seerr_server.mjs';
 import { serve } from './server.mjs';
 
-const keys = { Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+const keys = { PageUp: 33, PageDown: 34, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
 export const decides = 2;
 export const asks = 32;
 

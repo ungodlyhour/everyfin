@@ -59,6 +59,11 @@ extension OutsideLists on App {
       }
     }
 
+    void visit() {
+      unawaited(list.visit(grid.index));
+      draw(moving: true);
+    }
+
     void resume() => outsideList(session, title, list, back, suggestions: suggestions, index: grid.index);
     final stops = [
       list.revision.listen((_) => draw()),
@@ -80,8 +85,11 @@ extension OutsideLists on App {
       }
       if (key == Key.up && grid.row == 0) return page.upToMusic();
       grid.move(key, 0, letters: false);
-      unawaited(list.visit(grid.index));
-      draw(moving: true);
+      visit();
+    };
+    page.onChannel = (direction) {
+      grid.page(direction);
+      visit();
     };
     page.control = (request) {
       if (request case ControlPress(button: ControlButton.play || ControlButton.playPause)) {
