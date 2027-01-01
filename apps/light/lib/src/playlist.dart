@@ -2,7 +2,7 @@ part of 'pages.dart';
 
 extension PlaylistPage on App {
   void playlist(Session session, BaseItemDto card, Action back, {int at = 0}) {
-    final lists = Playlists(client: session.client, library: session.library, userId: session.account.userId);
+    final lists = session.playlists;
     final id = card.id!;
     final entries = lists.entries(id);
     load(
@@ -65,8 +65,21 @@ extension PlaylistPage on App {
           button('play', t('play'), () => start(0));
           button('shuffle', t('shuffle'), () => playList(session, item, resume, shuffle: true));
         }
-        button('more', t('more'), () => itemMenu(session, item, resume));
-        if (total == 0) add(track, 'type-heading', t('nothing_in_it'));
+        void rename() => _askForName(
+          t('playlist_name'),
+          resume,
+          (name) => name == item.name ? Future.value() : lists.rename(id, name),
+          initial: item.name ?? '',
+        );
+        List<MenuChoice> special() => [
+          favoriteChoice(session, item, resume),
+          if (access.canEdit) ...[
+            (icon: 'edit', label: t('rename'), choose: rename),
+            (icon: 'group', label: t('playlist_access'), choose: () => playlistAccess(session, item, resume)),
+          ],
+        ];
+        button('more', t('more'), () => itemMenu(session, item, resume, pageId: id, special: special()));
+        if (total == 0) add(track, 'type-heading', access.canEdit ? t('playlist_empty') : t('nothing_in_it'));
 
         BaseItemDto? entryAt(int i) {
           final from = lifted;

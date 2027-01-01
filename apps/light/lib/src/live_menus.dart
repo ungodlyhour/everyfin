@@ -10,7 +10,6 @@ class _LiveOptions extends _Options {
   Future<void> _setFavorite(BaseItemDto item, bool isWanted) async {
     try {
       await live.session.library.setFavorite(item.id!, isFavorite: isWanted);
-      if (live.page.active) live.markFavorite(item, isWanted: isWanted);
     } on Exception catch (error) {
       if (live.page.active) live.page.app.toasts.show(_explain(error));
     }
@@ -23,35 +22,17 @@ class _LiveOptions extends _Options {
   }
 }
 
-/// The same for a row of the guide, and for what is playing. All but the page of a channel stays over it.
-class _OnGuide extends _OnTv {
-  _OnGuide(this.live, this.channel) : super(live.page, live.session, live.returnToList, onChange: () {});
-
-  final _LivePage live;
-  final BaseItemDto channel;
-
-  @override
-  void watchLive(Programme show) => live.tune(channel, liveOnly: true);
-
-  @override
-  void watchChannel(BaseItemDto channel) => live.tune(channel);
-
-  @override
-  void openDetails(Programme show) => app.programme(session, show.id, back, guide: page);
-
-  @override
-  void setFavorite(BaseItemDto channel, {required bool isWanted}) => live.options.favorite(channel, isWanted: isWanted);
-
-  void hold(Programme? show) => show == null ? openChannel(channel) : openShow(show);
-}
-
 extension _GuideSettings on _LivePage {
-  void markFavorite(BaseItemDto channel, {required bool isWanted}) {
-    if (strip case final strip? when strip.channel.id == channel.id) {
-      strip.favorite = isWanted;
+  /// A channel can also be marked on its own page, which lies over this.
+  void noteHeart() {
+    final change = session.library.change;
+    bool isNew(BaseItemDto channel) => change.applyTo(channel).isFavorite != channel.isFavorite;
+    if (strip case final strip? when isNew(strip.channel)) {
+      strip.channel = change.applyTo(strip.channel);
+      strip.favorite = strip.channel.isFavorite;
       strip.draw();
     }
-    guide.reloadChannels();
+    if (guide.channels.value.find(isNew, near: cursor.place.value.row) != null) guide.reloadChannels();
   }
 
   void guideSettings([int focus = 0]) {

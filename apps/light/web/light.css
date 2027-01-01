@@ -393,6 +393,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .drawer .button { height: var(--navHeight); margin-bottom: var(--lineInset); }
 .library-options .choices { position: relative; }
 .library-options .button { position: absolute; left: 0; right: 0; }
+.covering { position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; left: 0; background: var(--background); }
 .library-options { z-index: 5; display: flex; flex-direction: column; width: var(--panel); padding: var(--panelTop) var(--panelInset) var(--panelInset); }
 .library-options .name { flex: none; margin-left: var(--optionInset); font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) var(--typeface), sans-serif; }
 .library-options .clip { flex: 1; min-height: 0; }
@@ -404,6 +405,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .library-options .chosen { padding-right: calc(var(--optionInset) + var(--tick) + var(--buttonGap)); }
 .library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0; font-size: var(--tick); }
 .library-options .empty { max-width: 100%; }
+.library-options .nothing { margin-left: var(--optionInset); }
 .library-options .empty .glyph { width: auto; font-size: var(--errorSign); }
 .library-options .empty .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: 0 var(--buttonPad); }
 .library-options .empty .button:not(.selected) { background: var(--surfaceRaised); }

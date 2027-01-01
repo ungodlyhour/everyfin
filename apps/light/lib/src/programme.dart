@@ -43,7 +43,7 @@ extension ProgrammePages on App {
     );
   }
 
-  void programme(Session session, String id, Action back, {Page? guide}) {
+  void programme(Session session, String id, Action back, {_OnTv? over}) {
     final tv = session.liveTv;
     late Action refresh;
     Timer? boundary;
@@ -58,7 +58,7 @@ extension ProgrammePages on App {
       backdrop.dispose();
     }
 
-    page = guide == null ? open('programme', back) : _overlay(guide, 'programme', onClose: dispose);
+    page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
     backdrop = Backdrop(page, session);
     final leave = page.leave;
     page.leave = () {
@@ -128,13 +128,13 @@ extension ProgrammePages on App {
         buttons.add((button: button, press: press));
       }
 
+      final onTv = _OnTv(page, session, resume, onChange: refresh, live: over?.live);
       if (show != null) {
-        final onTv = _OnTv(page, session, resume, onChange: refresh);
         for (final option in onTv.ofOwnPage(show)) {
           action(option.icon!, option.name, option.choose);
         }
       } else if (item.channelId case final channel? when channel.isNotEmpty) {
-        action('liveTv', t('channel_open'), () => channelPage(session, channel, resume));
+        action('liveTv', t('channel_open'), () => onTv.openProgrammes(channel));
       }
       if (buttons.isEmpty) action('back', t('back'), dismiss);
       void focus() {

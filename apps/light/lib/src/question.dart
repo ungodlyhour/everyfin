@@ -129,6 +129,22 @@ class _Drawer extends _Options {
     onBack: onBack,
   );
 
+  /// Asks for what [fill] needs, which can take a while.
+  Future<void> load<T>(String title, Future<T> Function() find, void Function(T) fill) async {
+    final request = begin(title);
+    waiting(request);
+    bool isWanted() => page.active && root == request;
+    try {
+      final found = await find();
+      if (isWanted()) fill(found);
+    } on Exception catch (error) {
+      if (isWanted()) fail(title, error, () => load(title, find, fill));
+    }
+  }
+
+  /// What there is instead of something to choose.
+  void say(String title, String text) => add(begin(title), 'nothing type-body', text);
+
   void choose(_Option option) {
     closed();
     option.choose();

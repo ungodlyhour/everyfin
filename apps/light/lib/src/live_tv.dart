@@ -84,6 +84,7 @@ class _LivePage {
         listen();
         listing?.draw(refresh: true);
       }),
+      session.library.revision.listen((_) => noteHeart()),
       for (final setting in session.liveTv.settings.lookSettings)
         setting.listen((_) {
           if (listing case final list?) {
@@ -150,6 +151,7 @@ class _LivePage {
   DateTime get now => session.liveTv.now();
   late final cursor = GuideCursor(guide: guide, now: session.liveTv.now);
   late final options = _LiveOptions(this);
+  late final onTv = _OnTv(page, session, returnToList, onChange: () {}, live: this);
   int get guideWidth => widthOf('canvas') - size('gutter') + size('guideGutter') - size('station');
   late final span = _span();
 

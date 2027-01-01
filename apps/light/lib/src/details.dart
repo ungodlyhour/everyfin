@@ -53,6 +53,7 @@ extension DetailsPage on App {
         ? next
         : details?.following;
     final played = session.played;
+    final revision = session.library.revision.value;
     Duration positionOf(BaseItemDto video) => played != null && played.upNext?.id == video.id && next?.id == video.id
         ? played.position
         : video.resumePosition;
@@ -91,14 +92,22 @@ extension DetailsPage on App {
 
     restore();
     void show() {
-      if (played != session.played) {
-        final last = session.played;
+      if (played != session.played || revision != session.library.revision.value) {
+        final last = played == session.played ? null : session.played;
+        final lit = remote.row == 0 ? null : rows[remote.row - 1].items.elementAtOrNull(remote.column)?.id;
         final id = switch (item.type) {
-          BaseItemKind.season => last?.item.id,
-          BaseItemKind.series => last?.upNext?.seasonId ?? last?.item.seasonId,
-          _ => null,
+          BaseItemKind.season => last?.item.id ?? lit,
+          BaseItemKind.series =>
+            last?.upNext?.seasonId ?? last?.item.seasonId ?? seasons.elementAtOrNull(seasonIndex)?.id,
+          _ => lit,
         };
-        title(session, item, back, next: last?.upNext, place: (row: remote.row, column: remote.column, id: id));
+        title(
+          session,
+          item,
+          back,
+          next: last == null ? next : last.upNext,
+          place: (row: remote.row, column: remote.column, id: id),
+        );
         return;
       }
       final page = open('detail', back);
@@ -176,14 +185,15 @@ extension DetailsPage on App {
           t('watched'),
           () => mark(() => session.library.setPlayed(version.id!, isPlayed: !version.isPlayed)),
         );
-      if (item.canFavorite)
+      if (item.canFavorite && !season)
         button(
           item.isFavorite ? 'favorite' : 'favoriteBorder',
           t('favorite'),
           () => mark(() => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
         );
-      if (canPlay || item.canMarkPlayed || item.canFavorite) {
-        button('more', t('more'), () => itemMenu(session, item, show, special: around.choices));
+      List<MenuChoice> special() => [if (season) favoriteChoice(session, item, show), ...around.choices];
+      if (hasItemMenu(session, version, special: special())) {
+        button('more', t('more'), () => itemMenu(session, version, show, pageId: version.id, special: special()));
       }
       if (buttons.isEmpty) button('replay', t('back'), back);
       remote.lengths[0] = buttons.length;
@@ -241,9 +251,8 @@ extension DetailsPage on App {
         };
         line.onHold = (entry) {
           final row = rows[remote.row - 1];
-          if (row.credits != null || row.shared != null || entry.id == null || entry.isComing)
-            return line.onTitle(entry);
-          itemMenu(session, entry, show);
+          if (row.shared != null || entry.id == null || entry.isComing) return line.onTitle(entry);
+          itemMenu(session, entry, show, pageId: item.id);
         };
         page.press = (key) {
           final isOnSeason = remote.row == 1 && remote.column < seasons.length;
@@ -290,7 +299,10 @@ extension DetailsPage on App {
         if (seasons.isNotEmpty) {
           around.showSeasons(seasons);
           rows.add(Titles('', seasons, seasons: true));
-          seasonIndex = (target == null ? 0 : findSeason(seasons, target)).clamp(0, seasons.length - 1);
+          final left = seasons.indexWhere((one) => one.id == place?.id);
+          seasonIndex = left >= 0
+              ? left
+              : (target == null ? 0 : findSeason(seasons, target)).clamp(0, seasons.length - 1);
         }
         final credits = item.castAndCrew.where((credit) => credit.person.id != null).toList();
         if (credits.isNotEmpty)

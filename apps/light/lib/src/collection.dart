@@ -2,7 +2,8 @@ part of 'pages.dart';
 
 extension CollectionPage on App {
   void collection(Session session, BaseItemDto item, Action back, {int? index, int group = 0, _DetailOutside? known}) {
-    final collections = Collections(client: session.client, library: session.library);
+    final collections = session.collections;
+    final canManage = session.profile.canManageCollections;
     load(() => (session.library.getItem(item.id!), collections.getContents(item.id!)).wait, (answer) {
       final (collection, contents) = answer;
       final list = contents.list;
@@ -47,9 +48,33 @@ extension CollectionPage on App {
         t('favorite'),
         () => change(() => session.library.setFavorite(collection.id!, isFavorite: !collection.isFavorite)),
       );
-      button('more', t('more'), () => itemMenu(session, collection, resume));
+      if (hasItemMenu(session, collection)) {
+        button('more', t('more'), () => itemMenu(session, collection, resume, pageId: collection.id));
+      }
+      List<MenuChoice> choicesFor(BaseItemDto entry, Action again) => [
+        if (canManage && !entry.isOutside)
+          (
+            icon: 'close',
+            label: t('remove_from_collection'),
+            choose: () => unawaited(_alter(page, () => collections.remove(collection.id!, [entry.id!]), again)),
+          ),
+      ];
+
       if (list != null && !contents.isEmpty) {
-        _collectionGrid(page, session, hero, face, list, buttons, commands, backdrop, resume, index, around);
+        _collectionGrid(
+          page,
+          session,
+          hero,
+          face,
+          list,
+          buttons,
+          commands,
+          backdrop,
+          resume,
+          index,
+          around,
+          choicesFor,
+        );
         return;
       }
       final rows = [
@@ -72,10 +97,12 @@ extension CollectionPage on App {
       final above = contents.isEmpty ? size('emptyCollection') : 0;
       final cards = Cards(page, session, remote, rows, buttons, above: above);
       cards.track.appendChild(hero);
-      if (contents.isEmpty) add(cards.track, 'row-title type-heading', t('nothing_in_it'));
+      if (contents.isEmpty) {
+        add(cards.track, 'row-title type-heading', canManage ? t('collection_empty') : t('nothing_in_it'));
+      }
       cards.onAction = () => commands[remote.column]();
       cards.onTitle = (entry) => title(session, entry, again);
-      cards.onHold = (entry) => itemMenu(session, entry, again);
+      cards.onHold = (entry) => itemMenu(session, entry, again, special: choicesFor(entry, again));
       void update() {
         face.concealed = remote.row != 0;
         around.look();
@@ -110,6 +137,7 @@ extension CollectionPage on App {
     void Function([int?]) resume,
     int? index,
     _DetailOutside around,
+    List<MenuChoice> Function(BaseItemDto entry, Action again) choicesFor,
   ) {
     final track = add(add(page.root, 'viewport'), 'track collection');
     track.appendChild(hero);
@@ -157,7 +185,9 @@ extension CollectionPage on App {
     void again() => resume(grid.index);
     page.hold = () {
       if (below.selected case final missing?) return itemMenu(session, missing, again);
-      if (list[grid.index] case final entry?) itemMenu(session, entry, again);
+      if (list[grid.index] case final entry?) {
+        itemMenu(session, entry, again, special: choicesFor(entry, again));
+      }
     };
     page.press = (key) {
       if (key == Key.back) return page.back();

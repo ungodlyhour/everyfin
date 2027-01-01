@@ -28,7 +28,7 @@ class _Options {
     String? Function(int)? detail,
     _Option Function(int)? look,
   }) {
-    final panel = _begin(title, onBack);
+    final panel = begin(title, onBack: onBack);
     final clip = add(panel, 'clip');
     list = add(clip, 'choices');
     room = clip.clientHeight;
@@ -40,14 +40,15 @@ class _Options {
 
   /// Instead of choices that the server did not give.
   void fail(String title, Object failure, Action again, {Action? onBack}) {
-    final note = add(_begin(title, onBack), 'empty');
+    final note = add(begin(title, onBack: onBack), 'empty');
     _sign(note, failure);
     choices = [(name: t('try_again'), on: false, choose: again)];
     at = 0;
     highlight(_lit(note));
   }
 
-  web.HTMLElement _begin(String title, Action? onBack) {
+  /// Until there is something to choose.
+  web.HTMLElement begin(String title, {Action? onBack}) {
     clear();
     back = onBack;
     final panel = root = add(parent, 'drawer $style');
@@ -92,7 +93,7 @@ class _Options {
     if (key == Key.up || key == Key.down) {
       if (choices.length < 2) return;
       select((at + (key == Key.down ? 1 : -1)).clamp(0, choices.length - 1));
-    } else if (key == Key.back || key == Key.left || key == Key.ok) {
+    } else if (key == Key.back || key == Key.left || key == Key.ok && choices.isNotEmpty) {
       final action = key == Key.ok ? choices[at].choose : back;
       clear();
       action?.call();

@@ -158,7 +158,7 @@ class _LiveStrip {
           case LiveButton.record:
             final programme = live.guide.lookAt(channel.id!, watch.shownAt).now.programme;
             if (programme == null) return;
-            final actions = _OnGuide(live, channel).recording(programme);
+            final actions = live.onTv.recording(programme);
             if (actions.length == 1) return actions.single.choose();
             if (actions.isNotEmpty) _ActionMenu(live.page, programme.name).offer(actions);
           case LiveButton.more:

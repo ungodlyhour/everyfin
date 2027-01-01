@@ -2,9 +2,7 @@ part of 'pages.dart';
 
 extension Stories on App {
   /// The whole story of an [item], and everything else the server knows about it.
-  void about(BaseItemDto item, Action back) {
-    final page = open(item.isOutside ? 'story outside' : 'story', back);
-    final text = add(page.root, 'story-text');
+  void about(BaseItemDto item, Action back) => _read(item.isOutside ? 'story outside' : 'story', back, (text) {
     add(text, 'type-title', item.name);
     if (item.type == BaseItemKind.person) {
       final life = describeLife(item, platform.clock.now());
@@ -14,14 +12,24 @@ extension Stories on App {
     }
     if (item.overview case final overview? when overview.isNotEmpty) add(text, 'story-overview type-body', overview);
     final facts = item.type == BaseItemKind.person ? const <Fact>[] : describeAbout(item);
-    if (facts.isNotEmpty) {
-      final list = add(text, 'story-facts');
-      for (final (:label, :value) in facts) {
-        final line = add(list, 'story-fact type-body');
-        add(line, 'story-label', label);
-        add(line, 'story-value', value);
-      }
+    if (facts.isNotEmpty) _addFacts(text, facts);
+  });
+
+  void _addFacts(web.Element parent, List<Fact> facts) {
+    final list = add(parent, 'story-facts');
+    for (final (:label, :value) in facts) {
+      final line = add(list, 'story-fact type-body');
+      add(line, 'story-label', label);
+      add(line, 'story-value', value);
     }
+  }
+
+  /// Nothing but text that the remote moves up and down.
+  void _read(String name, Action back, void Function(web.Element text) fill) {
+    final page = open(name, back);
+    avatar(add(page.root, 'corner'), session!, session!.account);
+    final text = add(page.root, 'story-text');
+    fill(text);
     var top = 0;
     page.press = (key) {
       if (key == Key.back) return back();

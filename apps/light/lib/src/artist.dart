@@ -177,6 +177,9 @@ class _ArtistPlace {
       button('queue', t('all_songs'), () => app.songsOf(session, artist, show));
     }
     _heart = button('favoriteBorder', t('favorite'), _toggleFavorite, 'button symbol');
+    if (app.hasItemMenu(session, artist)) {
+      button('more', t('more'), () => app.itemMenu(session, artist, show, pageId: artist.id), 'button symbol');
+    }
     _drawHeart();
     return (buttons, commands);
   }

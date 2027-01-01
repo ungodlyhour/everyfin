@@ -55,6 +55,12 @@ extension ItemMenus on App {
   bool hasItemMenu(Session session, BaseItemDto item, {List<MenuChoice> special = const []}) =>
       _ItemActions(current!, session, item, () {}, pageId: item.id).all(special).isNotEmpty;
 
+  /// The heart, for the menu of a page that has no button for it.
+  MenuChoice favoriteChoice(Session session, BaseItemDto item, Action back) {
+    final option = _ItemActions(current!, session, item, back).favorite;
+    return (icon: option.icon!, label: option.name, choose: option.choose);
+  }
+
   MusicStrip stripFor(Session session) => music ??= MusicStrip(this, session);
 }
 
@@ -72,7 +78,7 @@ class _ItemActions {
   bool get _canPlay => item.canPlay && session.profile.canPlayMedia;
 
   List<_Option> all(List<MenuChoice> special) => [
-    if (!_isOwnPage) ..._plays,
+    if (!_isOwnPage) ..._plays else if (item.isMusic && !item.isSong) ...queueing,
     for (final (:icon, :label, :choose) in special) _option(label, choose, icon: icon),
     if (!_isOwnPage) ...[
       // Songs have no page.
@@ -87,7 +93,9 @@ class _ItemActions {
     ],
     if (session.care.canPut(item))
       _option(t('care_more'), () => unawaited(app.openCare(session, back, title: item)), icon: 'home'),
+    ...lists,
     ..._links,
+    ...files,
   ];
 
   _Option get favorite => _option(

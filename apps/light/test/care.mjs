@@ -235,8 +235,9 @@ async function checkMore() {
   await hold();
   await see('.item-menu .selected');
   assert.ok((await all('.item-menu .button')).some(label => /Put on somebody's home page/.test(label)));
-  await press(...Array(5).fill('Down'), 'Enter');
-  await see('.drawer .selected');
+  for (let i = 0; i < 9 && !(await lit()).startsWith('Put on'); i++) await press('Down');
+  await press('Enter');
+  await wait(async () => (await lit()) === 'My home page');
   assert.deepEqual(await all('.drawer .option-label'), ['My home page', 'Sam', 'Robin', 'Kim']);
   await down('Down');
   await repeat('Down');

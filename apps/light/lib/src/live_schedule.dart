@@ -4,7 +4,15 @@ List<Programme> _programmes(Iterable<TimerInfoDto> timers) => timers.map(Program
 
 /// The same rows serve the full schedule, a single series and the programmes on a channel.
 class _Schedule {
-  _Schedule(this.page, this.session, {this.shows = const [], this.rules = const [], this.items, int index = 0}) {
+  _Schedule(
+    this.page,
+    this.session, {
+    this.shows = const [],
+    this.rules = const [],
+    this.items,
+    this.channel,
+    int index = 0,
+  }) {
     this.index = index.clamp(0, count - 1);
   }
 
@@ -13,6 +21,9 @@ class _Schedule {
   final List<Programme> shows;
   final List<SeriesTimerInfoDto> rules;
   final PagedList<BaseItemDto>? items;
+
+  /// The one that all of them are on, which the rows do not say again then.
+  final BaseItemDto? channel;
   late int index;
   int get count => items?.total ?? (rules.isEmpty ? shows.length : rules.length);
   final rows = Window<web.HTMLElement>();
@@ -62,6 +73,7 @@ class _Schedule {
     if (badgeOf(show, tv.settings) case final badge?) add(detail, 'accent', '$badge   ', 'span');
     detail.appendChild(web.Text(episodeOf(show) ?? formatRuntime(show.end.difference(show.start))));
     if (show.plan != RecordingPlan.none) _planMark(add(row, 'plan'), show.plan);
+    if (channel != null) return row;
     final logo = add(row, 'schedule-logo');
     if (show.channelLogo case final art?) {
       picture(logo, art, session, pixels(size('rulePicture')), pixels(size('navHeight')));

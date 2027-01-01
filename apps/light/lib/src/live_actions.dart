@@ -22,26 +22,47 @@ extension BroadcastMenus on App {
 /// What can be done with what is on TV, in the order and the words of the client: live_tv_actions there. What leads to
 /// another page goes [back] from there. [_onChange] hears of everything that is another way now.
 class _OnTv {
-  _OnTv(this.page, this.session, this.back, {Action? onChange}) : _onChange = onChange ?? back;
+  _OnTv(this.page, this.session, this.back, {Action? onChange, this.live}) : _onChange = onChange ?? back;
 
   final Page page;
   final Session session;
   final Action back;
   final Action _onChange;
+
+  /// The page of Live TV, if [page] is that or lies over it. What is opened from here lies over it as well, because a
+  /// channel may be on there.
+  final _LivePage? live;
   App get app => page.app;
   LiveTv get tv => session.liveTv;
   bool get _canWatch => session.profile.canPlayMedia;
 
-  void watchLive(Programme show) => app.watchShow(session, show, back, isAsking: false);
+  _OnTv? get _over => live == null ? null : this;
 
-  void watchChannel(BaseItemDto channel) => session.usesSimpleHome
-      ? app.title(session, channel, back)
-      : _LivePage(app.open('live-tv', back), session, fromCard: true).tune(channel);
+  void watchLive(Programme show) {
+    if (_uncoverLive() case final live?) return live.tune(session.guide.channelOf(show), liveOnly: true);
+    app.watchShow(session, show, back, isAsking: false);
+  }
 
-  void setFavorite(BaseItemDto channel, {required bool isWanted}) =>
-      _change(() => session.library.setFavorite(channel.id!, isFavorite: isWanted));
+  void watchChannel(BaseItemDto channel) {
+    if (_uncoverLive() case final live?) return live.tune(channel);
+    if (session.usesSimpleHome) return app.title(session, channel, back);
+    _LivePage(app.open('live-tv', back), session, fromCard: true).tune(channel);
+  }
 
-  void openDetails(Programme show) => app.programme(session, show.id, back);
+  /// Takes away what lies over [live], for what is chosen here to come on there. Null if it has a page of its own instead,
+  /// because nothing is on there.
+  _LivePage? _uncoverLive() {
+    final live = this.live;
+    if (live == null || page != live.page && live.strip == null) return null;
+    for (var over = app.current!; over != live.page; over = app.current!) {
+      over.back();
+    }
+    return live;
+  }
+
+  void openDetails(Programme show) => app.programme(session, show.id, back, over: _over);
+
+  void openProgrammes(String channelId) => app.channelPage(session, channelId, back, over: _over);
 
   void openShow(Programme show) => _ActionMenu(page, show.name).offer(ofShow(show));
 
@@ -70,9 +91,8 @@ class _OnTv {
   /// The same on the page about it.
   List<_Option> ofOwnPage(Programme show) => [...watching(show), ...recording(show), ?_channelOf(show)];
 
-  _Option? _channelOf(Programme show) => show.channelId.isEmpty
-      ? null
-      : _option(t('channel_open'), () => app.channelPage(session, show.channelId, back), icon: 'liveTv');
+  _Option? _channelOf(Programme show) =>
+      show.channelId.isEmpty ? null : _option(t('channel_open'), () => openProgrammes(show.channelId), icon: 'liveTv');
 
   List<_Option> watching(Programme show) {
     if (!_canWatch || !show.isOnAt(tv.now())) return const [];
@@ -129,14 +149,14 @@ class _OnTv {
     ...ofOwnChannel(channel),
     if (session.care.canPut(channel))
       _option(t('care_more'), () => unawaited(app.openCare(session, back, title: channel)), icon: 'home'),
-    _option(t('channel_programmes'), () => app.channelPage(session, channel.id!, back), icon: 'guide'),
+    _option(t('channel_programmes'), () => openProgrammes(channel.id!), icon: 'guide'),
   ];
 
   List<_Option> ofOwnChannel(BaseItemDto channel) => [
     if (_canWatch) _option(t('watch'), () => watchChannel(channel), icon: 'play'),
     _option(
       channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
-      () => setFavorite(channel, isWanted: !channel.isFavorite),
+      () => _change(() => session.library.setFavorite(channel.id!, isFavorite: !channel.isFavorite)),
       icon: channel.isFavorite ? 'favorite' : 'favoriteBorder',
     ),
   ];

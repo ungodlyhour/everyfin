@@ -188,15 +188,27 @@ class Session {
     include: platform.canShow,
     liveTv: liveTv,
     kept: KeptViews(store: platform.store, accountId: account.id, isKnown: _known),
-    keptRows: KeptRows(
-      client: client,
-      files: NoFiles(),
-      accountId: account.id,
-      profile: profile,
-      background: const PageBackground(),
-      isKnown: _known,
-      logger: _journal,
-    ),
+    keptRows: _keptRows,
+  );
+  late final _keptRows = KeptRows(
+    client: client,
+    files: NoFiles(),
+    accountId: account.id,
+    profile: profile,
+    background: const PageBackground(),
+    isKnown: _known,
+    logger: _journal,
+  );
+  late final continuing = Watching(client: client, plugin: plugin, home: home.shelves, keptRows: _keptRows);
+  late final playlists = Playlists(client: client, library: library, userId: account.userId);
+  late final collections = Collections(client: client, library: library);
+  late final editor = ItemEditor(client: client, library: library);
+  late final subtitles = SubtitleSearch(
+    client: client,
+    library: library,
+    player: player,
+    logger: _journal,
+    onAdded: library.markChanged,
   );
 
   void Function()? _stopViews;

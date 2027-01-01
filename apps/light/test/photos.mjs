@@ -599,17 +599,22 @@ const rowNames = () => run("[...document.querySelectorAll('.row .row-title')].ma
 const songs = () => run("[...document.querySelectorAll('.song-line .type-label')].map(name => name.innerText)");
 const song = '.song-line.selected .type-label';
 
+/** Goes down a menu until [name] is lit. */
+async function goTo(name) {
+  for (let i = 0; i < 12 && (await run("document.querySelector('.item-menu .selected').innerText.trim()")) !== name; i++) await press('Down');
+  await says('.item-menu .selected', name);
+}
+
 async function checkArtist() {
   await press('Up', 'Right', 'Right', 'Enter');
   await see('.grid .card.selected');
   await press('Right');
   await hold('Enter');
   await see('.item-menu .selected');
-  await press('Down', 'Down', 'Down', 'Down');
-  await says('.item-menu .selected', 'Go to Edvard Grieg');
+  await goTo('Go to Edvard Grieg');
   await press('Enter');
   await see('.artist .actions .selected');
-  assert.deepEqual(await run("[...document.querySelectorAll('.artist .actions .button')].map(button => button.innerText)"), ['Play', 'Shuffle', 'Instant mix', 'All songs', 'Favourite']);
+  assert.deepEqual(await run("[...document.querySelectorAll('.artist .actions .button')].map(button => button.innerText)"), ['Play', 'Shuffle', 'Instant mix', 'All songs', 'Favourite', 'More']);
   assert.match(await text('.artist-words'), /^Edvard Grieg\s+Classical, Romantic\s+Wrote music/);
   assert.deepEqual((await rowNames()).slice(0, 2), ['Songs', 'Albums']);
 
@@ -730,8 +735,7 @@ async function checkLongList() {
   await see('.grid .card.selected');
   await hold('Enter');
   await see('.item-menu .selected');
-  await press('Down', 'Down', 'Down', 'Down');
-  await says('.item-menu .selected', 'Go to Johann Sebastian Bach');
+  await goTo('Go to Johann Sebastian Bach');
   await press('Enter');
   await see('.artist .actions .selected');
   await press('Right', 'Right', 'Right', 'Enter');

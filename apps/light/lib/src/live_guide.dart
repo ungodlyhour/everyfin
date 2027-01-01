@@ -175,7 +175,7 @@ class _Listing {
     final channel = guide.channels.value[cursor.place.value.row];
     if (channel == null) return;
     final show = guideMode && !cursor.place.value.isOnChannel ? cursor.cell?.programme : null;
-    _OnGuide(live, channel).hold(show);
+    show == null ? live.onTv.openChannel(channel) : live.onTv.openShow(show);
   }
 
   void press(Key key) {
@@ -246,7 +246,7 @@ class _Listing {
           if (guideMode && !cursor.place.value.isOnChannel) {
             final cell = cursor.cell;
             if (cell?.programme case final programme? when !programme.isOnAt(live.now)) {
-              return details(programme);
+              return live.onTv.openDetails(programme);
             }
             if (cell?.isLoaded == false && cursor.place.value.time != null) return;
           }
@@ -277,10 +277,6 @@ class _Listing {
   void showTools() {
     inTools = true;
     draw();
-  }
-
-  void details(Programme show) {
-    page.app.programme(live.session, show.id, live.returnToList, guide: page);
   }
 
   void _band(Programme? show, BaseItemDto? channel) {

@@ -295,7 +295,7 @@ await Promise.all([
     await reads('.hero .button.selected', 'More');
     await press('Enter');
     await reads('.item-menu', 'Approve · In 4K');
-    await press('Down', 'Enter');
+    await press('Enter');
     await reads('.recording-notice', 'Approved');
     assert.equal(seerr.wishes.at(-1).status, 2);
     await see('.detail:not(.outside)');
