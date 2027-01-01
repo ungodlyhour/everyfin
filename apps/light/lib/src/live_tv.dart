@@ -56,10 +56,7 @@ class _LivePage {
     LiveTvTab tab = LiveTvTab.guide,
     bool preview = false,
   }) {
-    final refresh = Timer.periodic(delay('guideTick'), (_) {
-      cursor.tick();
-      listing?.draw(refresh: true);
-    });
+    final refresh = Timer.periodic(delay('guideTick'), (_) => follow());
     Action? stopRows;
     void listen() {
       stopRows?.call();
@@ -115,7 +112,7 @@ class _LivePage {
         if (!dial.open && !options.open) listing?.now();
       };
     page.onHide = () => stop(hidden: true);
-    page.onShow = () => listing?.draw(refresh: true);
+    page.onShow = follow;
     page.leave = () {
       for (final cancel in updates) {
         cancel();
@@ -170,6 +167,12 @@ class _LivePage {
   _Listing? listing;
   _LiveStrip? strip;
   bool wasGuide = false;
+
+  /// What is over goes, also for whoever comes back hours later.
+  void follow() {
+    cursor.tick();
+    listing?.draw(refresh: true);
+  }
 
   void _press(Key key) {
     if (strip != null) session.player.noteActivity();
