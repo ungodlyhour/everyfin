@@ -154,6 +154,23 @@ void main() {
     await film.playback.stop();
   });
 
+  test(
+    'A place that the same picture is for leaves the film where it is, and anywhere else that is a refusal',
+    () async {
+      final film = Film();
+      film.tv.landing = 65000;
+      await film.playback.start(film.item, from: minute);
+      await film.playback.seekTo(const Duration(seconds: 62), canEndLater: true);
+      expect(film.tv.seeks, [60000, 62000]);
+      expect(film.requests, hasLength(1));
+      expect(film.playback.state.value.phase, PlaybackPhase.playing);
+
+      await film.playback.seekTo(const Duration(seconds: 80), canEndLater: true);
+      expect(film.requests, hasLength(2), reason: 'the server makes another stream of it');
+      await film.playback.stop();
+    },
+  );
+
   test('A film that advances just a tenth of a second after resume gets the simpler version', () {
     final film = Film();
     return film.clock.run(() async {
