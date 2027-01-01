@@ -18,6 +18,10 @@ void main() {
       'sleep_end_movie': 'After the film',
       'quality_automatic': 'According to the connection',
       'next_up': 'Next episode',
+      'next_episode': 'The next one',
+      'up_next': 'In {time}',
+      'still_watching': 'Are you there?',
+      'sleep_ends': 'Ends in {time}',
     };
   });
 
@@ -32,5 +36,13 @@ void main() {
     expect(describeSleepEnd(BaseItemDto({'Type': 'Movie'})), 'After the film');
     expect(describeQuality(Quality.automatic), 'According to the connection');
     expect(describeHomeSection(HomeSection.nextUp), 'Next episode');
+  });
+
+  test('What comes next says how long that takes, unless it waits for somebody', () {
+    expect(describeNext(25), 'In 0:25');
+    expect(describeNext(null), 'The next one');
+    expect(describeUpNext(const QueuePlayerState(phase: QueuePhase.upNext, secondsLeft: 7)), 'In 0:07');
+    expect(describeUpNext(const QueuePlayerState(phase: QueuePhase.upNext, isAskingToGoOn: true)), 'Are you there?');
+    expect(describeSleepLeft(49), 'Ends in 0:49');
   });
 }

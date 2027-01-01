@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -73,7 +74,10 @@ class UpNext extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? 5 : 14,
         children: [
-          Text(_heading, style: TextStyles.heading.copyWith(color: state.isAskingToGoOn ? null : Palette.textMuted)),
+          Text(
+            describeUpNext(state),
+            style: TextStyles.heading.copyWith(color: state.isAskingToGoOn ? null : Palette.textMuted),
+          ),
           // In a low window it gives way to the words and the buttons.
           if (!compact)
             Flexible(
@@ -109,16 +113,6 @@ class UpNext extends StatelessWidget {
     );
 
     return compact ? InMiddle.scrolling(child: body) : body;
-  }
-
-  String get _heading {
-    if (state.isAskingToGoOn) {
-      return t('still_watching');
-    }
-
-    return state.secondsLeft == null
-        ? t('next_episode')
-        : t('up_next', {'time': formatClock(Duration(seconds: state.secondsLeft!))});
   }
 }
 

@@ -8,7 +8,6 @@ import '../../components/hand_button.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../constants.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -72,7 +71,7 @@ class WhiteOffer extends StatelessWidget {
     NextOffer(:final item, :final secondsLeft) => WhiteOffer(
       icon: AppIcons.next,
       label: item.type == BaseItemKind.episode ? t('next_episode') : t('next'),
-      note: secondsLeft == null ? null : t('up_next', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      note: secondsLeft == null ? null : describeNext(secondsLeft),
       focusNode: focusNode,
       onAccept: onAccept,
       onDismiss: onDismiss,
@@ -80,7 +79,7 @@ class WhiteOffer extends StatelessWidget {
     SleepOffer(:final secondsLeft) => WhiteOffer(
       icon: AppIcons.sleep,
       label: t('sleep_more', {'count': sleepExtension.inMinutes}),
-      note: t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      note: describeSleepLeft(secondsLeft),
       focusNode: focusNode,
       onAccept: onAccept,
       onDismiss: onDismiss,
