@@ -9,6 +9,7 @@ import 'package:core/web.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:web/web.dart' as web;
 
+import 'missed_pictures.dart';
 import 'network.dart';
 import 'player_parts.dart';
 import 'presses.dart';
@@ -83,6 +84,7 @@ class LightPlatform {
   }
 
   late final network = NetworkRequests(clock);
+  late final missedPictures = MissedPictures(network);
   late final store = BrowserStore(log, name: 'everyfin-light');
   late final connector = ServerConnector(network, log);
   late final device = DevicePreferences(store);
