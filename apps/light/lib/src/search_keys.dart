@@ -159,9 +159,7 @@ class _SearchKeys {
 
   void _reveal(web.HTMLElement button) {
     final track = button.parentElement! as web.HTMLElement;
-    final room = track.parentElement!.clientWidth;
-    final middle = button.offsetLeft - (room - button.offsetWidth) ~/ 2;
-    track.style.transform = 'translateX(-${middle.clamp(0, max(0, track.offsetWidth - room))}px)';
+    _moveAlong(track, button, room: track.parentElement!.clientWidth, length: track.offsetWidth);
   }
 
   /// Returns whether [key] did something here. Right at the edge leads to what was found, and Up away from here.

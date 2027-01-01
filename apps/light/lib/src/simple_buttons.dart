@@ -73,9 +73,7 @@ class _LargeButtons {
     final button = _buttons[at];
     if (_isLit) page.select(button);
     if (at >= _fixed) return;
-    final room = _clip.clientWidth;
-    final wanted = button.offsetLeft + (button.offsetWidth - room) ~/ 2;
-    _line.style.transform = 'translateX(-${wanted.clamp(0, max(0, _line.offsetWidth - room))}px)';
+    _moveAlong(_line, button, room: _clip.clientWidth, length: _line.offsetWidth);
   }
 
   /// Returns whether there was anything to do for this key.

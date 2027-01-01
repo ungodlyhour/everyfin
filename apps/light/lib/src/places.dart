@@ -274,9 +274,7 @@ class _Bar {
   void _reveal() {
     if (focused && places.at == 0) return;
     final button = buttons[focused ? places.at : places.current];
-    final middle = button.offsetLeft + (button.offsetWidth - _clip.clientWidth) / 2;
-    final offset = middle.clamp(0, max(0, _track.offsetWidth - _clip.clientWidth)).round();
-    _track.style.transform = 'translateX(-${offset}px)';
+    _moveAlong(_track, button, room: _clip.clientWidth, length: _track.offsetWidth);
   }
 
   void _show({required bool preview}) {

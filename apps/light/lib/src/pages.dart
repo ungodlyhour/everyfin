@@ -84,6 +84,7 @@ part 'live_places.dart';
 part 'live_schedule.dart';
 part 'live_strip.dart';
 part 'live_tv.dart';
+part 'moving_line.dart';
 part 'music_library.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
