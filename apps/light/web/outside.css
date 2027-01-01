@@ -31,6 +31,7 @@
 .person-below .longer { -webkit-line-clamp: 4; }
 .story { height: 100%; overflow: hidden; }
 .story-text { width: var(--storyWidth); margin: 0 auto; padding: var(--storyAround) 0; }
+.with-music .story-text > .type-title { max-width: calc((var(--canvas-w) + var(--storyWidth)) / 2 - var(--gutter) + var(--cornerInset) - var(--cornerFace) - 2 * var(--cornerGap) - var(--signWidth)); }
 .story-text > * + * { margin-top: var(--storyGap); }
 .story-tagline, .story-life, .story-label { color: var(--textMuted); }
 .story-overview, .story-life { white-space: pre-line; }

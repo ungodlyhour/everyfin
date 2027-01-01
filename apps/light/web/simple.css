@@ -58,13 +58,7 @@
 .keeping { top: 50%; right: auto; bottom: auto; left: 50%; width: 100%; height: 100%; max-width: var(--keepingBox-w); max-height: var(--keepingBox-h); transform: translate(-50%, -50%); padding-top: var(--titleTop); }
 .six-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .six-room { flex: none; margin-top: var(--placesGap); height: var(--keepingFoot); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* What plays is a sign of its own size in the corner. Whatever stands there leaves room for it. */
-.simple ~ .music-strip, .simple-title ~ .music-strip, .large-list ~ .music-strip, .care ~ .music-strip {
-  top: var(--cornerTop); right: calc(var(--gutter) - var(--cornerInset)); bottom: auto; width: var(--signWidth); height: var(--corner); padding: 0 var(--signPad);
-  font-size: var(--small-fontSize); line-height: var(--corner);
-}
-.picking ~ .music-strip, .care ~ .music-strip { right: calc(var(--gutter) - var(--cornerInset) + var(--cornerPerson) + var(--cornerGap)); }
-.with-music .six-head, .with-music .large-list > .tabs { padding-right: calc(var(--signWidth) + var(--cornerGap)); }
+.six-head, .large-list > .tabs { padding-right: var(--song); }
 
 .large-row { display: flex; align-items: center; }
 .large-clip { min-width: 0; }

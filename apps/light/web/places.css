@@ -27,7 +27,6 @@
 [data-plan=skipped]::before { color: var(--textMuted); }
 .frame[data-plan]::before { position: absolute; z-index: 1; top: var(--lineInset); right: var(--lineInset); }
 .live-row [data-plan]::before, .live-title[data-plan]::before { margin-right: var(--lineInset); }
-.list-name { position: absolute; left: var(--gutter); top: var(--titleTop); }
 .rule-options { position: absolute; top: calc(var(--topBar) + var(--lineInset) - var(--border)); left: calc(var(--gutter) - var(--gridGap)); width: var(--ruleWidth); }
 .rule-option { padding: var(--lineInset) var(--gridGap); margin-bottom: var(--smallGap); border-radius: var(--radius); }
 .rule-option.button .glyph { margin-right: var(--gridGap); }

@@ -16,12 +16,12 @@
 .alone .tools { top: var(--titleTop); }
 .alone .tools .type-title { margin-right: var(--photoTitleGap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alone .tool-buttons { flex: none; }
-.alone .count { padding-right: calc(var(--cornerFace) + var(--cornerGap) + var(--photoTitleGap)); }
+.alone .count { padding-right: calc(var(--song) + var(--cornerFace) + var(--cornerGap) + var(--photoTitleGap)); }
 .alone .photo-grid, .alone .alphabet { top: calc(var(--titleTop) + var(--navHeight) + var(--photoTools)); }
 .alone .grid { top: calc(var(--titleTop) + var(--navHeight) + var(--photoTools) - var(--overlap) / 2); }
 
 .photo-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--black); }
-.photo-page ~ .music-strip { display: none; }
+.photo-page ~ .corner { display: none; }
 .stage, .whole, .photo-middle { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .whole { object-fit: contain; }
 .photo-middle { display: flex; flex-direction: column; align-items: center; justify-content: center; }

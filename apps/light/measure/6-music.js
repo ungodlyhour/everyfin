@@ -5,7 +5,7 @@ lightTrial('music', async ({ press, until, memory }) => {
   const album = await until('Enter', () => has('.song-line') && has('.button.selected'));
   for (let i = 0; i < 9 && !has('.song-line.selected'); i++) await press('Right');
   const [song, songPage] = await Promise.all([
-    until('Enter', () => has('.music-strip.playing')),
+    until('Enter', () => has('.music-strip .playing')),
     until(null, () => has('.listening .selected')),
   ]);
   const listening = memory();
@@ -14,7 +14,7 @@ lightTrial('music', async ({ press, until, memory }) => {
   await lightHome(until);
   const pattern = ['Right', 'Right', 'Left', 'Left', 'Down', 'Right', 'Left', 'Down', 'Up', 'Up'];
   const moves = await press(...pattern, ...pattern, ...pattern, ...pattern);
-  const playing = has('.music-strip.playing');
+  const playing = has('.music-strip .playing');
   for (let i = 0; i < 30 && !has('.home .bar .selected'); i++) await press('Up');
   await until('Up', () => has('.music-strip.selected'));
   await until('Enter', () => has('.listening'));

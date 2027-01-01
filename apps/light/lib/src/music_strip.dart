@@ -7,6 +7,7 @@ String _explainMusic(Session session) => switch (session.player.state.value.fail
   _ => t('music_error_unplayable'),
 };
 
+/// The music of a person on whatever page is open. Its sign is in the corner there, and OK on that opens what plays.
 class MusicStrip {
   MusicStrip(this.app, this.session) : page = app.current! {
     _stops = [
@@ -15,6 +16,7 @@ class MusicStrip {
       session.listening.notices.listen(_tell).cancel,
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
+      session.listening.isFetching.listen((_) => changed()),
     ];
   }
 
@@ -23,7 +25,10 @@ class MusicStrip {
   Page page;
   late final List<Action> _stops;
   Timer? _ticker;
-  web.HTMLElement? _bar;
+  late final _sign = _SongSign(session);
+
+  /// For the sign on a page with nobody in the corner.
+  web.HTMLElement? _corner;
   web.HTMLElement? _black;
   web.HTMLElement? _saved;
   NowPlaying? _playing;
@@ -37,13 +42,14 @@ class MusicStrip {
   bool get selected => _selected && app.current == page;
   bool isOver(Page page) => _selected && page == this.page;
 
-  /// Somebody is on the strip or the page of a song, or will be as soon as that has come.
+  /// Somebody is on the sign or the page of a song, or will be as soon as that has come.
   bool get isBusy => _selected || _opening != null;
   Duration get now => app.platform.clock.steady;
   late final rest = MusicRest(now);
   BaseItemDto? get song => session.listening.song.value;
   bool get _isAtVideo => page.root.classList.contains('watch');
   bool get visible => song != null && !_isAtVideo;
+  bool get _hasSign => visible || session.listening.isFetching.value && !_isAtVideo;
 
   /// A video that was on has to be out of the way first: SessionHost in the client.
   void _onStart() {
@@ -70,20 +76,33 @@ class MusicStrip {
     _saved = null;
     _selected = false;
     _playing = null;
-    _bar = _black = null;
+    _corner = _black = null;
     changed();
     if (isInFront) open();
   }
 
+  /// The sign stands before whoever is here, once [page] has them in its corner.
+  void settle(Page page) {
+    if (page == this.page && _hasSign) _stand();
+  }
+
+  void _stand() {
+    final corner = page.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
+    if (_sign.root.parentElement != corner) corner.insertBefore(_sign.root, corner.firstChild);
+  }
+
   void changed() {
-    app.screen.classList.toggle('with-music', visible);
+    app.screen.classList.toggle('with-music', _hasSign);
+    // The places above the page have the rest of their line.
+    page.bar?._reveal();
+    _hasSign ? _stand() : _sign.root.remove();
+    _sign.update(song);
     if (!visible) {
       _ticker?.cancel();
       _ticker = null;
       dismiss();
-      _bar?.remove();
       _black?.remove();
-      _bar = _black = null;
+      _black = null;
       return;
     }
     _ticker ??= Timer.periodic(const Duration(milliseconds: 500), (_) {
@@ -96,19 +115,12 @@ class MusicStrip {
   void update() {
     final item = song;
     if (item == null || !visible) return;
-    final bar = _bar ??= add(app.screen, 'button music-strip');
-    final state = session.playback.state.value.phase;
-    bar.classList.toggle('playing', state == PlaybackPhase.playing);
-    bar.classList.add('glyph');
-    bar.classList.toggle('pause', state == PlaybackPhase.paused);
-    bar.classList.toggle('music', state != PlaybackPhase.paused);
-    final label = session.player.hasFailed ? _explainMusic(session) : '${item.name}    ·    ${item.artistLine}';
-    if (bar.textContent != label) bar.textContent = label;
-    bar.style.display = _playing == null ? '' : 'none';
+    _sign.update(item);
     if (app.saver.idle.isHeldBack) rest.touch(now);
     rest.tick(now);
     if (rest.place case final place?) {
       final black = _black ??= add(app.screen, 'black');
+      final label = session.player.hasFailed ? _explainMusic(session) : '${item.name}    ·    ${item.artistLine}';
       final lyrics = session.listening.lyrics.value;
       final sung = lyrics?.indexAt(session.playback.position.value) ?? -1;
       final line = sung < 0 ? null : lyrics!.verses[sung].text;
@@ -116,7 +128,7 @@ class MusicStrip {
         return;
       black.textContent = '';
       final small = add(black, 'moving place-$place');
-      add(small, 'caption', bar.textContent);
+      add(small, 'caption', label);
       if (line != null) add(small, 'note', line);
     } else {
       _playing?.update();
@@ -137,7 +149,7 @@ class MusicStrip {
     if (!visible) return;
     _saved = page.focus;
     _selected = true;
-    page.highlight(_bar);
+    page.highlight(_sign.root);
   }
 
   /// Returns whether it plays.
@@ -217,7 +229,6 @@ class MusicStrip {
     _selected = false;
     page.highlight(_saved);
     _saved = null;
-    _bar?.style.display = '';
     page.whenBrowsing?.call();
   }
 
@@ -227,7 +238,8 @@ class MusicStrip {
       playing.press(key, repeat);
     } else if (key == Key.ok) {
       open();
-    } else if (key == Key.right && page.corner.isThere) {
+    } else if (key == Key.right) {
+      if (!page.corner.isThere) return true;
       dismiss();
       page.corner.enter();
     } else if (key != Key.up) {
@@ -281,7 +293,8 @@ class MusicStrip {
     }
     app.screen.classList.remove('with-music');
     _ticker?.cancel();
-    _bar?.remove();
+    _sign.root.remove();
+    _corner?.remove();
     _black?.remove();
     _playing?.dispose();
   }

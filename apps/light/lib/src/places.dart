@@ -250,6 +250,9 @@ class _Bar {
     places.tabs[at].open(places.returnHome);
   }
 
+  /// The song stands after the last place. Whoever holds the key to get to that wants to stop there.
+  bool get _leadsToSong => places.at == buttons.length - 1 && page.song != null && !page.app.isKeyHeld;
+
   bool press(Key key) {
     if (!focused) return false;
     _change?.cancel();
@@ -264,7 +267,7 @@ class _Bar {
     } else if (key == Key.down || key == Key.ok) {
       places.down = key == Key.down;
       _show(preview: false);
-    } else if (key == Key.up) {
+    } else if (key == Key.up || key == Key.right && _leadsToSong) {
       page.upToMusic();
     } else {
       places.at = (places.at + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1);

@@ -445,7 +445,8 @@ async function play() {
   await press('ok');
   await includes('.album .play.selected', 'Play');
   await press('ok');
-  await see('.music-strip.playing');
+  await see('.music-strip .playing');
+  await wait("state === 'PLAYING'");
   await see('.sung');
   await see('.listening.beside .controls .playPause.selected');
   assert.equal(await run("document.querySelectorAll('.controls .button').length"), 9);
@@ -622,7 +623,8 @@ async function play() {
     await press('ok');
     await see('.album .play.selected');
     await press('right', 'right', 'right', 'right', 'right', 'down', 'ok');
-    await see('.music-strip.playing');
+    await see('.music-strip .playing');
+    await wait("state === 'PLAYING'");
     await includes('.record .heading', 'Variation 1');
     await press('back', 'back', 'back');
     let release;
@@ -656,14 +658,15 @@ async function lateMusic(dismiss = false) {
   let release;
   server.holdPlayback = new Promise(resolve => { release = resolve; });
   await press('ok');
-  await see('.music-strip');
+  await see('.music-strip .cover');
   await press('up', 'up', 'up', 'up');
   await see('.music-strip.selected');
   await press('ok');
   await see('.listening');
   if (dismiss) await press('back');
   release();
-  await see('.music-strip.playing');
+  await see('.music-strip .playing');
+  await wait("state === 'PLAYING'");
   if (!dismiss) await press('back');
   assert.equal(await run('document.querySelectorAll(".listening").length'), 0);
   await see('.navigation .selected.current');

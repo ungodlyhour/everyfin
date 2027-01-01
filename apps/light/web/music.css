@@ -1,3 +1,25 @@
+/* What plays, in the corner. Whatever stands beside that leaves room for it: CornerSpace in the client. */
+#screen { --song: 0px; }
+#screen.with-music { --song: calc(var(--signWidth) + var(--cornerGap)); }
+.music-strip {
+  flex: none; display: flex; align-items: center; width: var(--signWidth); height: 100%; padding: 0 var(--signPad);
+  border-radius: var(--radius); background: var(--surface);
+}
+.music-strip:not(:last-child) { margin-right: var(--cornerGap); }
+.sign-about { flex: 1; min-width: 0; display: flex; align-items: center; }
+.sign-about > * + *, .sign-state { margin-left: var(--signSpace); }
+.sign-about > .cover { flex: none; }
+.sign-about .lacking { font-size: var(--signLacking); color: var(--textMuted); }
+.sign-words { flex: 1; min-width: 0; }
+.sign-words > * { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sign-words > .sign-artist { color: var(--textMuted); font-size: var(--signArtist); }
+.sign-state { flex: none; display: flex; margin-right: calc(var(--signSpace) + var(--signEnd)); color: var(--textMuted); }
+.sign-state > .glyph { font-size: var(--signState); }
+.sign-state > .fins { position: static; transform: none; width: var(--signState); height: var(--signState); }
+.music-strip.selected { background: var(--focus); }
+.music-strip.selected .sign-words > * { color: var(--onFocus); }
+.music-strip.selected .sign-words > .sign-artist, .music-strip.selected .sign-state { color: var(--surfaceRaised); }
+
 .round .frame { border-radius: 50%; }
 .round .caption { text-align: center; }
 .round .missing-cover .glyph { margin: 0; }
@@ -41,7 +63,7 @@
 .library.titled .grid, .library.titled .alphabet { top: calc(var(--tools) + var(--navHeight) + var(--songsName) - var(--overlap) / 2); }
 .name-picture { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; padding: var(--namePad); text-align: left; }
 .name-picture > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.songs-name { position: absolute; left: var(--gutter); right: calc(var(--gutter) + var(--topBar)); top: var(--titleTop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-name, .songs-name { position: absolute; left: var(--gutter); right: calc(var(--gutter) + var(--topBar) + var(--song)); top: var(--titleTop); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .songs { --tools: calc(var(--titleTop) + var(--title-fontSize) * var(--title-height) + var(--songsName)); }
 .songs.tabbed { --tools: calc(var(--topBar) + var(--navHeight) + var(--buttonGap)); }
 .songs .tools { top: var(--tools); }

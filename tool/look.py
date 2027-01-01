@@ -1314,10 +1314,13 @@ def simple_home(data):
     corner = "screens/screen_corner"
     sizes["signWidth"] = measurement(CLIENT, "screens/music/music_sign", r"static const width = (\d+)\.0;", "music in the corner")
     sizes["signPad"] = measurement(CLIENT, "screens/music/music_sign", r"EdgeInsets\.symmetric\(horizontal: (\d+)\)", "margin of the music in the corner")
+    for name, pattern in (("signCover", r"_coverSize = (\d+)\.0;"), ("signSpace", r"spacing: (\d+),"), ("signArtist", r"fontSize: (\d+)"),
+                          ("signState", r"Spinner\(size: (\d+)\)"), ("signEnd", r"_State\(color: faint\),\s+const SizedBox\(width: (\d+)\)")):
+        sizes[name] = measurement(CLIENT, "screens/music/music_sign", pattern, name)
+    sizes["signLacking"] = round(min(0.55 * sizes["signCover"], styles["missingSmall"]["fontSize"]))
     sizes["cornerGap"] = measurement(CLIENT, corner, r"static const _gap = (\d+)\.0;", "space in the corner")
     sizes["cornerTop"] = measurement(CLIENT, corner, r"_topIn\(Room room\) => room\.isAmple \? (\d+)", "corner")
     sizes["cornerInset"] = measurement(CLIENT, corner, r"marginsOf\(context, inset: (\d+)\)", "corner beside the margin")
-    sizes["cornerPerson"] = measurement(CLIENT, corner, r"class _Person [\s\S]*?static const width = (\d+)\.0;", "person in the corner")
     sizes["aboveTop"] = measurement(CLIENT, "screens/under_title", r"top: \(room.isAmple \? (\d+) :", "name of a page")
     sizes["tones"] = len(palette["people"])
     data["durations"]["panelRefresh"] = measurement(CLIENT, "constants", r"const panelRefresh = Duration\(seconds: (\d+)\);", "a list that stays current") * 1000

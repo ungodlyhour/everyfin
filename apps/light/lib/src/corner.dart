@@ -4,6 +4,7 @@ part of 'pages.dart';
 web.HTMLElement _corner(Page page, Session session) {
   final corner = add(page.root, 'corner');
   avatar(corner, session, session.account);
+  page.app.music?.settle(page);
   return corner;
 }
 
@@ -53,9 +54,9 @@ class _CornerStop {
     switch (key) {
       case Key.ok:
         _page.app.offerPeople(_page, _page.back);
-      case Key.left when _page.app.music?.visible == true:
+      case Key.left when _page.song != null:
         leave();
-        _page.app.music!.select();
+        _page.song!.select();
       case Key.down || Key.left || Key.back:
         leave();
       case Key.up || Key.right:

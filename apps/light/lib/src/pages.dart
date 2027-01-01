@@ -130,6 +130,7 @@ part 'simple_settings.dart';
 part 'simple_stage.dart';
 part 'simple_title.dart';
 part 'simple_watch.dart';
+part 'song_sign.dart';
 part 'songs.dart';
 part 'split_page.dart';
 part 'spotlight.dart';
@@ -502,10 +503,11 @@ class Page {
     if (bar != null && !bar!.focused) return bar!.enter();
     // Whoever holds the key to get to the top of a list wants to stop there.
     if (app.isKeyHeld) return;
-    // The song belongs to the page below, if this lies over one.
-    final strip = app.music;
-    strip != null && strip.visible && strip.page == this ? strip.select() : corner.enter();
+    song != null ? song!.select() : corner.enter();
   }
+
+  /// What plays, where its sign is on this page. Something at the side of a page leaves it to that.
+  MusicStrip? get song => app.music?.visible == true && app.music!.page == this ? app.music : null;
 
   bool saving = false;
   Action? hold, enterContent, whenBrowsing;

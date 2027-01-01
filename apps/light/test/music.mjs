@@ -206,7 +206,7 @@ async function checkSongs() {
 
 /** Each library can be carried to another place, and opens where somebody wants it to. */
 async function checkArranging() {
-  await press(...Array(4).fill('Escape'), 'Up');
+  await press(...Array(4).fill('Escape'));
   for (let i = 0; i < 20 && !await run("!!document.querySelector('.navigation .selected[data-settings]')"); i++) await press('Right');
   await press('Enter', 'Down');
   await isLit('Home');
