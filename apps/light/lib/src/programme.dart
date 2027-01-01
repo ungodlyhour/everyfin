@@ -35,6 +35,19 @@ void _cancelRule(Page page, LiveTv tv, String id, String name, Action done) {
   );
 }
 
+/// What the page of a programme knows, and where somebody was on it, for when they come back.
+class _ProgrammeStay {
+  BaseItemDto? item;
+
+  /// Null until they have come.
+  List<BaseItemDto>? similar;
+  int? revision;
+  List<Titles> rows = const [];
+  Remote remote = Remote([1]);
+  String? stop;
+  final stops = Stops<web.HTMLElement>();
+}
+
 extension ProgrammePages on App {
   void fromBeginning(Session session, Programme show, Action back, Action live) {
     final tv = session.liveTv;
@@ -63,7 +76,10 @@ extension ProgrammePages on App {
     );
   }
 
-  void programme(Session session, String id, Action back, {Page? guide}) {
+  void programme(Session session, String id, Action back, {Page? guide}) =>
+      _programme(session, id, back, _ProgrammeStay(), guide: guide);
+
+  void _programme(Session session, String id, Action back, _ProgrammeStay stay, {Page? guide}) {
     final tv = session.liveTv;
     late Action refresh;
     Timer? boundary;
@@ -71,15 +87,15 @@ extension ProgrammePages on App {
     final revision = tv.revision.listen((_) {
       if (page.active && !page.saving) refresh();
     });
-    late final Backdrop backdrop;
+    _HeadedPage? about;
     void dispose() {
       boundary?.cancel();
       revision();
-      backdrop.dispose();
+      about?.dispose();
     }
 
     page = guide == null ? open('programme', back) : _overlay(guide, 'programme', onClose: dispose);
-    backdrop = Backdrop(page, session);
+    page.root.classList.add('detail');
     final leave = page.leave;
     page.leave = () {
       dispose();
@@ -87,15 +103,29 @@ extension ProgrammePages on App {
     };
     final dismiss = page.back;
 
-    void resume() => programme(session, id, back);
-    final content = add(page.root, 'programme-info');
-    avatar(add(page.root, 'corner'), session, session.account);
-    var at = 0;
+    void resume() => _programme(session, id, back, stay);
+    Titles? similarRow() => switch (stay.similar) {
+      final similar? when similar.isNotEmpty => Titles(t('more_like_this'), similar),
+      _ => null,
+    };
+    Future<void> findSimilar() async {
+      try {
+        final similar = await session.library.getSimilar(id);
+        if (!page.root.isConnected) return;
+        stay.similar = similar;
+        about!.cards.append([?similarRow()]);
+      } on Exception catch (error) {
+        session.platform.log.error('Similar programmes failed', error);
+      }
+    }
+
     void draw(BaseItemDto item) {
-      content.textContent = '';
-      backdrop.show(item.backdrop ?? item.wide);
-      final copy = add(content, 'copy');
-      final station = add(copy, 'programme-channel type-label');
+      final before = about;
+      before?.cards.dispose();
+      final head = about = before ?? _HeadedPage(page, session, item.backdrop ?? item.wide, stops: stay.stops);
+      head.clear();
+      final lines = add(head.copy, 'copy-lines');
+      final station = add(lines, 'programme-channel type-label');
       if (item.channelLogo case final art?) {
         picture(
           add(station, 'programme-logo'),
@@ -106,12 +136,12 @@ extension ProgrammePages on App {
         );
       }
       station.appendChild(web.Text([?item.channelNumber, ?item.channelName].join('   ')));
-      add(copy, 'heading', item.name);
+      add(lines, 'heading', item.name);
       final show = Programme.of(item);
       final now = tv.now();
       boundary?.cancel();
       if (show != null) {
-        if (episodeOf(show) case final episode?) add(copy, 'type-heading', episode);
+        if (episodeOf(show) case final episode?) add(lines, 'type-heading', episode);
         if (!show.isOverAt(now)) {
           final next = show.isOnAt(now) ? show.end : show.start;
           boundary = Timer(next.difference(now), () {
@@ -119,7 +149,7 @@ extension ProgrammePages on App {
           });
         }
       }
-      final facts = add(copy, 'programme-facts type-small');
+      final facts = add(lines, 'programme-facts type-small');
       if (show != null) {
         if (describePlan(show, now: now) case final plan?)
           add(facts, show.plan == RecordingPlan.skipped ? '' : 'red', '$plan   ', 'span');
@@ -138,15 +168,23 @@ extension ProgrammePages on App {
           ].join('   '),
         ),
       );
-      if (item.overview?.isNotEmpty == true) add(copy, 'overview', plainText(item.overview!));
-      final line = add(content, 'actions');
-      final buttons = <({web.HTMLElement button, Action press})>[];
-      void action(String icon, String label, Action press) {
-        final button = add(line, 'button');
-        add(button, 'glyph $icon');
-        button.appendChild(web.Text(label));
-        buttons.add((button: button, press: press));
+      final place = add(head.copy, 'story-place');
+      if (item.overview case final overview? when overview.isNotEmpty) {
+        head.tell(
+          _storyIn(place, overview, lines: size('programmeLines')),
+          () => this.about(
+            item,
+            resume,
+            facts: [
+              if (item.genres.isNotEmpty) (label: t('filter_genres'), value: item.genres.join(', ')),
+              if (item.officialRating case final rating?) (label: t('filter_ratings'), value: rating),
+              if (item.productionYear case final year?) (label: t('year'), value: '$year'),
+            ],
+          ),
+        );
       }
+      final buttons = head.buttons;
+      void action(String icon, String label, Action press) => head.button(icon, label, press, id: label);
 
       void watchLive() => onAir(session, item, resume, liveOnly: true);
       if (show != null) {
@@ -242,37 +280,71 @@ extension ProgrammePages on App {
         );
       }
       if (buttons.isEmpty) action('back', t('back'), dismiss);
-      void focus() {
-        at = at.clamp(0, buttons.length - 1);
-        final button = buttons[at].button;
-        page.select(button);
-        final over = button.offsetLeft + button.offsetWidth - line.clientWidth;
-        line.style.transform = 'translateX(-${over > 0 ? over : 0}px)';
-      }
+      final rows = [
+        if (item.castAndCrew case final credits when credits.isNotEmpty) Titles.credits(t('cast_and_crew'), credits),
+        ?similarRow(),
+      ];
+      stay
+        ..remote = _keepPlaces(stay.remote, stay.rows, rows, buttons: stay.remote.lengths.first)
+        ..rows = rows;
+      head.show(rows, stay.remote, name: stay.stop ?? head.stops.nameAt(head.first))
+        ..onTitle = ((entry) => title(session, entry, resume))
+        ..onHold = ((entry) => itemMenu(session, entry, resume))
+        ..draw();
+      head
+        ..onMove = (() => stay.stop = head.name ?? stay.stop)
+        ..settle();
+    }
 
+    /// The server lets go of what is over.
+    String explain(Object error) => error is RequestRejected ? t('programme_gone') : problem(error);
+    void fail(Object error) {
+      final face = add(page.root, 'corner');
+      avatar(face, session, session.account);
+      final note = add(page.root, 'empty');
+      _offer(note, explain(error), t('try_again'));
+      note.insertBefore(add(note, 'glyph error'), note.firstChild);
+      page.highlight(_lit(note));
       page.press = (key) {
         if (key == Key.back) return dismiss();
-        if (key == Key.ok) return buttons[at].press();
-        if (key == Key.left || key == Key.right) {
-          at += key == Key.left ? -1 : 1;
-          focus();
-        }
+        if (key != Key.ok) return;
+        note.remove();
+        face.remove();
+        refresh();
       };
-      focus();
     }
 
     refresh = () {
       late BaseItemDto item;
-      _attempt(
-        page,
-        () async => item = await tv.getProgramme(id),
-        describe: (error) => error is RequestRejected ? t('programme_gone') : problem(error),
-      ).then((worked) => worked ? draw(item) : null);
+      Object? failure;
+      final revision = tv.revision.value;
+      _hold(page, () async {
+        try {
+          item = await tv.getProgramme(id);
+        } on Exception catch (error) {
+          failure = error;
+          if (about != null) rethrow;
+        }
+        return true;
+      }, describe: explain).then((worked) {
+        if (worked == null) return;
+        if (failure case final error?) return fail(error);
+        final isFirst = stay.item == null;
+        stay
+          ..item = item
+          ..revision = revision;
+        draw(item);
+        if (isFirst) unawaited(findSimilar());
+      });
     };
     page.press = (key) {
       if (key == Key.back) dismiss();
       if (key == Key.ok) refresh();
     };
-    refresh();
+    if (stay.item case final item?) {
+      draw(item);
+      if (stay.similar == null) unawaited(findSimilar());
+    }
+    if (stay.revision != tv.revision.value) refresh();
   }
 }

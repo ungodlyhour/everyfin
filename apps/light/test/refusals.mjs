@@ -109,7 +109,8 @@ async function checkLive() {
   await menu();
   await find('Down', /Details/);
   await press('Enter');
-  await toast(GONE);
+  await see('.programme .empty .button.selected');
+  assert.equal(await text('.programme .empty .type-heading'), GONE);
   await press('Escape');
   await see('.guide .live-cell.selected');
 

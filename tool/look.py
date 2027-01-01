@@ -895,6 +895,7 @@ TITLES = [(name, "../" + file, pattern) for file, found in {
         ("headFoot", r"inset: Story.inset\).copyWith\(bottom: (\d+)\)"),
         ("headLines", r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),\s+children: \[for"),
     ),
+    "screens/live_tv/programme_screen": (("programmeLines", r"lineCount: (\d+)"),),
     "components/item_card": (
         ("tagRadius", r"class _Tag [\s\S]*?Sizes.radius / (\d+)"),
         ("countInset", r"class _Count [\s\S]*?horizontal: (\d+)"),

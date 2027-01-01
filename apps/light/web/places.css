@@ -37,12 +37,6 @@
 .rule .agenda { left: calc(var(--gutter) + var(--ruleWidth) + var(--headGap)); top: calc(var(--topBar) + var(--gap)); }
 .coming-list .agenda { top: var(--topBar); }
 .programme { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 4; background: var(--background); }
-.programme-info { position: absolute; left: var(--gutter); right: var(--gutter); }
-.programme .overview { height: auto; margin-top: var(--headGap); }
-.programme .copy { padding-bottom: var(--cardGap); }
-.programme .copy .heading { position: relative; bottom: var(--border); }
-.programme .button { height: var(--navHeight); }
-.programme .button .glyph { vertical-align: text-bottom; }
 .programme-channel { display: flex; align-items: center; color: var(--textMuted); white-space: pre; }
 .programme-logo { position: relative; width: var(--programmeLogo); height: var(--programmeLogoHeight); margin-right: var(--headGap); }
 .programme-facts { white-space: pre; font-size: var(--label-fontSize); }
