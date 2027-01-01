@@ -1118,7 +1118,7 @@ def light(data):
     transport = (CLIENT / "screens/music/transport.dart").read_text()
     lyrics = (CLIENT / "screens/music/lyrics_panel.dart").read_text()
     data["palette"].update(
-        controlGround=colour(re.search(r"isMain \? const (Color\(0x\w+\))", transport)[1], data["palette"]),
+        controlGround=data["palette"].pop("songMain"),
         controlFaint=float(re.search(r"isFaint => color.withValues\(alpha: ([\d.]+)", transport)[1]),
         eyeLine=float(re.search(r"_eyeLine = ([\d.]+);", lyrics)[1]),
         quietVerse=float(re.search(r"\(([\d.]+) - distance.abs", lyrics)[1]),
