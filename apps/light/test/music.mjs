@@ -236,9 +236,10 @@ async function checkArranging() {
   await wait(async () => (await text('.entry.selected .note')) === 'Opens on Artists');
   await press('Escape', 'Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
+  // The server has to say so first. Whoever is on a place keeps it then, so Music could come to lie behind them.
+  await wait(async () => (await all('.navigation .button')).filter(name => before.includes(name)).indexOf('Music') === moved.indexOf('Music'));
   await press('Up');
   for (let i = 0; i < 12 && await lit() !== 'Music'; i++) await press('Right');
-  await wait(async () => (await all('.navigation .button')).filter(name => before.includes(name)).indexOf('Music') === moved.indexOf('Music'));
   await press('Enter');
   await see('.library .card.round.selected');
   assert.equal(await text('.sub-bar .current'), 'Artists');

@@ -35,6 +35,9 @@ async function openSettings() {
 /** Somebody who looks after nobody sees nothing of it, and nothing was asked. */
 async function checkNobody() {
   await openSettings();
+  // The server can say so after the page has opened. The highlight stays where it was then.
+  await wait(async () => (await all('.setting .option-label')).includes('Simple home page'));
+  if (await text('.setting.selected .option-label') !== 'Simple home page') await press('Up');
   assert.equal(await text('.setting.selected .option-label'), 'Simple home page');
   assert.ok(!(await all('.setting .option-label')).includes('People I look after'));
   assert.ok(!it.asked.some(({ what }) => what === 'care'));
