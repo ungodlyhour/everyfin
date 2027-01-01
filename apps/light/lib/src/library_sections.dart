@@ -89,7 +89,7 @@ class _LibraryShelves {
     void select() {
       if (tabs.above) return;
       if (cards == null) {
-        page.select(message);
+        page.select(_lit(message));
       } else {
         cards!.draw();
       }
@@ -109,13 +109,15 @@ class _LibraryShelves {
 
     void draw() {
       if (rows.isEmpty) {
-        message.textContent = failure != null
-            ? '${problem(failure!)}   ·   ${t('try_again')}'
-            : switch (tabs.section) {
-                LibrarySection.upcoming => t('upcoming_empty'),
-                LibrarySection.suggestions => t('suggestions_empty'),
-                _ => t('library_empty'),
-              };
+        if (failure case final failure?) {
+          _sign(message, failure);
+        } else {
+          message.textContent = switch (tabs.section) {
+            LibrarySection.upcoming => t('upcoming_empty'),
+            LibrarySection.suggestions => t('suggestions_empty'),
+            _ => t('library_empty'),
+          };
+        }
       } else {
         message.textContent = '';
         final remote = previous ??= Remote([1, for (final row in rows) row.items.length], row: 1);

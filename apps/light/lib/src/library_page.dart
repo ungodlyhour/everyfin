@@ -222,17 +222,19 @@ class _LibraryList with _Narrowing {
         final caption = captionAnywhere(item);
         highlighted.textContent = [caption.title, ?caption.detail].join(' · ');
       }
-      note.textContent = item != null
-          ? ''
-          : list.failure != null
-          ? '${problem(list.failure!)}   ·   ${t('try_again')}'
-          : list.total == 0
-          ? reset
-                ? '${t('list_no_match')}   ·   ${t('filter_reset')}'
-                : query.filters.contains(ItemFilter.isFavorite)
-                ? t('favorites_hint')
-                : t('library_empty')
-          : '…';
+      note.textContent = '';
+      if (item == null) {
+        switch (list) {
+          case PagedList(:final failure?):
+            _sign(note, failure);
+          case PagedList(total: 0) when reset:
+            _offer(note, t('list_no_match'), t('filter_reset'));
+          case PagedList(total: 0):
+            note.textContent = query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : t('library_empty');
+          default:
+            note.textContent = '…';
+        }
+      }
       track.style.transform = 'translateY(-${grid.offset(height, viewport)}px)';
       cards.show(grid.kept.where((i) => list[i] != null), (i) {
         final card = _Card(session, track, shape, list[i]!, i, space / columns, columns: columns);
@@ -243,7 +245,7 @@ class _LibraryList with _Narrowing {
         here.select(switch (grid.part) {
           GridPart.tools => tools[grid.tool.clamp(0, tools.length - 1)].button,
           GridPart.letters => letters[grid.letter],
-          GridPart.covers => item == null ? note : cards[grid.index].root,
+          GridPart.covers => item == null ? _lit(note) : cards[grid.index].root,
         });
       }
       if (rest?.isActive != true) pictures();

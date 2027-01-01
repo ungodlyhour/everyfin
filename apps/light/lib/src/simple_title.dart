@@ -13,14 +13,6 @@ extension SimpleTitles on App {
   }
 }
 
-/// Why nothing came, and a button to try again.
-web.HTMLElement _sign(web.Element parent, Object failure) {
-  final sign = add(parent, 'large-failure');
-  add(sign, 'glyph error');
-  add(sign, 'type-heading', problem(failure));
-  return add(sign, 'button', t('try_again'));
-}
-
 /// What it is, and what can be done with it: SimpleTitle in the client.
 class _SimpleTitle {
   _SimpleTitle(this.app, this.session, this.item, this.back);
@@ -72,7 +64,9 @@ class _SimpleTitle {
 
     void fail(Object error) {
       column.textContent = '';
-      page.select(_sign(page.root, error));
+      final note = add(page.root, 'empty');
+      _sign(note, error);
+      page.select(_lit(note));
       page.press = (key) {
         if (key == Key.back) return back();
         if (key == Key.ok) show();

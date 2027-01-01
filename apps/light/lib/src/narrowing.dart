@@ -53,9 +53,7 @@ mixin _Narrowing {
         options = await filters.get(group);
       } on Exception catch (error) {
         if (page.active && menu.root == waiting) {
-          menu.show(title, [
-            (name: '${problem(error)}   ·   ${t('try_again')}', on: false, choose: () => groupMenu(group, index)),
-          ], onBack: done);
+          menu.fail(title, error, () => groupMenu(group, index), onBack: done);
         }
         return;
       }

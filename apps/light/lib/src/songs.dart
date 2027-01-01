@@ -170,7 +170,7 @@ class _SongList with _Narrowing {
     _count = add(bar, 'count type-small');
     _area = add(page.root, 'song-lines');
     _track = add(_area, 'track');
-    _note = add(page.root, 'empty type-heading');
+    _note = add(_area, 'empty type-heading');
     _tools.clear();
     final stops = [_songs.revision.listen((_) => _draw()), session.listening.song.listen((_) => _draw())];
     page
@@ -241,21 +241,21 @@ class _SongList with _Narrowing {
 
   int get _linesInSight => (heightOf('canvas') - _area.offsetTop) ~/ size('songRow') - 1;
 
+  void _tell() {
+    _note.textContent = '';
+    if (_total > 0) return;
+    if (_songs.failure case final failure?) return _sign(_note, failure);
+    if (_songs.total != null && !choices.isEmpty) return _offer(_note, t('list_no_match'), t('filter_reset'));
+    _note.textContent = _songs.total == null ? '…' : t('library_empty');
+  }
+
   void _draw() {
     if (!page.active) return;
     _addTools();
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_songs.total == 0 && choices.isEmpty) _isAbove = true;
     _count.textContent = _total == 0 ? '' : plural('song_count', _total);
-    _note.textContent = _total > 0
-        ? ''
-        : _songs.failure != null
-        ? '${problem(_songs.failure!)}   ·   ${t('try_again')}'
-        : _songs.total == null
-        ? '…'
-        : choices.isEmpty
-        ? t('library_empty')
-        : '${t('list_no_match')}   ·   ${t('filter_reset')}';
+    _tell();
     final strip = Strip.centred(
       count: _total,
       step: size('songRow'),
@@ -270,7 +270,7 @@ class _SongList with _Narrowing {
       line.showPlaying(session);
     }
     if (!menu.open) {
-      page.select(_isAbove ? _tools[_toolIndex].button : (_total == 0 ? _note : _lines[_index].root));
+      page.select(_isAbove ? _tools[_toolIndex].button : (_total == 0 ? _lit(_note) : _lines[_index].root));
     }
     if (_rest?.isActive == true) return;
     for (final i in strip.kept) {

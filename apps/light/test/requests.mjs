@@ -9,7 +9,7 @@ await Promise.all([
     assert.ok(!server.requests.some(path => path.includes('/requests/')));
   }, { seerr: null }),
 
-  walk('Discover shows what the library lacks and what waits', decides, async app => {
+  walk('Discover shows what the library lacks and what waits', decides, async (app, seerr) => {
     const { press, read, reads, see, wait, run } = app;
     await reads('.navigation', 'Discover3');
     await openDiscover(app);
@@ -21,8 +21,13 @@ await Promise.all([
     await see('.strip .selected');
     await wait(`${row('Popular films')}?.querySelector('.sign.add')`);
     const about = await read('.heading');
+    seerr.isAway = true;
     await press('Right', 'Right', 'Enter');
     await reads('.list-name', 'Comedy');
+    await reads('.empty .glyph.error + .type-heading', "Can't reach the service for requests");
+    seerr.isAway = false;
+    await reads('.empty .button.selected', 'Try again');
+    await press('Enter');
     await wait(`document.querySelectorAll('.outside-list .card').length > 7`);
     const first = await read('.card.selected');
     await press('PageDown');

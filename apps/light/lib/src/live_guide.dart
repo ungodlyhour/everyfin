@@ -53,7 +53,7 @@ class _Listing {
       selectedTool = tools.keys.first;
     }
     if (guideMode) {
-      final scale = add(root, 'live-scale');
+      scale = add(root, 'live-scale');
       day = add(scale, 'live-day');
       for (var offset = Duration.zero; offset < live.span; offset += guideStep) {
         times.add(add(scale, 'live-time'));
@@ -71,7 +71,7 @@ class _Listing {
   GuideSettings get settings => live.session.liveTv.settings;
   Page get page => live.page;
   Timer? change, describe, rest;
-  late final web.HTMLElement root, title, hours, summary, day, track, marker;
+  late final web.HTMLElement root, title, hours, summary, scale, day, track, marker;
   String? described;
   final times = <web.HTMLElement>[];
   late final sections = live.strip == null && live.sections != null
@@ -251,11 +251,11 @@ class _Listing {
           cursor.right();
         case Key.ok:
           if (empty != null) {
-            if (guide.filter.value != ChannelFilter.all) {
-              guide.filter.value = ChannelFilter.all;
-            } else {
-              unawaited(guide.channels.value.retry(0));
+            final channels = guide.channels.value;
+            if (channels.failure != null || guide.filter.value == ChannelFilter.all) {
+              return unawaited(channels.retry(0));
             }
+            guide.filter.value = ChannelFilter.all;
             return;
           }
           final channel = guide.channels.value[cursor.place.value.row];
@@ -373,21 +373,22 @@ class _Listing {
         label.classList.toggle('midnight', midnight);
         _writeLabel(label, midnight ? describeDay(time, today: now.toLocal()) : formatTime(time));
       }
-      marker.concealed = now.isBefore(view.start) || !now.isBefore(view.end);
+      scale.concealed = view.total == 0;
+      marker.concealed = view.total == 0 || now.isBefore(view.start) || !now.isBefore(view.end);
       marker.style.transform = 'translateX(${view.x(now)}px)';
     }
     if (view.total == 0) {
       rows.clear((row) => row.remove());
       if (guideMode) _band(null, null);
-      final message = empty ??= add(root, 'live-empty button');
-      message.textContent = list.failure != null
-          ? t('try_again')
-          : list.total == null
-          ? '…'
-          : guide.filter.value == ChannelFilter.all
-          ? t('channels_none')
-          : "${t('list_no_match')}   ${t('channels_all')}";
-      return select(message);
+      final note = empty ??= add(root, 'empty type-heading');
+      if (list.failure case final failure?) {
+        _sign(note, failure);
+      } else if (list.total != null && guide.filter.value != ChannelFilter.all) {
+        _offer(note, t('list_no_match'), t('channels_all'));
+      } else {
+        note.textContent = list.total == null ? '…' : t('channels_none');
+      }
+      return select(_lit(note));
     }
     empty?.remove();
     empty = null;

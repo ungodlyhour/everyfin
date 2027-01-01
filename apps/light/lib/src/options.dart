@@ -32,17 +32,31 @@ class _Options {
     String? Function(int)? detail,
     _Option Function(int)? look,
   }) {
-    clear();
-    final panel = root = add(parent, 'drawer $style');
-    add(panel, 'name', title);
+    final panel = _begin(title, onBack);
     final clip = add(panel, 'clip');
     list = add(clip, 'choices');
     shown = min(most, (panel.clientHeight - clip.offsetTop - size('panelInset')) ~/ step);
     choices = options;
     this.detail = detail;
     this.look = look;
-    back = onBack;
     select((focus ?? choices.indexWhere((c) => c.on)).clamp(0, choices.length - 1));
+  }
+
+  /// Instead of choices that the server did not give.
+  void fail(String title, Object failure, Action again, {Action? onBack}) {
+    final note = add(_begin(title, onBack), 'empty');
+    _sign(note, failure);
+    choices = [(name: t('try_again'), on: false, choose: again)];
+    at = 0;
+    highlight(_lit(note));
+  }
+
+  web.HTMLElement _begin(String title, Action? onBack) {
+    clear();
+    back = onBack;
+    final panel = root = add(parent, 'drawer $style');
+    add(panel, 'name', title);
+    return panel;
   }
 
   void select(int index) {
@@ -80,6 +94,7 @@ class _Options {
 
   void press(Key key) {
     if (key == Key.up || key == Key.down) {
+      if (choices.length < 2) return;
       select((at + (key == Key.down ? 1 : -1)).clamp(0, choices.length - 1));
     } else if (key == Key.back || key == Key.left || key == Key.ok) {
       final action = key == Key.ok ? choices[at].choose : back;

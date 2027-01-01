@@ -109,7 +109,7 @@ abstract class _LargeList {
     if (title.isNotEmpty) _title = add(here.root, 'large-title $titleStyle', title);
     final area = _area = add(here.root, 'large-area');
     if (failure case final failure?) {
-      _sign(area, failure);
+      _sign(add(area, 'empty'), failure);
     } else if (isWaiting) {
       waiting(area);
     } else if (_items case final items?) {
@@ -221,7 +221,7 @@ class _Sheet {
     _note = null;
     if (item == null) {
       if (items.failure case final failure?) {
-        _sign(_note = add(area, ''), failure);
+        _sign(_note = add(area, 'empty'), failure);
       } else {
         _note = items.total == 0 ? add(area, 'empty type-heading', t('library_empty')) : waiting(area);
       }

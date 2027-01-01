@@ -39,14 +39,11 @@ extension OutsideLists on App {
         return card;
       }, (card) => card.remove());
       final isEmpty = list.total == 0 || list.total == null && list.failure != null;
-      note.textContent = !isEmpty
-          ? ''
-          : list.failure == null
-          ? t('library_empty')
-          : problem(list.failure!);
+      note.textContent = isEmpty ? t('library_empty') : '';
+      if (list.failure case final failure? when isEmpty) _sign(note, failure);
       page.select(
         isEmpty
-            ? note
+            ? _lit(note)
             : cards.has(grid.index)
             ? cards[grid.index].root
             : null,

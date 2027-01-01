@@ -290,11 +290,17 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   content: ''; position: absolute; z-index: -1; width: var(--letterSize); height: var(--letterSize);
   background: var(--focus); border-radius: 50%;
 }
-.library.shelves .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--navHeight) + var(--buttonGap)) / 2); }
+.library.shelves .empty, .live-section .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--navHeight) + var(--buttonGap)) / 2); }
 .library .empty:not(.selected) { color: var(--textMuted); }
 .library .empty.selected { box-shadow: none; }
 .empty:not(:empty) { padding: var(--buttonPad); }
 .empty.selected { box-shadow: 0 0 0 var(--border) var(--focus); }
+.empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  width: max-content; max-width: calc(var(--canvas-w) - 2 * var(--gutter));
+}
+.empty > * + * { margin-top: var(--errorGap); }
+.empty .glyph { font-size: var(--errorSign); color: var(--textMuted); }
 .search .field, .keyboard { position: absolute; left: var(--gutter); width: calc(var(--keyboard) - var(--gutter)); }
 .search .field { top: var(--topBar); background: var(--surface); color: var(--textMuted); white-space: nowrap; overflow: hidden; }
 .keyboard { top: calc(var(--topBar) + var(--keyHeight) + var(--cardGap)); }
@@ -305,7 +311,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .key-row { display: flex; }
 .key-row .button { flex: 1; display: flex; align-items: center; justify-content: center; height: var(--keyHeight); margin: 0 var(--keyGap) var(--keyGap) 0; padding: 0 var(--smallGap); }
 .search .viewport { top: var(--topBar); left: var(--keyboard); }
-.search .empty { left: 68%; }
+.search .empty { left: 68%; max-width: 32%; }
 .album-info, .tracks, .listening .cover, .listening .record, .controls { position: absolute; top: var(--gutter); left: var(--gutter); width: var(--albumSide); }
 .album .cover { width: var(--albumSize); height: var(--albumSize); margin-bottom: var(--buttonPad); }
 .tracks { left: calc(var(--gutter) + var(--albumSide)); right: var(--gutter); width: auto; }
@@ -402,6 +408,10 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .library-options .button:not(.selected) { background: var(--clear); }
 .library-options .chosen { padding-right: calc(var(--optionInset) + var(--tick) + var(--buttonGap)); }
 .library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0; font-size: var(--tick); }
+.library-options .empty { max-width: 100%; }
+.library-options .empty .glyph { width: auto; font-size: var(--errorSign); }
+.library-options .empty .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: 0 var(--buttonPad); }
+.library-options .empty .button:not(.selected) { background: var(--surfaceRaised); }
 .option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option-words { flex: 1; min-width: 0; }
 .option-chosen { flex: none; }

@@ -82,7 +82,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   assert.equal(await selected(), 'All channels');
   await press('Down', 'Enter');
   await wait("document.querySelector('.live-tools').innerText.includes('Favourites')");
-  await see('.live-empty.selected');
+  await wait("document.querySelector('.guide .empty .button.selected')?.innerText === 'All channels'");
   await press('Enter');
   await see('.guide .live-cell.selected');
   await press('Up', 'Right', 'Right', 'Right', 'Enter');

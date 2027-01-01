@@ -76,10 +76,22 @@ class _LivePlaces {
       bar.dispose();
       remove();
     };
-    void empty(String text, {bool retry = false}) {
+    void empty(String text) {
       note.textContent = text;
       bar.focus();
-      bar.enter = () => retry ? refresh() : bar.focus();
+      bar.enter = bar.focus;
+    }
+
+    void fail(Object failure) {
+      _sign(note, failure);
+      bar.enter = () => page.select(_lit(note));
+      page.press = (key) {
+        if (bar.focused) return bar.press(key);
+        if (key == Key.back) return back();
+        if (key == Key.up) return bar.focus();
+        if (key == Key.ok) refresh();
+      };
+      if (!bar.focused) bar.enter();
     }
 
     bar.enter = () => bar.focus();
@@ -176,7 +188,7 @@ class _LivePlaces {
 
     final load = tab == LiveTvTab.schedule || tab == LiveTvTab.series ? schedule() : rows();
     load.onError<Exception>((error, _) {
-      if (page.active) empty('${problem(error)}   ·   ${t('try_again')}', retry: true);
+      if (page.active) fail(error);
     });
   }
 }

@@ -240,7 +240,9 @@ async function checkFolder() {
   await says('.tools .button.selected', 'Sort: Name');
   await press('Right', 'Enter');
   await says('.empty', 'No favourites here yet');
+  refused = '/Items';
   await press('Enter', 'Down');
+  await tryAgain();
   await see('.photo-tile.selected');
   console.log('Passed a folder with a page of its own, the order and the favourites');
 }
@@ -625,6 +627,14 @@ async function checkArtist() {
   console.log('Passed an artist with songs, albums, videos and the heart');
 }
 
+/** What a list has in its middle when the server did not give it. */
+async function tryAgain() {
+  await says('.empty .button.selected', 'Try again');
+  await see('.empty .glyph.error');
+  refused = null;
+  await press('Enter');
+}
+
 async function checkSongs() {
   await press('Left', 'Enter');
   await see('.songs .song-line.selected');
@@ -643,8 +653,11 @@ async function checkSongs() {
   await press('Right', 'Enter');
   await says('.drawer .selected .option-label', 'Favourites');
   await press('Enter', 'Enter', 'Escape', 'Escape');
-  await says('.songs .empty', 'Nothing matches · Clear filters');
+  await says('.songs .empty .type-heading', 'Nothing matches');
+  assert.equal(await text('.songs .empty .button'), 'Clear filters');
+  refused = '/Items';
   await press('Down', 'Enter');
+  await tryAgain();
   await see('.songs .song-line.selected');
   await press('Enter');
   await says('.listening .record .heading', 'In the Hall of the Mountain King');

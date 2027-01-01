@@ -211,19 +211,16 @@ class _RequestView {
       _note.textContent = '';
       return;
     }
+    if (list.failure case final failure?) return _sign(_note, failure);
     _note.textContent = switch (filter) {
-      _ when list.failure != null => problem(list.failure!),
       _ when list.total == null => '…',
       RequestFilter.waiting => t('requests_none_waiting'),
       RequestFilter.all => t('library_empty'),
       RequestFilter.own => t('requests_none'),
     };
-    if (list.failure != null) add(_note, 'button', t('try_again'));
   }
 
-  void _select() => page.select(
-    lines.count > 0 ? _rows[lines.index].root : _note.querySelector('.button') as web.HTMLElement? ?? _note,
-  );
+  void _select() => page.select(lines.count > 0 ? _rows[lines.index].root : _lit(_note));
 
   void _press(Key key) {
     if (tabs case final tabs? when tabs.focused) return tabs.press(key);

@@ -82,7 +82,7 @@ class _PhotoList {
     _count = add(bar, 'count type-small');
     _area = add(page.root, 'photo-grid');
     _track = add(_area, 'track');
-    _note = add(page.root, 'empty type-heading');
+    _note = add(_area, 'empty type-heading');
     final room = widthOf('canvas') - 2 * size('gutter') + size('photoGap');
     _columns = max(size('photoColumns'), (room / (size('photoWidth') + size('photoGap'))).round());
     _step = room / _columns;
@@ -145,17 +145,22 @@ class _PhotoList {
     return tools;
   }
 
+  void _tell() {
+    _note.textContent = '';
+    if (_total > 0) return;
+    if (_items.failure case final failure?) return _sign(_note, failure);
+    _note.textContent = switch (_items.total) {
+      null => '…',
+      _ when _isFavoritesOnly => t('favorites_empty'),
+      _ => t('library_empty'),
+    };
+  }
+
   void _draw() {
     if (!_page.active) return;
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_items.total == 0) _isAbove = true;
-    _note.textContent = _total > 0
-        ? ''
-        : _items.failure != null
-        ? '${problem(_items.failure!)}   ·   ${t('try_again')}'
-        : _items.total == 0
-        ? (_isFavoritesOnly ? t('favorites_empty') : t('library_empty'))
-        : '…';
+    _tell();
     final rows = (_total + _columns - 1) ~/ _columns;
     final room = heightOf('canvas') - _area.offsetTop;
     // One line stays in sight above the highlight.
@@ -179,7 +184,7 @@ class _PhotoList {
       if (_isAbove) {
         _page.select(_tools[_tool].button);
       } else {
-        _page.select(_total == 0 ? _note : _tiles[_index].root);
+        _page.select(_total == 0 ? _lit(_note) : _tiles[_index].root);
       }
     }
     if (_rest?.isActive == true) return;

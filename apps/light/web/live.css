@@ -30,11 +30,13 @@
   padding: 0 var(--navPad);
 }
 .live-tools .button.on:not(.selected) { color: var(--accent); }
-.live-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
 .live-scale {
   position: absolute; left: var(--edge); right: 0; top: calc(var(--grid) - var(--guideHeader));
   height: var(--guideHeader); color: var(--textMuted); font: var(--small-fontWeight) var(--guideTime)/var(--small-height) var(--typeface), sans-serif;
 }
+.live-scale[hidden] { display: none; }
+.guide .empty { top: calc((var(--canvas-h) + var(--grid) - var(--guideHeader)) / 2); }
+.channels .empty { top: calc((var(--canvas-h) + var(--grid)) / 2); }
 .live-day { width: var(--station); padding-left: var(--guideGutter); }
 .live-day, .midnight { color: var(--text); font-weight: var(--title-fontWeight); }
 .live-time { flex: 1; text-indent: var(--overlap); white-space: nowrap; }
