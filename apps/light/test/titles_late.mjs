@@ -7,11 +7,11 @@ const ALIKE = /^\/Items\/rich\/Similar$/;
 const LISTS = /^\/Items$/;
 
 /** Waits for the video to begin, or for the word that this browser cannot play it, and leaves it again. */
-async function watch({ press, see, text, wait }, it) {
+async function watch({ leaveVideo, press, see, text, wait }, it) {
   const before = it.starts.length;
   await press('Enter');
-  await wait(async () => it.starts.length > before || await text('.watch-message .button'));
-  await press('Escape');
+  await wait(async () => it.starts.length > before || await text('.between .button'));
+  await leaveVideo();
   await see('.detail .hero');
 }
 

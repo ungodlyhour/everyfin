@@ -417,7 +417,7 @@ async function checkShow() {
   await shows(photoId(5));
   await press('Left');
   await wait(playing);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.photo-page');
   await see('.photo-play');
   await advance(20000);
@@ -558,8 +558,9 @@ async function checkClips() {
   await wait(playing);
   await run('tv.move(3000); tv.end()');
   await wait(`tv.opens.length === ${before + 2}`);
+  await wait(playing);
   assert.deepEqual((await opened()).slice(before), [clipId(9), clipId(4)]);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.library .tools .selected');
 
   // A folder plays what is in it, and has a page of its own.
@@ -573,7 +574,8 @@ async function checkClips() {
   await press('Enter');
   await wait(`tv.opens.length === ${before + 3}`);
   assert.equal((await opened()).pop(), clipId(9));
-  await press('Escape');
+  await wait(playing);
+  await press('Escape', 'Escape');
   await see('.grid .card.selected');
   await press('Enter');
   await see('.alone .grid .card.selected');

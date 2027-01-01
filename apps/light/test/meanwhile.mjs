@@ -228,14 +228,14 @@ await walk('Music goes on for whoever comes back after a while, and the screen i
 }
 
 await walk('After a film the rows of Home are asked for once', async app => {
-  const { find, goTo, it, press, rest, see } = app;
+  const { find, goTo, it, leaveVideo, press, rest, see } = app;
   await goTo('Continue watching');
   await find('Right', 'Spring');
   await press('MediaPlayPause');
   await see('.watch');
   await rest(600);
   const before = it.server.requests.length;
-  await press('Escape');
+  await leaveVideo();
   await see('.home .card.selected');
   const { Id } = it.titles('Spring');
   for (const line of it.lines) line.say({ MessageType: 'UserDataChanged', Data: { UserId: it.server.people[0].Id, UserDataList: [{ ItemId: Id, Key: Id }] } });
