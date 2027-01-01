@@ -347,6 +347,31 @@ void main() {
     await f.ctx.finish();
   });
 
+  testWidgets('pressing again while the libraries are on their way opens one list', (tester) async {
+    final f = _Family(tester);
+    await f.settings();
+    await f.ctx.tapRow(_way);
+    final views = Completer<Object?>();
+    f.ctx.server.answers['GET /UserViews'] = views;
+    final before = f.ctx.server.to('/UserViews').length;
+    await f.tap(_put);
+    await f.tap(_put);
+    await f.tap(_play);
+    expect(f.ctx.server.to('/UserViews'), hasLength(before + 1));
+    views.complete(
+      newPage([
+        {'Id': 'a', 'Name': 'Films', 'CollectionType': 'movies'},
+      ]),
+    );
+    await f.ctx.settle();
+    expect(find.text('Films'), findsOneWidget);
+    await f.ctx.back();
+    expect(find.text('Films'), findsNothing);
+    await f.tap(_put);
+    expect(find.text('Films'), findsOneWidget);
+    await f.ctx.finish();
+  });
+
   testWidgets('with the remote a place can be chosen across a row and down', (tester) async {
     final f = _Family(tester);
     await f.settings(null);

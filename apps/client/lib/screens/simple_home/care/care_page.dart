@@ -53,6 +53,9 @@ class _CarePageState extends State<CarePage> {
   late final Session _session = SessionScope.of(context);
   late int? _where = widget.number;
   final _words = TextEditingController();
+
+  /// The server can take a while to say where to look, and nothing on the page shows that.
+  bool _isPicking = false;
   Care get _care => widget.care;
   CarePerson get _person => _visit.person;
   SimpleHome get _home => _care.home;
@@ -129,12 +132,16 @@ class _CarePageState extends State<CarePage> {
   }
 
   Future<void> _pick({int? number, bool play = false}) async {
+    if (_isPicking) return;
     if (!_visit.isOffered) return _leave();
     final BaseItemDto? title;
+    _isPicking = true;
     try {
       title = await pickTitle(context, play: play);
     } on Exception catch (error) {
       return _say(explainFailure(error));
+    } finally {
+      _isPicking = false;
     }
     if (!mounted || title == null) return;
     if (play) {
