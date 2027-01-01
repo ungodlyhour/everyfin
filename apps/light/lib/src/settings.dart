@@ -808,17 +808,7 @@ class _Settings {
           session.debugInformation.turnOff,
           detail: t('debug_off_here'),
         ),
-      _option(
-        t('report_send'),
-        () => app.load(
-          session.report,
-          (file) => _read(file == null ? t('report_refused') : t('report_sent'), show, (page) {
-            add(page, 'type-body', file == null ? t('report_refused_detail') : t('report_sent_detail', {'file': file}));
-          }),
-          show,
-        ),
-        detail: t('report_send_detail'),
-      ),
+      _option(t('report_send'), () => unawaited(app._report(app.current!)), detail: t('report_send_detail')),
     ], title: t('about_help')),
     _group([
       _option(t('privacy'), _privacy, detail: _privacyAddress, leadsOn: true),

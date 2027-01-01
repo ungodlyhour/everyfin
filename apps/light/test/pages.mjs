@@ -333,8 +333,8 @@ try {
   while (page.problems.length < 2) await run('new Promise(requestAnimationFrame)');
   page.problems.length = 0;
   await press('Enter');
-  await see('.alone');
-  assert.equal(await heading(), 'The report is on your server');
+  await see('.question .selected');
+  assert.equal(await run("document.querySelector('.question-title').textContent"), 'The report is on your server');
   assert.match(await run('document.body.innerText'), /under Logs: upload_everyfin.log/);
   assert.match(report, /^Everyfin [\d.]+ on TV, software Mozilla/);
   assert.ok(report.includes('with Jellyfin') && !report.includes('films'), 'and it has no password');

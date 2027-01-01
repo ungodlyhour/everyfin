@@ -37,13 +37,11 @@ extension LiveTvPages on App {
 
   void _channels(Session session, Action back, _LivePlaces sections, LiveTvTab tab, bool preview) {
     final guide = session.guide..refreshChannels();
-    load(() => guide.channels.value.take(1), (first) {
-      if (first.isEmpty && guide.filter.value == ChannelFilter.all) {
-        menu('failure', t('channels_none'), back).button(t('back'), back);
-      } else {
-        _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview);
-      }
-    }, back);
+    load(
+      () => guide.channels.value.take(1),
+      (_) => _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview),
+      back,
+    );
   }
 }
 

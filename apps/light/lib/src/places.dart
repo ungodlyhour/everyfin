@@ -213,7 +213,7 @@ class _Bar {
   void _show({required bool preview}) {
     final at = places.at;
     if (at == 0 || at == places.current) {
-      if (!preview && under != null) {
+      if (!preview) {
         focused = places.preview = false;
         _reveal();
         page.select(under);

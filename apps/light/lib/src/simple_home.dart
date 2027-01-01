@@ -217,13 +217,7 @@ class _LargeFailure {
       if (about case ServerUnreachable() || RequestRejected(isUnauthorized: true))
         _large(t('server_find'), () => app.findServer(_session, app.startAgain), icon: 'search'),
       _large(t('switch_person'), () => app.people(app.startAgain, over: _page), icon: 'switchPerson'),
-      if (reason == t('error_unexpected'))
-        _large(
-          t('report_send'),
-          () => app.load(_session.report, (file) {
-            app._tell(file == null ? t('report_refused') : t('report_sent'), app.startAgain);
-          }, app.startAgain),
-        ),
+      if (reason == t('error_unexpected')) _large(t('report_send'), () => unawaited(app._report(_page))),
     ]);
   }
 }

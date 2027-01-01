@@ -50,6 +50,7 @@ part 'details.dart';
 part 'details_outside.dart';
 part 'discover.dart';
 part 'entry.dart';
+part 'failure.dart';
 part 'favorites.dart';
 part 'find_server.dart';
 part 'home.dart';
@@ -381,26 +382,36 @@ class App {
     _ask(current!, t('exit_question', {'app': appName}), answers: [(t('exit'), platform.exit), (t('stay'), () {})]);
   }
 
-  /// [onFailure] hears of the page that says what went wrong.
+  /// [onFailure] hears of the page that says what went wrong, and [steps] are what helps besides another attempt. That
+  /// comes by itself as often as [every] says.
   Future<void> load<T>(
     Future<T> Function() ask,
     void Function(T) show,
     Action back, {
     String Function(Object) describe = problem,
-    void Function(Page page, Object error)? onFailure,
+    List<_Step> Function(Object)? steps,
+    void Function(Page page)? onFailure,
+    _Again every = _onceThere,
   }) async {
     final page = open('loading', back);
     waiting(page.root);
+    void again() => load(ask, show, back, describe: describe, steps: steps, onFailure: onFailure, every: every);
     try {
       final answer = await ask();
-      page.whenInFront(() => show(answer));
-    } on Object catch (error) {
-      page.whenInFront(() {
-        final failed = menu('failure', describe(error), back)
-          ..button(t('try_again'), () => load(ask, show, back, describe: describe, onFailure: onFailure));
-        failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
-        onFailure?.call(failed.page, error);
-      });
+      page.whenInFront(() => _show(page, () => show(answer)));
+    } on Object catch (error, stack) {
+      platform.log.error('Loading failed', error, stack);
+      page.whenInFront(
+        () => _show(page, () {
+          final failed = _Failure(this, back, describe, [
+            (label: t('try_again'), icon: null, choose: again),
+            ...?steps?.call(error),
+            if (session != null && describe(error) == t('error_unexpected'))
+              (label: t('report_send'), icon: null, choose: () => unawaited(_report(current!))),
+          ])..follow(error, every, ask, show);
+          onFailure?.call(failed.page);
+        }),
+      );
     }
   }
 }
@@ -409,6 +420,7 @@ class Page {
   Page(this.app, this.root, this.back) {
     press = (key) {
       if (key == Key.back) back();
+      if (key == Key.up) upToMusic();
     };
     if (const String.fromEnvironment('MEASURE') != '' && root.className != 'loading') _mark('page');
   }
