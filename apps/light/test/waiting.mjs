@@ -5,7 +5,7 @@ import { handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
 
 /** What the server keeps to itself for now, and what it turns away, by its method and address. */
-let late = null, refused = null, status = 503;
+let late = null, refused = null, bare = null, status = 503;
 const held = [];
 let sent = '';
 const it = await serveSimple(process.env.LIGHT_BUILD, {
@@ -13,6 +13,7 @@ const it = await serveSimple(process.env.LIGHT_BUILD, {
   reply({ path, search, method, body, headers, send, json, server }) {
     const asked = `${method} ${path}${search}`;
     if (refused?.test(asked)) return send(status), true;
+    if (bare?.test(asked)) return json({ Items: [], TotalRecordCount: 0 }), true;
     if (path === '/ClientLog/Document') {
       sent = String(body);
       json({ FileName: 'upload_everyfin.log' });
@@ -282,6 +283,70 @@ async function checkSearch() {
   console.log('The search types as in the client, and a channel that it finds starts');
 }
 
+/** Live TV has its tabs and tools before its channels, and every tab can be reached whatever becomes of them. */
+async function checkLive() {
+  const sections = ['Guide', 'Programmes', 'Channels', 'Recordings', 'Schedule', 'Series'];
+  await reload();
+  await see('.home .card.selected');
+  await goTo('Live TV');
+  late = /^GET \/LiveTv/;
+  await press('Enter');
+  await see('.live-tv .empty .fins');
+  assert.deepEqual(await all('.sub-bar .button'), sections);
+  await press('Up', 'Up', 'Right', 'Enter');
+  await see('.live-section .empty.selected .fins');
+  assert.equal(await text('.sub-bar .current'), 'Programmes');
+  await letGo();
+  await see('.live-section .card.selected');
+
+  refused = /^GET \/LiveTv/;
+  status = 500;
+  await press('Up', 'Right', 'Right', 'Enter');
+  await isLit('Try again');
+  await press('Up');
+  await isLit('Recordings');
+  await press('Left', 'Left', 'Left', 'Enter');
+  await see('.live-tv');
+  refused = null;
+  bare = /^GET \/LiveTv\/Programs/;
+  await press('Up', 'Up', 'Right', 'Enter');
+  await wait(async () => (await text('.empty.selected')) === 'The guide has nothing here at the moment.');
+  await press('Enter', 'Up');
+  await isLit('Programmes');
+  bare = null;
+
+  // Without the server each tab goes on by itself, and nothing moves while it asks.
+  status = 503;
+  for (const [place, tab] of ['Recordings', 'Schedule'].entries()) {
+    refused = /^GET \/LiveTv/;
+    await press(...Array(place ? 1 : 2).fill('Right'), 'Enter');
+    await isLit('Try again');
+    assert.equal(await text('.sub-bar .current'), tab);
+    await run("window.before = document.querySelector('.live-section')");
+    if (!place) {
+      const count = it.server.requests.length;
+      await wait(() => it.server.requests.slice(count).some(path => path.startsWith('/LiveTv/')));
+      await rest(300);
+      await isLit('Try again');
+    }
+    refused = null;
+    await see('.live-section .card.selected, .live-section .empty.selected, .live-section .planned.selected');
+    assert.ok(await run('before.isConnected'));
+    await press('Up');
+    await isLit(tab);
+  }
+
+  // Whoever is on the places stays there when something is planned on another device.
+  await press('Up');
+  await isLit('Live TV');
+  await run("window.before = document.querySelector('.live-section')");
+  for (const line of it.lines) line.say({ MessageType: 'TimerCreated', Data: { Id: 'x', ProgramId: 'y' } });
+  await wait('!before.isConnected');
+  await isLit('Live TV');
+  assert.equal(await run("document.querySelectorAll('.selected').length"), 1);
+  console.log('Live TV has its tabs while it loads, after it failed and with nothing in it');
+}
+
 try {
   await see('.home .card.selected');
   await checkHome();
@@ -289,6 +354,7 @@ try {
   await checkLate();
   await checkFace();
   await checkSearch();
+  await checkLive();
   assert.deepEqual(page.problems, []);
 } catch (error) {
   if (process.env.LIGHT_SHOTS) await page.shoot(`${process.env.LIGHT_SHOTS}/waiting-problem.png`);

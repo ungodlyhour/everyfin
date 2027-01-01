@@ -388,7 +388,7 @@ class _Listing {
       } else if (guide.filter.value != ChannelFilter.all) {
         _offer(note, t('list_no_match'), t('channels_all'));
       } else {
-        _say(note, t('channels_none'));
+        _sayWith(note, 'liveTv', t('channels_none'));
       }
       return select(_lit(note));
     }

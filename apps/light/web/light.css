@@ -297,6 +297,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   font: var(--heading-fontWeight) var(--heading-fontSize)/var(--heading-height) var(--typeface), sans-serif;
 }
 .empty.selected { color: var(--text); }
+.empty .quiet { color: var(--textMuted); }
 .empty > * + * { margin-top: var(--errorGap); }
 .empty .glyph { font-size: var(--errorSign); color: var(--textMuted); }
 .empty .fins { position: static; transform: none; }

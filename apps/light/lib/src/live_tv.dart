@@ -35,13 +35,10 @@ extension LiveTvPages on App {
     }, back);
   }
 
+  /// Its tabs and tools are there at once, and the channels as soon as they come.
   void _channels(Session session, Action back, _LivePlaces sections, LiveTvTab tab, bool preview) {
-    final guide = session.guide..refreshChannels();
-    load(
-      () => guide.channels.value.take(1),
-      (_) => _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview),
-      back,
-    );
+    session.guide.refreshChannels();
+    _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview);
   }
 }
 
@@ -169,6 +166,7 @@ class _LivePage {
 
   /// What is over goes, also for whoever comes back hours later.
   void follow() {
+    if (guide.channels.value.failure != null) unawaited(guide.channels.value.retry(0));
     cursor.tick();
     listing?.draw(refresh: true);
   }

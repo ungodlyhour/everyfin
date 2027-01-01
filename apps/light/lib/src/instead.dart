@@ -19,6 +19,12 @@ web.HTMLElement _waitingPicture(Page page) => waiting(page.root)..classList.add(
 /// A few words where a list would be. Without any there is nothing in its place.
 void _say(web.HTMLElement note, String words) => _fill(note, words, () => note.textContent = words);
 
+/// The same below a sign. There is nothing to do about it, so it never lights up.
+void _sayWith(web.HTMLElement note, String icon, String words) => _fill(note, '$icon\n$words', () {
+  add(note, 'glyph $icon');
+  add(note, 'quiet type-heading', words);
+});
+
 /// The same with a button for what OK does about it: MessagePanel in the client.
 void _offer(web.HTMLElement note, String words, String action) => _fill(note, '$words\n$action', () {
   add(note, 'type-heading', words);
