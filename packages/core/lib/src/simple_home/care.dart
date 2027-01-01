@@ -81,7 +81,11 @@ class Care {
 
   /// Whose page there is to choose. [mine] is there for a title, when they have such a page.
   Future<List<CarePerson>> findPeople({CarePerson? mine}) async {
-    if (looksAfter) await load();
+    if (looksAfter) {
+      await load();
+    } else {
+      people.clear();
+    }
     return [
       if (home.isOn) ?mine,
       for (final person in people.values)

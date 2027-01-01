@@ -17,7 +17,7 @@ const _film = BaseItemDto({'Id': 'film', 'Name': 'Spring', 'Type': 'Movie'});
 
 class _Context {
   _Context({bool looksAfter = true, bool enabled = false, bool isAdministrator = false}) {
-    store.values['s1/anna/plugin'] = jsonEncode({
+    said = {
       'plugin': '1',
       'features': {
         'simple': {
@@ -32,8 +32,12 @@ class _Context {
           'administrator': isAdministrator,
         },
       },
-    });
+    };
+    store.values['s1/anna/plugin'] = jsonEncode(said);
   }
+
+  /// By the plugin.
+  late final _Json said;
 
   final store = MemoryStore();
   final events = FakeLine();
@@ -92,6 +96,15 @@ void main() {
     final alone = _Context(looksAfter: false, enabled: true);
     expect((await alone.care.findPeople(mine: mine)).map((one) => one.id), ['anna']);
     expect(alone.server.requests, isEmpty);
+  });
+
+  test('whoever has nobody left to look after gets none of them to choose', () async {
+    const mine = CarePerson('anna', 'Anna');
+    final ctx = _Context(enabled: true);
+    await ctx.care.findPeople(mine: mine);
+    ctx.server.answers['GET /everyfin/api/about'] = _Context(looksAfter: false, enabled: true).said;
+    await ctx.plugin.ask();
+    expect((await ctx.care.findPeople(mine: mine)).map((one) => one.id), ['anna']);
   });
 
   test('a change that comes too late shows the newer page and can be sent again', () async {
