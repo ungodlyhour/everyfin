@@ -46,7 +46,8 @@ class _OtherDevices {
   /// What would play here goes there, and the page stays.
   void play(Action back, Future<bool> Function(QueuePlayer) play) {
     unawaited(play(session.player));
-    if (app.current!.root.className == 'loading') back();
+    // It only led here. A channel that began on a card has nothing to show either.
+    if (app.current!.root.matches('.loading, .passed')) back();
     _origin = (page: app.current!, back: back);
   }
 

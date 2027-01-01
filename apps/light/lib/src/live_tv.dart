@@ -136,6 +136,7 @@ class _LivePage {
     page.enterContent = () {
       if (listing?.bar == true) listing!.press(Key.ok);
     };
+    page.root.classList.toggle('passed', fromCard);
     browse(guideMode: tab == LiveTvTab.guide, bar: preview || page.bar?.focused == true);
     session.liveTv.getGuideEnd().then((end) => cursor.end = end).ignore();
   }
@@ -251,10 +252,6 @@ class _LivePage {
   }
 
   void tune(BaseItemDto channel, {bool playKey = false, Programme? show, bool liveOnly = false}) {
-    if (session.isDirected) {
-      unawaited(session.player.play(channel));
-      return fromCard ? page.back() : null;
-    }
     final current =
         show ??
         guide.lookAt(channel.id!, now).now.programme ??
@@ -272,11 +269,13 @@ class _LivePage {
         onBack: fromCard && strip == null ? page.back : null,
       );
     }
+    if (session.isDirected) return page.app.othersFor(session).play(page.back, (player) => player.play(channel));
     if (listing != null) {
       if (strip == null) wasGuide = listing!.guideMode;
       dismiss();
     }
     final same = strip?.channel.id == channel.id && !session.player.hasFailed;
+    page.root.classList.remove('passed');
     final playing = strip ??= _LiveStrip(this, channel);
     playing.tune(channel);
     if (same && playKey) playing.toggle();

@@ -12,7 +12,7 @@ function answerAsBedroom({ path, method, search, body, json, send, server, state
     Id: 'bed', DeviceId: 'bed', DeviceName: 'Bedroom', Client: 'Jellyfin Web', UserId: server.people[0].Id, UserName: server.people[0].Name,
     SupportsRemoteControl: true, SupportedCommands: COMMANDS, PlayState: { CanSeek: true, VolumeLevel: 50, IsMuted: false },
   };
-  state.find ??= id => [...server.library.all, ...server.recorded.channels].find(one => one.Id === id);
+  state.find ??= id => [...server.library.all, ...server.recorded.channels, ...server.recordings.made.map(one => server.recordings.describe(one))].find(one => one.Id === id);
   state.report ??= () => { for (const line of state.lines) line.say({ MessageType: 'Sessions', Data: state.isGone ? [] : [bed] }); };
   const query = new URLSearchParams(search);
   const change = (fields = {}) => {
@@ -349,4 +349,49 @@ await walk('What is on here goes to another TV from the menu over it, and a chan
   await press('Enter');
   await see('.live-tv.tuned');
   await wait(() => it.told.at(-1) === 'Stop');
+}, { reply: answerAsBedroom, onTv: true });
+
+await walk('What is being recorded can go to another TV from its beginning as well', async app => {
+  const { choose, find, goToPlace, it, openMenu, press, see, shot, text, toast, wait } = app;
+  const show = ordinary(it);
+  const told = (...words) => wait(() => words.every(word => it.told.at(-1)?.includes(word)));
+  await press('Up', 'Left', 'Left', 'Enter');
+  await see('.who .selected');
+  await choose('Play on another device');
+  await wait(async () => (await app.all('.drawer .option-label')).includes('Bedroom'));
+  await choose('Bedroom');
+  await toast('What you play now goes to Bedroom');
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await find('Down', show.now);
+  await openMenu();
+  await choose('Record');
+  await toast('Recording has started');
+  await press('Enter');
+  await see('.asking .selected');
+  assert.match(await text('.question'), /This is being recorded/);
+  await shot('device-live-or-start');
+  await press('Enter');
+  await see('.remote-controls .selected');
+  await told('PlayNow', show.channel);
+  await press('Escape');
+  await see('.guide .live-cell.selected');
+  await press('Enter');
+  await see('.asking .selected');
+  await press('Right', 'Enter');
+  await wait(() => it.told.length === 2);
+  await told('PlayNow', show.now);
+
+  // Where it began on a card, nothing of Live TV stays here.
+  await press('Escape', 'Escape', 'Escape');
+  await see('.home .card.selected');
+  await app.goTo('On now');
+  await find('Right', show.now);
+  await press('Enter');
+  await see('.asking .selected');
+  await press('Right', 'Enter');
+  await wait(() => it.told.length === 3);
+  await see('.remote-controls .selected');
+  await press('Escape');
+  await see('.home .card.selected');
 }, { reply: answerAsBedroom, onTv: true });
