@@ -27,6 +27,19 @@ const sound = (Index, Language, LocalizedLanguage, Codec) =>
 const words = (Index, Language, LocalizedLanguage, Codec) =>
   ({ Type: 'Subtitle', Index, Language, LocalizedLanguage, Codec, IsTextSubtitleStream: true, IsExternal: true, SupportsExternalStream: true });
 
+/** What plays has the tracks of the test as well. */
+const withTracks = {
+  onTv: true,
+  reply({ method, path, search, headers, body, json, server, state }) {
+    if (!state.tracks || !path.endsWith('/PlaybackInfo')) return false;
+    server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: answer }) => {
+      answer.MediaSources[0].MediaStreams.push(...state.tracks);
+      json(answer);
+    });
+    return true;
+  },
+};
+
 await walk('The tracks of what plays begin with the languages of this person, and two of one name say how they differ', async app => {
   const { all, find, goTo, it, press, see, wait } = app;
   const source = Object.assign(it.titles('Spring').Source, { DefaultAudioStreamIndex: 2 });
@@ -325,18 +338,39 @@ await walk('A channel has the buttons of the other apps, and only those that lea
   await isLit('Subtitles');
   await press(...Array(9).fill('Left'));
   await isLit('Go to live');
-}, {
-  onTv: true,
-  early: clock,
-  reply({ method, path, search, headers, body, json, server, state }) {
-    if (!state.tracks || !path.endsWith('/PlaybackInfo')) return false;
-    server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: answer }) => {
-      answer.MediaSources[0].MediaStreams.push(...state.tracks);
-      json(answer);
-    });
-    return true;
-  },
-});
+}, { ...withTracks, early: clock });
+
+/** Everything as large as it can be. */
+const large = `{ const read = Storage.prototype.getItem;
+Storage.prototype.getItem = function (key) { return key.endsWith('/display_size') ? 'largest' : read.call(this, key); }; }`;
+
+await walk('The buttons of a channel keep their names, and move along where there is no room for all', async app => {
+  const { it, lit, press, rest, run, shot, wait } = app;
+  const look = () => run(`Array.from(document.querySelectorAll('.live-buttons .button'), button => {
+    const { left, right } = button.getBoundingClientRect();
+    return { left, right, isLit: button.matches('.selected'), isCut: button.scrollWidth > button.clientWidth };
+  })`);
+  const width = await run('innerWidth');
+  it.tracks = [sound(2, 'fre', 'French', 'aac'), words(3, 'eng', 'English', 'srt')];
+  await tuneIn(app);
+  await press('PageUp');
+  await wait(`!!document.querySelector('.live-buttons .live-audio') && tv.state === 'playing'`);
+  await press('Enter', 'Down', 'Right');
+  await wait(`!!document.querySelector('.live-number.selected')`);
+  const [sign, button] = await run(`['.live-number .glyph', '.live-number'].map(one => getComputedStyle(document.querySelector(one)).color)`);
+  assert.equal(sign, button, 'The sign of the keypad is as dark as that of the others');
+  for (; await lit() !== 'More'; await press('Right'), await rest(300)) {
+    const all = await look();
+    assert.ok(!all.some(({ isCut }) => isCut), 'A name is cut off');
+    assert.ok(all.some(({ isLit, left, right }) => isLit && left > 0 && right < width), 'The remote is out of sight');
+  }
+  const all = await look();
+  assert.ok(all[0].left < 0 && all.at(-1).right < width, 'There is no room for all');
+  await shot('channel-buttons-large');
+  await press('Up', 'Down');
+  await app.isLit('More');
+  assert.deepEqual(await look(), all);
+}, { ...withTracks, early: large });
 
 await walk('A channel has the same menu as a film, and goes to sleep in time', async app => {
   const { choices, choose, find, gone, press, run, see, shot, text, wait } = app;

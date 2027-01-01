@@ -164,8 +164,7 @@
 .live-strip .readout.selected .marker::after {
   content: ""; position: absolute; transform: translate(-50%,-50%); width: var(--icon); height: var(--icon); background: var(--focus); border-radius: 50%;
 }
-.live-buttons { margin-top: var(--radius); height: var(--options); }
-.live-buttons .button { flex-shrink: 1; }
+.live-buttons { position: relative; margin-top: var(--radius); height: var(--options); }
 .live-buttons .button + .button { margin-left: var(--quietGap); }
 .live-buttons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .live-buttons .button.live-favorite:not(.selected) { color: var(--accent); }

@@ -20,7 +20,7 @@
 .wish-amount { margin-top: var(--wishGap); color: var(--textMuted); }
 .standing-text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .standing-line { position: relative; width: var(--standingLine); height: var(--barHeight); margin-top: var(--standingGap); background: var(--ahead); border-radius: var(--barHeight); }
-.number { color: var(--text); }
+.placeholder.number { color: var(--text); }
 .person-copy { flex-direction: row; align-items: flex-end; justify-content: flex-start; padding-bottom: var(--personBottom); }
 .person-copy.copy > * + * { margin-top: 0; }
 .person-photo { width: var(--poster-w); height: var(--poster-h); margin-right: var(--personGap); }

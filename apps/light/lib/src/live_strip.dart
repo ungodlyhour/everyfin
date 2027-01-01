@@ -63,6 +63,9 @@ class _LiveStrip {
   bool visible = true;
   LiveButton? button;
   LiveButton? _last;
+
+  /// The one that the others have moved along for.
+  web.HTMLElement? _brought;
   final buttons = <LiveButton, web.HTMLElement>{};
 
   void tune(BaseItemDto item) {
@@ -102,7 +105,8 @@ class _LiveStrip {
 
   void hide() {
     visible = false;
-    button = _last = null;
+    button = _last = _brought = null;
+    actions.style.transform = '';
     _fins.concealed = true;
     root.style.display = 'none';
     if (live.listing == null && !live.dial.open) live.page.select(null);
@@ -315,7 +319,9 @@ class _LiveStrip {
     if (layout != stateKey) {
       layout = stateKey;
       buttons.clear();
-      actions.textContent = '';
+      actions
+        ..textContent = ''
+        ..style.transform = '';
       for (final command in choices) {
         if (command == LiveButton.pause) {
           buttons[command] = timeline;
@@ -343,7 +349,11 @@ class _LiveStrip {
         if (!symbol) add(control, 'tool-label', name);
       }
     }
-    if (live.listing == null) live.page.select(buttons[button]);
+    final lit = buttons[button];
+    if (live.listing == null) live.page.select(lit);
+    if (lit == null || lit == timeline || lit == _brought) return;
+    _brought = lit;
+    _moveAlong(actions, lit, room: actions.clientWidth, length: actions.scrollWidth);
   }
 
   void remove() {
