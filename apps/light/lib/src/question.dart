@@ -51,7 +51,7 @@ Future<T?> _hold<T extends Object>(
   final session = app.session;
   final answer = Completer<T?>();
   T? found;
-  final over = _overlay(page, 'held', onClose: () => answer.complete(found));
+  final over = _overlay(page, 'held', onClose: () => answer.complete(found))..isOnWay = true;
   waiting(over.root);
   if (text != null) add(over.root, 'looking type-heading', text);
   void say(String text) {

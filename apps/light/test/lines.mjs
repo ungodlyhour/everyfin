@@ -6,7 +6,7 @@ export function linesOf(http) {
   http.on('upgrade', (request, socket) => {
     const accept = createHash('sha1').update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
-    const line = { say(message) {
+    const line = { address: request.url, say(message) {
       const text = Buffer.from(JSON.stringify(message));
       const head = text.length < 126 ? Buffer.from([0x81, text.length]) : Buffer.from([0x81, 126, text.length >> 8, text.length & 255]);
       socket.write(Buffer.concat([head, text]));

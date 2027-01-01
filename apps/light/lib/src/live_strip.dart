@@ -20,6 +20,8 @@ class _LiveStrip {
     actions = add(root, 'live-buttons');
     updates = [
       watch.channel.listen((item) {
+        // A group can go on with something else, which has a page of its own.
+        if (item == null && !player.isIdle) return;
         // The time to sleep has come, or somebody has ended it from elsewhere.
         if (item == null) return live.stop();
         if (item.id != channel.id) _change(item);
@@ -45,6 +47,12 @@ class _LiveStrip {
   late final web.HTMLElement root, icon, station, clock, title, progress, next, message, actions;
   late final _fins = _waitingPicture(live.page);
   late final offers = _Offers(live.page, live.session, onAge: _settle);
+  late final badge = _GroupBadge(
+    live.page,
+    live.session,
+    hasControls: () => visible,
+    hasRoom: () => live.listing == null && !info.isShown,
+  );
   late final web.HTMLElement timeline, stateIcon, start, end, marker;
   Record? layout;
   late final List<Action> updates;
@@ -86,8 +94,8 @@ class _LiveStrip {
     if (select != null && select != LiveButton.pause) _last = select;
     rest?.cancel();
     rest = Timer(delay('controlsTimeout'), () {
-      if (live.listing != null || live.options.open || live.dial.open || !live.page.active) return;
-      if (playback.state.value.phase == PlaybackPhase.playing && !player.hasFailed) hide();
+      if (live.listing != null || live.options.open || live.dial.open || !live.page._isInFront) return;
+      if (_isPlaying) hide();
     });
     draw();
   }
@@ -101,12 +109,16 @@ class _LiveStrip {
     _settle();
   }
 
+  bool get _isPlaying => playback.state.value.phase == PlaybackPhase.playing && !player.hasFailed;
+
   /// What is offered has the remote as long as nothing else is over the picture.
   void _settle() {
+    if (live.strip != this) return;
     offers.show(isWanted: true);
     final isBare = !visible && live.listing == null && !live.options.open && !live.dial.open;
     isBare ? offers.enter() : offers.leave();
     live.page.root.classList.toggle('has-bar', visible);
+    badge.draw();
   }
 
   void pause() {
@@ -343,6 +355,8 @@ class _LiveStrip {
     info.hide();
     _fins.remove();
     offers.dispose();
+    badge.dispose();
+    if (live.page.app._stage == live) live.page.app._stage = null;
     live.page.root.classList.remove('has-bar');
     root.remove();
   }

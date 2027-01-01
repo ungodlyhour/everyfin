@@ -33,10 +33,13 @@ extension Watch on App {
       session.usesSimpleHome ? _SimpleWatch.open(this, session, back) : _Watch(open('watch', back), session);
 }
 
-class _Watch {
+class _Watch implements _Stage {
   _Watch(this.page, this.session);
 
+  @override
   final Page page;
+  @override
+  bool get isForChannels => false;
   final Session session;
   QueuePlayer get player => session.player;
   Playback get playback => session.playback;
@@ -47,6 +50,7 @@ class _Watch {
   late final offers = _Offers(page, session, onAge: _settle);
   late final cover = _Cover(page, session);
   late final _fins = _waitingPicture(page);
+  late final _badge = _GroupBadge(page, session, hasControls: () => controls.visible, hasRoom: () => !info.isShown);
   final _remove = <Action>[];
   Timer? _hide, _tick;
   bool _leaving = false;
@@ -62,6 +66,7 @@ class _Watch {
   _WatchBar newBar() => _Controls(page, session, mark);
 
   void start(Future<bool> Function(QueuePlayer) play) {
+    page.app._stage = this;
     page
       ..control = _media
       ..press = _press
@@ -117,6 +122,12 @@ class _Watch {
     unawaited(play(player));
   }
 
+  @override
+  bool giveWay() => false;
+
+  @override
+  void checkWait() => _update();
+
   void _startClock() {
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       unawaited(player.tick());
@@ -162,7 +173,9 @@ class _Watch {
     mark.cancel();
     controls.dispose();
     offers.dispose();
+    _badge.dispose();
     info.hide();
+    if (page.app._stage == this) page.app._stage = null;
   }
 
   void _refreshButtons() {
@@ -171,7 +184,7 @@ class _Watch {
 
   void _update() {
     if (!_active) return;
-    if (player.isIdle) return unawaited(_stop());
+    if (player.isIdle) return session.isComingAlong ? null : unawaited(_stop());
     final queue = player.state.value;
     final state = playback.state.value;
     if (_item != queue.item?.id || _busy) {
@@ -237,6 +250,7 @@ class _Watch {
     _isOnOffer = offers.isShown && (_isOnOffer || !controls.visible);
     final isOnLine = player.canSelectTracks && controls.visible && !_isOnOffer && !controls.inMenu;
     page.root.classList.toggle('on-line', isOnLine);
+    _badge.draw();
     if (controls.panel.open) return;
     if (_busy) return cover.enter();
     _isOnOffer && !controls.inMenu ? offers.enter() : offers.leave();

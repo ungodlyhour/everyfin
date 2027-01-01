@@ -333,8 +333,9 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   max-width: calc(var(--canvas-w) - var(--keyboard) - 2 * var(--gutter));
 }
 .listening > .cover, .listening .record, .controls { position: absolute; top: var(--gutter); left: var(--gutter); width: var(--albumSide); }
-.listening, .black { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--background); z-index: 3; }
-.black { z-index: 6; }
+.listening, .black { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--background); z-index: 6; }
+/* What is opened from there is in front of it, and what was there before is not. */
+.listening ~ .covering { z-index: 6; }
 .listening { --edge: calc((var(--canvas-w) - var(--playingCover) - var(--playingGap) - var(--playingWidth))/2); }
 .listening > .cover { left: var(--edge); top: var(--faceWords); width: var(--playingCover); height: var(--playingCover); }
 .listening .record { left: calc(var(--edge) + var(--playingCover) + var(--playingGap)); width: var(--playingWidth); top: calc(var(--faceWords) + var(--playingCover)/2); transform: translateY(-50%); }
@@ -422,7 +423,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .library-options .empty .glyph { width: auto; font-size: var(--errorSign); }
 .library-options .empty .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: calc(2 * var(--sink)) var(--buttonPad) 0; }
 .library-options .empty .button:not(.selected) { background: var(--surfaceRaised); }
-.option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .option-words { flex: 1; min-width: 0; }
 .option-chosen { flex: none; }
 .selected .option-detail, .selected .option-chosen, .selected .chevron { color: var(--surfaceRaised); }

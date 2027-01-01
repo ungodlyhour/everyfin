@@ -246,6 +246,7 @@ class _PlayingOptions extends _Options {
         ),
       sleep,
       _option(t('play_on'), () => unawaited(sendOn()), icon: 'cast'),
+      ?page.app._watchTogether(session),
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
       if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)

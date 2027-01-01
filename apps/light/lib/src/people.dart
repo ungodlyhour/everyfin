@@ -31,6 +31,7 @@ extension People on App {
     _WhoElse(this, session, page, isOver: back == null).offer(
       back ?? () => _comeBack(page),
       more: [
+        ?_watchTogether(session),
         _option(t('play_on'), () => unawaited(othersFor(session).open()), detail: _others?.chosen, icon: 'cast'),
         if (session.canGoUnnoted)
           _option(

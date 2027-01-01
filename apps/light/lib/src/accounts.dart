@@ -17,6 +17,7 @@ extension Accounts on App {
       music?.dispose();
       music = null;
       _others = null;
+      _together = null;
       _stopArrivals();
       toasts.startOver();
       if (signOut) {

@@ -166,6 +166,8 @@ class _Information {
   bool _asking = false;
   PlayedSound? _sound;
 
+  bool get isShown => _panel != null;
+
   void update() {
     if (!session.preferences.isInfoShown.value || !playback.isOpen) return hide();
     if (_timer != null) return;

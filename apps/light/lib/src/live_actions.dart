@@ -54,9 +54,7 @@ class _OnTv {
   _LivePage? _uncoverLive() {
     final live = this.live;
     if (live == null || page != live.page && live.strip == null) return null;
-    for (var over = app.current!; over != live.page; over = app.current!) {
-      over.back();
-    }
+    app._uncoverAll(live.page);
     return live;
   }
 

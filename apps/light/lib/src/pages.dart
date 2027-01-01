@@ -9,6 +9,7 @@ import 'package:core/core.dart';
 import 'package:core/core.dart' as core show Place;
 import 'package:core/device_words.dart';
 import 'package:core/file_words.dart';
+import 'package:core/group_words.dart';
 import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
@@ -138,12 +139,14 @@ part 'song_sign.dart';
 part 'songs.dart';
 part 'split_page.dart';
 part 'spotlight.dart';
+part 'stage.dart';
 part 'stand.dart';
 part 'story.dart';
 part 'title_head.dart';
 part 'title_page.dart';
 part 'title_rows.dart';
 part 'toasts.dart';
+part 'together.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
@@ -224,6 +227,10 @@ class App {
   final _news = <String>{};
   MusicStrip? music;
   _OtherDevices? _others;
+  _Together? _together;
+
+  /// Where what plays is to be seen.
+  _Stage? _stage;
   late final saver = _Saver(this);
   Places? places;
   _SimpleStart? simpleStart;
@@ -413,6 +420,21 @@ class App {
     if (!_isBelow(page)) _below.add((page: page, holds: holds));
   }
 
+  /// What is out of sight for as long as a picture is over this page. It is on the layer below the app, so whatever lies
+  /// under it would be seen.
+  final _concealed = <Page, List<web.HTMLElement>>{};
+
+  List<web.HTMLElement> _conceal() {
+    final layers = [
+      for (var layer = screen.firstElementChild; layer != null; layer = layer.nextElementSibling)
+        if (layer case final web.HTMLElement layer when !layer.concealed && layer != toasts.root) layer,
+    ];
+    for (final layer in layers) {
+      layer.concealed = true;
+    }
+    return layers;
+  }
+
   Page _openAside(Page below, String name, Action back) {
     if (current == below) {
       below.cover();
@@ -420,10 +442,14 @@ class App {
       current!.leave();
       _aside.removeLast().remove();
     }
+    final isStage = _isStage(name);
+    if (isStage) _concealed[below] ??= _conceal();
     final root = add(screen, '$name covering');
     _aside.add(root);
     toasts.over(screen);
-    return current = Page(this, root, back)..controlBelow = below.controlBelow;
+    final page = current = Page(this, root, back)..controlBelow = below.controlBelow;
+    if (isStage) music?.attach(page);
+    return page;
   }
 
   /// Leads back to [page], as it was. Without that page, to the one before it.
@@ -436,6 +462,9 @@ class App {
         _aside.removeLast().remove();
       }
       over = _below.removeLast().page;
+      for (final layer in _concealed.remove(over) ?? const <web.HTMLElement>[]) {
+        layer.concealed = false;
+      }
     }
     _uncover(page);
   }
@@ -445,16 +474,19 @@ class App {
     final below = [..._below.reversed];
     _below.clear();
     _aside.clear();
+    _concealed.clear();
     for (final (:page, holds: _) in below) {
-      if (page != current) page.leave();
+      if (page == current) continue;
+      page.bar?.dispose();
+      page.leave();
     }
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
-    current?.bar?.dispose();
     saver.touch();
     if (_below.lastOrNull case (:final page, :final holds)? when holds(name)) return _openAside(page, name, back);
+    current?.bar?.dispose();
     _carried.take(screen);
     _letGoBelow();
     current?.leave();
@@ -560,6 +592,10 @@ class Page {
 
   /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
   Page? behind;
+
+  /// What it lies over, for one that is no page of its own.
+  Page? source;
+  Page get ground => source?.ground ?? this;
   bool get active => app.current == this || app.current?.behind == this;
   bool isA(String name) => root.classList.contains(name);
   bool get isSeen => active && !app.away && !app.saver.idle.isIdle.value;
@@ -673,7 +709,13 @@ class Page {
     _covered = lit;
   }
 
-  void uncover() => highlight(_covered);
+  void uncover() => relight(_covered);
+
+  /// Gives the highlight back to what had it. On Home that has grown by then.
+  void relight(web.HTMLElement? lit) {
+    highlight(lit);
+    if (isA('home')) focus?.classList.add('enlarged');
+  }
 
   /// Whether what it is for has not come yet.
   bool isOnWay = false;

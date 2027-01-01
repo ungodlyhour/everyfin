@@ -149,6 +149,7 @@ class _Bar {
     final line = add(page.root, 'navigation');
     _bar = add(line, 'bar');
     insert(0);
+    _group = _GroupStop(this, buttons.first);
     _clip = add(_bar, 'places');
     _track = add(_clip, 'places-track');
     for (var i = 1; i < places.tabs.length; i++) {
@@ -174,10 +175,15 @@ class _Bar {
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),
       places.session.isUnnoted.listen((_) => note()),
+      places.session.group.listen((_) {
+        _group.update();
+        _reveal();
+      }),
       page.app.accounts.all.listen((_) => _showFace()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
+    _group.update();
     note();
     tick();
     focused = places.preview;
@@ -188,6 +194,7 @@ class _Bar {
   final Page page;
   final buttons = <web.HTMLElement>[];
   late final web.HTMLElement _bar, _clip, _track;
+  late final _GroupStop _group;
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
@@ -238,7 +245,8 @@ class _Bar {
     }
     _tellCurrent();
     _reveal();
-    if (focused && page.bar == this && page.app.current == page) page.highlight(buttons[places.at]);
+    if (focused && !_group.isSelected && page.bar == this && page.app.current == page)
+      page.highlight(buttons[places.at]);
   }
 
   void dispose() {
@@ -308,6 +316,7 @@ class _Bar {
   bool press(Key key) {
     if (!focused) return false;
     _change?.cancel();
+    if (_group.press(key)) return true;
     if (key == Key.back) {
       if (places.current == Places.home) {
         page.back();

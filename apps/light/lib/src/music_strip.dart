@@ -55,18 +55,27 @@ class MusicStrip {
 
   /// A video that was on has to be out of the way first: SessionHost in the client.
   void _onStart() {
-    if (!_isAtVideo) return;
-    page.back();
+    if (app._stage != null) bringUp();
+  }
+
+  /// What begins by itself is in front of whatever somebody has open.
+  void bringUp() {
+    app.saver.touch();
+    wake();
+    app._clearStage();
+    if (_playing != null) return app._uncoverAll(page);
+    if (page != app.current) attach(app.current!);
     open();
   }
 
-  /// A list can go on with a video, which has a page of its own. Whoever asks for one has brought the page for it.
+  /// A list can go on with a video, which has a page of its own. Whoever asks for one brings the page for it.
   void _onSong() {
     final player = session.player;
     final isSameList = _asked == player.asked.value;
     if (song != null) _asked = player.asked.value;
-    if (song != null || !isSameList || !player.hasVideo || _isAtVideo) return changed();
-    app._screen(session, app.startAgain).start((_) async => true);
+    if (song != null || !isSameList || !player.hasVideo) return changed();
+    app._bringUp(session);
+    changed();
   }
 
   /// The page of the song asks about the sleep timer itself. Anywhere else it is only said, once.
@@ -89,6 +98,8 @@ class MusicStrip {
     final isInFront = _playing != null && page.isOnWay;
     _opening = null;
     _playing?.dispose();
+    _corner?.remove();
+    _black?.remove();
     page = next;
     _saved = null;
     _selected = false;
@@ -104,7 +115,7 @@ class MusicStrip {
   }
 
   void _stand() {
-    final corner = page.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
+    final corner = page.ground.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
     if (_sign.root.parentElement != corner) corner.insertBefore(_sign.root, corner.firstChild);
   }
 
@@ -244,7 +255,7 @@ class MusicStrip {
     _playing?.dispose();
     _playing = null;
     _selected = false;
-    page.highlight(_saved);
+    page.relight(_saved);
     _saved = null;
     page.goOn();
   }
