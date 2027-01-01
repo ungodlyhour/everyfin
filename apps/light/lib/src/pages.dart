@@ -371,7 +371,7 @@ class App {
     unawaited(write(session?.preferences.typeface.value ?? Typeface.ordinary));
     final root = add(screen, name);
     final page = current = Page(this, root, back);
-    if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {
+    if (places case final tabs? when name == 'home' || !_whoPages.contains(name) && back == tabs.returnHome) {
       page.bar = tabs.mount(page);
     }
     toasts.over(screen);

@@ -192,6 +192,7 @@ try {
   await see('.who .selected');
   await press(...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
+  assert.equal(await run("document.querySelector('.navigation')"), null, 'It is about nobody yet');
   await press('Enter', 'Enter');
   await see('.sign-in');
   await press('Enter');

@@ -1,5 +1,8 @@
 part of 'pages.dart';
 
+/// These ask who is there, or let somebody else in. They are about nobody yet, so there is no bar.
+const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in', 'login-list', 'quick', 'remove-person'};
+
 extension People on App {
   /// Leave the old session before showing the faces. Back must no longer
   /// lead to the page, player or music of somebody who has a PIN.
