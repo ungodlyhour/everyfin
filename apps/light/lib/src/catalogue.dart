@@ -382,7 +382,8 @@ class Cards {
   /// Puts [row] in the place of another one as high. The highlight stays on its title, or comes to what took its place.
   void replace(int index, Titles row) {
     final id = rows[index].items[remote.at(index + 1)].id;
-    final column = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    final heir = id == null ? null : session.played?.heirOf(id) ?? id;
+    final column = heir == null ? -1 : row.items.indexWhere((item) => item.id == heir);
     rows[index] = row;
     remote.change(index + 1, row.items.length, column < 0 ? remote.at(index + 1) : column);
     if (!_rows.has(index)) return;

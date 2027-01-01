@@ -27,7 +27,10 @@ html, body {
 }
 
 .brand, .actions, .bar, .places-track, .faces, .help, .navigation { display: flex; align-items: center; }
-.fins { width: var(--fins); height: var(--fins); background: var(--finsPicture) no-repeat; animation: due var(--finsDelay) step-end; }
+.fins { width: var(--fins); height: var(--fins); background: var(--finsPicture) 0 0 / 100% no-repeat; animation: due var(--finsDelay) step-end; }
+.fins.large { width: var(--pictureFins); height: var(--pictureFins); }
+.message .fins, .number .fins { position: static; transform: none; }
+.message .fins { width: var(--statusFins); height: var(--statusFins); }
 @keyframes due { from { visibility: hidden; } }
 .brand { position: absolute; left: var(--gutter); top: var(--barTop); font-size: var(--title-fontSize); font-weight: var(--title-fontWeight); }
 .icon { width: var(--corner); height: var(--corner); margin-right: var(--gap); border-radius: var(--radius); }
@@ -292,27 +295,56 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   background: var(--focus); border-radius: 50%;
 }
 .library.shelves .empty, .live-section .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--navHeight) + var(--buttonGap)) / 2); }
-.library .empty:not(.selected) { color: var(--textMuted); }
-.library .empty.selected { box-shadow: none; }
+.favorites .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--headGap)) / 2); }
 .empty:not(:empty) { padding: var(--buttonPad); }
-.empty.selected { box-shadow: 0 0 0 var(--border) var(--focus); }
 .empty {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
+  display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--textMuted);
   width: max-content; max-width: calc(var(--canvas-w) - 2 * var(--gutter));
+  font: var(--heading-fontWeight) var(--heading-fontSize)/var(--heading-height) var(--typeface), sans-serif;
 }
+.empty.selected { color: var(--text); }
 .empty > * + * { margin-top: var(--errorGap); }
 .empty .glyph { font-size: var(--errorSign); color: var(--textMuted); }
-.search .field, .keyboard { position: absolute; left: var(--gutter); width: calc(var(--keyboard) - var(--gutter)); }
-.search .field { top: var(--topBar); background: var(--surface); color: var(--textMuted); white-space: nowrap; overflow: hidden; }
-.keyboard { top: calc(var(--topBar) + var(--keyHeight) + var(--cardGap)); }
-.search .field { height: var(--keyHeight); }
-.keyboard .numberKeys { font-size: 0; }
-.keyboard .numberKeys::before { content: var(--icon-numberKeys); font: var(--icon)/1 Icons; }
-.pad .key-row .button { height: var(--padHeight); }
+.empty .fins { position: static; transform: none; }
+.favorites .viewport { top: calc(var(--topBar) + var(--headGap)); }
+.typing { position: absolute; left: var(--gutter); top: var(--topBar); width: calc(var(--keyboard) - var(--gutter)); }
+.search .field {
+  display: flex; align-items: center; height: var(--searchLine); padding: 0 var(--searchInset); border: var(--overlap) solid var(--surfaceRaised);
+  background: var(--surface); white-space: pre; overflow: hidden;
+  font: var(--heading-fontWeight) var(--heading-fontSize)/var(--heading-height) var(--typeface), sans-serif;
+}
+/* The end of what is typed stays in sight. */
+.typed { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; }
+.typed > *, .caret, .typing-hint { flex: none; }
+.caret { width: var(--overlap); height: var(--caret); margin: 0 var(--caretGap) 0 var(--overlap); background: var(--accent); }
+.typing-hint { color: var(--textMuted); }
+.quiet-line { overflow: hidden; }
+.quiet-track { position: relative; display: flex; width: max-content; }
+.quiet-track .button { flex: none; }
+.quiet-track .button + .button { margin-left: var(--quietGap); }
+.quiet-track .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
+.quiet-track .button.current:not(.selected) { color: var(--text); }
+.typed-words { display: flex; align-items: center; height: var(--searchSpace); }
+.typed-words.has-room { height: calc(var(--wordHeight) + var(--searchSpace)); }
+.typed-places:not(:empty) { margin-top: var(--searchSpace); }
 .key-row { display: flex; }
-.key-row .button { flex: 1; display: flex; align-items: center; justify-content: center; height: var(--keyHeight); margin: 0 var(--keyGap) var(--keyGap) 0; padding: 0 var(--smallGap); }
+.key-row + .key-row { margin-top: var(--keyGap); }
+.key-row .button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
+  height: var(--keyHeight); padding: 0; border-radius: var(--keyRadius);
+}
+.key-row .button + .button { margin-left: var(--keyGap); }
+.keyboard .button > * { color: inherit; margin: 0; }
+.keyboard .glyph { font: var(--numberIcon-fontSize)/1 Icons; }
+.keyboard .type-alphabet { letter-spacing: var(--alphabet-letterSpacing); }
+.keyboard .button.faint > * { opacity: var(--faintKey); }
+.pad .key-row .button { height: var(--padHeight); }
+.search.alone { --topBar: var(--titleTop); }
 .search .viewport { top: var(--topBar); left: var(--keyboard); }
-.search .empty { left: 68%; max-width: 32%; }
+.search .empty {
+  left: calc((var(--keyboard) + var(--canvas-w)) / 2); top: calc((var(--topBar) + var(--canvas-h)) / 2);
+  max-width: calc(var(--canvas-w) - var(--keyboard) - 2 * var(--gutter));
+}
 .album-info, .tracks, .listening .cover, .listening .record, .controls { position: absolute; top: var(--gutter); left: var(--gutter); width: var(--albumSide); }
 .album .cover { width: var(--albumSize); height: var(--albumSize); margin-bottom: var(--buttonPad); }
 .tracks { left: calc(var(--gutter) + var(--albumSide)); right: var(--gutter); width: auto; }
@@ -525,7 +557,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .digits { width: var(--settingsWidth); position: absolute; text-align: center; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .digits .type-display { margin-top: var(--settingGap); letter-spacing: var(--cardGap); padding-left: var(--cardGap); }
 .digits .type-label { height: var(--settingTop); color: var(--accent); padding-top: var(--gap); }
-.digits .key-row { width: var(--pinWidth); margin: auto; }
+.digits .key-row { width: var(--pinWidth); margin-left: auto; margin-right: auto; }
 .digits .button { height: var(--padHeight); font-size: var(--count); }
 .digits .button.glyph { font-family: Icons; }
 .asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }

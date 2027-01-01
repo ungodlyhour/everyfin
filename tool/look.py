@@ -1027,6 +1027,11 @@ def light(data):
         *PHOTOS,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
+    data["palette"]["faintKey"] = sizes["faint"]
+    data["styles"]["alphabet"]["letterSpacing"] = float(re.search(r"height: 1\.2, letterSpacing: ([\d.]+)", keyboard)[1])
+    sizes["pictureFins"] = measurement(CLIENT, "screens/player_screen", r"Center\(child: Spinner\(size: (\d+)\)\)", "fins over a picture")
+    sizes["caretGap"] = measurement(CLIENT, "components/text_input", r"only\(left: 2, right: (\d+)\), color: Palette.accent", "space beside the caret")
     sizes["songSignless"] = round(min(0.55 * sizes["songPicture"], data["styles"]["missingSmall"]["fontSize"]))
     levels = [level for _, level in display_levels()]
     sizes.update(growth=1, requestWidth=round((sizes["canvas"]["w"] - sizes["signInLeft"]) / 2),

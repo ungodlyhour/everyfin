@@ -12,6 +12,7 @@ const resized = [
   'backdrop',
   'example',
   'keyHeight',
+  'padHeight',
   'albumSize',
   'requestWidth',
   'serverSide',
@@ -66,6 +67,7 @@ Sizes sizesAt(Sizes usual, int percent) {
     'backdrop': scaled('backdrop', growth),
     'example': scaled('example', wide / width('canvas')),
     'keyHeight': number('keyHeight') - taken ~/ 14,
+    'padHeight': number('padHeight') - taken ~/ 14,
     'albumSize': number('albumSize') - taken ~/ 2,
     // Beside the code its explanation takes fewer lines then.
     'requestWidth': number('requestWidth') + taken,

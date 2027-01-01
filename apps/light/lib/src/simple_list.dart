@@ -221,7 +221,7 @@ class _Sheet {
       if (items.failure case final failure?) {
         _sign(_note = add(area, 'empty'), failure);
       } else {
-        _note = items.total == 0 ? add(area, 'empty type-heading', t('library_empty')) : waiting(area);
+        _note = items.total == 0 ? add(area, 'empty', t('library_empty')) : waiting(area);
       }
     }
     if (_rest?.isActive != true) _pictures();
@@ -299,7 +299,7 @@ class _LargeCard implements _SheetCard {
 
 extension on Titles {
   /// As pictures for somebody who sees them badly otherwise.
-  Titles get enlarged => Titles(name, items, shelf: shelf, wide: true);
+  Titles get enlarged => Titles(name, items, shelf: shelf, wide: true, showAll: showAll, waiting: this.waiting);
 }
 
 extension SimpleLists on App {

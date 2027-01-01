@@ -166,7 +166,7 @@ async function checkEverything() {
   assert.ok(await run("document.querySelector('.large-button.quiet').classList.contains('selected')"), 'Back leads to where Settings are');
   assert.equal(await text('.large-title'), 'Channels');
   await press('Left', 'Enter');
-  await see('.search.bare .card.wide, .search.bare .card .frame');
+  await see('.search.alone .card.wide, .search.alone .card .frame');
   await press('Escape', 'Escape');
   await see('.six');
 }
