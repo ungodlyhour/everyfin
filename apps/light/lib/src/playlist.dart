@@ -1,7 +1,8 @@
 part of 'pages.dart';
 
 extension PlaylistPage on App {
-  void playlist(Session session, BaseItemDto card, Action back, {int at = 0}) {
+  /// Starts [at] this entry, or on what there is to do with the list where that was the last [choice].
+  void playlist(Session session, BaseItemDto card, Action back, {int at = 0, int? choice}) {
     final lists = Playlists(client: session.client, library: session.library, userId: session.account.userId);
     final id = card.id!;
     final entries = lists.entries(id);
@@ -37,8 +38,9 @@ extension PlaylistPage on App {
         var index = total == 0 ? 0 : at.clamp(0, total - 1);
         int? lifted;
         BaseItemDto? movingItem;
-        var side = total == 0, action = 0;
-        void resume() => playlist(session, card, back, at: index);
+        var side = total == 0 || choice != null;
+        var action = choice ?? 0;
+        void resume() => playlist(session, card, back, at: index, choice: side ? action : null);
         void start(int from) {
           if (!session.profile.canPlayMedia) return;
           final entry = entries[from];
@@ -65,6 +67,7 @@ extension PlaylistPage on App {
           () => itemMenu(session, item, resume, pageId: id, special: [_favoriteChoice(session, item, mark)]),
         );
         if (total == 0) split.tell(access.canEdit ? t('playlist_empty') : t('nothing_in_it'));
+        action = min(action, buttons.length - 1);
 
         BaseItemDto? entryAt(int i) {
           final from = lifted;

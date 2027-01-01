@@ -166,6 +166,17 @@ async function find() {
   assert.ok(await run("document.querySelector('.selected .frame').clientWidth === document.querySelector('.selected .frame').clientHeight"));
   await press('ok');
   await includes('.playlist .entry.selected', 'Spring');
+  await press('left', 'down', 'down');
+  for (const words of ['Add to favourites', 'Remove from favourites']) {
+    await includes('.playlist .button.selected', 'More');
+    await press('ok');
+    await see('.item-menu .selected');
+    for (let i = 0; i < 9 && await text() !== words; i++) await press('down');
+    await run("document.querySelector('.playlist').before = true");
+    await press('ok');
+    await wait("!document.querySelector('.playlist')?.before");
+  }
+  await includes('.playlist .button.selected', 'More');
   await press('back');
   await includes('.grid .card.selected', 'Film playlist');
   await press('back');
