@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { walk } from './titles_walk.mjs';
 
 const ITEM = /^\/Items\/(?!Latest)[^/]+$/;
+/** Of the page alone. The person in the corner has a picture once the server has said so. */
+const pictured = page => `Array.from(document.querySelectorAll('${page} img')).filter(one => !one.closest('.corner'))`;
 const box = one => `(({ left, top }) => [Math.round(left), Math.round(top)])(${one}.getBoundingClientRect())`;
 
 /** Opens [name], looks at what is there before the server has answered, and whether that stays as it is. */
@@ -10,14 +12,14 @@ const opens = (what, name, { page, heading = '.heading', pictures, first, late =
   await see(page);
   assert.equal(await text(`${page} ${heading}`), name);
   assert.deepEqual(await all(`${page} .button, ${page} .selected`), [], 'There is nothing to do with it yet');
-  await wait(`document.querySelectorAll('${page} img').length === ${pictures} && Array.from(document.querySelectorAll('${page} img')).every(one => one.complete && one.naturalWidth > 0)`);
-  await run(`window.known = Array.from(document.querySelectorAll('${page} img, ${page} ${heading}')).map(one => ({ one, at: ${box('one')} })); window.place = ${box(`document.querySelector('${page} ${heading}')`)}`);
+  await wait(`${pictured(page)}.filter(one => one.complete && one.naturalWidth > 0).length === ${pictures}`);
+  await run(`window.known = ${pictured(page)}.map(one => ({ one, at: ${box('one')} })); window.place = ${box(`document.querySelector('${page} ${heading}')`)}`);
   await press('Down', 'Right', 'Enter');
   it.release();
   await see(`${page} .selected`);
   assert.equal((await text(`${page} .selected`)).split('\n')[0], first);
   assert.deepEqual(await run(`${box(`document.querySelector('${page} ${heading}')`)}`), await run('place'));
-  assert.deepEqual(await run(`known.filter(({ one, at }) => one.tagName === 'IMG' && !(one.isConnected && one.complete && String(at) === String(${box('one')}))).map(({ one }) => one.getAttribute('src'))`), [], 'The same pictures are still there');
+  assert.deepEqual(await run(`known.filter(({ one, at }) => !(one.isConnected && one.complete && String(at) === String(${box('one')}))).map(({ one }) => one.getAttribute('src'))`), [], 'The same pictures are still there');
   await rest(600);
   await press('Escape');
   await see('.home .card.selected');
@@ -26,10 +28,10 @@ const opens = (what, name, { page, heading = '.heading', pictures, first, late =
 await Promise.all([
   opens('A film has its name, its facts and its pictures before anything else is there', 'The Lamp', { page: '.detail', pictures: 2, first: 'Resume from 37:00' }),
   opens('A series has its name and its picture from the start, and begins with the button to go on', 'Caminandes', { page: '.detail', pictures: 2, first: 'Play S1 E2', zoom: 125 }),
-  opens('A season has its cover beside the fins', 'Series 2', { page: '.season', heading: '.name', pictures: 2, first: '1. Salt' }),
-  opens('An album has its cover and its name from the start', 'Goldberg Variations', { page: '.album', heading: '.name', pictures: 3, first: 'Play' }),
-  opens('A playlist has its cover and its name from the start', 'Quiet Evening', { page: '.playlist', heading: '.name', pictures: 2, first: 'Morning Mood' }),
-  opens('A collection is there before what is in it', 'Animals with Plans', { page: '.detail', pictures: 1, first: 'Play' }),
+  opens('A season has its cover beside the fins', 'Series 2', { page: '.season', heading: '.name', pictures: 1, first: '1. Salt' }),
+  opens('An album has its cover and its name from the start', 'Goldberg Variations', { page: '.album', heading: '.name', pictures: 2, first: 'Play' }),
+  opens('A playlist has its cover and its name from the start', 'Quiet Evening', { page: '.playlist', heading: '.name', pictures: 1, first: 'Morning Mood' }),
+  opens('A collection is there before what is in it', 'Animals with Plans', { page: '.detail', pictures: 0, first: 'Play' }),
 
   walk('A title that could not be had is there after another attempt', 'The Lamp', async ({ gone, press, see, text }, it) => {
     await see('.failure .selected');

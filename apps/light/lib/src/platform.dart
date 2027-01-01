@@ -91,9 +91,16 @@ class LightPlatform {
     }
   }
 
+  /// Nobody finds what somebody else had on their home screen.
+  Future<void> _forgetFiles() => spare.keepOnly({
+    for (final account in accounts.all.value)
+      if (!account.isSignedOut) KeptRows.fileOf(account.id),
+  });
+
   late final network = NetworkRequests(clock);
   late final missedPictures = MissedPictures(network);
   late final store = BrowserStore(log, name: 'everyfin-light');
+  late final spare = BrowserFiles(log, name: 'everyfin-light');
   late final connector = ServerConnector(network, log);
   late final device = DevicePreferences(store);
   late final accounts = AccountStore(
@@ -105,7 +112,10 @@ class LightPlatform {
 
   /// Before anything else, so that nothing is missing in a report.
   void start() {
-    accounts.all.listen((_) => _hideSecrets());
+    accounts.all.listen((_) {
+      _hideSecrets();
+      unawaited(_forgetFiles());
+    });
     _hideSecrets();
     web.window.addEventListener(
       'error',

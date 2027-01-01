@@ -41,7 +41,7 @@ extension Accounts on App {
         _showNews();
       });
       next.debugInformation.start();
-      next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
+      next.keep(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
       follow(next);
       first(next);
     } else if (accounts.all.value.isNotEmpty) {

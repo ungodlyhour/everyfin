@@ -49,6 +49,34 @@ class Places {
   bool preview = false;
   bool down = false;
 
+  /// Whether these are from last time. The server also answers people about a library who may no longer see it, so none of
+  /// them opens before it has named them again.
+  bool areKept = false;
+
+  /// Opens the one that is chosen.
+  void open() {
+    if (_mounted case final bar? when areKept) return bar.mark();
+    app.places = this;
+    tabs[current].open(returnHome);
+  }
+
+  bool get _hasLiveLibrary => session.views.any((view) => view.collectionType == CollectionType.livetv);
+
+  /// Begins with those of last time.
+  void recall() {
+    areKept = true;
+    _live = _hasLiveLibrary ? app.livePlace(session) : null;
+    rearrange();
+  }
+
+  /// The server has named the libraries. Somebody can have gone on to another place meanwhile.
+  void confirm() {
+    areKept = false;
+    if (!_hasLiveLibrary) _live = null;
+    rearrange();
+    if (_mounted?.page case final page? when current != home) page.whenInFront(() => app._show(page, open));
+  }
+
   void _visit(BaseItemDto view, Action back) {
     switch (view.collectionType) {
       case CollectionType.homevideos:
@@ -64,21 +92,21 @@ class Places {
     if (place < 0) return;
     preview = false;
     current = at = place;
-    tabs[place].open(returnHome);
+    open();
   }
 
   /// Opens the place once more, with the remote on the face. That has led to another page in between.
   void returnToFace() {
     preview = true;
     at = 0;
-    tabs[current].open(returnHome);
+    open();
   }
 
   void returnHome() {
     preview = false;
     _mounted?.focused = false;
     current = at = home;
-    showHome();
+    open();
   }
 
   // A server can offer channels without a separate library. Once a library
@@ -247,7 +275,16 @@ class _Bar {
     }
     places.current = at;
     focused = places.preview = preview;
-    places.tabs[at].open(places.returnHome);
+    places.open();
+  }
+
+  /// Another place is chosen now, on the same page.
+  void mark() {
+    for (final (i, button) in buttons.indexed) {
+      button.classList.toggle('current', i == places.current);
+    }
+    _reveal();
+    if (!focused) page.select(under);
   }
 
   /// The song stands after the last place. Whoever holds the key to get to that wants to stop there.

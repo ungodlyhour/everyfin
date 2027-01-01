@@ -238,7 +238,9 @@ class Session {
   );
   late final _keptRows = KeptRows(
     client: client,
-    files: NoFiles(),
+    files: platform.spare,
+    // The browser asks a server for six things at a time, and the rows are more. Whatever comes after them waits for them.
+    askAfter: Duration.zero,
     accountId: account.id,
     profile: profile,
     background: const PageBackground(),
@@ -277,14 +279,30 @@ class Session {
     if (_kept?.readLeft() != null) playback.returnLeft();
   }
 
-  Future<void> loadHome() async {
+  /// Takes the libraries of last time. Returns whether there were any.
+  bool recallViews() {
+    final kept = home.keptViews;
+    if (kept != null) _setViews(kept);
+    return kept != null;
+  }
+
+  /// Writes down what is there the next time at once, unless the TV [isBusy].
+  void keep({required bool Function() isBusy}) {
+    names.start(isBusy: isBusy);
+    _keptRows.start(isBusy: isBusy);
+  }
+
+  /// [onViews] hears once it is known which libraries there are.
+  Future<void> loadHome({required void Function() onViews}) async {
     returnLeft();
     if (home.shelves.failure != null) {
+      onViews();
       await home.shelves.load();
     } else {
       // Home needs both answers to arrange the shelves. Let them travel together.
       unawaited(profile.load());
       _setViews(await home.loadViews());
+      onViews();
       await home.shelves.answer;
       // The first rows are in order already. Wait for the rest only if
       // nothing here can be opened on this TV.
@@ -462,6 +480,7 @@ class Session {
     debugInformation.close();
     _signIn.close();
     names.stop();
+    _keptRows.stop();
     home.shelves.dispose();
     _devices?.stop();
     if (_player case final player?) {

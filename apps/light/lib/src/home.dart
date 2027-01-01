@@ -1,22 +1,21 @@
 part of 'pages.dart';
 
 extension HomePage on App {
-  void home(Session session) => load(
-    session.loadHome,
-    (_) {
-      _Home(this, session).start();
-      // Give the rows and their covers the first connections. The person's last choices are already here while we check
-      // for newer ones, and what changes elsewhere only matters from then on.
-      unawaited(session.syncSettings().whenComplete(session.hear));
-    },
-    () => people(askExit),
-    describe: _explainStart,
-    steps: (error) => [
-      if (error case ServerUnreachable() || RequestRejected(isUnauthorized: true))
-        (label: t('server_find'), icon: 'search', choose: () => findServer(session, startAgain)),
-      (label: t('switch_person'), icon: 'switchPerson', choose: () => offerPeople(current!, startAgain)),
-    ],
-  );
+  void home(Session session) {
+    final home = _Home(this, session);
+    load(
+      home.load,
+      (_) => home._places.open(),
+      () => people(askExit),
+      describe: _explainStart,
+      steps: (error) => [
+        if (error case ServerUnreachable() || RequestRejected(isUnauthorized: true))
+          (label: t('server_find'), icon: 'search', choose: () => findServer(session, startAgain)),
+        (label: t('switch_person'), icon: 'switchPerson', choose: () => offerPeople(current!, startAgain)),
+      ],
+      meanwhile: session.recallViews() ? home.wait : null,
+    );
+  }
 }
 
 /// The page that everything else comes back to. Its rows and the places above them outlive each visit.
@@ -28,13 +27,27 @@ class _Home {
   late final Places _places = Places(_app, _session, show);
   late final _rows = _HomeRows(_session, resume: show);
 
-  void start() {
-    _app.places = _places;
+  /// The places of last time above the fins, until the server has answered.
+  Page wait() {
+    _app.followOutside(_session);
+    _places.recall();
+    final page = _app.open('loading', _app.askExit);
+    page.bar = _places.mount(page);
+    waiting(page.root);
+    return page;
+  }
+
+  Future<void> load() async {
+    await _session.loadHome(onViews: _places.confirm);
+    if (_app.session != _session) return;
     _app.offerDiscover(_session, _places);
-    show();
+    // Give the rows and their covers the first connections. The person's last choices are already here while we check
+    // for newer ones, and what changes elsewhere only matters from then on.
+    Timer.run(() => unawaited(_session.syncSettings().whenComplete(_session.hear)));
   }
 
   void show() {
+    if (_places.areKept) return _app.home(_session);
     final page = _app.open('home', _app.askExit);
     final spotlight = _Spotlight(page, _session);
     _rows.onHighlight = spotlight.follow;

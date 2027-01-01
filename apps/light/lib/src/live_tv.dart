@@ -2,14 +2,16 @@ part of 'pages.dart';
 
 extension LiveTvPages on App {
   /// The bar keeps Live TV while Home loads again. A new answer counts the next time.
+  Place livePlace(Session session) => (
+    id: session.liveLibraryId ?? 'live_tv',
+    name: t('live_tv'),
+    open: (back) => _LivePlaces(this, session, back).start(),
+  );
+
   Future<void> offerLive(Session session, Page page, void Function(Place) show) async {
     if (session.profile.policy?.enableLiveTvAccess != true || !session.profile.canPlayMedia) return;
 
-    void offer() => show((
-      id: session.liveLibraryId ?? 'live_tv',
-      name: t('live_tv'),
-      open: (back) => _LivePlaces(this, session, back).start(),
-    ));
+    void offer() => show(livePlace(session));
     final isKnown = session.hasChannels;
     if (isKnown) offer();
     try {
