@@ -158,11 +158,14 @@ extension SchedulePages on App {
     );
   }
 
-  void seriesRule(Session session, String id, Action back, {int at = 0, int? timer}) {
+  void seriesRule(Session session, String id, Action back, {_OnTv? over, int at = 0, int? timer}) {
     final tv = session.liveTv;
-    load(() => (tv.getSeriesRule(id), tv.getSchedule(seriesTimerId: id)).wait, (result) {
-      final (rule, timers) = result;
-      final page = open('rule', back);
+    Future<(SeriesTimerInfoDto, List<TimerInfoDto>)> find() =>
+        (tv.getSeriesRule(id), tv.getSchedule(seriesTimerId: id)).wait;
+    void show((SeriesTimerInfoDto, List<TimerInfoDto>) found) {
+      final (rule, timers) = found;
+      late final Action stop;
+      final page = over == null ? open('rule', back) : _overlay(over.page, 'rule covering', onClose: () => stop());
       _corner(page, session);
       add(page.root, 'list-name type-title', rule.name);
       final shows = _programmes(timers);
@@ -170,10 +173,29 @@ extension SchedulePages on App {
       if (schedule == null) add(page.root, 'agenda type-body', t('rule_nothing_planned'));
       final panel = add(page.root, 'rule-options');
       var onList = (timer != null || !tv.canRecord) && schedule != null;
-      void resume() => seriesRule(session, id, back, at: at, timer: onList ? schedule?.index : null);
+      void resume() {
+        timer = onList ? schedule?.index : null;
+        if (over == null) return seriesRule(session, id, back, at: at, timer: timer);
+        unawaited(
+          _hold(page, find).then((latest) {
+            if (latest == null) return;
+            page.back();
+            show(latest);
+          }),
+        );
+      }
+
+      // What lies over this page changes it as well.
+      stop = over == null ? () {} : tv.revision.listen((_) => page.whenInFront(resume));
+      final leave = page.leave;
+      page.leave = () {
+        stop();
+        leave();
+      };
+      final onTv = _OnTv(page, session, resume, live: over?.live);
       final choices = <({web.HTMLElement button, Action press})>[];
       void change(String key, Object value) {
-        _save(page, () => tv.saveSeriesRule(id, key, value), resume);
+        _save(page, () => tv.saveSeriesRule(id, key, value), over == null ? resume : () {});
       }
 
       void option<T extends Object>(String key, String label, T value, List<T> values, String Function(T) describe) {
@@ -222,7 +244,7 @@ extension SchedulePages on App {
         final button = add(panel, 'button rule-option');
         add(button, 'glyph close');
         button.appendChild(web.Text(t('series_recording_cancel')));
-        choices.add((button: button, press: () => _cancelRule(page, tv, id, rule.name ?? '', back)));
+        choices.add((button: button, press: () => _cancelRule(page, tv, id, rule.name ?? '', page.back)));
       }
       void draw() {
         schedule?.draw(select: onList);
@@ -230,8 +252,9 @@ extension SchedulePages on App {
       }
 
       page.press = (key) {
-        if (key == Key.back) return back();
+        if (key == Key.back) return page.back();
         if (onList) {
+          if (key == Key.ok && over != null) return onTv.openDetails(shows[schedule!.index]);
           if (key != Key.left || !tv.canRecord) return schedule!.press(key, resume);
           onList = false;
         } else if (tv.canRecord) {
@@ -243,7 +266,10 @@ extension SchedulePages on App {
         draw();
       };
       draw();
-    }, back);
+    }
+
+    if (over == null) return unawaited(load(find, show, back));
+    unawaited(_hold(over.page, find).then((found) => found == null ? null : show(found)));
   }
 }
 

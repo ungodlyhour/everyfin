@@ -38,8 +38,8 @@ extension CarePicking on App {
   }
 
   /// One line of text, for which the TV has its keyboard.
-  void typeWords(String title, Action back, void Function(String text) done, {String initial = ''}) =>
-      _typeOn(open('credentials', back), title, done, initial: initial);
+  void typeWords(String title, Action back, void Function(String text) done) =>
+      _typeOn(open('credentials', back), title, done);
 }
 
 /// A field to type in, and a button for when that is [done].

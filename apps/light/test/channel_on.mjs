@@ -1,6 +1,6 @@
 // A channel that is on, and everything that lies over it or over the pages of Live TV.
 import assert from 'node:assert/strict';
-import { walk } from './menus_walk.mjs';
+import { ordinary, walk } from './menus_walk.mjs';
 
 let release;
 const late = new Promise(resolve => { release = resolve; });
@@ -53,3 +53,96 @@ await walk('The tracks of what plays begin with the languages of this person, an
   await see('.drawer .selected');
   assert.deepEqual(await lines(), [['Off'], ['English', 'SRT · In a file of its own'], ['English (2)', 'ASS · In a file of its own'], ['French']]);
 }, { onTv: true });
+
+/** Turns on what is on now, and goes to the list beside the picture. */
+async function tuneIn({ find, goToPlace, it, press, see, wait }) {
+  const show = ordinary(it);
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await find('Down', show.now);
+  await press('Enter');
+  await see('.live-tv.tuned');
+  await wait('tv.state === "playing"');
+  return show;
+}
+
+await walk('A channel goes on below the options of a series, a description and the page for somebody else', async app => {
+  const { all, choose, find, gone, isLit, it, lit, openMenu, press, rest, run, see, shot, text, toast, type, wait } = app;
+  const sam = it.server.people.find(person => person.Name === 'Sam');
+  const isOn = async () => assert.equal(await run('tv.state'), 'playing');
+  const show = await tuneIn(app);
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await choose("What's coming up");
+  await see('.channel-page .planned');
+  await press('Right');
+  for (let i = 0; i < 30 && !(await lit()).includes(show.later); i++) await press('Down'), await rest(100);
+  await openMenu();
+  await choose('Record the series');
+  await see('.planned.selected .plan');
+
+  await openMenu();
+  await choose('Series recording options');
+  await see('.rule .rule-option.selected');
+  await shot('rule-over');
+  await isOn();
+  for (let i = 0; i < 9 && !(await lit()).startsWith('Keep'); i++) await press('Down');
+  const kept = await lit();
+  await press('Enter');
+  await see('.drawer .selected');
+  await press('Down', 'Enter');
+  await wait(async () => (await lit())?.startsWith('Keep') && await lit() !== kept);
+  assert.equal((await all('.rule')).length, 1);
+  await press('Right');
+  await see('.rule .planned.selected');
+  await press('Enter');
+  await see('.programme .hero .button.selected');
+  await press('Up', 'Enter');
+  await see('.story');
+  await shot('story-over');
+  await press('Escape');
+  await see('.programme .story-stop.selected');
+  await press('Escape');
+  await see('.rule .planned.selected');
+  await press('Left');
+  await find('Down', "Don't record the series");
+  await press('Enter');
+  await see('.asking .selected');
+  await press('Right', 'Enter');
+  await toast("The series won't be recorded");
+  await gone('.rule');
+  await wait(async () => (await lit())?.includes(show.later));
+  await isOn();
+
+  await press('Left');
+  await find('Down', 'More');
+  await press('Enter');
+  await choose("Put on somebody's home page");
+  await see('.care .care-place.selected');
+  await shot('care-over');
+  await isOn();
+  await press('Enter');
+  await find('Down', 'A few words with it');
+  await press('Enter');
+  await see('.credentials input');
+  await type('Tonight');
+  await press('Enter', 'Enter');
+  await isLit('Tonight');
+  await press('Down', 'Enter');
+  await gone('.care');
+  await wait(() => it.asked.some(({ who, body }) => who === sam.Id && body?.words === 'Tonight'));
+  await see('.channel-page .selected');
+  await press('Escape');
+  await see('.live-tv.tuned .channel-list .selected');
+  await isOn();
+}, {
+  onTv: true,
+  reply({ path, state, server }) {
+    if (path === '/UserViews') {
+      state.care.looksAfter = true;
+      state.helpers[server.people.find(({ Name }) => Name === 'Sam').Id] = [server.people.find(({ Name }) => Name === 'Alex').Id];
+    }
+    return false;
+  },
+});

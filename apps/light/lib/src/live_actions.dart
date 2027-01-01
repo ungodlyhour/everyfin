@@ -134,7 +134,7 @@ class _OnTv {
         ),
         RecordingAction.seriesOptions => _option(
           t('series_recording_options'),
-          () => app.seriesRule(session, show.seriesTimerId!, back),
+          () => app.seriesRule(session, show.seriesTimerId!, back, over: _over),
           icon: 'recordSeries',
         ),
         RecordingAction.cancelSeries => _option(
@@ -148,7 +148,11 @@ class _OnTv {
   List<_Option> ofChannel(BaseItemDto channel) => [
     ...ofOwnChannel(channel),
     if (session.care.canPut(channel))
-      _option(t('care_more'), () => unawaited(app.openCare(session, back, title: channel)), icon: 'home'),
+      _option(
+        t('care_more'),
+        () => unawaited(app.openCare(session, back, title: channel, over: live == null ? null : page)),
+        icon: 'home',
+      ),
     _option(t('channel_programmes'), () => openProgrammes(channel.id!), icon: 'guide'),
   ];
 

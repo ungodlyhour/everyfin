@@ -5,15 +5,18 @@ typedef _Stop = ({web.HTMLElement element, Action choose});
 /// A page with a few things to choose, of which an arrow finds the nearest: StepPage in the client. All of it moves up
 /// where it is higher than the screen.
 abstract class _CareForm {
-  _CareForm(this.app, this.session, this.visit, this.back, {required this.exit});
+  _CareForm(this.app, this.session, this.visit, this.back, {this.exit, this.over});
 
   final App app;
   final Session session;
   final CareVisit visit;
   final Action back;
 
-  /// Leads out of looking after somebody.
-  final Action exit;
+  /// Leads out of looking after somebody, where that is not the way back.
+  final Action? exit;
+
+  /// The page that this lies over, if it does not take its place.
+  final Page? over;
 
   late Page page;
   late web.HTMLElement _sheet;
@@ -29,17 +32,26 @@ abstract class _CareForm {
   void drawAll();
 
   void show() {
-    final here = page = app.open('care', back);
+    void close() {
+      _minute?.cancel();
+      places.remove();
+    }
+
+    final here = page = over == null ? app.open('care', back) : _overlay(over!, 'care covering', onClose: close);
+    final Page(:leave, :onShow) = here;
     _corner(here, session);
     _sheet = add(here.root, 'care-sheet');
     build(add(_sheet, 'care-row'));
     here
       ..press = _press
       ..whenBrowsing = _light
-      ..onShow = _check
+      ..onShow = () {
+        onShow?.call();
+        unawaited(_check());
+      }
       ..leave = () {
-        _minute?.cancel();
-        places.remove();
+        close();
+        leave();
       };
     if (!visit.isMine) _minute = Timer.periodic(const Duration(minutes: 1), (_) => _check());
     draw();
@@ -89,7 +101,7 @@ abstract class _CareForm {
   }
 
   void _press(Key key) {
-    if (key == Key.back) return back();
+    if (key == Key.back) return page.back();
     if (key == Key.ok) return _stops[at]!.choose();
     final next = _back(key) ?? _nearest(key);
     if (next == null) return key == Key.up ? page.upToMusic() : null;
@@ -140,7 +152,7 @@ abstract class _CareForm {
   void say(String text) => _notice(app.current!, text);
 
   void leave() {
-    exit();
+    (exit ?? page.back)();
     say(t('care_gone'));
   }
 
@@ -173,7 +185,7 @@ abstract class _CareForm {
 
 /// All there is to somebody's home page: CarePage in the client.
 class _CareOverview extends _CareForm {
-  _CareOverview(super.app, super.session, super.visit, super.back) : super(exit: back);
+  _CareOverview(super.app, super.session, super.visit, super.back);
 
   late web.HTMLElement _side;
   SimplePage get _shown => visit.page;
@@ -243,7 +255,7 @@ class _CareOverview extends _CareForm {
       session,
       CareVisit(visit.care, visit.person, _shown),
       show,
-      exit: exit,
+      exit: back,
       title: title,
       number: number,
       onChange: visit.show,
@@ -306,7 +318,8 @@ class _CarePut extends _CareForm {
     super.session,
     super.visit,
     super.back, {
-    required super.exit,
+    super.exit,
+    super.over,
     required this.title,
     this.number,
     this.onChange,
@@ -350,10 +363,14 @@ class _CarePut extends _CareForm {
     button(_buttons, 'save', visit.isMine ? t('care_put_mine') : t('care_put', visit.person.names), _save);
   }
 
-  void _write() => app.typeWords(t('care_words'), show, (text) {
-    words = text.trim();
-    show();
-  }, initial: words);
+  void _write() {
+    final form = _overlay(page, 'credentials typing covering');
+    _typeOn(form, t('care_words'), (text) {
+      form.back();
+      words = text.trim();
+      draw();
+    }, initial: words);
+  }
 
   void _save() {
     final chosen = number;
@@ -368,7 +385,7 @@ class _CarePut extends _CareForm {
     if (answer != CareAnswer.saved && answer != CareAnswer.changed) return;
     onChange?.call(visit.page);
     if (answer == CareAnswer.changed || !here.active) return;
-    back();
+    page.back();
     say(describeCare(CareAnswer.saved, visit, title: title)!);
   }
 }

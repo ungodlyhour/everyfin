@@ -155,6 +155,7 @@ extension ProgrammePages on App {
           () => this.about(
             item,
             resume,
+            over: over == null ? null : page,
             facts: [
               if (item.genres.isNotEmpty) (label: t('filter_genres'), value: item.genres.join(', ')),
               if (item.officialRating case final rating?) (label: t('filter_ratings'), value: rating),

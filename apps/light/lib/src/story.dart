@@ -1,11 +1,11 @@
 part of 'pages.dart';
 
 extension Stories on App {
-  /// The whole story of an [item], and everything else the server knows about it, unless only these [facts] count.
-  void about(BaseItemDto item, Action back, {List<Fact>? facts}) => _story(
+  /// The whole story of an [item], and everything else the server knows about it, unless only these [facts] count. Lies
+  /// [over] another page, or else leads [back].
+  void about(BaseItemDto item, Action back, {List<Fact>? facts, Page? over}) => _tellOn(
+    over == null ? open('story ${item.isOutside ? 'outside' : ''}', back) : _overlay(over, 'story covering'),
     item.name ?? '',
-    back,
-    style: item.isOutside ? 'outside' : '',
     (text) {
       if (item.type == BaseItemKind.person) {
         final life = describeLife(item, platform.clock.now());
@@ -29,8 +29,8 @@ extension Stories on App {
   }
 
   /// More text than fits on the screen, moved with Up and Down: ReadingPage in the client.
-  void _story(String title, Action back, void Function(web.HTMLElement text) write, {String style = ''}) =>
-      _tellOn(open('story $style', back), title, write);
+  void _story(String title, Action back, void Function(web.HTMLElement text) write) =>
+      _tellOn(open('story', back), title, write);
 
   void _tellOn(Page page, String title, void Function(web.HTMLElement text) write) {
     final face = _corner(page, session!);

@@ -4,8 +4,9 @@ String _describeCareProblem(Exception error) =>
     error is RequestRejected && error.statusCode == 404 ? t('care_gone') : _explain(error);
 
 extension Caring on App {
-  /// The home page of somebody whom this person looks after, or a place there for a [title]: openCare in the client.
-  Future<void> openCare(Session session, Action back, {BaseItemDto? title}) async {
+  /// The home page of somebody whom this person looks after, or a place there for a [title]: openCare in the client. The
+  /// page for a title can lie [over] another one.
+  Future<void> openCare(Session session, Action back, {BaseItemDto? title, Page? over}) async {
     final page = current!;
     final care = session.care;
     final mine = title == null ? null : CarePerson(care.me, session.account.userName);
@@ -22,7 +23,7 @@ extension Caring on App {
       final visit = CareVisit(care, person, shown);
       title == null
           ? _CareOverview(this, session, visit, back).show()
-          : _CarePut(this, session, visit, back, exit: back, title: title).show();
+          : _CarePut(this, session, visit, back, title: title, over: over).show();
     }
 
     if (people.length == 1) return visit(people.single);
