@@ -32,6 +32,11 @@ class Places {
   ];
 
   void rearrange() {
+    _arrange();
+    _mounted?.rearrange();
+  }
+
+  void _arrange() {
     final showing = tabs[current].id;
     final focus = tabs[at].id;
     tabs.replaceRange(home + 1, tabs.length - 2, _libraries());
@@ -41,8 +46,9 @@ class Places {
     if (current < 0) current = home;
     at = find(focus);
     if (at < 0) at = current;
-    _mounted?.rearrange();
   }
+
+  String get _names => [for (final place in tabs) '${place.id} ${place.name}'].join('\n');
 
   int current = home;
   int at = home;
@@ -73,7 +79,9 @@ class Places {
   void confirm() {
     areKept = false;
     if (!_hasLiveLibrary) _live = null;
-    rearrange();
+    final before = _names;
+    _arrange();
+    if (_names != before) _mounted?.rearrange();
     if (_mounted?.page case final page? when current != home) page.whenInFront(() => app._show(page, open));
   }
 
@@ -228,6 +236,7 @@ class _Bar {
     for (var i = Places.home + 1; i < places.tabs.length - 2; i++) {
       insert(i);
     }
+    _tellCurrent();
     _reveal();
     if (focused && page.bar == this && page.app.current == page) page.highlight(buttons[places.at]);
   }
@@ -280,11 +289,15 @@ class _Bar {
     places.open();
   }
 
-  /// Another place is chosen now, on the same page.
-  void mark() {
+  void _tellCurrent() {
     for (final (i, button) in buttons.indexed) {
       button.classList.toggle('current', i == places.current);
     }
+  }
+
+  /// Another place is chosen now, on the same page.
+  void mark() {
+    _tellCurrent();
     _reveal();
     if (!focused) page.select(under);
   }

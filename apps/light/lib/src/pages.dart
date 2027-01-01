@@ -449,11 +449,16 @@ class App {
     }
     toasts.over(screen);
     music?.attach(page);
-    _showNews();
-    arrivals?.check();
+    _arrive();
     // Requests can have been taken from somebody while another page was in front of this one, or this was on its way.
     if (page.isA('outside')) scheduleMicrotask(_closeLost);
     return page;
+  }
+
+  /// Says what has waited for a page like this.
+  void _arrive() {
+    _showNews();
+    arrivals?.check();
   }
 
   /// The server keeps one sign-in of a person for each device. A newer one that was given up has ended the one in use.

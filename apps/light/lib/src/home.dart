@@ -18,6 +18,10 @@ extension HomePage on App {
   }
 }
 
+/// How long the server may take to name the libraries before those of last time are there. To draw them for less than that
+/// would only hold up the first card on an old TV.
+const keptPlacesPatience = Duration(milliseconds: 150);
+
 /// The page that everything else comes back to. Its rows and the places above them outlive each visit.
 class _Home {
   _Home(this._app, this._session);
@@ -26,15 +30,39 @@ class _Home {
   final Session _session;
   late final Places _places = Places(_app, _session, show);
   late final _rows = _HomeRows(_session, resume: show);
+  Page? _waiting;
+  Timer? _patience;
+  web.HTMLElement? _fins;
+  (int, Typeface)? _drawnIn;
+  (int, Typeface) get _look => (_session.preferences.zoom.value, _session.preferences.typeface.value);
 
   /// The places of last time above the fins, until the server has answered.
   Page wait() {
     _app.followOutside(_session);
     _places.recall();
-    final page = _app.open('loading', _app.askExit);
-    page.bar = _places.mount(page);
-    waiting(page.root);
+    final page = _waiting = _app.open('loading', _app.askExit);
+    _drawnIn = _look;
+    _fins = waiting(page.root);
+    _patience = Timer(keptPlacesPatience, () => page.bar = _places.mount(page));
+    page.leave = _patience!.cancel;
     return page;
+  }
+
+  /// The page that has waited, as long as somebody is on it. To draw the places twice takes an old TV a while. Another
+  /// device of this person can have changed the size or the typeface meanwhile, and then all of it is drawn anew.
+  Page _begin() {
+    final page = _waiting;
+    _waiting = null;
+    _patience?.cancel();
+    if (page == null || page != _app.current || _app._below != null || _drawnIn != _look) {
+      return _app.open('home', _app.askExit);
+    }
+
+    page.bar ??= _places.mount(page);
+    _fins!.remove();
+    page.root.className = 'home';
+    _app._arrive();
+    return page..isOnWay = false;
   }
 
   Future<void> load() async {
@@ -48,7 +76,7 @@ class _Home {
 
   void show() {
     if (_places.areKept) return _app.home(_session);
-    final page = _app.open('home', _app.askExit);
+    final page = _begin();
     final spotlight = _Spotlight(page, _session);
     _rows.onHighlight = spotlight.follow;
     page

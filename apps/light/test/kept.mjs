@@ -65,6 +65,40 @@ try {
     await see('.home .card.selected');
   });
 
+  await check('Home is the open place once the one that somebody had gone to is not there any more', async () => {
+    it.lacks = 'Films';
+    const release = await startAgain(/^\/UserViews$/);
+    await see('.navigation .button.current');
+    await press('Up', 'Right');
+    await rest(500);
+    assert.equal(await text('.navigation .current.selected'), 'Films');
+    release();
+    await see('.home .navigation .button.current');
+    assert.deepEqual(await all('.navigation .current'), ['Home']);
+    await press('Down');
+    await see('.home .card.selected');
+    it.lacks = null;
+    (await startAgain(/^$/))();
+    await see('.home .card.selected');
+  });
+
+  await check('Home comes in the size that somebody chose on another device while it was on its way', async () => {
+    const release = await startAgain(/^\/UserViews$/);
+    await see('.navigation .button.current');
+    await press('Up', 'Left', 'Left', 'Enter');
+    await see('.who .selected');
+    it.server.followed = { display_size: ['130', Date.now() + 9e7] };
+    release();
+    await wait("Object.keys(localStorage).some(key => key.endsWith('/display_size') && localStorage[key] === '130')");
+    await press('Escape');
+    await see('.home .card');
+    assert.match(await run("document.querySelector('#screen').style.transform"), /scale\(1\.3\)|scale\(1\.25\)/);
+    it.server.followed = { display_size: ['100', Date.now() + 9.1e7] };
+    (await startAgain(/^$/))();
+    await see('.home .card.selected');
+    await wait("/scale\\(1\\)/.test(document.querySelector('#screen').style.transform)");
+  });
+
   await check('What stood there is shown while the rows take long, without what this person may no longer see', async () => {
     it.unseen = 'Caminandes';
     it.asked.length = 0;

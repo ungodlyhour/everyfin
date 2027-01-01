@@ -91,6 +91,8 @@ export async function serveTitles(folder) {
         },
         ['/LiveTv/Programs/' + state.programme]: () => state.isGone ? send(404) : patch(item => ({ ...item, ...programme })),
       };
+      // A library that somebody took away.
+      if (state.lacks && path === '/UserViews') answers[path] = () => patch(answer => list(answer.Items.filter(view => view.Name !== state.lacks)));
       if (!answers[path] && !state.hold?.(path)) return false;
       answers[path] ? answers[path]() : patch(answer => answer);
       return true;
