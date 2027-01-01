@@ -29,4 +29,12 @@ void main() {
     expect(uri.path, '/Items/film/Images/Primary');
     expect(uri.queryParameters, {'tag': 'p', 'fillWidth': '400', 'quality': '90'});
   });
+
+  test('within a size it is still the picture of that chapter', () {
+    Uri find(Artwork artwork) => artwork.uriWithin(FakeServer({}).client(), width: 400, height: 225);
+
+    expect(find(chapter).path, '/Items/film/Images/Chapter/2');
+    expect(find(poster).path, '/Items/film/Images/Primary');
+    expect(find(chapter).queryParameters, {'tag': 'c', 'maxWidth': '400', 'maxHeight': '225', 'quality': '90'});
+  });
 }

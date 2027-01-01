@@ -42,14 +42,25 @@ class Artwork {
   };
 
   /// The whole picture, no larger than this either way. The server also turns photos upright.
-  Uri uriWithin(JellyfinClient client, {required int width, required int height}) => client.image.getItemImageUri(
-    itemId: itemId,
-    imageType: type,
-    tag: tag,
-    maxWidth: width,
-    maxHeight: height,
-    quality: 90,
-  );
+  Uri uriWithin(JellyfinClient client, {required int width, required int height}) => switch (index) {
+    null => client.image.getItemImageUri(
+      itemId: itemId,
+      imageType: type,
+      tag: tag,
+      maxWidth: width,
+      maxHeight: height,
+      quality: 90,
+    ),
+    final index => client.image.getItemImageByIndexUri(
+      itemId: itemId,
+      imageType: type,
+      imageIndex: index,
+      tag: tag,
+      maxWidth: width,
+      maxHeight: height,
+      quality: 90,
+    ),
+  };
 }
 
 /// Artwork from the item itself, or from its series where the item has none.
