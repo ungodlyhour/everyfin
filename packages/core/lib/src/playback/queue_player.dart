@@ -279,6 +279,22 @@ class QueuePlayer {
     _ => false,
   };
 
+  /// What waits because the time for today is over, and whether it goes on from where it was stopped. The next episode waits
+  /// as well. Null while nothing does.
+  ({BaseItemDto item, bool isLeftHalfway})? get waitsForTime {
+    final QueuePlayerState(:phase, :item, :failure) = state.value;
+    final isRefused = phase == QueuePhase.open && playback.state.value.problem == PlaybackProblem.notAllowed;
+    return switch ((item, queue.state.value.after?.item)) {
+      (final BaseItemDto item, _) when failure is TimeIsOver => (
+        item: item,
+        isLeftHalfway: lastPlayed.value?.item.id == item.id && !item.isTvChannel,
+      ),
+      (final BaseItemDto item, _) when isRefused && isTimeOver() => (item: item, isLeftHalfway: false),
+      (_, final BaseItemDto next) when phase == QueuePhase.upNext && isTimeOver() => (item: next, isLeftHalfway: false),
+      _ => null,
+    };
+  }
+
   /// Where the programme begins that the picture of a channel is from, as far as anyone knows.
   Duration? Function()? findProgrammeStart;
 

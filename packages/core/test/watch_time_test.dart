@@ -293,6 +293,7 @@ void main() {
       expect((ctx.playing.phase, ctx.player.state.value.item?.id), (QueuePhase.failed, 'e1'));
       expect(ctx.player.state.value.failure, isA<TimeIsOver>());
       expect(ctx.player.lastPlayed.value?.position, const Duration(minutes: 7));
+      expect((ctx.player.waitsForTime?.item.id, ctx.player.waitsForTime?.isLeftHalfway), ('e1', true));
       final stopped = ctx.server.to('/Sessions/Playing/Stopped').single.body! as Map<String, Object?>;
       expect(stopped['PositionTicks'], const Duration(minutes: 7).inTicks);
 
@@ -302,6 +303,7 @@ void main() {
       await pumpEventQueue();
 
       expect((ctx.playing.phase, ctx.playing.playing), (QueuePhase.open, 'e1'));
+      expect(ctx.player.waitsForTime, isNull);
       expect(ctx.playing.player.sessions, hasLength(2));
       expect(ctx.player.playback.position.value, const Duration(minutes: 7));
     });
@@ -333,6 +335,7 @@ void main() {
       await ctx.play();
       expect((ctx.player.hasFailed, ctx.sut.today.value?.isOver), (true, true));
       expect(ctx.player.state.value.failure, isNull);
+      expect((ctx.player.waitsForTime?.item.id, ctx.player.waitsForTime?.isLeftHalfway), ('e1', false));
 
       (ctx.server.answers[_me]! as Completer<Object?>).complete(_example('limits/me-over'));
       await pumpEventQueue();
@@ -358,6 +361,7 @@ void main() {
         expect((ctx.player.hasFailed, ctx.player.state.value.failure), (true, null));
         expect(ctx.player.playback.state.value.problem, PlaybackProblem.notAllowed);
         expect(ctx.sut.today.value?.isOver ?? false, isFalse);
+        expect(ctx.player.waitsForTime, isNull);
       }
     });
 
@@ -371,6 +375,7 @@ void main() {
 
       await ctx.playing.finishItem();
       expect((ctx.playing.phase, ctx.player.state.value.secondsLeft), (QueuePhase.upNext, null));
+      expect(ctx.player.waitsForTime?.item.id, 'e2');
 
       await ctx.playing.wait(const Duration(minutes: 5));
       expect(ctx.playing.phase, QueuePhase.upNext);
