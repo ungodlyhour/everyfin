@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:core/arrival_words.dart';
 import 'package:core/core.dart';
 import 'package:core/format.dart';
@@ -13,8 +10,19 @@ void main() {
   setUp(() {
     final previous = english;
     addTearDown(() => english = previous);
-    final file = File('../../apps/client/assets/i18n/en.json');
-    english = (jsonDecode(file.readAsStringSync()) as Map<String, Object?>).cast();
+    english = {
+      'date_day_first': '{day} {month} {year}',
+      'decimal_separator': '.',
+      'extra_behind_the_scenes': 'Behind the scenes',
+      'extra_clip': 'Clip',
+      'month_2': 'February',
+      'month_5': 'May',
+      'not_on_server': 'Not on your server',
+      'part_number': 'Part {number}',
+      'rating': '{rating} out of 10',
+      'runtime_minutes': '{minutes}m',
+      'time_left': '{time} left',
+    };
   });
 
   BaseItemDto read(Map<String, Object?> facts) => BaseItemDto({'Type': 'Episode', ...facts});
