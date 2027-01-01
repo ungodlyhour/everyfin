@@ -74,7 +74,15 @@ void main() {
       final access = await sut.getAccess('p1');
 
       expect((access.canEdit, access.isOwner, access.isPublic), (true, true, true));
-      expect(['ann', 'ben', 'cat'].map(access.rightOf), [PlaylistRight.edit, PlaylistRight.view, PlaylistRight.none]);
+      expect(['ann', 'ben'].map(access.rightOf), [PlaylistRight.edit, PlaylistRight.view]);
+    });
+
+    test('lets everyone see one that is public, whatever was said about each of them', () {
+      const access = PlaylistAccess(isPublic: true);
+
+      expect(access.rights, [PlaylistRight.view, PlaylistRight.edit]);
+      expect(access.rightOf('cat'), PlaylistRight.view);
+      expect(const PlaylistAccess().rightOf('cat'), PlaylistRight.none);
     });
 
     test('tells someone it is shared with from the owner', () async {

@@ -55,10 +55,7 @@ class PlaylistSharing extends StatelessWidget {
   }
 
   SettingRow _personRow(UserDto person, PlaylistAccess access, Playlists playlists) {
-    // What everyone can see, this person can too.
-    final choices = access.isPublic ? const [PlaylistRight.view, PlaylistRight.edit] : PlaylistRight.values;
-    final own = access.rightOf(person.id!);
-    final right = choices.contains(own) ? own : PlaylistRight.view;
+    final right = access.rightOf(person.id!);
     return SettingRow(
       label: person.name ?? '',
       chosen: () => describeRight(right),
@@ -68,7 +65,7 @@ class PlaylistSharing extends StatelessWidget {
           context,
           title: person.name ?? '',
           selected: right,
-          options: [for (final choice in choices) Option(value: choice, label: describeRight(choice))],
+          options: [for (final choice in access.rights) Option(value: choice, label: describeRight(choice))],
         );
         if (choice != null && choice.value != right && context.mounted) {
           await attempt(context, () => playlists.share(_id, userId: person.id!, right: choice.value));
