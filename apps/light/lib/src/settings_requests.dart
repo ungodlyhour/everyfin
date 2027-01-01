@@ -64,7 +64,7 @@ class _RequestSettings {
         ),
         if (isOn && _hasFailed) _option(t('try_again'), () => unawaited(_ask(panel))),
         if (isOn && !_hasFailed) ...[
-          _option(t('open_discover'), () => _settings.app.places?.go(Places.discover), leadsOn: true),
+          _option(t('open_discover'), () => _settings.app.openDiscover(_session), leadsOn: true),
           _option(
             t('your_requests'),
             () => _settings.app.requestLists(_session, RequestFilter.own, _settings.show),

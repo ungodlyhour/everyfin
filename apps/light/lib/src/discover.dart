@@ -42,6 +42,12 @@ extension DiscoverPlace on App {
   }
 
   void discover(Session session, Action back) => _Discover(this, session, back).start();
+
+  /// Everything else is the nearest to it that there is beside the six places.
+  void openDiscover(Session session) {
+    if (places case final places?) return places.go(Places.discover);
+    everything(session, startAgain);
+  }
 }
 
 /// What there is beyond the library: what waits for approval, what someone asked for, and the rows that whoever runs the

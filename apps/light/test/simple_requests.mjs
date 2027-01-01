@@ -34,7 +34,11 @@ async function checkSettings() {
   await see('.setting-name.selected');
   await goTo('Requests', 'Down');
   await wait(async () => ((await text('.setting-text')) ?? '').includes('Set up by your server'));
-  await press('Escape', 'Escape');
+  await press('Right');
+  await goTo('Open Discover', 'Down');
+  await press('Enter');
+  await see('.large-list .large-card');
+  await press('Escape');
   await see('.six .selected');
 }
 
