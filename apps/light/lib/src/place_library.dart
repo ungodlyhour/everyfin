@@ -64,10 +64,12 @@ extension Layers on App {
   }
 }
 
-/// A page over [source], which has neither keys nor the highlight until this is gone.
+/// A page over [source], which has neither keys nor the highlight until this is gone. What covers the song that plays is in
+/// front of that as well.
 Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final app = source.app;
-  final root = add(on ?? app.music?._playing?.root ?? source.root, name);
+  final song = source.isA('covering') ? null : app.music?._playing?.root;
+  final root = add(on ?? song ?? source.root, name);
   source.cover();
   final overlay = app.current = Page(app, root, () {
     onClose?.call();

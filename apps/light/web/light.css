@@ -330,6 +330,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .listening > .cover, .listening .record, .controls { position: absolute; top: var(--gutter); left: var(--gutter); width: var(--albumSide); }
 .listening, .black { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--background); z-index: 3; }
+.black { z-index: 6; }
 .listening { --edge: calc((var(--canvas-w) - var(--playingCover) - var(--playingGap) - var(--playingWidth))/2); }
 .listening > .cover { left: var(--edge); top: var(--faceWords); width: var(--playingCover); height: var(--playingCover); }
 .listening .record { left: calc(var(--edge) + var(--playingCover) + var(--playingGap)); width: var(--playingWidth); top: calc(var(--faceWords) + var(--playingCover)/2); transform: translateY(-50%); }

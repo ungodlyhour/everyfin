@@ -135,7 +135,7 @@ extension Digits on App {
 
   /// Signs in another device by the code it shows. Whoever looks after the server can let in somebody else.
   void _askCode(Session active, Action back) {
-    final page = open('approval', back)..onHide = back;
+    final page = open('approval', back);
     var (id, name) = (active.account.userId, active.person.userName);
     late final _Digits digits;
 

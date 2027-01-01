@@ -148,6 +148,37 @@ await walk('A channel goes on below the options of a series, a description and t
   },
 });
 
+const setHidden = isHidden => `Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} });
+  document.dispatchEvent(new Event('visibilitychange'));`;
+
+await walk('A channel below the people hears the keys for playing, and is given back when the TV shows something else', async app => {
+  const { choose, find, openMenu, press, run, see, wait } = app;
+  const isOn = state => wait(`tv.state === '${state}'`);
+  await tuneIn(app);
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await choose("What's coming up");
+  await see('.channel-page .selected');
+  for (let i = 0; i < 6 && !await run("!!document.querySelector('.corner.selected')"); i++) await press('Up');
+  await press('Enter');
+  await see('.who .selected');
+  await find('Down', 'Manage people');
+  await press('Enter');
+  await see('.people .selected');
+  await press('MediaPlayPause');
+  await isOn('paused');
+  await press('MediaPlayPause');
+  await isOn('playing');
+  await run(setHidden(true));
+  await isOn('none');
+  await wait("!document.querySelector('.live-tv.tuned')");
+  await run(setHidden(false));
+  await see('.people .selected');
+  await press('Escape');
+  await see('.channel-page .corner.selected');
+}, { onTv: true });
+
 await walk('The keys for playing are for the channel, whatever lies over it', async app => {
   const { choose, find, gone, openMenu, press, run, see, wait } = app;
   const isOn = state => wait(`tv.state === '${state}'`);

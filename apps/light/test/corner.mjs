@@ -27,9 +27,11 @@ const UNDER = `(() => {
 
 const LONG = 'The winter in which the lighthouse keeper, his daughter and the dog waited for a ship';
 
-async function walk(what, steps, { zoom = 100, named, pins, ...world } = {}) {
+async function walk(what, steps, { zoom = 100, named, pins, signedOut, away, quick, ...world } = {}) {
   const calls = { hold: null, refused: false };
   const it = await serveSimple(process.env.LIGHT_BUILD, { on: false, ...world, reply({ path, send, state, method, body, search, headers, server, json }) {
+    if (quick && path === '/QuickConnect/Enabled') return json(true), true;
+    if (away && path === '/System/Info/Public') return send(503), true;
     if (named) server.library.items.get(state.titles('Spring').Id).Name = named;
     if (calls.refused && path.endsWith('/PlaybackInfo')) return send(403), true;
     if (!calls.hold || !path.startsWith('/Items')) return false;
@@ -38,7 +40,7 @@ async function walk(what, steps, { zoom = 100, named, pins, ...world } = {}) {
   } });
   const places = it.fill;
   it.fill = (of, at) => [at([...it.answers.library.items.values()].find(item => item.Name === 'Peer Gynt').Id), ...places(of, at).slice(1)];
-  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam'], { display_size: zoom }, { pins }) });
+  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam'], { display_size: zoom }, { pins, signedOut }) });
   const app = handsOn(page);
   const { press, run, see, text, wait } = app;
   Object.assign(app, {
@@ -226,6 +228,71 @@ await Promise.all([
     await see('.home .card.selected');
     await gone('.detail');
   }, { pins: { Sam: '1234' } }),
+
+  walk('Back from somebody whose server is away leads to the page below', async ({ find, gone, press, run, see }) => {
+    await press('Enter');
+    await see('.detail .play.selected');
+    await find('Right', 'More');
+    await press('Enter');
+    await see('.drawer .selected');
+    await find('Down', 'About the file');
+    await press('Enter');
+    await see('.story');
+    await run("document.querySelectorAll('.detail, .story').forEach(page => page.isOld = true)");
+    for (let i = 0; i < 4 && !await run("!!document.querySelector('.story .corner.selected')"); i++) await press('Up', 'Right');
+    await press('Enter');
+    await see('.who .selected');
+    await find('Down', 'Sam');
+    await press('Enter');
+    await see('.failure .selected');
+    assert.ok(await run("!document.querySelector('.failure .corner')"), 'One way leads back');
+    await press('Up', 'Escape');
+    await gone('.failure');
+    await see('.story .corner.selected');
+    await press('Escape', 'Escape');
+    await gone('.story');
+    await see('.detail .selected');
+    assert.ok(await run("document.querySelector('.detail').isOld"));
+  }, { signedOut: 'Sam', away: true }),
+
+  walk('The page for the code of another device stays below the people while the TV shows something else', async ({ find, goToPlace, press, run, see }) => {
+    await goToPlace('Settings');
+    await see('.settings .selected');
+    await find('Down', 'Profile');
+    await press('Right');
+    await find('Down', 'Sign in another device');
+    await press('Enter');
+    await see('.approval .selected');
+    for (let i = 0; i < 6 && !await run("!!document.querySelector('.approval .corner.selected')"); i++) await press('Up', 'Right');
+    await press('Enter');
+    await see('.who .selected');
+    await find('Down', 'Add someone');
+    await press('Enter');
+    await see('.address');
+    for (const isHidden of [true, false]) {
+      await run(`Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} }); document.dispatchEvent(new Event('visibilitychange'))`);
+    }
+    await see('.approval');
+    await see('.address');
+    await press('Escape');
+    await see('.approval .corner.selected');
+  }, { quick: true }),
+
+  walk('The people can be seen over the facts about a song as well', async ({ find, play, press, run, see }) => {
+    await play();
+    await press('Up', 'Enter');
+    await see('.listening');
+    await press('Down');
+    for (let i = 0; i < 12 && !await run("!!document.querySelector('.listening .selected.more, .listening .selected .more')"); i++) await press('Right');
+    await press('Enter');
+    await see('.drawer .selected');
+    await find('Down', 'About the file');
+    await press('Enter');
+    await see('.story');
+    for (let i = 0; i < 4 && !await run("!!document.querySelector('.story .corner.selected')"); i++) await press('Up', 'Right');
+    await press('Enter');
+    await see('.story .who .selected');
+  }),
 
   ...[80, 100, 125].map(zoom => walk(`Nothing lies under the song at ${zoom} percent`, async ({ goToPlace, isClear, play, press, rest, see, wait }) => {
     await play();

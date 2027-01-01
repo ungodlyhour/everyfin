@@ -101,6 +101,8 @@ class _RemoteControls {
   }
 
   void close() {
+    // Somebody is with the people, over all of it. It goes once they come back.
+    if (others.app._below case final below? when page.root.contains(below.root)) return below.whenInFront(close);
     comeForward();
     page.back();
   }

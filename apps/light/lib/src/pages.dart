@@ -359,13 +359,16 @@ class App {
         accounts.leave(Absence.outOfSight);
         arrivals?.hide();
         current?.cancelHold();
+        final below = _below;
         current?.onHide?.call();
+        below?.onHide?.call();
         music?.hide();
       } else if (accounts.comeBack(Absence.outOfSight)) {
         begin();
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
+        _below?.onShow?.call();
         _showNews();
         arrivals?.show();
         music?.resume();
@@ -407,7 +410,7 @@ class App {
     }
     final root = _aside = add(screen, '$name covering');
     toasts.over(screen);
-    return current = Page(this, root, back);
+    return current = Page(this, root, back)..controlBelow = below.controlBelow;
   }
 
   /// Leads back to [page], with the remote on the face in its corner. Without that page, to the one before it.

@@ -291,6 +291,32 @@ await walk('A TV that is switched off is let go of', async app => {
   await see('.home .card.selected');
 }, { reply: answerAsBedroom });
 
+await walk('A TV that is switched off while somebody is with the people is let go of once they come back', async app => {
+  const { all, choose, find, gone, goTo, it, openMenu, press, rest, run, see, text, wait } = app;
+  await goTo('Continue watching');
+  await openMenu();
+  await choose('Play on another device');
+  await wait(async () => (await all('.drawer .option-label')).length === 2);
+  await choose('Bedroom');
+  await see('.remote-controls .selected');
+  for (let i = 0; i < 9 && !await run("!!document.querySelector('.corner.selected')"); i++) await press('Up'), await rest(60);
+  await press('Enter');
+  await see('.who .selected');
+  await find('Down', 'Manage people');
+  await press('Enter');
+  await see('.people .selected');
+  it.isGone = true;
+  it.report();
+  await wait(async () => (await all('.recording-notice .toast-words')).includes('Bedroom is no longer connected'), 20000);
+  await see('.people .selected');
+  assert.equal((await all('.selected')).length, 1);
+  await press('Escape');
+  await gone('.people');
+  await gone('.remote-controls');
+  await wait("!!document.querySelector('.home .card.selected')");
+  assert.equal((await all('.selected')).length, 1);
+}, { reply: answerAsBedroom });
+
 await walk('What is on here goes to another TV from the menu over it, and a channel as well', async app => {
   const { all, choose, find, gone, goTo, goToPlace, it, press, run, see, shot, text, wait } = app;
   const sendToBedroom = async () => {
