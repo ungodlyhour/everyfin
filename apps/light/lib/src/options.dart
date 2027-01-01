@@ -42,6 +42,9 @@ class _Options {
     select((focus ?? choices.indexWhere((c) => c.on)).clamp(0, choices.length - 1));
   }
 
+  /// Until the server has said what there is to choose from.
+  void wait(String title, {Action? onBack}) => _await(add(_begin(title, onBack), 'empty'));
+
   /// Instead of choices that the server did not give.
   void fail(String title, Object failure, Action again, {Action? onBack}) {
     final note = add(_begin(title, onBack), 'empty');
@@ -96,6 +99,8 @@ class _Options {
     if (key == Key.up || key == Key.down) {
       if (choices.length < 2) return;
       select((at + (key == Key.down ? 1 : -1)).clamp(0, choices.length - 1));
+    } else if (key == Key.ok && choices.isEmpty) {
+      return;
     } else if (key == Key.back || key == Key.left || key == Key.ok) {
       final action = key == Key.ok ? choices[at].choose : back;
       clear();

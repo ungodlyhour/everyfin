@@ -208,16 +208,16 @@ class _RequestView {
       }
     }
     if (lines.count > 0) {
-      _note.textContent = '';
+      _say(_note, '');
       return;
     }
     if (list.failure case final failure?) return _sign(_note, failure);
-    _note.textContent = switch (filter) {
-      _ when list.total == null => '…',
+    if (list.total == null) return _await(_note);
+    _say(_note, switch (filter) {
       RequestFilter.waiting => t('requests_none_waiting'),
       RequestFilter.all => t('library_empty'),
       RequestFilter.own => t('requests_none'),
-    };
+    });
   }
 
   void _select() => page.select(lines.count > 0 ? _rows[lines.index].root : _lit(_note));

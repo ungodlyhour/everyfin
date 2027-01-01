@@ -81,7 +81,7 @@ class _PhotoList {
     _tools = _addTools(add(bar, 'tool-buttons'));
     _area = add(page.root, 'photo-grid');
     _track = add(_area, 'track');
-    _note = add(_area, 'empty type-heading');
+    _note = add(_area, 'empty');
     final room = widthOf('canvas') - 2 * size('gutter') + size('photoGap');
     _columns = max(size('photoColumns'), (room / (size('photoWidth') + size('photoGap'))).round());
     _step = room / _columns;
@@ -146,18 +146,14 @@ class _PhotoList {
   }
 
   void _tell() {
-    _note.textContent = '';
-    if (_total > 0) return;
+    if (_total > 0) return _say(_note, '');
     if (_items.failure case final failure?) return _sign(_note, failure);
-    _note.textContent = switch (_items.total) {
-      null => '…',
-      _ when _isFavoritesOnly => t('favorites_empty'),
-      _ => t('library_empty'),
-    };
+    if (_items.total == null) return _await(_note);
+    _say(_note, _isFavoritesOnly ? t('favorites_empty') : t('library_empty'));
   }
 
   void _draw() {
-    if (!_page.active) return;
+    if (!_page.root.isConnected) return;
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_items.total == 0) _isAbove = true;
     _tell();

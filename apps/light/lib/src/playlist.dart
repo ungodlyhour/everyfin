@@ -85,7 +85,7 @@ extension PlaylistPage on App {
           cover.style.width = '${width}px';
           cover.style.height = '${height}px';
           if (entry == null) {
-            add(line, 'type-label', entries.failure != null ? t('try_again') : '…');
+            add(line, 'type-label', entries.failure == null ? '' : t('try_again'));
             return line;
           }
           final art = musicList ? entry.poster : entry.wide;

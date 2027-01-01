@@ -170,7 +170,7 @@ class _SongList with _Narrowing {
     _count = add(bar, 'count type-small');
     _area = add(page.root, 'song-lines');
     _track = add(_area, 'track');
-    _note = add(_area, 'empty type-heading');
+    _note = add(_area, 'empty');
     _tools.clear();
     final stops = [_songs.revision.listen((_) => _draw()), session.listening.song.listen((_) => _draw())];
     page
@@ -242,15 +242,14 @@ class _SongList with _Narrowing {
   int get _linesInSight => (heightOf('canvas') - _area.offsetTop) ~/ size('songRow') - 1;
 
   void _tell() {
-    _note.textContent = '';
-    if (_total > 0) return;
+    if (_total > 0) return _say(_note, '');
     if (_songs.failure case final failure?) return _sign(_note, failure);
-    if (_songs.total != null && !choices.isEmpty) return _offer(_note, t('list_no_match'), t('filter_reset'));
-    _note.textContent = _songs.total == null ? '…' : t('library_empty');
+    if (_songs.total == null) return _await(_note);
+    choices.isEmpty ? _say(_note, t('library_empty')) : _offer(_note, t('list_no_match'), t('filter_reset'));
   }
 
   void _draw() {
-    if (!page.active) return;
+    if (!page.root.isConnected) return;
     _addTools();
     if (_total > 0) _index = _index.clamp(0, _total - 1);
     if (_songs.total == 0 && choices.isEmpty) _isAbove = true;

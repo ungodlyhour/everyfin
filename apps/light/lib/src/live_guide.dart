@@ -304,7 +304,7 @@ class _Listing {
   }
 
   void _band(Programme? show, BaseItemDto? channel) {
-    _writeLabel(title, show?.name ?? channel?.name ?? '…');
+    _writeLabel(title, show?.name ?? channel?.name ?? '');
     final badge = show == null ? null : badgeOf(show, settings);
     final plan = show == null ? null : describePlan(show, now: live.now);
     final facts = guideFacts(show, channel);
@@ -380,13 +380,15 @@ class _Listing {
     if (view.total == 0) {
       rows.clear((row) => row.remove());
       if (guideMode) _band(null, null);
-      final note = empty ??= add(root, 'empty type-heading');
+      final note = empty ??= add(root, 'empty');
       if (list.failure case final failure?) {
         _sign(note, failure);
-      } else if (list.total != null && guide.filter.value != ChannelFilter.all) {
+      } else if (list.total == null) {
+        _await(note);
+      } else if (guide.filter.value != ChannelFilter.all) {
         _offer(note, t('list_no_match'), t('channels_all'));
       } else {
-        note.textContent = list.total == null ? '…' : t('channels_none');
+        _say(note, t('channels_none'));
       }
       return select(_lit(note));
     }
@@ -475,7 +477,7 @@ class _LiveRow {
       channel = item;
       start = null;
       image.removeAttribute('src');
-      _writeLabel(name, item?.name ?? '…');
+      _writeLabel(name, item?.name ?? '');
       _writeLabel(number, item?.channelNumber ?? '');
       station.classList.toggle('favorite', item?.isFavorite == true);
       station.classList.toggle('has-logo', item?.channelLogo != null);
@@ -571,7 +573,7 @@ class _LiveRow {
     }
   }
 
-  String _label(GuideCell cell) => cell.programme?.name ?? (cell.isLoaded ? t('no_guide') : '…');
+  String _label(GuideCell cell) => cell.programme?.name ?? (cell.isLoaded ? t('no_guide') : '');
   GuideCell? at(DateTime time) => cells.where((cell) => cell.contains(time)).firstOrNull;
 
   web.HTMLElement focus(DateTime time, {required bool onChannel}) {

@@ -562,7 +562,7 @@ class _Settings {
       title,
       () async {
         final page = panel.page;
-        panel.show(title, [(name: '…', on: false, choose: () {})]);
+        panel.wait(title);
         final request = panel.root;
         try {
           final all = await session.languages.getAll(likely: {setting.value});

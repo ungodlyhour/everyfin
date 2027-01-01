@@ -257,7 +257,7 @@ class _PhotoViewer {
       case '':
         break;
       case 'wait':
-        add(_middle, 'photo-wait type-heading', '…');
+        waiting(_middle).classList.add('large');
       case 'video':
         add(_middle, 'photo-play glyph play');
       case 'none':
@@ -524,14 +524,15 @@ class _PhotoInfo {
     _list.style.transform = 'translateY(-${_place}px)';
   }
 
-  void _start(String style, [String? text]) {
+  void _start(String style) {
     _clip.textContent = '';
-    _list = add(_clip, style, text);
+    _list = add(_clip, style);
   }
 
   void _ask() {
     _isLost = false;
-    _start('track', '…');
+    _start('track');
+    waiting(_clip);
     unawaited(_load());
   }
 

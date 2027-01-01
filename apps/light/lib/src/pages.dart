@@ -601,7 +601,8 @@ class Menu {
     final number = ++_tries;
     bool isNewest() => number == _tries;
     busy = true;
-    message.textContent = '…';
+    message.textContent = '';
+    final fins = waiting(message);
     try {
       await work();
       return isNewest();
@@ -609,6 +610,7 @@ class Menu {
       if (page.active && isNewest()) message.textContent = describe(error);
       return false;
     } finally {
+      fins.remove();
       if (isNewest()) busy = false;
     }
   }

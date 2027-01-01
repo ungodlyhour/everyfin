@@ -13,6 +13,9 @@ void _fill(web.HTMLElement note, String what, Action write) {
 /// What is to be here is on its way: LoadingPanel in the client.
 void _await(web.HTMLElement note) => _fill(note, 'waiting', () => waiting(note));
 
+/// A picture that fills the page is on its way.
+web.HTMLElement _waitingPicture(Page page) => waiting(page.root)..classList.add('large');
+
 /// A few words where a list would be. Without any there is nothing in its place.
 void _say(web.HTMLElement note, String words) => _fill(note, words, () => note.textContent = words);
 

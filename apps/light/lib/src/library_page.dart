@@ -154,7 +154,7 @@ class _LibraryList with _Narrowing {
     final letters = [for (final letter in LibraryGrid.alphabet.split('')) add(rail, 'letter', letter)];
     final area = add(here.root, 'grid');
     final track = add(area, 'track');
-    final note = add(area, 'empty type-heading');
+    final note = add(area, 'empty');
     final cards = Window<_Card>();
     final shape = format;
     final height = shape.height + (titles ? size('labelHeight') : 0) + size('gridGap');
@@ -171,7 +171,7 @@ class _LibraryList with _Narrowing {
     (bool, bool)? availability;
 
     void pictures() {
-      if (!here.active) return;
+      if (!here.root.isConnected) return;
       for (final i in grid.inSight(grid.offset(height, viewport), height, room)) {
         if (cards.has(i)) cards[i].load(session);
       }
@@ -183,7 +183,7 @@ class _LibraryList with _Narrowing {
     }
 
     void draw() {
-      if (!here.active) return;
+      if (!here.root.isConnected) return;
       grid.total = list.total ?? 0;
       final playable = query.playable != null && grid.total > 0 && session.profile.canPlayMedia;
       final surprise = query.canSurprise && grid.total > 1;
@@ -222,18 +222,17 @@ class _LibraryList with _Narrowing {
         final caption = captionAnywhere(item);
         highlighted.textContent = [caption.title, ?caption.detail].join(' · ');
       }
-      note.textContent = '';
-      if (item == null) {
-        switch (list) {
-          case PagedList(:final failure?):
-            _sign(note, failure);
-          case PagedList(total: 0) when reset:
-            _offer(note, t('list_no_match'), t('filter_reset'));
-          case PagedList(total: 0):
-            note.textContent = query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : t('library_empty');
-          default:
-            note.textContent = '…';
-        }
+      switch (list) {
+        case _ when item != null:
+          _say(note, '');
+        case PagedList(:final failure?):
+          _sign(note, failure);
+        case PagedList(total: 0) when reset:
+          _offer(note, t('list_no_match'), t('filter_reset'));
+        case PagedList(total: 0):
+          _say(note, query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : t('library_empty'));
+        default:
+          _await(note);
       }
       track.style.transform = 'translateY(-${grid.offset(height, viewport)}px)';
       cards.show(grid.kept.where((i) => list[i] != null), (i) {
@@ -309,7 +308,7 @@ class _LibraryList with _Narrowing {
               waitForRest();
               visit();
             } on Exception catch (error) {
-              if (here.active && turn == request) note.textContent = _explain(error);
+              if (here.active && turn == request) _say(note, _explain(error));
             }
             return;
         }
@@ -331,8 +330,8 @@ class _LibraryList with _Narrowing {
       }
     }
 
-    here.isBegun = () => drawer.open;
     here.press = press;
+    here.isBegun = () => drawer.open;
     here.repeat = (key) {
       if (sections?.above == true) return here.press(key);
       press(key, repeat: true);

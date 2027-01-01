@@ -46,7 +46,7 @@ class _Schedule {
     final show = _at(i);
     if (show == null) {
       final item = items![i];
-      add(row, 'type-label', item?.name ?? (items!.failure != null ? t('try_again') : '…'));
+      add(row, 'type-label', item?.name ?? (items!.failure == null ? '' : t('try_again')));
       return row;
     }
     final when = add(row, 'when');
@@ -119,7 +119,7 @@ extension SchedulePages on App {
         final page = open('coming-list', back);
         add(page.root, 'list-name type-title', name);
         if (total == 0) {
-          add(page.root, 'empty type-body', t('programmes_empty'));
+          add(page.root, 'empty', t('programmes_empty'));
           return;
         }
         final list = _Schedule(page, session, items: items, index: at)..draw();

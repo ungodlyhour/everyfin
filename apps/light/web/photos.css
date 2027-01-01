@@ -28,9 +28,7 @@
 .photo-middle > .glyph.photo { font-size: var(--photoMissing); color: var(--textMuted); margin-bottom: var(--photoMissingGap); }
 .photo-middle .button { margin-top: var(--photoMissingGap); }
 .photo-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: var(--photoPlayInset); border-radius: 50%; background: var(--scrim); color: var(--text); font-size: var(--photoPlay); }
-.photo-wait { animation: arrive 1ms var(--finsDelay) both; }
-.photo-middle.over .photo-wait { display: none; }
-@keyframes arrive { from { visibility: hidden; } to { visibility: visible; } }
+.photo-middle.over .fins { display: none; }
 .photo-over { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--photoUnder) var(--gutter) var(--photoBottom); background: linear-gradient(var(--clear), var(--scrim) 60%); overflow: hidden; }
 .photo-line { display: flex; align-items: flex-end; }
 .photo-words { flex: 1; min-width: 0; }

@@ -150,16 +150,21 @@ extension Accounts on App {
     final form = menu('quick', t('sign_in_code_title'), back);
     final login = platform.signIn(server);
     final request = login.quickConnect();
-    final number = add(form.panel, 'number', '…');
+    final number = add(form.panel, 'number');
+    waiting(number);
     final help = add(form.panel, 'help');
     final picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
     final instructions = add(help, 'instructions type-body');
     form.button(t('back'), back);
     var isLed = page == null;
     final stop = request.codes.listen((codes) {
-      number.textContent = codes.firstOrNull ?? '…';
       picture.hidden = codes.isEmpty.toJS;
-      if (codes.isEmpty) return;
+      number.textContent = codes.firstOrNull ?? '';
+      if (codes.isEmpty) {
+        waiting(number);
+        return;
+      }
+
       final wish = DeviceRequest.of(server, codes: codes, device: t('device_on_tv'));
       if (!isLed) page?.leadOn(wish);
       isLed = true;

@@ -62,7 +62,8 @@ class _LivePlaces {
       (index, preview) => show(tabs[index], preview),
       focused: preview,
     );
-    final note = add(page.root, 'empty type-body', '…');
+    final note = add(page.root, 'empty');
+    _await(note);
     final unfollow = follow((tab) => bar.buttons.add(add(bar.buttons.first.parentElement!, 'button', tab.label)));
     Action remove = () {};
     void refresh() => show(tab, bar.focused, row: row, column: column);
@@ -75,7 +76,7 @@ class _LivePlaces {
       remove();
     };
     void empty(String text) {
-      note.textContent = text;
+      _say(note, text);
       bar.focus();
       bar.enter = bar.focus;
     }

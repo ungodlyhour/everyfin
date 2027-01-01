@@ -55,7 +55,7 @@ extension HomePage on App {
         final page = open('home', askExit);
         final spotlight = _Spotlight(page, session);
         if (rows.isEmpty) {
-          add(page.root, 'empty', t('library_empty'));
+          _say(add(page.root, 'empty'), t('library_empty'));
           page.bar!.enter();
         }
         final cards = Cards(page, session, remote, rows, []);
