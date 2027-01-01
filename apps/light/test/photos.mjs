@@ -700,7 +700,12 @@ async function checkSongs() {
   await press('Down', 'Enter');
   await tryAgain();
   await see('.songs .song-line.selected');
-  await press('Enter');
+  await hold('Enter');
+  await see('.item-menu .selected');
+  const links = [];
+  for (let name; (name = await text('.item-menu .selected')) !== links[links.length - 1]; await press('Down')) links.push(name);
+  assert.ok(links.includes('Go to the album') && !links.includes('Go to Edvard Grieg'), 'These are the songs of that artist: ' + links);
+  await press('Escape', 'Enter');
   await says('.listening .record .heading', 'In the Hall of the Mountain King');
   await press('Escape');
 

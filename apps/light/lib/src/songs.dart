@@ -197,7 +197,7 @@ class _SongList with _Narrowing, _MusicOrder {
     page
       ..press = _press
       ..repeat = ((key) => sections?.above == true ? page.press(key) : _press(key, isRepeat: true))
-      ..hold = (() => _songs[_index] == null ? null : app.itemMenu(session, _songs[_index]!, show))
+      ..hold = (() => _songs[_index] == null ? null : app.itemMenu(session, _songs[_index]!, show, pageId: whole?.id))
       ..isBegun = (() => menu.open)
       ..onChannel = ((direction) => _isOnSong ? _go(_index - direction * _linesInSight) : null)
       ..control = (request) {
