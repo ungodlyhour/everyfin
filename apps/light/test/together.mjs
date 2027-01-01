@@ -1,29 +1,12 @@
 // Watching together: two people at a TV each, in a group that a pretended server leads.
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { clock, handsOn } from './hands.mjs';
-import { Groups } from './group_server.mjs';
+import { isOn, openGroups, startGroup, world } from './group_walk.mjs';
+import { handsOn } from './hands.mjs';
 import { ordinary, walk } from './menus_walk.mjs';
 import { television } from './watch_tv.mjs';
 
 const BADGE = '.group-badge:not([hidden])';
-
-/** A server with groups, in which everybody [may] start one. */
-const world = ({ may = () => 'CreateAndJoinGroups', ...more } = {}) => ({
-  onTv: true,
-  ...more,
-  reply({ method, path, search, headers, body, json, send, server, state }) {
-    if (path === '/Users/Me') {
-      server.answer({ method, path, search, headers: new Headers(headers) }).then(({ json: person }) => json({ ...person, Policy: { ...person.Policy, SyncPlayAccess: may(person) } }));
-      return true;
-    }
-    state.groups ??= new Groups({ lines: state.lines, people: state.server.people });
-    const answer = state.groups.answer({ method, path, headers, body });
-    if (answer === undefined) return false;
-    answer?.status ? send(answer.status) : answer ? json(answer) : send(204);
-    return true;
-  },
-});
 
 /** Somebody else, at another TV. */
 async function welcome(it, name, steps) {
@@ -39,19 +22,6 @@ async function welcome(it, name, steps) {
 
 const asked = (it, what, who) => it.groups.asked.filter(one => one.what === what && (!who || one.who === who));
 const told = (it, what, who, count = 1) => async () => asked(it, what, who).length >= count;
-
-/** From the face to the groups. */
-async function openGroups(hands) {
-  const { press, run, see, text, wait } = hands;
-  for (let i = 0; i < 20 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
-  await press(...Array(12).fill('Left'), 'Enter');
-  await see('.drawer .selected');
-  await wait(async () => (await text('.drawer .selected')).startsWith('Watch together'));
-  await press('Enter');
-  await see('.drawer .glyph.settings');
-}
-
-const isOn = (app, state) => app.wait(`tv.state === '${state}'`);
 
 await walk('Somebody starts a group on the TV, and somebody else joins the film from another TV', async app => {
   const { all, gone, goTo, isLit, it, press, rest, run, see, shot, text, toast, wait } = app;
@@ -133,9 +103,7 @@ async function join(hands) {
 
 await walk('What not everybody may watch does not come, and the page does not wait for it', async app => {
   const { gone, goTo, it, press, see, toast } = app;
-  await openGroups(app);
-  await press('Enter');
-  await see('.navigation .to-group');
+  await startGroup(app);
   it.groups.refuses = () => true;
   await press('Down');
   await goTo('Continue watching');
@@ -157,9 +125,7 @@ await walk('What not everybody may watch does not come, and the page does not wa
 
 await walk('A film comes over the page that somebody is on, and leads back to it', async app => {
   const { choose, find, gone, goTo, isLit, it, openMenu, press, see, shot, text, wait } = app;
-  await openGroups(app);
-  await press('Enter');
-  await see('.navigation .to-group');
+  await startGroup(app);
   await press('Down');
   await goTo('Continue watching');
   await find('Right', 'Sintel');
@@ -217,9 +183,7 @@ await walk('A film comes over the page that somebody is on, and leads back to it
 await walk('A channel and a song are for everybody in the group as well', async app => {
   const { find, gone, goToPlace, it, press, rest, see, shot, text, wait } = app;
   const show = ordinary(it);
-  await openGroups(app);
-  await press('Enter');
-  await see('.navigation .to-group');
+  await startGroup(app);
   await welcome(it, 'Sam', async sam => {
     await join(sam);
     await goToPlace('Live TV');
@@ -280,9 +244,7 @@ await walk('A channel and a song are for everybody in the group as well', async 
 
 await walk('A TV that was away for a while is back in the group, where the others are by now', async app => {
   const { goTo, it, press, rest, run, see, toast, wait } = app;
-  await openGroups(app);
-  await press('Enter');
-  await see('.navigation .to-group');
+  await startGroup(app);
   await press('Down');
   await goTo('Continue watching');
   await press('MediaPlayPause');
@@ -316,9 +278,7 @@ tv.seekTo = function (ms, done) {
 
 await walk('A slow TV goes to the others with a single jump, and waits for them there', async app => {
   const { goTo, it, press, rest, see } = app;
-  await openGroups(app);
-  await press('Enter');
-  await see('.navigation .to-group');
+  await startGroup(app);
   await press('Down');
   await goTo('Continue watching');
   await press('MediaPlayPause');

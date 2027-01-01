@@ -280,6 +280,33 @@ const walks = [
     it.answers.unanswered.length = 0;
   }, { early: clock }),
 
+  walk('A list goes from a song to a film and on to another song, over its own page', async app => {
+    const { gone, it, leaveVideo, lit, press, see, text, wait } = app;
+    const list = add(it, 1);
+    const of = name => it.answers.library.all.find(one => one.Name === name).Id;
+    const [song] = list.Holds;
+    list.Holds = [song, of('Spring'), song, of('Sintel')];
+    await openList(app);
+    const before = await lit();
+    await press('Enter');
+    await see('.listening .playPause.selected');
+    await press('MediaTrackNext');
+    await see('.watch');
+    await wait('tv.state === "playing"');
+    assert.equal(await text('.watch-name'), 'Spring');
+    await gone('.listening');
+    await press('MediaTrackNext');
+    await see('.listening .playPause.selected');
+    await gone('.watch');
+    await press('MediaTrackNext');
+    await see('.watch');
+    await wait('tv.state === "playing"');
+    assert.equal(await text('.watch-name'), 'Sintel');
+    await leaveVideo();
+    await see('.playlist .entry.selected');
+    assert.equal(await lit(), before);
+  }, { onTv: true }),
+
   walk('In a collection the remote stays on its title when another row comes or goes', async app => {
     const { it, lit, press, rest, run, text, wait } = app;
     const list = add(it, 0, { type: 'BoxSet' });
