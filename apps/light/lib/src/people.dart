@@ -16,11 +16,10 @@ extension People on App {
   void people(Action back, {Page? over, String? initial}) {
     if (over == null && accounts.active.value?.pin != null) return lock();
     if (over == null && accounts.all.value.isEmpty) return address(askExit);
-    final page = over ?? open('people', back);
-    final previous = page.press;
-    final bar = page.bar;
-    final saved = bar?.under;
-    final root = over == null ? page.root : add(page.root, 'people side');
+    final page = over == null ? open('people', back) : _overlay(over, 'people side');
+    // Somebody can get here from the bar before the page below it has anything to show.
+    if (over?.bar != null) page.behind = over;
+    final root = page.root;
     final all = accounts.all.value;
     final multiple = all.map((account) => account.serverId).toSet().length > 1;
     final tools = <web.HTMLElement>[];
@@ -32,7 +31,6 @@ extension People on App {
 
     if (over != null) {
       final active = session!;
-      bar?.focused = false;
       final head = add(root, 'person-head type-title', active.account.userName);
       tool(add(head, 'button glyph settings'), () => settings(active, back));
       final rows = add(root, 'person-actions');
@@ -117,19 +115,8 @@ extension People on App {
     }
 
     select();
-    void close() {
-      if (over == null) return back();
-      root.remove();
-      page.press = previous;
-      if (bar != null) {
-        bar.enter();
-        bar.under = saved;
-      }
-      page.whenBrowsing?.call();
-    }
-
     page.press = (key) {
-      if (key == Key.back) return close();
+      if (key == Key.back) return page.back();
       final index = tools.indexWhere((button) => button == page.focus);
       if (index >= 0) {
         if (key == Key.ok) return actions[index]();
@@ -152,7 +139,7 @@ extension People on App {
       if (account == null) {
         address(again, all.isEmpty ? '' : accounts.addressesOf(all.first.serverId)!.address.toString());
       } else if (over != null && account.id == accounts.active.value?.id) {
-        close();
+        page.back();
       } else {
         _switchTo(account, again);
       }

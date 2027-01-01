@@ -381,7 +381,7 @@ try {
   assert.ok(server.requests.includes('/Sessions/Logout'));
   await press('Up', 'Left', 'Left', 'Enter', 'Enter');
   await see('.bar .button.selected');
-  assert.equal(await selected(), 'Home');
+  assert.equal(await selected(), 'Sam', 'The panel leads back to the face');
   await see('.home .row + .row .card img');
   await press('Down', 'Down');
   await run("window.firstCover = document.querySelector('.card.selected img')");

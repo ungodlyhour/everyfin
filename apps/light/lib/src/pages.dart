@@ -382,7 +382,10 @@ class Page {
   final App app;
   final web.HTMLElement root;
   final Action back;
-  bool get active => app.current == this;
+
+  /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
+  Page? behind;
+  bool get active => app.current == this || app.current?.behind == this;
   bool get isSeen => active && !app.away && !app.saver.idle.isIdle.value;
   late void Function(Key) press;
   void Function(Key)? repeat, release;

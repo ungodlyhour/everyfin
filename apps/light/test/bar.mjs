@@ -4,13 +4,22 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { clock, handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
 
+/** Has the next answer about a library wait, until whoever asks lets it go. */
+let held = null;
 /** More than there is room for. */
 const more = ['Documentaries', 'Concerts', 'Home videos', 'Classics', 'For the children'];
 const it = await serveSimple(process.env.LIGHT_BUILD, {
   on: false,
   reply({ path, search, headers, json, server }) {
-    if (path !== '/UserViews') return false;
-    server.answer({ method: 'GET', path, search, headers: new Headers(headers) }).then(({ json: { Items } }) => {
+    const isHeld = held && path === '/Items' && /[?&]parentId=/.test(search);
+    if (path !== '/UserViews' && !isHeld) return false;
+    const answer = server.answer({ method: 'GET', path, search, headers: new Headers(headers) });
+    if (isHeld) {
+      held.isAsked = true;
+      held.end.then(() => answer).then(({ json: found }) => json(found));
+      return true;
+    }
+    answer.then(({ json: { Items } }) => {
       const films = Items.find(view => view.CollectionType === 'movies');
       const all = [...Items, ...more.map((Name, i) => ({ ...films, Name, Id: String(i).repeat(32) }))];
       json({ Items: all, TotalRecordCount: all.length });
@@ -18,13 +27,13 @@ const it = await serveSimple(process.env.LIGHT_BUILD, {
     return true;
   },
 });
-let page, see, press, rest, run, wait, text;
+let page, see, gone, press, down, repeat, up, rest, run, wait, text;
 const lit = () => text('.selected');
 
 /** The app as it is for somebody who [chose] these settings. */
 async function open(chose = {}) {
   page = await openBrowser(process.env.BROWSER, it.server.origin, { early: clock + it.signIn(['Alex', 'Sam'], chose) });
-  ({ see, press, rest, run, wait, text } = handsOn(page));
+  ({ see, gone, press, down, repeat, up, rest, run, wait, text } = handsOn(page));
   await see('.home .card.selected');
 }
 
@@ -125,8 +134,58 @@ async function checkRoom(what) {
   await see('.home .card.selected');
 }
 
+/** All keys belong to the panel with the people for as long as it is open, and what comes late leaves the highlight there. */
+async function checkPeople() {
+  const openPeople = async () => {
+    for (let i = 0; i < 9 && !await run("!!document.querySelector('.navigation .selected')"); i++) await press('Up');
+    await goTo('Alex');
+    await press('Enter');
+    await see('.side .selected');
+  };
+  const isLeftAlone = async (what, behind) => {
+    const before = await run(behind);
+    await down('Down');
+    for (let i = 0; i < 6; i++) await repeat('Down');
+    await up('Down');
+    await press('PageDown', 'MediaPlayPause', 5);
+    await rest(500);
+    assert.ok(await run("!!document.querySelector('.side .selected') && document.querySelectorAll('.selected').length === 1"), what + ' takes the highlight');
+    assert.deepEqual(await run(behind), before, what);
+    await press('Escape');
+    await gone('.side');
+    assert.equal(await lit(), 'Alex', 'The panel leads back to the face');
+  };
+  await openPeople();
+  await isLeftAlone('Home', "!!document.querySelector('.home') && !document.querySelector('.watch')");
+
+  await goTo('Search');
+  await press('Enter');
+  await see('.keyboard .selected');
+  await openPeople();
+  await isLeftAlone('The search', "document.querySelector('.search .field').textContent");
+
+  await goTo('Live TV');
+  await press('Enter');
+  await see('.live-row.selected, .live-row .selected, .live-cell.selected');
+  await openPeople();
+  await isLeftAlone('The guide', "Array.from(document.querySelectorAll('.station'), one => one.textContent)");
+
+  let letGo;
+  held = { end: new Promise(done => { letGo = done; }) };
+  await goTo('Films');
+  await wait(() => held.isAsked);
+  await openPeople();
+  letGo();
+  held = null;
+  await see('.grid .card .caption');
+  await isLeftAlone('A list that comes late', "document.querySelector('.grid .track').style.transform");
+}
+
 try {
   await open();
+  await checkPeople();
+  await press('Escape');
+  await see('.home .card.selected');
   await checkRoom('At the usual size');
   await checkClock();
   assert.deepEqual(page.problems, []);
@@ -134,7 +193,7 @@ try {
   await open({ display_size: 'largest' });
   await checkRoom('At the largest size');
   assert.deepEqual(page.problems, []);
-  console.log('The bar has the time as it is, and every place in sight that somebody is on');
+  console.log('The bar has the time as it is, every place in sight that somebody is on, and people who have all the keys');
 } catch (error) {
   if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/bar-problem.png');
   console.error(await run('document.body.innerText.slice(0, 600)'), page.problems, page.logged.slice(-6).join('\n'));

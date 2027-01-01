@@ -176,7 +176,7 @@ class _Bar {
       insert(i);
     }
     _reveal();
-    if (focused && page.bar == this) page.highlight(buttons[places.at]);
+    if (focused && page.bar == this && page.app.current == page) page.highlight(buttons[places.at]);
   }
 
   void dispose() {
