@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/book_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -130,7 +131,7 @@ class _BookScreenState extends State<BookScreen> {
         children: [
           LoadView(
             load: () => _load(session, look: look, around: around, isInHand: isInHand),
-            onFailure: (context, error, retry) => switch (_explain(error)) {
+            onFailure: (context, error, retry) => switch (explainBook(error)) {
               null => ErrorPanel.of(error, onRetry: retry),
               final text => FoldPage(child: _Unreadable(text: text)),
             },
@@ -144,15 +145,6 @@ class _BookScreenState extends State<BookScreen> {
       ),
     );
   }
-
-  /// Null when trying again may help.
-  static String? _explain(Object error) => switch (error) {
-    BookException(problem: BookProblem.damaged) => t('book_damaged'),
-    BookException(problem: BookProblem.protected) => t('book_protected'),
-    BookException(problem: BookProblem.unsupported) => t('book_unsupported'),
-    FileTooLarge() => t('book_too_large'),
-    _ => null,
-  };
 }
 
 class _Unreadable extends StatelessWidget {

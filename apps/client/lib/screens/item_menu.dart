@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/book_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -124,7 +125,7 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item, {Future<vo
   if (canReadItem(context, item)) {
     return [
       ItemAction(
-        label: t(item.isStarted ? 'read_on' : 'read'),
+        label: describeReading(item),
         icon: AppIcons.book,
         isMain: true,
         onSelect: () => openBook(context, item),
@@ -199,10 +200,8 @@ List<ItemAction> queueActions(BuildContext context, BaseItemDto item) {
 ItemAction playedAction(BuildContext context, BaseItemDto item) {
   final library = SessionScope.of(context).library;
   return ItemAction(
-    label: item.isBook
-        ? t(item.isPlayed ? 'mark_unfinished' : 'mark_finished')
-        : t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
-    word: t(item.isBook ? 'finished' : 'watched'),
+    label: describeMark(item),
+    word: describePlayed(item),
     icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
     isOn: item.isPlayed,
     onSelect: () => attempt(context, () => library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
@@ -491,7 +490,7 @@ List<RowAction> pageActions(
 
 /// The tick on a page about [item], which loads again once the server has taken the change.
 RowAction playedButton(BuildContext context, BaseItemDto item) => RowAction(
-  label: t(item.isBook ? 'finished' : 'watched'),
+  label: describePlayed(item),
   icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
   isOn: item.isPlayed,
   onSelect: playedAction(context, item).onSelect,

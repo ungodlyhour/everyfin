@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/book_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -17,7 +18,6 @@ import '../../components/sight_listener.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_hint.dart';
 import '../../constants.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
@@ -326,7 +326,7 @@ class _ComicReaderState extends State<ComicReader> {
         SettingRow(
           label: t('comic_pages'),
           setting: _books.preferences.comicView,
-          chosen: () => _describeView(_view),
+          chosen: () => describeComicView(_view),
           leadsOn: true,
           onSelect: (context) => unawaited(_chooseView(context)),
         ),
@@ -334,13 +334,11 @@ class _ComicReaderState extends State<ComicReader> {
           _readingDirection,
           label: t('reading_direction'),
           choices: ReadingDirection.values,
-          describe: (direction) => t('reading_direction_${keyOf(direction)}'),
+          describe: describeReadingDirection,
         ),
       ],
     ),
   );
-
-  static String _describeView(ComicView view) => t('comic_pages_${keyOf(view)}');
 
   /// Marks how they are shown now, also for someone who has never chosen.
   Future<void> _chooseView(BuildContext context) async {
@@ -348,15 +346,14 @@ class _ComicReaderState extends State<ComicReader> {
       context,
       title: t('comic_pages'),
       selected: _view,
-      options: [for (final view in ComicView.values) Option(value: view, label: _describeView(view))],
+      options: [for (final view in ComicView.values) Option(value: view, label: describeComicView(view))],
     );
     if (chosen != null) {
       _books.preferences.comicView.value = chosen.value;
     }
   }
 
-  String _describe(int page) =>
-      t('page_of', {'number': formatNumber(page + 1), 'total': formatNumber(_reading.pageCount)});
+  String _describe(int page) => describeComicPlace(page, _reading.pageCount);
 
   ComicPicture _show(int page, {required bool isLong, required bool isClose}) {
     final picture = _pageOf(page, isLong: isLong);

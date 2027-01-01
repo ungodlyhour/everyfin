@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:core/arrival_words.dart';
+import 'package:core/book_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -205,7 +206,7 @@ class ItemPicture extends StatelessWidget {
     }
 
     if (item.isPlayed) {
-      return _WatchedMark(word: t(item.isBook ? 'finished' : 'watched'));
+      return _WatchedMark(word: describePlayed(item));
     }
 
     return item.unplayedCount > 0 ? _Count(item.unplayedCount) : null;

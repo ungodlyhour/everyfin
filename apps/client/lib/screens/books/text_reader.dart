@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/book_words.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -13,7 +14,6 @@ import '../../components/page_turner.dart';
 import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../components/toasts.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
@@ -163,13 +163,13 @@ class _TextReaderState extends State<TextReader> {
             _preferences.textSize,
             label: t('text_size'),
             choices: TextSize.values,
-            describe: _describeSize,
+            describe: describeTextSize,
           ),
           SettingRow.choice(
             _preferences.colours,
             label: t('page_colours'),
             choices: PageColours.values,
-            describe: _describeColours,
+            describe: describePageColours,
           ),
           if (_preferences.canHaveColumns) SettingRow.flag(_preferences.hasTwoColumns, label: t('two_columns')),
         ],
@@ -189,7 +189,7 @@ class _TextReaderState extends State<TextReader> {
           _preferences.textSize,
           label: t('text_size'),
           choices: TextSize.values,
-          describe: _describeSize,
+          describe: describeTextSize,
         ),
       ),
     ),
@@ -202,7 +202,7 @@ class _TextReaderState extends State<TextReader> {
           _preferences.colours,
           label: t('page_colours'),
           choices: PageColours.values,
-          describe: _describeColours,
+          describe: describePageColours,
         ),
       ),
     ),
@@ -218,16 +218,8 @@ class _TextReaderState extends State<TextReader> {
   RowAction _contentsAction(VoidCallback hide) =>
       RowAction(label: t('contents'), icon: AppIcons.contents, onSelect: () => unawaited(_showContents(hide)));
 
-  static String _describeSize(TextSize size) => t('text_size_${keyOf(size)}');
-
-  static String _describeColours(PageColours colours) => t('page_colours_${keyOf(colours)}');
-
   /// A page counts from its start, but someone who sees the last one has it all.
   double get _shown => _reading.isAtEnd ? 1 : _reading.progress;
-
-  String _describe(double progress, ContentsEntry? heading) => [_formatShare(progress), ?heading?.label].join('  ·  ');
-
-  static String _formatShare(double progress) => t('percent', {'number': (progress * 100).floor()});
 
   @override
   Widget build(BuildContext context) {
@@ -238,16 +230,16 @@ class _TextReaderState extends State<TextReader> {
     final isInHand = Hands.canTouch(context);
     return ReaderFrame(
       item: widget.item,
-      detail: _describe(_shown, heading),
+      detail: describeTextPlace(_shown, heading),
       direction: direction,
       onTurn: _turn,
       places: BookPlaces(
         count: _steps + 1,
         current: (_shown * _steps).round(),
-        describe: (step) => _describe(step / _steps, _reading.headingAt(book.placeAt(step / _steps))),
+        describe: (step) => describeTextPlace(step / _steps, _reading.headingAt(book.placeAt(step / _steps))),
         onChoose: (step) => unawaited(_goTo(() => _reading.open(book.placeAt(step / _steps)))),
       ),
-      ends: (_formatShare(_shown), _describeChapter(heading)),
+      ends: (describeReadShare(_shown), _describeChapter(heading)),
       actions: (hide) => isInHand
           ? _handActions(hide)
           : [
@@ -282,7 +274,7 @@ class _TextReaderState extends State<TextReader> {
     key: ObjectKey(page),
     page: page,
     heading: heading?.label ?? _reading.book.title ?? widget.item.name ?? '',
-    progress: _formatShare(progress),
+    progress: describeReadShare(progress),
     getPicture: (picture) => BookPicture(
       book: _reading.book,
       name: picture.path,
