@@ -360,13 +360,14 @@ class App {
     waiting(page.root);
     try {
       final answer = await ask();
-      if (page.active) show(answer);
+      page.whenInFront(() => show(answer));
     } on Object catch (error) {
-      if (!page.active) return;
-      final failed = menu('failure', problem(error), back)
-        ..button(t('try_again'), () => load(ask, show, back, onFailure: onFailure));
-      failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
-      onFailure?.call(failed.page, error);
+      page.whenInFront(() {
+        final failed = menu('failure', problem(error), back)
+          ..button(t('try_again'), () => load(ask, show, back, onFailure: onFailure));
+        failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
+        onFailure?.call(failed.page, error);
+      });
     }
   }
 }
@@ -402,6 +403,17 @@ class Page {
 
   bool saving = false;
   Action? hold, enterContent, whenBrowsing;
+
+  /// Does [work], which opens another page in place of this one, as soon as nothing is in front of it.
+  void whenInFront(Action work) {
+    if (app.current == this) return work();
+    if (!active) return;
+    whenBrowsing = () {
+      whenBrowsing = null;
+      work();
+    };
+  }
+
   Timer? _held;
   void beginHold() {
     cancelHold();

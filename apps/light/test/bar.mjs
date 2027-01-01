@@ -4,14 +4,14 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { clock, handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
 
-/** Has the next answer about a library wait, until whoever asks lets it go. */
+/** Has the next answers to questions like [about] wait, until whoever asks lets them go. */
 let held = null;
 /** More than there is room for. */
 const more = ['Documentaries', 'Concerts', 'Home videos', 'Classics', 'For the children'];
 const it = await serveSimple(process.env.LIGHT_BUILD, {
   on: false,
   reply({ path, search, headers, json, server }) {
-    const isHeld = held && path === '/Items' && /[?&]parentId=/.test(search);
+    const isHeld = held && path === '/Items' && held.about.test(search);
     if (path !== '/UserViews' && !isHeld) return false;
     const answer = server.answer({ method: 'GET', path, search, headers: new Headers(headers) });
     if (isHeld) {
@@ -170,15 +170,24 @@ async function checkPeople() {
   await openPeople();
   await isLeftAlone('The guide', "Array.from(document.querySelectorAll('.station'), one => one.textContent)");
 
-  let letGo;
-  held = { end: new Promise(done => { letGo = done; }) };
-  await goTo('Films');
-  await wait(() => held.isAsked);
-  await openPeople();
-  letGo();
-  held = null;
+  const openBefore = async (place, about) => {
+    let letGo;
+    held = { about, end: new Promise(done => { letGo = done; }) };
+    await goTo(place);
+    await wait(() => held.isAsked);
+    await openPeople();
+    held = null;
+    letGo();
+  };
+  await openBefore('Films', /[?&]parentId=/);
   await see('.grid .card .caption');
   await isLeftAlone('A list that comes late', "document.querySelector('.grid .track').style.transform");
+
+  await openBefore('Favourites', /[?&]filters=IsFavorite/);
+  await rest(500);
+  await isLeftAlone('A page that comes late', "!document.querySelector('.favorites')");
+  await see('.favorites');
+  assert.equal(await lit(), 'Alex');
 }
 
 try {

@@ -67,9 +67,7 @@ class _LivePlaces {
     Action remove = () {};
     void refresh() => show(tab, bar.focused, row: row, column: column);
     void resume() => show(tab, false, row: row, column: column);
-    final stop = tv.revision.listen((_) {
-      if (page.active) refresh();
-    });
+    final stop = tv.revision.listen((_) => page.whenInFront(refresh));
     page.leave = () {
       stop();
       unfollow();
