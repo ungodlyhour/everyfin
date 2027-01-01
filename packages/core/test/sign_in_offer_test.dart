@@ -1,7 +1,6 @@
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
-import 'adapters.dart';
 import 'fakes.dart';
 
 const _kim = Account(serverId: 's1', serverName: 'Home', userId: 'kim', userName: 'Kim', token: null, imageTag: 'old');

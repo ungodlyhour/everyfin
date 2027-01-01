@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -23,7 +24,6 @@ import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
-import '../time_words.dart';
 import 'books/book_screen.dart';
 import 'details/about_page.dart';
 import 'details/details_heading.dart';

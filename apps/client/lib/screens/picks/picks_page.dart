@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
@@ -28,7 +29,6 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../../time_words.dart';
 import '../attempt.dart';
 import '../item_menu.dart';
 import '../open_item.dart';

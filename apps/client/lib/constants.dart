@@ -258,14 +258,5 @@ const restStep = Duration(seconds: 30);
 const lyricsReturnDelay = Duration(seconds: 8);
 const lyricsScrollDuration = Duration(milliseconds: 450);
 
-/// So little of somebody's time for today is worth a word while they watch.
-const littleTime = Duration(minutes: 15);
-
-/// So many minutes more for today are given with one press.
-const timeGift = 15;
-
-/// How long it stands over a film that little time is left. Whoever reads slowly has to get to its end.
-const timeNoticeDuration = Duration(seconds: 10);
-
 /// How often the server hears that people still look for something together. A round ends there after half an hour.
 const picksKeepInterval = Duration(minutes: 10);

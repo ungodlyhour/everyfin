@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/avatar.dart';
 import '../../components/option_menu.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../attempt.dart';

@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
 import '../../components/spoken_heading.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../../time_words.dart';
 
 /// Says how much of today is left. Takes no room for whoever may watch for as long as they like.
 class TimeSign extends StatelessWidget {

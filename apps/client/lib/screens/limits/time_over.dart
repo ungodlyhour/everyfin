@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -13,12 +14,10 @@ import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/sheet.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../../time_words.dart';
 import 'more_time.dart';
 
 /// In the place of a video when the time for today is over: that it is, when there is more, and what waits until then. It
