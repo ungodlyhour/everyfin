@@ -255,6 +255,8 @@ async function checkProgramme() {
     await press(...Array(6 - column).fill('Right'));
     await see('.card.selected');
     for (let i = 0; i < 8 && !(await run("document.querySelector('.card.selected').closest('.row').innerText")).startsWith('Programmes'); i++) await press('Down');
+    // At some hours others with the same word in their name come first.
+    for (let i = 0; i < 8 && !(await text('.card.selected')).includes(name); i++) await press('Right');
     await wait(async () => (await text('.card.selected')).includes(name));
     await press('Enter');
   };
