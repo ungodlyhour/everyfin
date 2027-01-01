@@ -158,8 +158,7 @@ class _LiveStrip {
     if (offers.isIn && offers.press(key)) return;
     switch (key) {
       case Key.back:
-        if (button != null && !player.hasFailed) return hide();
-        live.stop();
+        visible && _isPlaying ? hide() : live.stop();
       case Key.up || Key.down:
         if (button == null || button == LiveButton.pause && key == Key.up || player.hasFailed) {
           show();

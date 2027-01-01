@@ -372,6 +372,50 @@ await walk('The buttons of a channel keep their names, and move along where ther
   assert.deepEqual(await look(), all);
 }, { ...withTracks, early: large });
 
+await walk('Back puts away what is over a channel, and then ends it', async app => {
+  const { gone, isLit, press, run, see, wait } = app;
+  await tuneIn(app);
+  await see('.live-tv.has-bar');
+  await press('Escape');
+  await gone('.live-tv.has-bar');
+  assert.equal(await run('tv.state'), 'playing');
+  await press('Enter', 'Escape');
+  await gone('.live-tv.has-bar');
+  assert.equal(await run('tv.state'), 'playing');
+  await press('Escape');
+  await wait('tv.state === "none"');
+  await see('.guide .live-cell.selected');
+
+  // While it stands still its controls stay, so they are not in the way.
+  await press('Enter');
+  await see('.live-tv.tuned');
+  await wait('tv.state === "playing"');
+  await press('MediaPause');
+  await wait('tv.state === "paused"');
+  await press('Escape');
+  await wait('tv.state === "none"');
+
+  // The last minute before it goes to sleep has the remote as soon as they are gone.
+  await press('Enter');
+  await see('.live-tv.tuned');
+  await wait('tv.state === "playing"');
+  await press('Enter', 'Down');
+  await app.find('Right', 'More');
+  await press('Enter');
+  await see('.drawer .selected');
+  await app.choose('Sleep timer');
+  await app.choose('30 minutes');
+  await press('Escape');
+  await run('sleep(29.5 * 60000)');
+  await isLit('10 more minutes');
+  await press('PageUp');
+  await see('.live-tv.has-bar');
+  await wait('tv.state === "playing"');
+  await press('Escape');
+  await isLit('10 more minutes');
+  assert.equal(await run('tv.state'), 'playing');
+}, { onTv: true, early: clock });
+
 await walk('A channel has the same menu as a film, and goes to sleep in time', async app => {
   const { choices, choose, find, gone, press, run, see, shot, text, wait } = app;
   const openMore = async () => {

@@ -13,6 +13,11 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   /** Down leads to the button that somebody was on before. */
   const toChannels = () => press('Enter', 'Down', ...Array(8).fill('Left'));
   const moving = () => wait("document.querySelector('video') && document.querySelector('video').currentTime > 0");
+  /** The first Back from a picture that runs only puts away what is over it. */
+  const leave = async () => {
+    await press('Escape');
+    if (await run('!!document.querySelector(".live-strip")')) await press('Escape');
+  };
   const retry = async reason => {
     await see('.live-buttons .button.selected');
     assert.equal(await selected(), 'Try again');
@@ -305,7 +310,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('Down', 'Enter');
   await named('10.1');
   await moving();
-  await press('Escape');
+  await leave();
   await on('10.1');
   await wait(() => live.returned.length === 6);
   assert.equal(new Set(live.returned).size, 6);
@@ -326,7 +331,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('PageUp');
   await named('10.2');
   await moving();
-  await press('Escape');
+  await leave();
   await on('10.2');
 
   live.hold = true;
@@ -353,7 +358,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   live.reply();
   await wait(() => live.returned.includes(superseded));
   await named('10.1');
-  await press('Escape');
+  await leave();
   await on('10.1');
   await press('Down');
   await on('10.2');
