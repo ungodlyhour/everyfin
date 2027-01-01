@@ -154,8 +154,8 @@ class _PlayingOptions extends _Options {
     ], detail: (i) => formatClock(chapters[i].start));
   }
 
-  /// Everything else about the video or the channel that plays. What is not beside this menu comes [first].
-  void more({List<_Option> first = const []}) {
+  /// Everything else about the video or the channel that plays.
+  void more() {
     final state = playback.state.value;
     final queue = player.queue.state.value;
     final versions = state.item?.mediaSources.where((v) => v.id != null).toList() ?? [];
@@ -167,7 +167,6 @@ class _PlayingOptions extends _Options {
       _ => t('off'),
     };
     menu(t('more'), [
-      ...first,
       if (state.item case final item? when item.overview?.isNotEmpty == true)
         _option(t('about_title'), () => story(item), icon: 'info'),
       if (!state.isLive && queue.entries.length > 1)

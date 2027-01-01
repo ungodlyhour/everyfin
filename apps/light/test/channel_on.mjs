@@ -229,6 +229,50 @@ await walk('The keys for playing are for the channel, whatever lies over it', as
   await see('.home .card.selected');
 }, { onTv: true });
 
+await walk('A channel has the buttons of the other apps, and only those that lead somewhere', async app => {
+  const { find, isLit, it, press, run, see, wait } = app;
+  const names = () => run(`Array.from(document.querySelectorAll('.live-buttons .button'), button => button.title)`);
+  const plain = ['Channels', 'Channel number', 'Record', 'Guide', 'Add to favourites', 'More'];
+  const show = await tuneIn(app);
+  await press('Enter');
+  assert.deepEqual(await names(), plain);
+
+  it.tracks = [sound(2, 'fre', 'French', 'aac'), words(3, 'eng', 'English', 'srt')];
+  await press('PageUp');
+  await wait(async () => (await names()).includes('Audio'));
+  assert.deepEqual(await names(), ['Channels', 'Channel number', show.channel, 'Record', 'Guide', 'Audio', 'Subtitles', 'Add to favourites', 'More']);
+  await press('Enter', 'Down');
+  await isLit('Channels');
+  await find('Right', 'Subtitles');
+  await press('Enter');
+  await see('.drawer .selected');
+  await isLit('Off');
+  await press('Escape');
+  await isLit('Subtitles');
+
+  // So little behind that nobody would notice, there is nothing to go to.
+  await press('Up', 'Enter');
+  await wait('tv.state === "paused"');
+  assert.ok(!(await names()).includes('Go to live'));
+  await run('sleep(25000)');
+  await wait(async () => (await names())[0] === 'Go to live');
+  await press('Down');
+  await isLit('Subtitles');
+  await press(...Array(9).fill('Left'));
+  await isLit('Go to live');
+}, {
+  onTv: true,
+  early: clock,
+  reply({ method, path, search, headers, body, json, server, state }) {
+    if (!state.tracks || !path.endsWith('/PlaybackInfo')) return false;
+    server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: answer }) => {
+      answer.MediaSources[0].MediaStreams.push(...state.tracks);
+      json(answer);
+    });
+    return true;
+  },
+});
+
 await walk('A channel has the same menu as a film, and goes to sleep in time', async app => {
   const { choices, choose, find, gone, press, run, see, shot, text, wait } = app;
   const openMore = async () => {

@@ -54,6 +54,7 @@ class _LiveStrip {
   bool windingFailed = false;
   bool visible = true;
   LiveButton? button;
+  LiveButton? _last;
   final buttons = <LiveButton, web.HTMLElement>{};
 
   void tune(BaseItemDto item) {
@@ -82,6 +83,7 @@ class _LiveStrip {
   void show({LiveButton? select}) {
     visible = true;
     button = select;
+    if (select != null && select != LiveButton.pause) _last = select;
     rest?.cancel();
     rest = Timer(delay('controlsTimeout'), () {
       if (live.listing != null || live.options.open || live.dial.open || !live.page.active) return;
@@ -92,7 +94,7 @@ class _LiveStrip {
 
   void hide() {
     visible = false;
-    button = null;
+    button = _last = null;
     _fins.concealed = true;
     root.style.display = 'none';
     if (live.listing == null && !live.dial.open) live.page.select(null);
@@ -149,7 +151,7 @@ class _LiveStrip {
         } else if (key == Key.up) {
           show(select: LiveButton.pause);
         } else if (button == LiveButton.pause) {
-          show(select: LiveButton.channels);
+          show(select: buttons.containsKey(_last) ? _last : buttons.keys.elementAt(1));
         }
       case Key.left || Key.right:
         final right = key == Key.right;
@@ -179,13 +181,21 @@ class _LiveStrip {
           case LiveButton.favorite:
             live.options.favorite(channel, isWanted: !favorite);
           case LiveButton.record:
-            final programme = live.guide.lookAt(channel.id!, watch.shownAt).now.programme;
+            final programme = _programme;
             if (programme == null) return;
             final actions = live.onTv.recording(programme);
             if (actions.length == 1) return actions.single.choose();
             if (actions.isNotEmpty) _ActionMenu(live.page, programme.name).offer(actions);
+          case LiveButton.fromStart:
+            if (_programme case final programme?) {
+              live.page.app.fromBeginning(live.session, programme, live.returnToList, show);
+            }
+          case LiveButton.audio:
+            live.options.showTracks(live.session, MediaStreamType.audio);
+          case LiveButton.subtitles:
+            live.options.showTracks(live.session, MediaStreamType.subtitle);
           case LiveButton.more:
-            more();
+            live.options.more();
           case LiveButton.live:
             windingFailed = false;
             unawaited(watch.catchUp());
@@ -200,18 +210,8 @@ class _LiveStrip {
   bool favorite = false;
   late final info = _Information(live.page.root, live.session);
 
-  void more() {
-    bool isHere() => player.canSelectTracks && playback.state.value.item?.id == channel.id;
-    _Option tracks(String name, MediaStreamType type, String icon) =>
-        _option(name, () => isHere() ? live.options.showTracks(live.session, type) : null, icon: icon);
-    final PlaybackState(:audioStreams, :subtitleStreams) = playback.state.value;
-    live.options.more(
-      first: [
-        if (isHere() && audioStreams.isNotEmpty) tracks(t('audio'), MediaStreamType.audio, 'audio'),
-        if (isHere() && subtitleStreams.isNotEmpty) tracks(t('subtitles'), MediaStreamType.subtitle, 'subtitles'),
-      ],
-    );
-  }
+  /// The one on the screen.
+  Programme? get _programme => live.guide.lookAt(channel.id!, watch.shownAt).now.programme;
 
   String _failure() {
     final error = player.state.value.failure;
@@ -234,7 +234,8 @@ class _LiveStrip {
     final state = playback.state.value;
     final current = player.state.value.item?.id == channel.id;
     final failed = current && player.hasFailed;
-    final playing = current && state.item?.id == channel.id && state.phase == PlaybackPhase.playing;
+    final isOn = current && state.item?.id == channel.id;
+    final playing = isOn && state.phase == PlaybackPhase.playing;
     if (playing && !hasPlayed) {
       hasPlayed = true;
       if (rest?.isActive != true) return show();
@@ -279,10 +280,14 @@ class _LiveStrip {
           : '',
     );
     _fins.concealed = failed || !state.isStalled && (playing || paused);
+    final stop = programme?.isRecordingAt(now) ?? false;
     final choices = liveButtons(
       failed: failed,
       previous: watch.previous != null,
-      behind: behind,
+      behind: current && watch.isBehind,
+      isRecording: stop,
+      audio: isOn && state.audioStreams.length > 1,
+      subtitles: isOn && state.subtitleStreams.isNotEmpty,
       favorite: channel.canFavorite,
       record:
           programme != null &&
@@ -293,10 +298,9 @@ class _LiveStrip {
           ).any((action) => action == RecordingAction.record || action == RecordingAction.stop),
     );
     if (button != null && !choices.contains(button)) button = choices.first;
-    final stop = programme?.isRecordingAt(live.now) ?? false;
     final last = watch.previous;
-    final stateKey = (last?.id, favorite, stop, failed, behind, choices.length);
-    if (layout != stateKey || !choices.every(buttons.containsKey)) {
+    final stateKey = (last?.id, favorite, stop, choices.join());
+    if (layout != stateKey) {
       layout = stateKey;
       buttons.clear();
       actions.textContent = '';
@@ -313,7 +317,10 @@ class _LiveStrip {
           LiveButton.record => stop ? ('stop', t('recording_stop')) : ('record', t('record')),
           LiveButton.favorite => favorite ? ('favorite', t('favorite_remove')) : ('favoriteBorder', t('favorite_add')),
           LiveButton.more => ('more', t('more')),
-          LiveButton.live => ('now', t('go_to_live')),
+          LiveButton.live => ('liveTv', t('go_to_live')),
+          LiveButton.fromStart => ('replay', t('watch_from_start')),
+          LiveButton.audio => ('audio', t('audio')),
+          LiveButton.subtitles => ('subtitles', t('subtitles')),
           LiveButton.retry => ('replay', t('try_again')),
           LiveButton.pause => throw StateError('timeline'),
         };
