@@ -190,6 +190,8 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .home .track, .home .frame { transition: none; }
 
 .spotlight { transform: translateZ(0); }
+/* Chromium 69 leaves the corner out above a backdrop that has a layer of its own. */
+.corner { transform: translateZ(0); }
 .home .track { will-change: transform; }
 .home .card { contain: layout; }
 /* While moving, draw the ring on its own layer so the covers can stay painted. */
