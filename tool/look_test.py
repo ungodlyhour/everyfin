@@ -35,6 +35,11 @@ class Theme(unittest.TestCase):
         for name in re.findall(r"glyph (\w+)", code):
             self.assertIn(name, data["icons"])
 
+    def test_every_style_sheet_of_the_light_app_is_in_its_build(self):
+        build = (look.ROOT / "tool/build_light.sh").read_text()
+        joined = re.search(r"cat web/\{(.+?)\}\.css", build)[1].split(",")
+        self.assertEqual(sorted(joined), sorted(path.stem for path in (look.ROOT / "apps/light/web").glob("*.css")))
+
     def test_even_text_on_cards_without_pictures_can_be_measured(self):
         data = look.read()
         generated = look.brs(data)
