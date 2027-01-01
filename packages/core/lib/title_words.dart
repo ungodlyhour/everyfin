@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'captions.dart';
 import 'core.dart';
 import 'format.dart';
 import 'words.dart';
@@ -81,3 +82,40 @@ String? _describeJob(PersonKind job) => switch (job) {
   PersonKind.narrator => t('job_narrator'),
   _ => null,
 };
+
+/// What a button says that plays an [episode] on the page of what it is part of. Null for one without a number.
+String? describePlaying(BaseItemDto episode, {required bool isResuming}) => switch (episode.episodeCode) {
+  null => null,
+  final code when isResuming => t('resume_episode', {'episode': code}),
+  final code => t('play_episode', {'episode': code}),
+};
+
+/// An extra among the others of the same title.
+Caption captionExtra(BaseItemDto item) => (title: item.name ?? '', detail: describeExtra(item.extraType));
+
+String describeExtra(ExtraType? type) => switch (type) {
+  ExtraType.behindTheScenes => t('extra_behind_the_scenes'),
+  ExtraType.deletedScene => t('extra_deleted_scene'),
+  ExtraType.interview => t('extra_interview'),
+  ExtraType.scene => t('extra_scene'),
+  ExtraType.sample => t('extra_sample'),
+  ExtraType.featurette => t('extra_featurette'),
+  ExtraType.short => t('extra_short'),
+  ExtraType.trailer => t('trailer'),
+  _ => t('extra_clip'),
+};
+
+/// One of the other [parts] of a film in several files. They all have the name of the film. The film itself is the first.
+Caption captionPart(BaseItemDto part, List<BaseItemDto> parts) => (
+  title: t('part_number', {'number': parts.indexOf(part) + 2}),
+  detail: part.runtime == null ? null : formatRuntime(part.runtime!),
+);
+
+/// When a series is on TV, for a row of that alone.
+Caption captionShowing(BaseItemDto programme) {
+  final start = programme.startDate?.toLocal();
+  return (
+    title: programme.episodeTitle ?? programme.name ?? '',
+    detail: [if (start != null) '${formatDate(start)}, ${formatTime(start)}', ?programme.channelName].join(' · '),
+  );
+}

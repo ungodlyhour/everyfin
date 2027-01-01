@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -133,9 +134,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
   /// Turning a phone changes what is around the page, but not the page.
   final _page = GlobalKey();
 
-  /// Null leaves the choice to what was chosen for the series, or else to the server, which knows this person's languages.
-  int? _audioIndex;
-  int? _subtitleIndex;
+  late final _tracks = TracksAhead(_session.player);
   String? _seasonId;
   String? _highlightedSeasonId;
   Timer? _seasonChange;
@@ -199,19 +198,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     }
 
     _watched = null;
-    final before = old.details.source;
-    final after = widget.details.source;
-    int? follow(int? index) {
-      // Another file has other tracks.
-      if (before == null || after == null || before.id != after.id) {
-        return null;
-      }
-
-      return index == noSubtitles ? index : findRenumbered(index, before: before, after: after);
-    }
-
-    _audioIndex = follow(_audioIndex);
-    _subtitleIndex = follow(_subtitleIndex);
+    _tracks.follow(before: old.details.source, after: widget.details.source);
     if (!widget.details.isInterim) {
       unawaited(_loadRelated());
     }
@@ -277,9 +264,8 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
       unawaited(_session.player.play(target, from: from, tracks: _tracksFor(target)));
 
   /// Another episode is another file.
-  TrackChoice _tracksFor(BaseItemDto? target) => target?.id == _item.id
-      ? TrackChoice(sourceId: _hasVersions ? _version.id : null, audioIndex: _audioIndex, subtitleIndex: _subtitleIndex)
-      : const TrackChoice();
+  TrackChoice _tracksFor(BaseItemDto? target) =>
+      target?.id == _item.id ? _tracks.choiceOf(_hasVersions ? _version.id : null) : const TrackChoice();
 
   void _goOn(BaseItemDto target, Duration position) =>
       _play(target, from: _session.player.getResumePoint(target, position));
@@ -420,32 +406,13 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
         (isResuming ? t('resume', {'position': formatClock(position)}) : t('play'));
   }
 
-  /// The number of the sound that would play. Null where the server does not say which.
-  int? get _heard {
-    final source = widget.details.source;
-    if (source == null) {
-      return null;
-    }
-
-    return _audioIndex ??
-        _session.player.recallTracks(_item, source).audioIndex ??
-        _session.player.findSound(_item, source) ??
-        source.defaultAudioStreamIndex;
-  }
-
   List<FileBadge> _describeFile() {
     final source = widget.details.source;
     if (source == null) {
       return const [];
     }
 
-    final sounds = source.audioStreams;
-    final heard = _heard;
-    return describeFile(
-      source,
-      sound: sounds.where((sound) => sound.index == heard).firstOrNull ?? sounds.singleOrNull,
-      is3D: _version.video3DFormat != null,
-    );
+    return describeFile(source, sound: _tracks.findSound(_item, source), is3D: _version.video3DFormat != null);
   }
 
   /// The version and the tracks, where there is something to choose.
@@ -457,12 +424,8 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     final source = widget.details.source;
     final audio = source?.audioStreams ?? const [];
     final subtitles = source?.subtitleStreams ?? const [];
-    final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
-    final audioIndex = _heard;
-    final shown = source == null
-        ? null
-        : _session.player.findSubtitles(_item, source, heard: audioIndex) ?? source.defaultSubtitleStreamIndex;
-    final subtitleIndex = _subtitleIndex ?? recalled.subtitleIndex ?? shown ?? noSubtitles;
+    final audioIndex = source == null ? null : _tracks.findHeard(_item, source);
+    final subtitleIndex = source == null ? noSubtitles : _tracks.findShown(_item, source);
     return [
       if (_hasVersions)
         _choice(
@@ -478,7 +441,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           AppIcons.audio,
           selected: audioIndex ?? audio.first.index!,
           options: trackOptions(_session, audio, selected: audioIndex),
-          onChoose: (index) => setState(() => _audioIndex = index),
+          onChoose: (index) => setState(() => _tracks.chooseAudio(index)),
         ),
       if (subtitles.isNotEmpty)
         _choice(
@@ -489,7 +452,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
             Option(value: noSubtitles, label: t('off')),
             ...trackOptions(_session, subtitles, selected: subtitleIndex),
           ],
-          onChoose: (index) => setState(() => _subtitleIndex = index),
+          onChoose: (index) => setState(() => _tracks.chooseSubtitle(index)),
         ),
     ];
   }
@@ -664,7 +627,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           title: t('parts'),
           items: _related.parts,
           shape: CardShape.wide,
-          caption: _captionPart,
+          caption: (part) => captionPart(part, _related.parts),
           onSelect: _playOne,
         ),
       if (_related.volumes.isNotEmpty)
@@ -698,7 +661,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           title: t('extras'),
           items: _related.extras,
           shape: CardShape.wide,
-          caption: (item) => (title: item.name ?? '', detail: describeExtra(item.extraType)),
+          caption: captionExtra,
           onSelect: _playOne,
         ),
       if (_related.programs.isNotEmpty)
@@ -708,27 +671,13 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           title: t('on_tv'),
           items: _related.programs,
           shape: CardShape.wide,
-          caption: _captionProgram,
+          caption: captionShowing,
         ),
       if (_related.collections.isNotEmpty)
         itemSection(context, id: 'collections', title: t('collections'), items: _related.collections),
       if (_related.similar.isNotEmpty)
         itemSection(context, id: 'similar', title: t('more_like_this'), items: _related.similar),
     ];
-  }
-
-  /// They all have the name of the film. The film itself is the first.
-  Caption _captionPart(BaseItemDto part) => (
-    title: t('part_number', {'number': _related.parts.indexOf(part) + 2}),
-    detail: part.runtime == null ? null : formatRuntime(part.runtime!),
-  );
-
-  Caption _captionProgram(BaseItemDto program) {
-    final start = program.startDate?.toLocal();
-    return (
-      title: program.episodeTitle ?? program.name ?? '',
-      detail: [if (start != null) '${formatDate(start)}, ${formatTime(start)}', ?program.channelName].join(' · '),
-    );
   }
 
   /// Why it does not end today, for somebody with a limit. As it stands on the page.

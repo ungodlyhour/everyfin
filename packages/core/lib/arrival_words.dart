@@ -208,3 +208,30 @@ String describeMissing(BaseItemDto episode, DateTime now, {Download? coming}) =>
   null when episode.isUnaired(now) => t('airs_on', {'date': formatDate(episode.premiereDate!)}),
   null => t('not_on_server'),
 };
+
+/// Under the others of its season, where its number says where it stands. That one [hasLeft] says how much there is to watch
+/// instead of how long it is.
+Caption captionListed(
+  BaseItemDto episode,
+  DateTime now, {
+  Download? coming,
+  bool hasLeft = false,
+  bool hasRating = true,
+}) {
+  final rating = episode.communityRating ?? 0;
+  return (
+    title: episode.isComing && episode.name == null
+        ? nameByNumber(episode.indexNumber!)
+        : [?episode.indexNumber?.toString(), ?episode.name].join('. '),
+    detail: episode.isMissing
+        ? describeMissing(episode, now, coming: coming)
+        : [
+            if (hasLeft && episode.remaining != null)
+              formatLeft(episode.remaining!)
+            else if (episode.runtime case final Duration runtime)
+              formatRuntime(runtime),
+            if (episode.premiereDate case final DateTime date) formatDate(date),
+            if (hasRating && rating > 0) t('rating', {'rating': formatNumber(rating, decimals: 1)}),
+          ].join(' · '),
+  );
+}

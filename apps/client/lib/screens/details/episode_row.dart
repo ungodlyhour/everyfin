@@ -7,8 +7,6 @@ import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
-import '../../format.dart';
-import '../../i18n.dart';
 import '../../scope.dart';
 import '../downloads/here_sign.dart';
 import '../play_item.dart';
@@ -32,14 +30,15 @@ class EpisodeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final picture = pictureIn(context);
     final arrival = ComingScope.find(context, episode)?.firstArrival;
+    final caption = _caption(context);
     return PictureRow(
       pictureSize: picture,
       picture: ItemPicture(item: episode, artwork: episode.wide, width: picture.width),
-      title: episode.isComing && episode.name == null
-          ? nameByNumber(episode.indexNumber!)
-          : [?episode.indexNumber?.toString(), ?episode.name].join('. '),
-      detail: arrival == null ? _describe(context) : null,
-      detailBuilder: arrival == null ? null : (line) => EveryMinute(builder: (context, _) => line(_describe(context))),
+      title: caption.title,
+      detail: arrival == null ? caption.detail : null,
+      detailBuilder: arrival == null
+          ? null
+          : (line) => EveryMinute(builder: (context, _) => line(_caption(context).detail!)),
       sign: SessionScope.of(context).here == null
           ? null
           : HereSign(episode.id, padding: const EdgeInsetsDirectional.only(top: 1, end: 6)),
@@ -50,21 +49,14 @@ class EpisodeRow extends StatelessWidget {
     );
   }
 
-  String _describe(BuildContext context) {
-    if (episode.isMissing) {
-      final now = ServicesScope.of(context).now();
-      return describeMissing(episode, now, coming: ComingScope.find(context, episode));
-    }
-
+  Caption _caption(BuildContext context) {
     final Room(:isAmple, :isNarrow) = Room.of(context);
-    final rating = episode.communityRating ?? 0;
-    return [
-      if (!isAmple && episode.remaining != null)
-        formatLeft(episode.remaining!)
-      else if (episode.runtime case final Duration runtime)
-        formatRuntime(runtime),
-      if (episode.premiereDate case final DateTime date) formatDate(date),
-      if (rating > 0 && !isNarrow) t('rating', {'rating': formatNumber(rating, decimals: 1)}),
-    ].join(' · ');
+    return captionListed(
+      episode,
+      ServicesScope.of(context).now(),
+      coming: ComingScope.find(context, episode),
+      hasLeft: !isAmple,
+      hasRating: !isNarrow,
+    );
   }
 }

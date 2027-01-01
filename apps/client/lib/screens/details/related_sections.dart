@@ -102,15 +102,3 @@ Section chapterSection(BuildContext context, BaseItemDto item, {required ValueCh
     ),
   );
 }
-
-String describeExtra(ExtraType? type) => switch (type) {
-  ExtraType.behindTheScenes => t('extra_behind_the_scenes'),
-  ExtraType.deletedScene => t('extra_deleted_scene'),
-  ExtraType.interview => t('extra_interview'),
-  ExtraType.scene => t('extra_scene'),
-  ExtraType.sample => t('extra_sample'),
-  ExtraType.featurette => t('extra_featurette'),
-  ExtraType.short => t('extra_short'),
-  ExtraType.trailer => t('trailer'),
-  _ => t('extra_clip'),
-};
