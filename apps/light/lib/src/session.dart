@@ -41,6 +41,8 @@ class Session {
 
   void watched() {
     played = player.lastPlayed.value;
+    // Nobody sees its rows where the six places are the first page.
+    if (usesSimpleHome) return;
     final refresh = refreshingHome = home.shelves.renew();
     refresh.whenComplete(() {
       if (refreshingHome == refresh) refreshingHome = null;

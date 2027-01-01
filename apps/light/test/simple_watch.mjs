@@ -333,6 +333,38 @@ async function checkReturn() {
   await see('.six');
 }
 
+/** A film from a phone among the photos of a place has the large buttons too, and gives way to the photos at its end. */
+async function checkPhotos() {
+  const film = titles('Big Buck Bunny');
+  it.answers.library.items.set('clip', { ...film, Id: 'clip', Name: 'At the beach', SortName: 'at the beach', Type: 'Video', ParentId: 'album',
+    RunTimeTicks: 18000000000, Source: { ...film.Source, Id: 'clip', RunTimeTicks: 18000000000 } });
+  await press(6);
+  await see('.photo-page .stage');
+  for (let i = 0; i < 4 && !await run("!!document.querySelector('.photo-play')"); i++) {
+    await press('Right');
+    await rest(300);
+  }
+  const from = it.server.requests.length;
+  await run('tv.getDuration = () => 1800000');
+  await press('Enter');
+  await state('playing');
+  await isBare();
+  await press('Enter');
+  assert.deepEqual(await buttons(), FILM);
+  await press('Enter');
+  await rest(2500);
+  await run('tv.move(1790000)');
+  await rest(1500);
+  await run('tv.end()');
+  await see('.photo-page .stage');
+  await rest(500);
+  assert.ok(!it.server.requests.slice(from).includes('/Items/Latest'), 'Nobody sees the rows of Home');
+  await press('Enter');
+  await state('playing');
+  await press('Escape');
+  await see('.six-place.selected');
+}
+
 try {
   await checkFilm();
   await checkWinding();
@@ -344,6 +376,7 @@ try {
   await checkProgramme();
   await checkFromAfar();
   await checkReturn();
+  await checkPhotos();
   assert.deepEqual(await run('tv.invalid'), []);
   console.log('Films, episodes and channels have the large buttons, and Back leads to the six places');
 } catch (error) {

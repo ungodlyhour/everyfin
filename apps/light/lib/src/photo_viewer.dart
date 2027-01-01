@@ -138,11 +138,11 @@ class _PhotoViewer {
   }
 
   void _play(BaseItemDto item, {required Duration from}) => _change(() {
-    final page = _page = app.open('watch', () {
+    final screen = app._screen(session, () {
       session.watched();
       _change(_build);
-    });
-    _Watch(page, session).start((player) => player.play(item, from: from));
+    })..start((player) => player.play(item, from: from));
+    final page = _page = screen.page;
     final leave = page.leave;
     page.leave = () {
       leave();
