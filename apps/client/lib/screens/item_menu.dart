@@ -344,26 +344,19 @@ ItemAction _removeAction(BuildContext context, BaseItemDto item, {bool mayForget
   onSelect: () async {
     final session = SessionScope.of(context);
     final toasts = ServicesScope.of(context).toasts;
-    Undo? undo;
-    var kept = false;
+    ({bool isKept, Undo? undo})? taken;
     final done = await attempt(context, () async {
-      kept =
-          (item.isVideo || item.type == BaseItemKind.series) && await session.plugin.confirms(PluginFeature.watching);
-      if (session.isOver) {
-        return;
-      }
-      if (kept) {
-        undo = await session.watching.remove(item.id!);
-      } else if (mayForget) {
-        await session.editor.forgetPosition(item.id!);
-      } else {
-        throw const ChangedMeanwhile();
-      }
+      taken = await session.watching.takeOut(
+        item,
+        isWanted: () => !session.isOver,
+        forget: mayForget ? () => session.editor.forgetPosition(item.id!) : null,
+      );
     });
-    if (!done || !kept || session.isOver) {
+    if (!done || !(taken?.isKept ?? false) || session.isOver) {
       return;
     }
 
+    final undo = taken!.undo;
     final text = t('removed_from_continue');
     void putBack(BuildContext page) => unawaited(attempt(page, undo!, done: t('undone')));
     if (undo == null || !context.mounted || !DoneLine.offer(context, text, putBack)) {
