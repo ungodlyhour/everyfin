@@ -242,7 +242,7 @@ await walk('After a film the rows of Home are asked for once', async app => {
   await rest(3500);
   const asked = it.server.requests.slice(before);
   const count = path => asked.filter(one => one === path).length;
-  assert.deepEqual([count('/UserItems/Resume'), count('/Shows/NextUp')], [2, 1], 'for what one watches and for what one hears: ' + asked);
+  assert.deepEqual([count('/UserItems/Resume'), count('/Shows/NextUp')], [3, 1], 'for what one watches, hears and reads: ' + asked);
 });
 
 await walk('The search goes on with the last letters for whoever opened something before it had asked', async app => {

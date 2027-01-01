@@ -379,9 +379,7 @@ class _Settings {
               () => panel.choose(
                 t('home_row', {'number': slot + 1}),
                 HomeSection.values.where(
-                  (s) =>
-                      s == home.sectionIn(slot) ||
-                      s != HomeSection.continueReading && (!s.isLiveTv || profile.policy?.enableLiveTvAccess == true),
+                  (s) => s == home.sectionIn(slot) || !s.isLiveTv || profile.policy?.enableLiveTvAccess == true,
                 ),
                 home.sectionIn(slot),
                 _describeHere,
