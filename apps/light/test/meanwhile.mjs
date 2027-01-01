@@ -11,6 +11,9 @@ Date.now = () => now() + ahead;
 const setHidden = isHidden => `Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} });
   document.dispatchEvent(new Event('visibilitychange'));`;
 
+/** What the remote is on. Chromium 69 puts other line breaks between the same words. */
+const litOf = async app => (await app.lit()).replace(/\n+/g, ' / ');
+
 /** Keeps back the answers to everything that [late] is about, as it was asked, until somebody lets them go. */
 function keepsBack() {
   const state = { late: null, held: [], refused: null };
@@ -52,6 +55,83 @@ await walk('What is on now stays true while somebody leaves the tab with the pro
   assert.ok(await run("document.querySelector('.live-section').isOld"), 'The page stays');
 }, { early: clock });
 
+await walk('The remote stays on the tab while the programmes below it change', async app => {
+  const { all, goToPlace, press, rest, run, see, wait } = app;
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await press('Up', 'Up', 'Right', 'Enter');
+  await see('.live-section .card.selected');
+  await press('Up');
+  await see('.live-section .button.selected');
+  const names = () => run(`Array.from(document.querySelector('.live-section .row').querySelectorAll('.caption'), one => one.textContent)`);
+  const before = await names();
+  for (let i = 0; i < 12 && JSON.stringify(await names()) === JSON.stringify(before); i++) {
+    ahead += 4 * 60000;
+    await run('sleep(3 * 60000); skip(60000)');
+    await press(0);
+    await rest(300);
+  }
+  assert.notDeepEqual(await names(), before);
+  assert.deepEqual(await all('.selected'), ['Programmes']);
+}, { early: clock });
+
+{
+  let hasSeries = true;
+  await walk('The remote stays in its row of programmes when the one above it goes', async app => {
+    const { all, goToPlace, press, rest, run, see, text } = app;
+    await goToPlace('Live TV');
+    await see('.guide .live-cell.selected');
+    await press('Up', 'Up', 'Right', 'Enter');
+    await see('.live-section .card.selected');
+    for (let i = 0; i < 6 && await text('.row.active .row-title') !== 'Films'; i++) await press('Down'), await rest(150);
+    assert.ok((await all('.live-section .row-title')).includes('Series'));
+    for (let i = 0; i < 6; i++) await press('Right'), await rest(150);
+    const on = await litOf(app);
+    hasSeries = false;
+    for (let i = 0; i < 20 && (await all('.live-section .row-title')).includes('Series'); i++) {
+      ahead += 4 * 60000;
+      await run('sleep(3 * 60000); skip(60000)');
+      await press(0);
+      await rest(300);
+    }
+    assert.ok(!(await all('.live-section .row-title')).includes('Series'));
+    assert.equal(await text('.row.active .row-title'), 'Films');
+    assert.equal(await litOf(app), on);
+  }, {
+    early: clock,
+    reply({ path, search, json }) {
+      if (hasSeries || path !== '/LiveTv/Programs' || !/isSeries=true/i.test(search)) return false;
+      json({ Items: [], TotalRecordCount: 0 });
+      return true;
+    },
+  });
+}
+
+await walk('The remote stays on a recording when another one begins or ends', async app => {
+  const { find, goToPlace, it, press, rest, run, see, text, wait } = app;
+  const { guide, recordings } = it.answers;
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await press('Up', 'Up');
+  await find('Right', 'Recordings');
+  await press('Enter');
+  await see('.live-section .card.selected');
+  for (let i = 0; i < 4 && await text('.row.active .row-title') !== 'Recorded'; i++) await press('Down'), await rest(150);
+  await press('Right', 'Right');
+  await rest(200);
+  const on = await litOf(app);
+  const isAnew = async () => {
+    await run("document.querySelector('.live-section').isOld = true");
+    for (const line of it.lines) line.say({ MessageType: 'TimerCreated', Data: { Id: 'x', ProgramId: 'y' } });
+    await wait("document.querySelector('.live-section .card.selected') && !document.querySelector('.live-section').isOld");
+    assert.deepEqual([await text('.row.active .row-title'), await litOf(app)], ['Recorded', on]);
+  };
+  const timer = recordings.add(guide.onNow(it.titles('Harbour One').Id, Date.now()).id);
+  await isAnew();
+  recordings.drop(timer);
+  await isAnew();
+});
+
 await walk('Music goes on for whoever comes back after a while, and the screen is not black', async app => {
   const { find, goToPlace, press, rest, run, see } = app;
   await goToPlace('Music');
@@ -70,6 +150,16 @@ await walk('Music goes on for whoever comes back after a while, and the screen i
   await see('.album .shuffle.selected');
   await run('sleep(301000)');
   await see('.black');
+  await press('Right');
+  for (let i = 0; i < 6 && !await run("!!document.querySelector('.corner.selected')"); i++) await press('Up', 'Right');
+  await press('Enter');
+  await see('.who .selected');
+  await find('Down', 'Manage people');
+  await press('Enter');
+  await see('.people .selected');
+  await run('sleep(301000)');
+  await see('.black');
+  assert.equal(await run('document.elementFromPoint(960, 200).closest("#screen > *").className'), 'black');
 }, { early: clock });
 
 {

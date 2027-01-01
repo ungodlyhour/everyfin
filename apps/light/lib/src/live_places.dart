@@ -47,7 +47,8 @@ class _LivePlaces {
     };
   }
 
-  void show(LiveTvTab tab, bool preview, {int row = 0, int column = 0}) {
+  /// The remote goes to the [line] of a list, or stays on what it was on in the rows of [before].
+  void show(LiveTvTab tab, bool preview, {int line = 0, ({Remote remote, List<Titles> rows})? before}) {
     for (final section in tv.tabs) {
       if (!tabs.contains(section)) tabs.add(section);
     }
@@ -66,8 +67,8 @@ class _LivePlaces {
     _await(note);
     final unfollow = follow((tab) => bar.buttons.add(add(bar.buttons.first.parentElement!, 'button', tab.label)));
     Action remove = () {};
-    void refresh() => show(tab, bar.focused, row: row, column: column);
-    void resume() => show(tab, false, row: row, column: column);
+    void refresh() => show(tab, bar.focused, line: line, before: before);
+    void resume() => show(tab, false, line: line, before: before);
     final stop = tv.revision.listen((_) => page.whenInFront(() => app._show(page, refresh)));
     _WhileSeen? attempts, minutes;
     page.leave = () {
@@ -115,9 +116,11 @@ class _LivePlaces {
         return empty(programmes ? t('programmes_empty') : describeNoRecordings(tv));
       }
       note.remove();
-      final remote = Remote([1, for (final line in titles) line.items.length], row: row.clamp(1, titles.length));
-      remote.remember(remote.row, column);
-      final cards = Cards(page, session, remote, titles, [], bind: false);
+      final stay = before ?? (remote: Remote([1]), rows: const <Titles>[]);
+      final remote = _keepPlaces(stay.remote, stay.rows, titles, buttons: 1);
+      remote.row = max(1, remote.row);
+      before = (remote: remote, rows: titles);
+      final cards = Cards(page, session, remote, titles, [], bind: false)..isLit = () => !bar.focused;
       remove = cards.dispose;
       bar.enter = () => cards.draw();
       cards.onTitle = (item) {
@@ -152,10 +155,8 @@ class _LivePlaces {
         if (bar.focused) return bar.press(key);
         if (key == Key.up && remote.row == 1) return bar.focus();
         cards.press(key);
-        row = remote.row;
-        column = remote.column;
       };
-      cards.draw(select: !bar.focused);
+      cards.draw();
 
       /// Programmes end while nobody touches anything.
       Future<void> follow() async {
@@ -189,18 +190,18 @@ class _LivePlaces {
       if (series && rules.isEmpty) return empty(tv.canRecord ? t('rules_empty') : t('rules_none'));
       if (!series && shows.isEmpty) return empty(tv.canRecord ? t('schedule_empty') : t('schedule_none'));
       note.remove();
-      final list = _Schedule(page, session, shows: shows, rules: rules, index: row);
+      final list = _Schedule(page, session, shows: shows, rules: rules, index: line);
       bar.enter = () => list.draw();
       page.onChannel = (by) {
         if (!bar.focused) list.jump(by);
-        row = list.index;
+        line = list.index;
       };
       page.press = (key) {
         if (bar.focused) return bar.press(key);
         if (key == Key.up && list.index == 0) return bar.focus();
         if (key == Key.back) return back();
         list.press(key, resume);
-        row = list.index;
+        line = list.index;
       };
       page.hold = () => list.hold(resume);
       list.draw(select: !bar.focused);
