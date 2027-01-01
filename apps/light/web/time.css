@@ -1,0 +1,17 @@
+/* How long somebody may watch today. */
+.time-left { flex: none; color: var(--textMuted); margin-left: var(--timeBefore); white-space: nowrap; }
+.time-left[hidden] { display: none; }
+.watch-title .time-left { color: inherit; margin-left: auto; }
+.watch-title .time-left:not([hidden]) + .ending { margin-left: var(--timeApart); }
+.title-note { height: var(--titleNote); }
+.title-note:empty { display: none; }
+
+/* In the place of a video when that is over. */
+.over-words { position: absolute; top: 50%; left: var(--gutter); right: var(--gutter); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.over-words > .type-body { margin-top: var(--overGap); min-height: calc(var(--body-height) * var(--body-fontSize)); }
+.over-words > .cover { margin: calc(2 * var(--overGap) + var(--overAbove)) 0 var(--overGap); font-size: var(--sign); color: var(--textMuted); }
+.asleep .over-words > .cover { opacity: var(--overAsleep); }
+.over-name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.over-name.type-small { color: var(--textMuted); }
+.over-words .answers { display: flex; margin-top: calc(2 * var(--overGap) + var(--overBelow)); }
+.over-words .button + .button { margin-left: var(--buttonGap); }

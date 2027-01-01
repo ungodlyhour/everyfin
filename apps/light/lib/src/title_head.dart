@@ -140,6 +140,7 @@ class _HeadedPage {
     _face = _corner(page, session);
     hero = add(page.root, 'hero');
     copy = add(hero, 'copy titled');
+    _note = add(hero, 'title-note type-small');
     _actions = add(hero, 'actions');
     _choices = add(hero, 'actions choices');
   }
@@ -151,7 +152,7 @@ class _HeadedPage {
   /// What there is to do, which comes first for the remote.
   final buttons = <web.HTMLElement>[];
   late final Backdrop _backdrop;
-  late final web.HTMLElement _face, hero, copy, _actions, _choices;
+  late final web.HTMLElement _face, hero, copy, _note, _actions, _choices;
   late Cards cards;
   bool _hasCards = false;
   web.HTMLElement? _waiting;
@@ -180,7 +181,7 @@ class _HeadedPage {
   /// Takes away what stands above the rows, to say it anew.
   void clear() {
     _carried.take(copy);
-    for (final part in [copy, _actions, _choices]) {
+    for (final part in [copy, _note, _actions, _choices]) {
       part.textContent = '';
     }
     stops.clear();
@@ -193,6 +194,9 @@ class _HeadedPage {
     stops.line();
     stops.add('story', story, open);
   }
+
+  /// Says [text] above the buttons, where there is anything to say.
+  void note(String? text) => _write(_note, text ?? '');
 
   /// The highlight finds a button by its [id] when its icon or its words are others.
   void button(String icon, String label, Action act, {String? id}) {
@@ -225,6 +229,7 @@ class _HeadedPage {
   /// Everything above the rows.
   int get height =>
       size('detailHeight') +
+      (_note.textContent == '' ? 0 : size('titleNote')) +
       size('buttonsHeight') +
       size('detailSpace') +
       (_choices.childElementCount == 0 ? 0 : size('choicesHeight'));

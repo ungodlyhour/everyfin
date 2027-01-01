@@ -154,6 +154,7 @@ class _Bar {
     for (var i = 1; i < places.tabs.length; i++) {
       insert(i);
     }
+    final left = add(line, 'time-left type-label');
     final unnoted = add(line, 'unnoted glyph visibilityOff');
     final clock = add(line, 'clock type-label');
 
@@ -170,6 +171,8 @@ class _Bar {
 
     final minute = EveryMinute(page.app.platform.clock, tick);
     _stops = [
+      _showTime(page, places.session, left),
+      places.session.time.today.listen((_) => _reveal()),
       minute.stop,
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),

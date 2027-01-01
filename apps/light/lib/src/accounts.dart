@@ -35,6 +35,7 @@ extension Accounts on App {
       next.notices.all.listen((notice) {
         if (next == session) toasts.show(describeNotice(notice), icon: 'server', subject: 'server ${notice.name}');
       });
+      next.time.onNews = (news, words) => _tellTime(next, news, words);
       next.updateReading();
       next.debugInformation.until.listen((end) {
         if (next != session) return;

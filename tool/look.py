@@ -1139,6 +1139,7 @@ def light(data):
             data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
     simple_home(data)
     care(data)
+    screen_time(data)
     # What there is outside the library.
     for name, file, pattern in (
         ("emptyHeight", "components/link_section", r"required String text\}\) => Section\(\s+id: id,\s+height: (\d+) \*"),
@@ -1401,6 +1402,26 @@ def care(data):
         careLogoFoot=float(re.search(r"space\.maxHeight \* (\.\d+)\), child", places)[1]),
         missingShare=float(re.search(r"size: space\.maxHeight \* ([\d.]+)", places)[1]),
     )
+
+
+def screen_time(data):
+    """How long somebody may watch in a day, and the page for when that is over."""
+    measure = partial(measurement, CLIENT)
+    sizes = data["sizes"]
+    over = "screens/limits/time_over"
+    size = re.search(r"_picture = Size\((\d+), (\d+)\);", (CLIENT / (over + ".dart")).read_text())
+    sizes.update(
+        overPicture=dict(w=int(size[1]), h=int(size[2])),
+        overGap=measure(over, r"spacing: compact \? \d+ : (\d+)", "space between the parts"),
+        overAbove=measure(over, r"SizedBox\(height: (\d+)\),\s+// In a low window", "space above the picture"),
+        overBelow=measure(over, r"SizedBox\(height: (\d+)\),\s+ButtonRow", "space above the buttons"),
+        titleNote=measure("screens/details/details_page", r"noteHeight = (\d+),", "note above the buttons"),
+        timeBefore=measure("screens/home_shell", r"TimeSign\(padding: EdgeInsetsDirectional.only\(start: (\d+)\)", "space before the time left"),
+        timeApart=measure("screens/player_controls", r"CrossAxisAlignment.end,\s+spacing: (\d+),", "space beside the time left"),
+    )
+    data["palette"]["overAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (over + ".dart")).read_text())[1])
+    data["durations"]["timeNoticeDuration"] = 1000 * int(
+        re.search(r"const timeNoticeDuration = Duration\(seconds: (\d+)\)", CONSTANTS.read_text())[1])
 
 
 def example_sky():

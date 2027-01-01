@@ -144,16 +144,7 @@ extension People on App {
     final known = accounts.find(account.id);
     if (known == null || known.pin != account.pin || known.token != account.token) return lock();
     if (known.pin == null) return proceed();
-    _askPin(
-      t('pin_for', {'name': known.userName}),
-      back,
-      (_) => proceed(),
-      accepts: (typed) {
-        accounts.reread();
-        final current = accounts.find(known.id);
-        return current?.token == known.token && current?.pin == typed;
-      },
-    );
+    _askPin(t('pin_for', {'name': known.userName}), back, (_) => proceed(), accepts: (typed) => _isPinOf(known, typed));
   }
 
   void _setPin(Account account, Action back) {

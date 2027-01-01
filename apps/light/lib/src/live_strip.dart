@@ -27,6 +27,7 @@ class _LiveStrip {
       player.offer.listen((_) => _showOffer()),
       player.state.listen((_) => draw()),
       playback.state.listen((_) => draw()),
+      _TimeOver(live.page, live.session).dispose,
     ];
     tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       unawaited(player.tick());

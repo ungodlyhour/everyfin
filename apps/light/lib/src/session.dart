@@ -10,6 +10,7 @@ import 'library_session.dart';
 import 'look.dart' show delay;
 import 'outside.dart';
 import 'platform.dart';
+import 'screen_time.dart';
 import 'words.dart';
 
 class Session {
@@ -152,6 +153,7 @@ class Session {
   );
 
   bool get canGoUnnoted => profile.hasAgeLimit == false && !WatchTime.wasLimited(plugin.answer.value);
+  late final time = ScreenTime(this);
   late final profile = Profile(client: client, logger: _journal);
   late final details = DetailsLoader(
     client: client,
@@ -338,6 +340,7 @@ class Session {
     if (!_known()) return;
     updateReading();
     await plugin.start();
+    if (_known()) time.start();
     if (_known() && _player != null && !canGoUnnoted) _player!.isUnnoted.value = false;
   }
 
@@ -475,6 +478,7 @@ class Session {
   Future<void> _close() async {
     _stopViews?.call();
     _stopHearing?.call();
+    time.stop();
     follower.stop();
     board.close();
     debugInformation.close();
