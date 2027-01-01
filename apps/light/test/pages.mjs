@@ -41,7 +41,7 @@ const address = process.env.LIGHT_PAGE || server.origin;
 const browser = await openBrowser(process.env.BROWSER, address);
 let page = browser;
 const run = code => page.run(code);
-const keys = { PageUp: 33, PageDown: 34, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+const keys = { PageUp: 33, PageDown: 34, Home: 36, MediaPlayPause: 10252, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
 for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 async function press(...names) {
   for (const name of names) {

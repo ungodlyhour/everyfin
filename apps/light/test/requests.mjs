@@ -247,7 +247,7 @@ await Promise.all([
     seerr.isAway = true;
     await press('Right', 'Down', 'Enter');
     await reads('.setting-text', "Can't reach the service for requests");
-    await press('Escape', 'Escape');
+    await press('Escape', 'Escape', 'Escape');
     await see('.home .card.selected');
     await press('Up', 'Right');
     await reads('.failure .heading', "Can't reach the service for requests");

@@ -209,7 +209,7 @@ class App {
     platform.start();
     final keys = platform.playing.keys;
     keys.digits.listen((digit) {
-      if (noticePress() || music?.selected == true) return;
+      if (noticePress() || _isOnBar) return;
       final page = current;
       if (page?.onDigit != null) {
         page!.onDigit!(digit);
@@ -221,7 +221,7 @@ class App {
       if (noticePress()) return;
       if (music?._playing case final playing?) {
         playing.channel(direction);
-      } else if (music?.selected != true) {
+      } else if (!_isOnBar) {
         current?.onChannel?.call(direction);
       }
     });
@@ -230,7 +230,7 @@ class App {
       session?.callOff(request);
       if (music case final strip? when strip.visible) {
         strip.control(request);
-      } else {
+      } else if (!request.isPlay || !_isOnBar) {
         current?.control?.call(request);
       }
     });
@@ -266,9 +266,14 @@ class App {
         }
         if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
-        if (event.repeat && (key == Key.ok || key == Key.back)) return;
+        if (event.repeat && key == Key.back) return;
+        if (event.repeat && key == Key.ok) {
+          if (!_isOnBar) page.onHeldOk?.call();
+          return;
+        }
         if (music?.press(key, repeat: event.repeat) ?? false) return;
         if (page.handleBar(key)) return;
+        if (key == Key.back && page.bar != null && page.isBegun?.call() != true) return page.bar!.enter();
         if (key == Key.ok &&
             page.hold != null &&
             page.focus?.matches('.card, .large-card, .live-row, .live-cell, .station, .planned, .stage') == true) {
@@ -336,6 +341,9 @@ class App {
     });
     begin();
   }
+
+  /// Whether the highlight is above the page, or on the song below it.
+  bool get _isOnBar => (current?.bar?.focused ?? false) || music?.selected == true;
 
   Page open(String name, Action back) {
     current?.cancelHold();
@@ -415,6 +423,12 @@ class Page {
   late void Function(Key) press;
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
+
+  /// Hears each time that OK comes again because somebody holds it down.
+  Action? onHeldOk;
+
+  /// Whether Back ends something on the page first. Otherwise it leads to the places above it, where there are any.
+  bool Function()? isBegun;
   void Function(ControlRequest)? control;
   void Function(int)? onChannel;
   void Function(String)? onDigit;

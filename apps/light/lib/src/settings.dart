@@ -203,6 +203,7 @@ class _Settings {
     };
     light();
     if (row != null) enter();
+    page.isBegun = () => row != null || sheet.panel.open;
     page.press = (key) {
       if (sheet.panel.open) return sheet.panel.press(key);
       if (page.handleBar(key)) return;

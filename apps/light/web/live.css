@@ -71,7 +71,6 @@
 .live-cell.over { color: var(--textMuted); }
 .live-cell.vacant { background: var(--clear); color: var(--guide-empty); }
 .live-cell.pending { opacity: var(--guideLoading); }
-.live-cell.pending:not(.selected) .guide-name { visibility: hidden; }
 .live-cell.colored:not(.selected) { background: var(--surface); }
 .live-cell.colored:not(.selected)::before {
   content: ""; position: absolute; width: 100%; height: 100%; background: var(--genre); opacity: var(--guideLater);

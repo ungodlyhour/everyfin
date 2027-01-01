@@ -71,6 +71,7 @@ class Places {
 
   void returnHome() {
     preview = false;
+    _mounted?.focused = false;
     current = at = home;
     showHome();
   }
@@ -223,7 +224,7 @@ class _Bar {
       return;
     }
     places.current = at;
-    places.preview = preview;
+    focused = places.preview = preview;
     places.tabs[at].open(places.returnHome);
   }
 

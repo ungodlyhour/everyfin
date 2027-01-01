@@ -24,7 +24,7 @@ export async function checkSwitch(controls) {
   server.holdSettings = new Promise(resolve => release = resolve);
   await press('Enter');
   await wait(() => server.readingSettings);
-  await press('Escape', 'Escape');
+  await press('Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
   server.approved = true;
   await press('Up', 'Left', 'Left', 'Enter', 'Right', 'Enter');
@@ -85,7 +85,7 @@ export async function checkRows({run, press, see, server, wait, advance}) {
   await run('window.tizen = {}');
   for (const panel of [true, false]) {
     if (panel) await press('Up', 'Left', 'Left', 'Enter');
-    else await press('Escape');
+    else await press('Escape', 'Escape');
     const where = panel ? '.people.side .selected' : '.question .selected';
     await see(where);
     const value = panel ? 'on' : 'off';
@@ -94,8 +94,7 @@ export async function checkRows({run, press, see, server, wait, advance}) {
     await wait(`Object.keys(localStorage).some(k => k.endsWith('/merged_next_up') && localStorage[k] === '${value}')`);
     await advance(1000);
     assert.ok(await run(`!!document.querySelector('${where}')`), 'Rearranging Home closed ' + where);
-    await press('Escape');
-    if (panel) await press('Down');
+    await press('Escape', 'Down');
     await see('.home .card.selected');
   }
   await run('delete window.tizen');
@@ -121,7 +120,7 @@ export async function checkOrder(controls) {
   release();
   await wait("document.querySelector('.bar [data-library]').textContent === " + JSON.stringify(before[1]));
   assert.deepEqual(await names(), [before[1], before[0], ...before.slice(2)]);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
   assert.equal((await names())[0], before[1]);
 }

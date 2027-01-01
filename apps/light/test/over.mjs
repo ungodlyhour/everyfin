@@ -129,18 +129,18 @@ await Promise.all([
     const { gone, goTo, lit, press, rest, run, see, seerr, wait } = app;
     const [asking] = seerr.held;
     await wait(() => asking.count);
-    await press('Escape');
+    await press('Escape', 'Escape');
     await see('.question .button.selected');
     asking.letGo();
     await wait(() => seerr.asked.includes('movie/103'));
     await rest(1200);
     assert.equal((await lit()).length, 1);
     await see('.question .button.selected');
-    await press('Escape');
+    await press('Escape', 'Down');
     await gone('.question');
     await see('.home .card.selected');
     await goTo('Your requests');
-    await press('Escape', 'Right', 'Enter');
+    await press('Escape', 'Escape', 'Right', 'Enter');
     await gone('.question');
     assert.ok(!await run('window.hasLeft'));
     await press('Escape', 'Enter');
@@ -161,7 +161,7 @@ await Promise.all([
     const usual = await count();
     for (let i = 0; i < 2; i++) {
       await change(false, '.home .card.selected');
-      await press('Escape');
+      await press('Escape', 'Escape');
       await see('.question');
       await change(true, '.six-place.selected');
       assert.equal(await count(), usual);

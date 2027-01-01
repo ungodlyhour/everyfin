@@ -81,6 +81,9 @@ class _Listing {
   late int tab;
   bool bar;
   bool inTools = false;
+
+  /// Whether the remote is on a channel or a programme, and not on what is above them.
+  bool get isOnRows => !bar && !inTools;
   final tools = <_Tool, web.HTMLElement>{};
   late _Tool selectedTool;
   final rows = Window<_LiveRow>();
@@ -202,10 +205,7 @@ class _Listing {
     search++;
     change?.cancel();
     if (key == Key.back) {
-      if (guideMode && cursor.place.value.time != null) return now();
-      if (live.strip != null) return live.dismiss();
-      if (guideMode) return live.browse(guideMode: false);
-      return page.back();
+      return live.strip == null ? page.back() : live.dismiss();
     }
     if (bar) {
       switch (key) {

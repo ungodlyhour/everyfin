@@ -130,7 +130,7 @@ async function checkRoom(what) {
   await press('Down');
   await see('.setting-name.selected');
   await seesOpen();
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.home .card.selected');
 }
 

@@ -374,7 +374,7 @@ await Promise.all([
     await reads('.collection .card.selected', 'Big Buck Bunny');
 
     seerr.isClosed = false;
-    await press('Escape', 'Escape');
+    await press('Escape', 'Escape', 'Escape');
     await openDiscover(app);
     await goTo(app, 'Trending');
     await openTitle('North Window');
@@ -425,7 +425,7 @@ await Promise.all([
     const { top } = await edges('.row .row-title');
     assert.ok((await edges(words)).bottom <= 0);
     assert.ok(await run("document.querySelector('.corner').hidden"));
-    await press('Escape', 'Escape');
+    await press('Escape', 'Escape', 'Escape');
     await see('.home .card.selected');
     await openIn(app, 'Films');
     await goTo(app, 'Cast and crew');

@@ -93,6 +93,7 @@ class _PhotoList {
     });
     page
       ..press = _press
+      ..isBegun = (() => _menu.open)
       ..repeat = ((key) => tabs?.above == true ? page.press(key) : _press(key, isRepeat: true))
       ..hold = (() => _item == null ? null : app.itemMenu(session, _item!, show))
       ..leave = () {

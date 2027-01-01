@@ -331,6 +331,7 @@ class _LibraryList with _Narrowing {
       }
     }
 
+    here.isBegun = () => drawer.open;
     here.press = press;
     here.repeat = (key) {
       if (sections?.above == true) return here.press(key);

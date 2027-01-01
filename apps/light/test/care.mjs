@@ -218,7 +218,7 @@ async function checkOver() {
   await show(true);
   await says(GONE);
   await see('.settings .setting.selected');
-  await press('Escape', 'Escape');
+  await press('Escape', 'Escape', 'Escape');
   await see('.home .card, .home .selected');
 }
 
@@ -270,7 +270,7 @@ async function checkLiveTv() {
   for (let i = 0; i < 6 && (await lit()) !== 'Live TV'; i++) await press('Right');
   await press('Enter');
   await see('.guide .live-cell.selected');
-  await press('Escape');
+  await press('Up', 'Up', 'Right', 'Right', 'Enter');
   await see('.channels .live-row.selected');
   await hold();
   await see('.live-options .selected');
