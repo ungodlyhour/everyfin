@@ -114,7 +114,7 @@ class _SimpleStart {
     _board.open(isInFront: () => _isInFront, onChange: _onChange);
     _draw();
     _board.renew();
-    _minute = Timer.periodic(const Duration(minutes: 1), (_) => _board.renew());
+    _minute = Timer.periodic(programmeTick, (_) => _board.renew());
     _clock = EveryMinute(session.platform.clock, () => _six?.tick());
   }
 

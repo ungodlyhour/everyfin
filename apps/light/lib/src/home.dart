@@ -59,7 +59,7 @@ class _Home {
       ..hold = _rows.hold
       ..control = _rows.control;
     // What is on now moves on while nobody touches anything.
-    final minutes = Timer.periodic(const Duration(minutes: 1), (_) {
+    final minutes = Timer.periodic(programmeTick, (_) {
       _session.home.renew();
       _rows.refresh();
     });

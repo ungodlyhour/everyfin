@@ -16,7 +16,6 @@ import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';

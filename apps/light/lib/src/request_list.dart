@@ -130,7 +130,7 @@ class _RequestView {
 
   void open() {
     _stops = [list.revision.listen((_) => _follow()), _requests.cards.revision.listen((_) => _tell())];
-    final minutes = Timer.periodic(const Duration(minutes: 1), (_) => _tell());
+    final minutes = Timer.periodic(programmeTick, (_) => _tell());
     _stops.add(minutes.cancel);
     tabs?.enter = _select;
     page

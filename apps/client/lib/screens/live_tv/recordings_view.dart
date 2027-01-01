@@ -15,7 +15,6 @@ import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../components/single_stop.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';

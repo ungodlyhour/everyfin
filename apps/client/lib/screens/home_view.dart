@@ -11,7 +11,6 @@ import '../components/room.dart';
 import '../components/section_column.dart';
 import '../components/shelves_with_heading.dart';
 import '../components/under_top.dart';
-import '../constants.dart';
 import '../scope.dart';
 import 'home_head.dart';
 import 'home_shell.dart';

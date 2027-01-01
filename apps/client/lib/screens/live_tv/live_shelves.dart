@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../components/kept_page.dart';
 import '../../components/section_column.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../scope.dart';
 import '../shelves_view.dart';
 

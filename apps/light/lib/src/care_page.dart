@@ -53,7 +53,7 @@ abstract class _CareForm {
         close();
         leave();
       };
-    if (!visit.isMine) _minute = Timer.periodic(const Duration(minutes: 1), (_) => _check());
+    if (!visit.isMine) _minute = Timer.periodic(programmeTick, (_) => _check());
     draw();
   }
 

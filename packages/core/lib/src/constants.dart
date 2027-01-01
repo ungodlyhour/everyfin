@@ -98,6 +98,9 @@ const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(se
 /// How long nothing more may happen on the server before the lists that show it load again.
 const refreshDelay = Duration(seconds: 2);
 
+/// How often a page looks at what is on TV now, and at the time.
+const programmeTick = Duration(minutes: 1);
+
 /// A server that has just started refuses ordinary requests for some seconds.
 const readyCheckInterval = Duration(seconds: 2);
 

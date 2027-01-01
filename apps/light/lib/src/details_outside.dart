@@ -70,7 +70,7 @@ class _DetailOutside {
       every: () => titleRefresh,
       onTurn: () => _coming != null && !_isAsking ? unawaited(_ask()) : null,
     );
-    final minutes = Timer.periodic(const Duration(minutes: 1), (_) => _onRefresh());
+    final minutes = Timer.periodic(programmeTick, (_) => _onRefresh());
     _stops = [
       turns.stop,
       minutes.cancel,

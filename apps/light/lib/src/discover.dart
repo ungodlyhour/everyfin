@@ -183,7 +183,7 @@ class _Discover {
       outside.seerr.moves.listen((_) => again()),
       outside.seerr.state.listen((_) => outside.hasPlace ? again() : null),
     ];
-    final minutes = Timer.periodic(const Duration(minutes: 1), (_) => cards.refresh());
+    final minutes = Timer.periodic(programmeTick, (_) => cards.refresh());
     final visits = _WhileSeen(
       page,
       every: () => waitingLife,

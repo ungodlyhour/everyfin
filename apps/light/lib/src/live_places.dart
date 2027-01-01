@@ -69,10 +69,11 @@ class _LivePlaces {
     void refresh() => show(tab, bar.focused, row: row, column: column);
     void resume() => show(tab, false, row: row, column: column);
     final stop = tv.revision.listen((_) => page.whenInFront(() => app._show(page, refresh)));
-    _WhileSeen? attempts;
+    _WhileSeen? attempts, minutes;
     page.leave = () {
       stop();
       attempts?.stop();
+      minutes?.stop();
       unfollow();
       bar.dispose();
       remove();
@@ -101,13 +102,13 @@ class _LivePlaces {
       final programmes = tab == LiveTvTab.programmes;
       final shelves = programmes ? tv.getProgrammeShelves() : tv.getRecordingShelves();
       await Future.wait(shelves.map((s) => s.ensure()));
-      if (!page.active) return;
-      final titles = <Titles>[];
-      for (final shelf in shelves) {
-        final items = shelf.items.value;
-        if (items == null || items.isEmpty) continue;
-        titles.add(Titles.fromShelf(session, shelf, items, showAll: shelf.hasMore));
-      }
+      if (!page.root.isConnected) return;
+      List<Titles> read() => [
+        for (final shelf in shelves)
+          if (shelf.items.value case final items? when items.isNotEmpty)
+            Titles.fromShelf(session, shelf, items, showAll: shelf.hasMore),
+      ];
+      final titles = read();
       if (titles.isEmpty) {
         final error = shelves.map((s) => s.failure.value).nonNulls.firstOrNull;
         if (error != null) throw error;
@@ -155,6 +156,27 @@ class _LivePlaces {
         column = remote.column;
       };
       cards.draw(select: !bar.focused);
+
+      /// Programmes end while nobody touches anything.
+      Future<void> follow() async {
+        final now = tv.now();
+        await Future.wait([
+          for (final shelf in shelves)
+            if (shelf.isOutdatedAt(now)) shelf.retry(),
+        ]);
+        if (!page.root.isConnected) return;
+        final latest = read();
+        if (latest.map((row) => row.name).join('\n') != titles.map((row) => row.name).join('\n')) {
+          return page.whenFree(() => app._show(page, refresh));
+        }
+        for (final (i, row) in latest.indexed) {
+          if (titles[i].isLike(row)) continue;
+          cards.replace(i, row);
+        }
+        cards.refresh();
+      }
+
+      minutes = _WhileSeen(page, every: () => programmeTick, onTurn: () => unawaited(follow()));
     }
 
     Future<void> schedule() async {
@@ -163,7 +185,7 @@ class _LivePlaces {
       final shows = series
           ? const <Programme>[]
           : _programmes((await Future.wait([tv.getRunningTimers(), tv.getSchedule()])).expand((list) => list));
-      if (!page.active) return;
+      if (!page.root.isConnected) return;
       if (series && rules.isEmpty) return empty(tv.canRecord ? t('rules_empty') : t('rules_none'));
       if (!series && shows.isEmpty) return empty(tv.canRecord ? t('schedule_empty') : t('schedule_none'));
       note.remove();
@@ -190,9 +212,9 @@ class _LivePlaces {
       isAsking = true;
       try {
         await (tab == LiveTvTab.schedule || tab == LiveTvTab.series ? schedule() : rows());
-        if (page.active) attempts?.stop();
+        if (page.root.isConnected) attempts?.stop();
       } on Exception catch (error) {
-        if (!page.active) return;
+        if (!page.root.isConnected) return;
         _sign(note, error);
         stand(refresh);
         attempts?.stop();

@@ -120,7 +120,6 @@ const castSearchPatience = Duration(seconds: 8);
 /// How long a picture for the whole screen may take to come, and how long nothing may come of any other one. After that
 /// the connection is taken for lost.
 const pictureLimit = Duration(seconds: 30);
-const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
 
 /// How long a finger that slides over the letters beside a list rests on one until the list goes there.

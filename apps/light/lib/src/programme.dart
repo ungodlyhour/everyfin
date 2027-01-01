@@ -61,12 +61,9 @@ extension ProgrammePages on App {
 
   void _programme(Session session, String id, Action back, _ProgrammeStay stay, {_OnTv? over}) {
     final tv = session.liveTv;
-    late Action refresh;
+    late final Action refresh, renew;
     Timer? boundary;
-    late final Page page;
-    final revision = tv.revision.listen((_) {
-      if (page.active && !page.saving) refresh();
-    });
+    final revision = tv.revision.listen((_) => renew());
     _HeadedPage? about;
     void dispose() {
       boundary?.cancel();
@@ -74,7 +71,7 @@ extension ProgrammePages on App {
       about?.dispose();
     }
 
-    page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
+    final page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
     page.root.classList.add('detail');
     final leave = page.leave;
     page.leave = () {
@@ -125,7 +122,8 @@ extension ProgrammePages on App {
         if (!show.isOverAt(now)) {
           final next = show.isOnAt(now) ? show.end : show.start;
           boundary = Timer(next.difference(now), () {
-            if (page.active && !page.saving) refresh();
+            page.whenFree(() => draw(item));
+            renew();
           });
         }
       }
@@ -167,7 +165,7 @@ extension ProgrammePages on App {
       final buttons = head.buttons;
       void action(String icon, String label, Action press) => head.button(icon, label, press, id: label);
 
-      final onTv = _OnTv(page, session, resume, onChange: refresh, live: over?.live);
+      final onTv = _OnTv(page, session, resume, onChange: () {}, live: over?.live);
       if (show != null) {
         for (final option in onTv.ofOwnPage(show)) {
           action(option.icon!, option.name, option.choose);
@@ -233,6 +231,23 @@ extension ProgrammePages on App {
         if (isFirst) unawaited(findSimilar());
       });
     };
+    var turn = 0;
+
+    /// What changes by itself, or somewhere else. Nobody waits for that, and the page stays as it is without it.
+    renew = () async {
+      if (stay.item == null) return;
+      final (request, revision) = (++turn, tv.revision.value);
+      try {
+        final item = await tv.getProgramme(id);
+        if (request != turn) return;
+        stay
+          ..item = item
+          ..revision = revision;
+        page.whenFree(() => draw(item));
+      } on Exception catch (error) {
+        session.platform.log.debug('Could not renew the page of a programme: $error');
+      }
+    };
     page.press = (key) {
       if (key == Key.back) dismiss();
       if (key == Key.ok) refresh();
@@ -240,7 +255,9 @@ extension ProgrammePages on App {
     if (stay.item case final item?) {
       draw(item);
       if (stay.similar == null) unawaited(findSimilar());
+      if (stay.revision != tv.revision.value) renew();
+    } else {
+      refresh();
     }
-    if (stay.revision != tv.revision.value) refresh();
   }
 }
