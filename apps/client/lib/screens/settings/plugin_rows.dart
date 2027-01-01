@@ -1,10 +1,10 @@
 import 'package:core/core.dart';
+import 'package:core/server_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/dialog.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../limits/children_page.dart';
@@ -20,31 +20,16 @@ List<SettingGroup> pluginGroups(Session session) => switch (session.plugin.answe
   _ => const [],
 };
 
-/// Those that this app has a name for, and the plugin has. Whatever else it can do is of a later time than this app.
 List<SettingRow> _listFeatures(PluginAnswer answer) => [
-  for (final (feature, label, about, onSelect) in [
-    (PluginFeature.requests, t('plugin_requests'), t('plugin_requests_about'), _change),
-    (PluginFeature.downloads, t('plugin_downloads'), t('plugin_downloads_about'), _change),
-    (PluginFeature.subtitles, t('plugin_subtitles'), t('plugin_subtitles_about'), _change),
-    (PluginFeature.picks, t('picks'), t('picks_detail'), _change),
-    (PluginFeature.watching, t('remove_from_continue'), t('plugin_watching_about'), _change),
-    (
-      PluginFeature.limits,
-      t('plugin_limits'),
-      t('plugin_limits_about'),
-      // Whoever is told of how many may set it from here.
-      answer.countOf(PluginFeature.limits) == null ? _change : openChildren,
+  for (final (:feature, :label, :about, :state) in describeFeatures(answer))
+    SettingRow(
+      label: label,
+      detail: () => about,
+      chosen: () => state,
+      leadsOn: true,
+      // Whoever is told how many children have a limit may set it from here.
+      onSelect: feature == PluginFeature.limits && answer.countOf(feature) != null ? openChildren : _change,
     ),
-    (PluginFeature.debug, t('debug_information'), t('plugin_debug_about'), _change),
-  ])
-    if (answer.isOn(feature) case final bool isOn)
-      SettingRow(
-        label: label,
-        detail: () => about,
-        chosen: () => _describe(answer, feature, isOn: isOn),
-        leadsOn: true,
-        onSelect: onSelect,
-      ),
   SettingRow(
     label: t('plugin_settings'),
     detail: _describeChange,
@@ -53,29 +38,6 @@ List<SettingRow> _listFeatures(PluginAnswer answer) => [
     onSelect: _change,
   ),
 ];
-
-/// Some are only on for those whom an administrator has chosen.
-String _describe(PluginAnswer answer, PluginFeature feature, {required bool isOn}) => switch (answer.countOf(feature)) {
-  final int people when isOn => plural('plugin_on_for', people),
-  _ when isOn => _describeHours(answer.offer(feature)) ?? t('on'),
-  _ => t('off'),
-};
-
-/// Between which times a feature works, where it has any: `from 1:00 to 7:00`, by the clock of whoever has set them.
-String? _describeHours(FeatureOffer? offer) => switch (offer?.values) {
-  {'from': final String from, 'to': final String to} when from == to => t('plugin_downloads_always'),
-  {'from': final String from, 'to': final String to} => t('plugin_downloads_hours', {
-    'from': _formatHour(from),
-    'to': _formatHour(to),
-  }),
-  _ => null,
-};
-
-/// The plugin says `01:00`.
-String _formatHour(String hour) => switch (DateTime.tryParse('2000-01-01T$hour')) {
-  final DateTime time => formatTime(time),
-  null => hour,
-};
 
 String _describeChange() => t('plugin_change', {'app': appName});
 
