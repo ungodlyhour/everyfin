@@ -34,7 +34,7 @@ class _SearchKeys {
 
   void open(Page page) {
     _page = page;
-    final column = add(page.root, 'typing');
+    final column = add(page.root, 'search-side');
     _line = add(column, 'field');
     _words = add(column, 'typed-words quiet-line');
     _keys = add(column, 'keyboard');
@@ -99,7 +99,7 @@ class _SearchKeys {
   void _drawKeys({required bool isPad}) {
     _isPad = isPad;
     _keys.textContent = '';
-    _keys.classList.toggle('pad', isPad);
+    _keys.classList.toggle('numbers', isPad);
     _words.classList.toggle('has-room', isPad);
     _KeyCap key(String text, Action enter, {String letters = '', String? icon, String? types}) =>
         (text: text, letters: letters, icon: icon, types: types, enter: enter);

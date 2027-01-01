@@ -179,5 +179,3 @@
 .channel-page .agenda, .channel-page .beside { left: calc(var(--gutter) + var(--albumSide) + var(--splitLeft)); right: var(--gutter); top: calc(var(--topBar) - var(--gap)); }
 .channel-page .beside { position: absolute; bottom: 0; display: flex; align-items: center; justify-content: center; }
 .channel-page .beside:empty { display: none; }
-.channel-page .entry-actions { margin-top: calc(var(--gridGap) + var(--smallGap)); }
-.channel-page .entry-actions .button { display: flex; align-items: center; height: calc(var(--optionHeight) - var(--smallGap)); margin: 0 0 var(--smallGap); padding: 0 var(--optionInset); }

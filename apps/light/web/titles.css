@@ -27,7 +27,7 @@
 /* Without a ground until the highlight is on them. Their words begin where everything else does. */
 .hero > .choices { margin: calc(var(--buttonsHeight) - var(--navHeight)) 0 0 calc(0px - var(--buttonPad)); }
 .hero > .choices:empty { margin: 0; }
-.choices > .button { margin-right: var(--quietGap); }
+.hero > .choices > .button { margin-right: var(--quietGap); }
 .hero > .choices .button:not(.selected), .seasons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .seasons .button.current:not(.selected) { color: var(--text); }
 .seasons .track { margin: calc((var(--seasonsHeight) - var(--navHeight)) / 2) 0 0 calc(0px - var(--buttonPad)); }
@@ -52,7 +52,7 @@
   width: calc(var(--albumSide) + var(--optionInset)); display: flex; flex-direction: column;
 }
 .split-info > * { flex: none; margin-left: var(--optionInset); }
-.split-info > .cover { margin-bottom: var(--splitPicture); }
+.split-info > .cover, .split-info > .channel-picture { margin-bottom: var(--splitPicture); }
 .cover > .lacking { font-size: var(--missing-fontSize); color: var(--textMuted); }
 .split-info > .label { margin-top: 0; margin-bottom: 0; }
 .split-info > .name {

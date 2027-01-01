@@ -290,7 +290,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .empty .glyph { font-size: var(--errorSign); color: var(--textMuted); }
 .empty .fins { position: static; transform: none; }
 .favorites .viewport { top: calc(var(--topBar) + var(--headGap)); }
-.typing { position: absolute; left: var(--gutter); top: var(--topBar); width: calc(var(--keyboard) - var(--gutter)); }
+.search-side { position: absolute; left: var(--gutter); top: var(--topBar); width: calc(var(--keyboard) - var(--gutter)); }
 .search .field {
   display: flex; align-items: center; height: var(--searchLine); padding: 0 var(--searchInset); border: var(--overlap) solid var(--surfaceRaised);
   background: var(--surface); white-space: pre; overflow: hidden;
@@ -321,7 +321,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .keyboard .glyph { font: var(--numberIcon-fontSize)/1 Icons; }
 .keyboard .type-alphabet { letter-spacing: var(--alphabet-letterSpacing); }
 .keyboard .button.faint > * { opacity: var(--faintKey); }
-.pad .key-row .button { height: var(--padHeight); }
+.numbers .key-row .button { height: var(--padHeight); }
 .search.alone { --topBar: var(--titleTop); }
 .search .viewport { top: var(--topBar); left: var(--keyboard); }
 .search .empty {

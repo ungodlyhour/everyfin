@@ -102,11 +102,7 @@ class _ChannelPage {
   void _drawActions() {
     _actions = _onTv.ofOwnChannelPage(channel);
     _panel.textContent = '';
-    _buttons = [for (final _ in _actions) add(_panel, 'button')];
-    for (final (index, option) in _actions.indexed) {
-      add(_buttons[index], 'glyph ${option.icon}');
-      _buttons[index].appendChild(web.Text(option.name));
-    }
+    _buttons = [for (final option in _actions) _optionRow(_panel, option)];
     _light();
   }
 
