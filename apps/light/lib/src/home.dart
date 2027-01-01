@@ -100,7 +100,7 @@ class _Home {
       spotlight.dispose();
     };
     _rows.open(page);
-    if (_places._live == null) _app.offerLive(_session, page, _places.addLive);
+    if (_places._live == null || !_session.hasChannels) unawaited(_app.offerLive(_session, page, _places));
     if (const String.fromEnvironment('MEASURE') != '') _mark('home');
   }
 }

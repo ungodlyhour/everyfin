@@ -119,9 +119,11 @@ class Places {
     return index < 0 ? tabs.length - 2 : home + 1 + between;
   }
 
-  void addLive(Place live) {
+  void showLive(Place? live) {
+    final before = _live;
     _live = live;
-    if (!_showLive) return;
+    if (live == null) return before == null ? null : rearrange();
+    if (before != null || !_showLive) return;
     final place = _liveIndex;
     if (current >= place) current++;
     if (at >= place) at++;

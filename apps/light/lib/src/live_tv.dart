@@ -8,12 +8,12 @@ extension LiveTvPages on App {
     open: (back) => _LivePlaces(this, session, back).start(),
   );
 
-  Future<void> offerLive(Session session, Page page, void Function(Place) show) async {
-    if (session.profile.policy?.enableLiveTvAccess != true || !session.profile.canPlayMedia) return;
+  /// The place from last time goes once the server says that there are no channels.
+  Future<void> offerLive(Session session, Page page, Places places) async {
+    if (session.profile.policy?.enableLiveTvAccess != true || !session.profile.canPlayMedia)
+      return places.showLive(null);
 
-    void offer() => show(livePlace(session));
-    final isKnown = session.hasChannels;
-    if (isKnown) offer();
+    if (session.hasChannels) places.showLive(livePlace(session));
     try {
       final first = await session.client.liveTv.getLiveTvChannels(
         limit: 1,
@@ -22,7 +22,7 @@ extension LiveTvPages on App {
         enableUserData: false,
       );
       session.hasChannels = first.items.isNotEmpty;
-      if (!isKnown && session.hasChannels && page.root.isConnected) offer();
+      if (page.root.isConnected) places.showLive(session.hasChannels ? livePlace(session) : null);
     } on ApiException {
       // The rows on Home can still be used.
     }
