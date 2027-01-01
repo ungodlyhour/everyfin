@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/item_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -111,11 +111,11 @@ Future<List<Option<BaseItemDto?>>> _listAll(
 /// Asks first, because the files go too. Returns whether the item is gone.
 Future<bool> deleteItem(BuildContext context, BaseItemDto item) async {
   final editor = SessionScope.of(context).editor;
-  final name = [?item.seriesName, ?item.episodeCode, ?item.name].join(' · ');
+  final name = nameWhole(item);
   final isSure = await askQuestion(
     context,
     title: t('delete_question', {'name': name}),
-    detail: _describeLoss(item),
+    detail: describeLoss(item),
     // The remote starts on the first one, and this cannot be undone.
     answers: [(t('keep'), false), (t('delete'), true)],
   );
@@ -125,15 +125,6 @@ Future<bool> deleteItem(BuildContext context, BaseItemDto item) async {
 
   return attempt(context, () => editor.delete(item.id!), done: t('deleted', {'name': name}));
 }
-
-String _describeLoss(BaseItemDto item) => switch (item.type) {
-  BaseItemKind.playlist || BaseItemKind.boxSet => t('delete_detail_list'),
-  BaseItemKind.series ||
-  BaseItemKind.season => plural('delete_detail_episodes', item.recursiveItemCount ?? item.childCount ?? 0),
-  // The server deletes the whole folder of a film, whichever version is chosen.
-  _ when item.isFolder ?? false => t('delete_detail_folder'),
-  _ => plural('delete_detail_versions', max(1, item.mediaSources.length)),
-};
 
 Future<void> refreshItem(BuildContext context, BaseItemDto item) async {
   final editor = SessionScope.of(context).editor;
@@ -148,17 +139,10 @@ Future<RefreshKind?> chooseRefresh(BuildContext context) async {
   final choice = await showOptions(
     context,
     title: t('refresh'),
-    options: [for (final kind in RefreshKind.values) Option(value: kind, label: _describeRefresh(kind))],
+    options: [for (final kind in RefreshKind.values) Option(value: kind, label: describeRefresh(kind))],
   );
   return choice?.value;
 }
-
-String _describeRefresh(RefreshKind kind) => switch (kind) {
-  RefreshKind.newFiles => t('refresh_new_files'),
-  RefreshKind.missing => t('refresh_missing'),
-  RefreshKind.replaceText => t('refresh_replace_text'),
-  RefreshKind.replaceAll => t('refresh_replace_all'),
-};
 
 Future<void> splitVersions(BuildContext context, BaseItemDto item) async {
   final editor = SessionScope.of(context).editor;
