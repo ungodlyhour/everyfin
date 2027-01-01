@@ -12,8 +12,8 @@ export function linesOf(http) {
       socket.write(Buffer.concat([head, text]));
     } };
     lines.add(line);
-    // Whatever the app says, it is only that it is still there.
-    socket.on('data', () => line.say({ MessageType: 'KeepAlive' }));
+    // Whatever the app says, it is only that it is still there, or that it goes.
+    socket.on('data', ([head]) => (head & 15) === 8 ? socket.end() : line.say({ MessageType: 'KeepAlive' }));
     socket.on('error', () => {});
     socket.on('close', () => lines.delete(line));
   });

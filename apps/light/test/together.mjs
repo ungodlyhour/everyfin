@@ -112,6 +112,11 @@ await walk('Somebody starts a group on the TV, and somebody else joins the film 
   await toast('The group plays on without you. Come back with the group button at the top.');
 }, world());
 
+async function areTogether(...hands) {
+  const [here, there] = await Promise.all(hands.map(({ run }) => run('tv.time')));
+  assert.ok(Math.abs(here - there) < 1000, 'apart by ' + (here - there));
+}
+
 async function goToMusic({ press, run, see, text }) {
   for (let i = 0; i < 20 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
   for (let i = 0; i < 20 && await text('.navigation .selected') !== 'Music'; i++) await press('Right');
@@ -270,3 +275,122 @@ await walk('A channel and a song are for everybody in the group as well', async 
     assert.equal(await app.run(`document.querySelectorAll('.watch, .live-tv.tuned').length`), 0);
   });
 }, world());
+
+await walk('A TV that was away for a while is back in the group, where the others are by now', async app => {
+  const { goTo, it, press, rest, run, see, toast, wait } = app;
+  await openGroups(app);
+  await press('Enter');
+  await see('.navigation .to-group');
+  await press('Down');
+  await goTo('Continue watching');
+  await press('MediaPlayPause');
+  await isOn(app, 'playing');
+  await welcome(it, 'Sam', async sam => {
+    await join(sam);
+    await isOn(sam, 'playing');
+    await isOn(app, 'playing');
+    await run('visible(false)');
+    await wait(async () => it.lines.size === 1);
+    it.groups.sweep();
+    await sam.says('Alex left');
+    await isOn(sam, 'playing');
+    await rest(3000);
+    await run('visible(true)');
+    await toast("You are back in Alex's group");
+    await see('.watch');
+    await isOn(app, 'playing');
+    await isOn(sam, 'playing');
+    await rest(1500);
+    await areTogether(app, sam);
+  });
+}, world());
+
+/** A jump takes this TV long, and ends at the next place where a picture can start. */
+const SLOW = `tv.jumps = [];
+tv.seekTo = function (ms, done) {
+  this.jumps.push(ms);
+  setTimeout(() => { this.time = Math.ceil(ms / 5000) * 5000; done(); }, 1500);
+};`;
+
+await walk('A slow TV goes to the others with a single jump, and waits for them there', async app => {
+  const { goTo, it, press, rest, see } = app;
+  await openGroups(app);
+  await press('Enter');
+  await see('.navigation .to-group');
+  await press('Down');
+  await goTo('Continue watching');
+  await press('MediaPlayPause');
+  await isOn(app, 'playing');
+  await welcome(it, 'Sam', async sam => {
+    await sam.run(SLOW);
+    await join(sam);
+    await sam.see('.watch');
+    await sam.wait(async () => (await sam.run('tv.time')) > 360000);
+    await sam.wait(async () => Math.abs(await sam.run('tv.time') - await app.run('tv.time')) < 300);
+    await rest(3000);
+    await areTogether(app, sam);
+    assert.equal((await sam.run('tv.jumps')).length, 1);
+    await press('Right');
+    await sam.wait(async () => (await sam.run('tv.jumps')).length === 2);
+    await sam.wait(async () => Math.abs(await sam.run('tv.time') - await app.run('tv.time')) < 300);
+    await isOn(app, 'playing');
+    await isOn(sam, 'playing');
+  });
+}, world());
+
+await walk('A group that begins meanwhile is in the list, and the settings are for this TV', async app => {
+  const { all, find, isLit, it, press, run, see, shot, text, wait } = app;
+  const values = () => all('.drawer .option-words');
+  await openGroups(app);
+  await press('Down');
+  await isLit('Settings');
+  await welcome(it, 'Sam', async sam => {
+    await openGroups(sam);
+    await sam.press('Enter');
+    await wait(async () => (await values()).includes("Sam's group\nNothing playing  ·  Sam"));
+    await isLit('Settings');
+    await press('Enter');
+    await isLit('Skip to catch up with the others');
+    await see('.drawer .selected .flag.on');
+    await shot('settings');
+    await press('Enter');
+    await see('.drawer .selected .flag:not(.on)');
+    await find('Down', 'Skip when out of step by');
+    await press('Enter');
+    await isLit('1 second');
+    await press('Up', 'Enter');
+    await wait(async () => (await text('.drawer .selected')).endsWith('Half a second'));
+    await find('Down', 'Start early, for speakers that lag behind');
+    await press('Enter');
+    await isLit('Off');
+    await shot('lead');
+    await press('Escape');
+    await isLit('Start early');
+    assert.deepEqual(await run(`['group_catch_up', 'group_catch_up_after'].map(key => localStorage.getItem('everyfin-light:' + key))`), ['off', '500']);
+    await press('Escape');
+    await isLit('Settings');
+
+    // It goes with the last of its people.
+    await sam.press('Right', 'Enter');
+    await sam.see('.group-words');
+    await sam.press('Enter');
+    await sam.says("You left Sam's group");
+    await sam.gone('.navigation .to-group');
+    assert.equal(await sam.run(`document.querySelectorAll('.navigation .selected .avatar').length`), 1);
+    await wait(async () => (await text('.group-words')) === 'Nobody is watching together right now.');
+  });
+}, world());
+
+await walk('Whoever may only join starts no group, and somebody who may not do that hears nothing of them', async app => {
+  const { all, it, press, text } = app;
+  await openGroups(app);
+  assert.deepEqual(await all('.drawer .option-label'), ['Settings']);
+  assert.equal(await text('.group-words'), 'There is no group you can join right now.');
+  await press('Escape');
+  await welcome(it, 'Sam', async sam => {
+    for (let i = 0; i < 20 && !await sam.run('!!document.querySelector(".navigation .selected")'); i++) await sam.press('Up');
+    await sam.press(...Array(12).fill('Left'), 'Enter');
+    await sam.see('.drawer .selected');
+    assert.ok(!(await sam.all('.drawer .option-label')).includes('Watch together'));
+  });
+}, world({ may: ({ Name }) => Name === 'Sam' ? 'None' : 'JoinGroups' }));

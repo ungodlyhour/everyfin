@@ -89,6 +89,7 @@ export class Groups {
   answer({ method, path, headers, body }) {
     const [, api, what] = path.split('/');
     if (api !== 'SyncPlay') return;
+    this.sweep();
     const who = this.#find(headers);
     this.asked.push({ what, who: who.person.Name, body, at: this.now() });
     if (what === 'List') return this.all.map(group => this.describe(group));
@@ -168,8 +169,8 @@ export class Groups {
   }
 
   /** The server lets go of whoever it no longer hears. */
-  lose(line) {
-    for (const member of this.all.flatMap(({ members }) => members)) if (member.line === line) this.#leave(member);
+  sweep() {
+    for (const member of this.all.flatMap(({ members }) => members)) if (!this.lines.has(member.line)) this.#leave(member);
   }
 }
 

@@ -72,7 +72,7 @@ class _GroupPanel extends _PlayingOptions {
       leave();
     };
     _stops = [
-      session.group.listen((group) => _isListed || group == null ? _begin() : null),
+      session.group.listen((_) => _isListed ? _begin() : null),
       _group.isAside.listen((_) => _isListed ? _begin() : null),
     ];
     _refresh = Timer.periodic(delay('panelRefresh'), (_) => unawaited(_look()));
@@ -107,9 +107,13 @@ class _GroupPanel extends _PlayingOptions {
   }
 
   void _begin() {
+    _isListed = true;
     if (session.group.value case final group?) return _showOwn(group);
     _names = const [];
-    _isListed = true;
+    _load();
+  }
+
+  void _load() {
     unawaited(load(t('watch_together'), _group.getGroups, _show));
   }
 
@@ -135,12 +139,11 @@ class _GroupPanel extends _PlayingOptions {
       if (_group.canCreate)
         _create: _option(t('group_new'), () => _join(null), detail: t('group_new_detail'), icon: 'add'),
     });
-    if (groups.isEmpty)
-      _write([(style: 'type-body', text: _group.canCreate ? t('groups_none_yet') : t('groups_none'))]);
+    if (groups.isNotEmpty) return;
+    _write([(style: 'type-body', text: _group.canCreate ? t('groups_none_yet') : t('groups_none'))]);
   }
 
   void _showOwn(Group group) {
-    _isListed = true;
     _offer({
       if (_group.isAside.value) _comeBack: _option(t('group_come_back'), _closeFor(_group.comeBack), icon: 'play'),
       _leave: _option(t('group_leave'), _closeFor(() => unawaited(_group.leave())), icon: 'signOut'),
@@ -172,6 +175,14 @@ class _GroupPanel extends _PlayingOptions {
   };
 
   void _join(String? id) => _closeFor(() => _together.join(id))();
+
+  void _leaveSettings() {
+    _isListed = true;
+    _names = const [_settings];
+    at = 0;
+    final group = session.group.value;
+    group == null ? _load() : _showOwn(group);
+  }
 
   void _openSettings([int focus = 0]) {
     _isListed = false;
@@ -212,7 +223,7 @@ class _GroupPanel extends _PlayingOptions {
         flag(3, isWaitedFor, t('group_waits'), 'pause'),
       ],
       focus: focus,
-      onBack: _begin,
+      onBack: _leaveSettings,
     );
   }
 }
