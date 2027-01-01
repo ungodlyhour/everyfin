@@ -38,10 +38,22 @@ class _ActionMenu extends _Drawer {
   }
 }
 
+extension on List<Titles> {
+  /// What somebody has just marked is seen in rows that are not loaded again.
+  void mark(LibraryChange change) {
+    for (final Titles(:items) in this) {
+      for (var i = 0; i < items.length; i++) {
+        final latest = change.applyTo(items[i]);
+        if (!identical(latest, items[i])) items[i] = latest;
+      }
+    }
+  }
+}
+
 extension ItemMenus on App {
   /// The menu for holding OK on [item], or for More on the page about it, which has [pageId] then. Nothing leads to where
   /// somebody is already. [back] shows the page anew, also after something has changed.
-  /// [onGone] is for when the server has nothing left of what the page is about.
+  /// [onGone] is for when the server has nothing left of it.
   void itemMenu(
     Session session,
     BaseItemDto item,

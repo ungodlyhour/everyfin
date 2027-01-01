@@ -121,7 +121,7 @@ extension _ItemFiles on _ItemActions {
         _alter(
           page,
           () => session.editor.delete(item.id!),
-          _isOwnPage ? onGone ?? page.back : back,
+          onGone ?? (_isOwnPage ? page.back : back),
           done: t('deleted', {'name': name}),
         ),
       ),

@@ -301,7 +301,19 @@ await walk('People and artists have a menu as well', async app => {
   await see('.home .card.selected');
   await goToPlace('Music');
   await see('.suggestions .card.selected, .library .card.selected');
-  await shot('music');
+  const heart = async () => (await app.openMenu(), (await choices()).find(name => name.endsWith('favourites')));
+  const before = await heart();
+  await app.choose(before);
+  await app.rest(300);
+  assert.notEqual(await heart(), before, 'A row that is not loaded again knows it as well');
+  await find('Down', 'Go to');
+  await press('Enter');
+  await see('.artist .actions .selected');
+  await find('Right', 'More');
+  await press('Enter');
+  await see('.drawer .selected');
+  assert.deepEqual(await choices(), ['Add to a playlist', 'Add to a collection', 'Refresh information']);
+  await shot('artist-more');
 }, { policy: admin });
 
 await walk('A channel has a page with what comes up on it', async app => {
@@ -426,6 +438,42 @@ await walk('What somebody leaves halfway goes from Home, and the server forgets 
   await see('.home .card.selected');
   assert.equal(it.answers.library.dataOf(it.titles('Spring'), it.server.people[0]).PlaybackPositionTicks, 0);
 });
+
+/** Whatever is deleted is gone, and everything may be. */
+function deleting({ path, method, search, headers, json, send, server, state }) {
+  const [, id] = /^\/Items\/([^/]+)$/.exec(path) ?? [];
+  if (!id || !(state.dead ??= new Set()).has(id) && !server.library.items.has(id)) return false;
+  if (method === 'DELETE') {
+    state.dead.add(id);
+    server.library.items.delete(id);
+    return send(204), true;
+  }
+  if (state.dead.has(id)) return send(404), true;
+  server.answer({ method, path, search, headers: new Headers(headers) }).then(({ json: one }) => json({ ...one, CanDelete: true }));
+  return true;
+}
+
+await walk('What is suggested in the search is as it stands once somebody has changed it', async app => {
+  const { all, choices, choose, openMenu, press, run, see, shot, text, toast, wait } = app;
+  for (let i = 0; i < 20 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
+  await press('Left', 'Enter');
+  await see('.search .card');
+  for (let i = 0; i < 12 && !await run('!!document.querySelector(".card.selected")'); i++) await press('Right');
+  await openMenu();
+  const isWatched = (await choices()).includes('Mark as unwatched');
+  await choose(isWatched ? 'Mark as unwatched' : 'Mark as watched');
+  const ticks = () => run("Array.from(document.querySelectorAll('.card.selected'), card => card.querySelector('.watched') !== null).join()");
+  await wait(async () => (await ticks()) === String(!isWatched));
+  await openMenu();
+  const name = await text('.drawer .name');
+  await choose('Delete');
+  await see('.asking');
+  await press('Right', 'Enter');
+  await toast(`${name} was deleted`);
+  await wait(async () => !(await all('.card .caption')).includes(name));
+  await see('.card.selected');
+  await shot('search-deleted');
+}, { policy: admin, reply: deleting });
 
 await walk('A song that plays, and the ones that follow it, have a menu of their own', async app => {
   const { all, choices, choose, down, find, goToPlace, it, press, rest, run, see, shot, text, toast, type, up, wait } = app;

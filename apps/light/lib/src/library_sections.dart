@@ -79,6 +79,7 @@ class _LibraryShelves {
   }
 
   void show() {
+    rows.mark(session.library.change);
     final page = app.open('library shelves', tabs.back);
     final message = add(page.root, 'empty type-heading', '…');
     Cards? cards;
@@ -101,7 +102,7 @@ class _LibraryShelves {
       if (remote.column == row.showAll) {
         app.wholeRow(session, row, show);
       } else if (hold) {
-        app.itemMenu(session, item, show);
+        app.itemMenu(session, item, show, onGone: _LibraryShelves(tabs).show);
       } else {
         app.title(session, item, show);
       }

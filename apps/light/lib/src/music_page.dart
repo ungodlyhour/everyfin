@@ -18,6 +18,7 @@ extension Listening on App {
         for (final row in rows) row.items.length,
       ], row: places?.preview == true ? 0 : 1);
       void show() {
+        rows.mark(session.library.change);
         final page = open('suggestions', back);
         final tabs = add(page.root, 'sub-bar');
         final buttons = [
@@ -26,7 +27,7 @@ extension Listening on App {
         buttons.first.classList.add('current');
         final cards = Cards(page, session, remote, rows, buttons);
         cards.onTitle = (item) => musicPage(session, item, show);
-        cards.onHold = (item) => itemMenu(session, item, show);
+        cards.onHold = (item) => itemMenu(session, item, show, onGone: () => musicSuggestions(session, view, back));
         cards.onAction = () {
           if (remote.column == 0) return cards.press(Key.down);
           libraryPage(session, view, back, initial: kinds[remote.column - 1]);
