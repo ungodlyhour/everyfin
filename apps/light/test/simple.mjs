@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serveSimple } from './simple_server.mjs';
 import { handsOn } from './hands.mjs';
+import { enter } from './typing.mjs';
 
 /** Who answers at the address of the server, if not that one. */
 let stranger = null;
@@ -16,7 +17,7 @@ const it = await serveSimple(process.env.LIGHT_BUILD, {
 const { pageOf, titles, place } = it;
 const me = it.server.people[0].Id;
 const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: it.signIn(['Alex', 'Sam']) });
-const { see, gone, press, run, wait, text, all, says, rest } = handsOn(page);
+const { see, gone, press, type, run, wait, text, all, says, rest } = handsOn(page);
 const names = () => all('.six-name');
 const lit = () => text('.six .selected');
 const restart = () => page.send('Page.reload');
@@ -116,15 +117,14 @@ async function checkFailure() {
   await gone('.question');
   await see('.large-failure .selected');
   stranger = 'nobody';
-  await press('Right', 'Enter');
+  await press('Enter');
   await says("Home doesn't answer");
   await press('Right', 'Enter');
-  await see('.address input.selected');
   stranger = 'another';
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, '');
   await says('That is Elsewhere, not Home.');
   stranger = null;
-  await press('Enter');
+  await enter({ press, type, see }, '');
   await see('.large-failure .selected');
   await press('Right', 'Right', 'Enter');
   await see('.who .selected');

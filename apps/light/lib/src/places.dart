@@ -338,9 +338,7 @@ web.HTMLElement avatar(web.Element parent, Session session, Account person) {
     add(parent, 'unnoted glyph visibilityOff').concealed = !session.isUnnoted.value;
   }
   final now = session.platform.accounts.find(person.id) ?? person;
-  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(now.userName.runes.take(1)));
-  if (now.imageTag case final tag?) _portrait(session.platform, face, session.client, now.userId, tag);
-  return face;
+  return _faceOf(session.platform, parent, now, session.platform.accounts.addressesOf(now.serverId));
 }
 
 void _portrait(LightPlatform platform, web.Element face, JellyfinClient client, String user, String tag) =>

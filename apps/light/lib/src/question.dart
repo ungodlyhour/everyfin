@@ -46,6 +46,22 @@ void _askAbout<T>(Page page, Question<T> question, void Function(T) onAnswer) =>
 void _inform(Page page, String title, {String? detail}) =>
     _ask(page, title, detail: detail, answers: [(t('ok'), () {})]);
 
+/// The same for what goes on with the answer. Null when somebody went back.
+Future<T?> _answer<T>(Page page, String title, {String? detail, required List<(String, T?)> answers}) {
+  final answer = Completer<T?>();
+  _ask(
+    page,
+    title,
+    detail: detail,
+    answers: [for (final (label, value) in answers) (label, () => answer.complete(value))],
+    onBack: () => answer.complete(null),
+  );
+  return answer.future;
+}
+
+Future<bool> _isSure(Page page, String title, {String? detail, required String yes}) async =>
+    await _answer(page, title, detail: detail, answers: [(yes, true), (t('cancel'), false)]) ?? false;
+
 /// Holds [page] until the server has answered, so that nothing is asked for twice. Back ends the wait and not the act,
 /// whose message still comes. Null if it did not work or nobody waited for it. A [text] is for what can take long.
 Future<T?> _hold<T extends Object>(
@@ -59,7 +75,7 @@ Future<T?> _hold<T extends Object>(
   final session = app.session;
   final answer = Completer<T?>();
   T? found;
-  final over = _overlay(page, 'held', onClose: () => answer.complete(found));
+  final over = _overlay(page, text == null ? 'held' : 'held dimmed', onClose: () => answer.complete(found));
   waiting(over.root);
   if (text != null) add(over.root, 'looking type-heading', text);
   void say(String text) {
@@ -84,6 +100,17 @@ Future<T?> _hold<T extends Object>(
   unawaited(attempt());
   return answer.future;
 }
+
+/// The same for whoever has a place of their own to say why it did not work. Null when nobody waited for it.
+Future<({T? value, Object? error})?> _holdFor<T>(Page page, Future<T> Function() act, {String? text}) =>
+    _hold(page, text: text, () async {
+      try {
+        return (value: await act(), error: null);
+      } on Exception catch (error) {
+        page.app.platform.log.debug('$error');
+        return (value: null, error: error);
+      }
+    });
 
 /// The same for what has no answer. Returns whether it worked and somebody waited for it.
 Future<bool> _attempt(

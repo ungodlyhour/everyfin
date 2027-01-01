@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read the shared TV theme. Run without arguments to update the Roku source, or use css for a stylesheet."""
 import argparse
+import ast
 from functools import partial
 import json
 import math
@@ -956,7 +957,6 @@ def light(data):
         ("otherTime", "../screens/remote/control_timeline", r"target \?\? position\), width: (\d+)"),
         ("otherLeft", "../screens/remote/control_timeline", r"width: (\d+), isLeft: true"),
         ("otherGap", "../screens/remote/control_timeline", r"spacing: isInHand \? \d+ : (\d+)"),
-        ("typingHelp", "../screens/text_entry_screen", r"EdgeInsets.only\(top: (\d+)\)"),
         ("padFlash", "../screens/remote/remote_pad", r"_flash = Duration\(milliseconds: (\d+)\)"),
         ("padKey", "../screens/remote/remote_pad", r"width: (\d+),\s+height: \d+,\s+margin"),
         ("padGap", "../screens/remote/remote_pad", r"margin: const EdgeInsets.all\((\d+)"),
@@ -968,8 +968,6 @@ def light(data):
         ("channelLogo", "../screens/live_tv/channel_line", r"_logo = Size\((\d+)"),
         ("logoLine", "../screens/live_tv/channel_line", r"_logo = Size\(\d+, (\d+)"),
         ("keyboard", "../screens/search_view", r"_besideKeyboard\(\) => Row\([\s\S]+?width: (\d+)"),
-        ("requestSize", "../screens/sign_in_screen", r"RequestPicture\(.*?size: (\d+)\)"),
-        ("requestGap", "../screens/sign_in_screen", r"Widget _help\(\) => Row\([\s\S]*?spacing: (\d+)"),
         ("keyHeight", "tv_keyboard", r"_keyHeight = (\d+)"),
         ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
         ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
@@ -1505,11 +1503,15 @@ if __name__ == "__main__":
         elif args.format == "layout":
             light(data)
             keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
-            plain = re.search(r"_plain = (\[.+\]);", keyboard)[1]
+            def rows(name):
+                return ast.literal_eval(re.search(name + r" = (\[.+\]);", keyboard)[1])
+            parts = re.search(r"shortcuts: (\['https://'.+\]),", (CLIENT / "screens/find_server.dart").read_text())[1]
+            port = re.search(r"const defaultHttpPort = (\d+);", CONSTANTS.read_text())[1]
             painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
             sample = re.search(r"_usualName = '(.+?)'", painter)[1]
-            print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample,
-                                  letters=json.loads(plain.replace("'", '"')))))
+            print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample, letters=rows("_plain"),
+                                  typedLetters=rows("_letters"), typedSymbols=rows("_symbols"),
+                                  addressParts=ast.literal_eval(parts.replace("$port", port)))))
         else:
             for path, text in ((OUTPUT, brs(data)), (LANGUAGES, languages(CODES.read_text()))):
                 if not args.check:

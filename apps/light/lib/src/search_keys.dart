@@ -232,12 +232,8 @@ class _SearchKeys {
     return true;
   }
 
-  /// Rows differ in how many keys they have, so this goes to the key straight above or below.
   void _moveTo(int row) {
-    final centre = (_column + 0.5) / _rows[_row].length;
-    final count = _rows[row].length;
-    double distance(int column) => ((column + 0.5) / count - centre).abs();
+    _column = _nearestColumn(_column, from: _rows[_row].length, to: _rows[row].length);
     _row = row;
-    _column = List.generate(count, (column) => column).reduce((a, b) => distance(a) <= distance(b) ? a : b);
   }
 }

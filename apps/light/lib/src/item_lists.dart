@@ -106,18 +106,14 @@ extension _ItemLists on _ItemActions {
 
 /// Asks what a list is to be called, over [page], and then does [work], after which [renew] makes that anew. Nothing comes
 /// of a list without a name.
-void _askForName(
+Future<void> _askForName(
   Page page,
   String title,
   Future<void> Function(String name) work,
   Action renew, {
   String initial = '',
   String Function(String name)? describeDone,
-}) {
-  final form = _above(page, 'credentials');
-  _typeOn(form, title, (text) {
-    form.back();
-    final name = text.trim();
-    if (name.isNotEmpty) unawaited(_alter(page, () => work(name), renew, done: describeDone?.call(name)));
-  }, initial: initial);
+}) async {
+  final name = (await _enterText(page, title, initial: initial))?.trim() ?? '';
+  if (name.isNotEmpty) unawaited(_alter(page, () => work(name), renew, done: describeDone?.call(name)));
 }

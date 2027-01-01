@@ -7,6 +7,7 @@ typedef _Option = ({
   Action choose,
   String? detail,
   String? icon,
+  void Function(web.HTMLElement row)? picture,
   String? chosen,
   bool? isOn,
   bool leadsOn,
@@ -17,10 +18,20 @@ _Option _option(
   Action choose, {
   String? detail,
   String? icon,
+  void Function(web.HTMLElement row)? picture,
   String? chosen,
   bool? isOn,
   bool leadsOn = false,
-}) => (name: name, choose: choose, detail: detail, icon: icon, chosen: chosen, isOn: isOn, leadsOn: leadsOn);
+}) => (
+  name: name,
+  choose: choose,
+  detail: detail,
+  icon: icon,
+  picture: picture,
+  chosen: chosen,
+  isOn: isOn,
+  leadsOn: leadsOn,
+);
 
 /// A button with a sign before its words.
 web.HTMLElement _signed(web.Element parent, String style, String? icon, String label) {
@@ -31,6 +42,7 @@ web.HTMLElement _signed(web.Element parent, String style, String? icon, String l
 
 web.HTMLElement _optionRow(web.Element parent, _Option option, {String style = 'button'}) {
   final row = add(parent, style);
+  option.picture?.call(row);
   if (option.icon case final icon?) add(row, 'glyph $icon');
   final words = add(row, 'option-words');
   add(words, 'option-label', option.name);

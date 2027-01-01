@@ -11,7 +11,10 @@ import 'sizes.dart';
 /// visible cards and requests for artwork need measurements outside CSS.
 final _usual = jsonDecode(const String.fromEnvironment('LAYOUT')) as Sizes;
 var _layout = _usual;
-final letters = (_layout['letters'] as List).cast<String>();
+List<String> _wordsOf(String name) => (_layout[name] as List).cast<String>();
+final letters = _wordsOf('letters');
+final typedLetters = _wordsOf('typedLetters'), typedSymbols = _wordsOf('typedSymbols');
+final addressParts = _wordsOf('addressParts');
 final guideSample = _layout['guideSample'] as String;
 int size(String name) => _layout[name] as int;
 int widthOf(String name) => _layout[name]['w'] as int;

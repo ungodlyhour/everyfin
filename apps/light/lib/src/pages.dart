@@ -54,6 +54,7 @@ part 'care_pick.dart';
 part 'carried.dart';
 part 'catalogue.dart';
 part 'collection.dart';
+part 'connect.dart';
 part 'corner.dart';
 part 'details.dart';
 part 'details_outside.dart';
@@ -73,6 +74,7 @@ part 'item_menu.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
 part 'library_tools.dart';
+part 'option_list.dart';
 part 'options.dart';
 part 'live_actions.dart';
 part 'live_dial.dart';
@@ -124,6 +126,7 @@ part 'settings_requests.dart';
 part 'settings_server.dart';
 part 'shelf_rows.dart';
 part 'screensaver.dart';
+part 'sign_in.dart';
 part 'simple_buttons.dart';
 part 'simple_home.dart';
 part 'simple_list.dart';
@@ -142,6 +145,7 @@ part 'title_head.dart';
 part 'title_page.dart';
 part 'title_rows.dart';
 part 'toasts.dart';
+part 'typing.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
@@ -156,12 +160,6 @@ web.HTMLElement add(web.Element parent, String style, [String? text, String tag 
   if (text != null) element.textContent = text;
   parent.appendChild(element);
   return element;
-}
-
-void logo(web.Element parent) {
-  final brand = add(parent, 'brand');
-  (add(brand, 'icon', null, 'img') as web.HTMLImageElement).src = 'icon.png';
-  add(brand, '', appName);
 }
 
 /// The fins of the icon light up one after the other, once it takes long enough to wonder: Spinner in the client.
@@ -283,8 +281,10 @@ class App {
         final code = event.keyCode;
         platform.presses.down(code);
         final key = Key.of(code);
-        final typing = web.document.activeElement?.tagName == 'INPUT';
-        if (key == null && !typing) {
+        if (key == null && current?.onTyped != null && !event.ctrlKey && !event.metaKey) {
+          if (noticePress() || (current?.onTyped?.call(event.key) ?? false)) return event.preventDefault();
+        }
+        if (key == null) {
           // The TV intercepts registered keys. Plain keyboards use the same handlers.
           final name = switch (code) {
             >= 48 && <= 57 => '${code - 48}',
@@ -308,7 +308,6 @@ class App {
           }
           return page.onOther?.call();
         }
-        if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
         if (event.repeat && key == Key.back) return;
         if (event.repeat && key == Key.ok) {
@@ -467,8 +466,6 @@ class App {
     if (session?.account case final open? when now?.id == open.id && now!.token != open.token) unawaited(begin());
   }
 
-  Menu menu(String name, String title, Action back) => Menu(open(name, back), title);
-
   void askExit() {
     if (!platform.canExit) return;
     _ask(current!, t('exit_question', {'app': appName}), answers: [(t('exit'), platform.exit), (t('stay'), () {})]);
@@ -547,6 +544,9 @@ class Page {
   late void Function(Key) press;
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
+
+  /// Hears each key of a real keyboard first. Returns whether that was of use.
+  bool Function(String key)? onTyped;
 
   /// Hears each time that OK comes again because somebody holds it down.
   Action? onHeldOk;
@@ -674,101 +674,11 @@ class Page {
     }
     focus?.classList.remove('selected');
     focus?.classList.remove('enlarged');
-    if (focus?.tagName == 'INPUT') focus?.blur();
     focus = next;
     next?.classList.add('selected');
-    if (next?.tagName == 'INPUT') next?.focus();
     if (const String.fromEnvironment('MEASURE') != '' && next != null) _mark('focus');
   }
 }
 
 @JS('lightMark')
 external void _mark(String event);
-
-class Menu {
-  Menu(this.page, String title) {
-    logo(page.root);
-    panel = add(page.root, 'panel');
-    add(panel, 'heading', title);
-    page.press = _press;
-  }
-
-  final Page page;
-  late final web.HTMLElement panel;
-  final _choices = <({web.HTMLElement element, Action action})>[];
-  late final message = add(panel, 'message');
-  int _index = 0;
-  bool busy = false;
-
-  void _choice(web.HTMLElement element, Action action) {
-    _choices.add((element: element, action: action));
-    if (_choices.length == 1) select(0);
-  }
-
-  web.HTMLElement button(String text, Action action) {
-    final button = add(panel, 'button', text);
-    _choice(button, action);
-    return button;
-  }
-
-  web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
-    add(panel, 'label', label);
-    final field = add(panel, 'field', null, 'input') as web.HTMLInputElement;
-    field.type = secret ? 'password' : 'text';
-    field.autocomplete = 'off';
-    field.value = value;
-    field.placeholder = hint;
-    final index = _choices.length;
-    _choice(field, () => select(index + 1));
-    return field;
-  }
-
-  void select(int index) {
-    if (index < 0 || index >= _choices.length) return;
-    _index = index;
-    final button = _choices[index].element;
-    page.select(button);
-    if (page.root.className == 'login-list') {
-      final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
-      final over = bottom - heightOf('canvas');
-      panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';
-    }
-  }
-
-  void _press(Key key) {
-    if (key == Key.back) return page.back();
-    if (busy) return;
-    switch (key) {
-      case Key.up:
-        if (_index == 0) page.upToMusic();
-        select(_index - 1);
-      case Key.down:
-        select(_index + 1);
-      case Key.ok:
-        _choices[_index].action();
-      default:
-        break;
-    }
-  }
-
-  int _tries = 0;
-
-  /// Returns whether that went well, and nothing newer has taken its place since.
-  Future<bool> submit(Future<void> Function() work, {String Function(Object) describe = problem}) async {
-    final number = ++_tries;
-    bool isNewest() => number == _tries;
-    busy = true;
-    message.textContent = '';
-    final fins = waiting(message);
-    try {
-      await work();
-      return isNewest();
-    } on Object catch (error) {
-      if (page.active && isNewest()) message.textContent = describe(error);
-      return false;
-    } finally {
-      fins.remove();
-      if (isNewest()) busy = false;
-    }
-  }
-}

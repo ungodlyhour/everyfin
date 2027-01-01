@@ -45,58 +45,73 @@ extension _OwnSettings on _Settings {
     answers: [(t('sign_out'), () => app.begin(signOut: true)), (t('cancel'), () {})],
   );
 
-  void _changePassword() {
-    final form = app.menu('credentials', t('password_change'), show);
-    final current = form.input(t('password_current'), secret: true, hint: t('password_none'));
-    final next = form.input(t('password_new'), secret: true);
-    final repeated = form.input(t('password_repeat'), secret: true);
-    form.page.onHide = show;
-    form.button(t('password_change'), () {
-      if (next.value.isEmpty) {
-        // Enter alone would lead here, so nobody loses theirs this way.
-        return _refuse(form, profile.isAdministrator ? t('password_needed') : t('password_empty'), 1);
-      }
-      if (next.value != repeated.value) return _refuse(form, t('password_different'), 2);
-      _send(
-        form,
-        current,
-        () => session.own.changePassword(current: current.value, next: next.value),
-        done: () => app._tell(t('password_changed'), show, detail: t('password_changed_detail')),
-      );
-    });
-  }
-
-  void _signOutElsewhere() {
-    final form = app.menu('credentials', t('sign_out_elsewhere'), show);
-    final current = form.input(t('password_current'), secret: true, hint: t('password_none'));
-    form.page.onHide = show;
-    form.button(
-      t('sign_out_elsewhere'),
-      () => _send(
-        form,
-        current,
-        () => session.own.signOutElsewhere(password: current.value),
-        done: () => app._tell(t('signed_out_elsewhere'), show),
-      ),
+  Future<void> _changePassword() async {
+    final page = app.current!;
+    final current = await _enterText(page, t('password_current'), detail: t('password_none'), isSecret: true);
+    final next = current == null ? null : await _choosePassword(page);
+    if (next == null) return;
+    await _prove(
+      page,
+      current,
+      (current) => session.own.changePassword(current: current, next: next),
+      done: t('password_changed'),
+      detail: t('password_changed_detail'),
     );
   }
 
-  static void _refuse(Menu form, String text, int field) {
-    form.message.textContent = text;
-    form.select(field);
+  /// Asks until both are the same. Null when somebody went back.
+  Future<String?> _choosePassword(Page page) async {
+    var detail = '';
+    while (true) {
+      final next = await _enterText(page, t('password_new'), detail: detail, isSecret: true);
+      if (next == null) return null;
+      if (next.isEmpty) {
+        // Nobody loses theirs by going on too soon.
+        detail = profile.isAdministrator ? t('password_needed') : t('password_empty');
+        continue;
+      }
+
+      final repeated = await _enterText(page, t('password_repeat'), isSecret: true);
+      if (repeated == null || repeated == next) return repeated;
+      detail = t('password_different');
+    }
   }
 
-  Future<void> _send(
-    Menu form,
-    web.HTMLInputElement current,
-    Future<PasswordAnswer> Function() ask, {
-    required Action done,
+  Future<void> _signOutElsewhere() async {
+    final page = app.current!;
+    final password = await _enterText(
+      page,
+      t('sign_out_elsewhere'),
+      detail: t('sign_out_elsewhere_detail'),
+      isSecret: true,
+    );
+    await _prove(
+      page,
+      password,
+      (password) => session.own.signOutElsewhere(password: password),
+      done: t('signed_out_elsewhere'),
+    );
+  }
+
+  /// Asks for the [password] again until the server takes it for that.
+  Future<void> _prove(
+    Page page,
+    String? password,
+    Future<PasswordAnswer> Function(String password) act, {
+    required String done,
+    String? detail,
   }) async {
-    late final PasswordAnswer answer;
-    if (!await form.submit(() async => answer = await ask()) || !form.page.active) return;
-    if (answer == PasswordAnswer.accepted) return done();
-    current.value = '';
-    _refuse(form, t('password_wrong'), 0);
+    while (password != null) {
+      final typed = password;
+      switch (await _hold(page, () => act(typed))) {
+        case PasswordAnswer.accepted:
+          return _inform(page, done, detail: detail);
+        case PasswordAnswer.wrongPassword:
+          password = await _enterText(page, t('password_current'), detail: t('password_wrong'), isSecret: true);
+        case _:
+          return;
+      }
+    }
   }
 
   void _removePassword() => _removeOwn(

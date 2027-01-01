@@ -6,6 +6,7 @@ import { television, watchAnswers, watchLibrary } from './watch_tv.mjs';
 import { checkSwitch, checkRows, checkOrder } from './interruptions.mjs';
 import { checkPlaylist } from './places.mjs';
 import { recordingFixture, checkRecording } from './recording.mjs';
+import { signIn } from './typing.mjs';
 
 const requests = [];
 const answer = watchAnswers(requests);
@@ -386,15 +387,7 @@ async function checkEpisodes() {
 }
 
 try {
-  await see('.address input.selected');
-  await type(server.origin);
-  await press('Enter', 'Enter');
-  await see('.sign-in .button.selected');
-  await press('Down');
-  await type('Alex');
-  await press('Enter');
-  await type('films');
-  await press('Enter', 'Enter');
+  await signIn({ press, type, see }, server.origin);
   await see('.home .card.selected');
   await checkHome();
   const controls = {run, press, see, text, server, wait, advance};

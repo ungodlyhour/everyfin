@@ -2,6 +2,7 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { linesOf } from './lines.mjs';
 import { SeerrServer } from './seerr_server.mjs';
 import { serve } from './server.mjs';
+import { signIn } from './typing.mjs';
 
 const keys = { PageUp: 33, PageDown: 34, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
 export const decides = 2;
@@ -71,14 +72,7 @@ async function open(seerr, early) {
   const see = selector => wait(`!!document.querySelector(${JSON.stringify(selector)})`);
   const read = selector => run(`document.querySelector(${JSON.stringify(selector)})?.textContent`);
   const reads = (selector, text) => wait(`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`);
-  await see('.address input.selected');
-  await type(server.origin);
-  await press('Enter', 'Enter');
-  await see('.login-list .selected');
-  await press('Enter');
-  await see('.sign-in .selected');
-  await type('films');
-  await press('Enter', 'Enter');
+  await signIn({ press, type, see }, server.origin);
   await see('.home .card.selected');
   const close = async () => {
     await page.close?.();

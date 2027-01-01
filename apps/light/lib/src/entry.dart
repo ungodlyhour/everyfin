@@ -1,10 +1,10 @@
 part of 'pages.dart';
 
-/// The code beside the field for the address, as on the ConnectScreen of the client. Nothing at home can come to this app by
+/// The code beside the servers, as on the ConnectScreen of the client. Nothing at home can come to this app by
 /// itself, so every phone reaches it by way of our meeting point.
 class _PhoneEntry {
-  _PhoneEntry(this.app, this.form, {required this.onAddress, required this.again}) {
-    final root = add(form.page.root, 'phone-entry');
+  _PhoneEntry(this._choice, web.Element parent) {
+    final root = add(parent, 'phone-entry');
     add(root, 'type-heading', t('entry_title'));
     final help = add(root, 'help');
     _picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
@@ -17,30 +17,25 @@ class _PhoneEntry {
     final stopComparing = _wait.visitor.listen(_compare);
     final stopLooking = _wait.hasWay.listen((hasWay) => _hasRoom = hasWay);
     final stopReading = app.saver.idle.leaveTime(readingLimit);
-    form.page.leave = () {
+    _page.leave = () {
       _isGone = true;
       stopReading();
       stop();
       stopComparing();
       stopLooking();
       _wait.stop();
-      _page?.stop();
+      _typed?.stop();
       _signIn?.cancel();
     };
-    form.page.onHide = _wait.stop;
-    form.page.onShow = _start;
+    _page.onHide = _wait.stop;
+    _page.onShow = _start;
     _hasRoom = true;
     unawaited(_start());
   }
 
-  final App app;
-  final Menu form;
-
-  /// Goes to the server at an address that somebody has typed on our page, on a phone without the app.
-  final Future<void> Function(String address, EntryPage page) onAddress;
-
-  /// Comes back to this page.
-  final Action again;
+  final _ServerChoice _choice;
+  App get app => _choice.app;
+  Page get _page => _choice.page;
   late final web.HTMLCanvasElement _picture;
   late final web.HTMLElement _help, _pair, _number, _advice;
   bool _isGone = false, _isEntering = false;
@@ -48,7 +43,7 @@ class _PhoneEntry {
 
   /// Where the address was typed, the key that this TV shares with it, and whether no server was there. It hears so with the
   /// next code.
-  EntryPage? _page;
+  EntryPage? _typed;
   LetterKey? _friend;
   bool _isPageWrong = false;
 
@@ -60,17 +55,17 @@ class _PhoneEntry {
     logger: app.platform.log,
     now: app.platform.clock.steadyNow,
     onAnswer: (word, key) => unawaited(_enter(word, key)),
-    onOutdated: () => _notice(form.page, t('entry_outdated_phone', {'app': appName})),
+    onOutdated: () => _notice(_page, t('entry_outdated_phone', {'app': appName})),
   );
 
   /// There is room for a code until it is clear that there is none.
-  set _hasRoom(bool hasRoom) => form.page.root.classList.toggle('has-code', hasRoom);
+  set _hasRoom(bool hasRoom) => _page.root.classList.toggle('without-code', !hasRoom);
 
   void _show(EntryCode? code) {
     _picture.concealed = code == null;
     if (code == null) return;
     _hasRoom = paintCode(_picture, '${code.getAddress()}');
-    if (_isPageWrong) _page?.askAgain(code.key);
+    if (_isPageWrong) _typed?.askAgain(code.key);
     _isPageWrong = false;
   }
 
@@ -94,13 +89,13 @@ class _PhoneEntry {
   /// A code is good for one answer. Whoever stays on this page gets another one.
   Future<void> _enter(EntryWord word, LetterKey key) async {
     _isEntering = true;
-    _page?.stop();
-    _page = null;
+    _choice.clear();
+    _typed?.stop();
+    _typed = null;
     _friend = key;
     switch (word) {
       case EntryAddress(:final address):
-        final page = _page = EntryPage(key, boxes: const WebLetterBoxes());
-        await onAddress(address, page);
+        await _choice.connect(address, phone: _typed = EntryPage(key, boxes: const WebLetterBoxes()));
         _isPageWrong = true;
       case EntryAnswer():
         await _letIn(word);
@@ -113,26 +108,34 @@ class _PhoneEntry {
 
   /// Lets in those whom a phone has said yes to, or asks at their server who is there.
   Future<void> _letIn(EntryAnswer answer) async {
+    // Somebody can be on another page by then, or be typing an address over this one.
+    void say(String title, {String? detail}) => _page.whenInFront(() => _inform(_page, title, detail: detail));
     ServerInfo? server;
     ({Account? watcher, bool isComplete})? result;
-    final isDone = await form.submit(() async {
-      server = await app.platform.connector.findByAnswer(answer.addresses, id: answer.serverId);
-      if (server case final server? when answer.secrets.isNotEmpty && !_isGone) {
-        result = await (_signIn = app.platform.signIn(server)).withSecrets(answer.secrets);
-      }
-    }, describe: (error) => server == null ? problem(error) : '${t('guests_none_in')}\n${problem(error)}');
+    final isDone = await _choice.attempt(
+      () async {
+        server = await app.platform.connector.findByAnswer(answer.addresses, id: answer.serverId);
+        if (server case final server? when answer.secrets.isNotEmpty && !_isGone) {
+          result = await (_signIn = app.platform.signIn(server)).withSecrets(answer.secrets);
+        }
+      },
+      describe: (error) {
+        server == null ? say(problem(error)) : say(t('guests_none_in'), detail: problem(error));
+        return '';
+      },
+    );
     if (_isGone) return app.renewSession();
     if (!isDone) return;
     switch ((server, result)) {
       case (null, _):
-        form.message.textContent = t('error_server_unreachable');
+        say(t('error_server_unreachable'));
       case (_, final result?):
         if (!result.isComplete) app._news.add(t('guests_some_in'));
         app.signedIn();
       case (final server?, null) when answer.secrets.isEmpty:
-        app.signIn(server, again);
+        app.signIn(server, _choice.again);
       case _:
-        form.message.textContent = t('guests_none_in');
+        say(t('guests_none_in'));
     }
   }
 }

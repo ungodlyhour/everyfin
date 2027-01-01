@@ -1,7 +1,7 @@
 part of 'pages.dart';
 
 /// These ask who is there, or let somebody else in. They are about nobody yet, so there is no bar.
-const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in', 'login-list', 'quick', 'remove-person'};
+const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in'};
 
 /// What stands between two of these.
 const _onTheWay = {'loading', 'failure'};
@@ -17,10 +17,8 @@ extension People on App {
     unawaited(begin());
   }
 
-  void signedIn() {
-    if (accounts.active.value?.pin != null) return lock();
-    unawaited(begin());
-  }
+  /// Whoever has shown nothing for it still has to enter their PIN, if they have one.
+  void signedIn() => unawaited(begin());
 
   /// Offers somebody else and what is about whoever is watching, over [page]: openPersonMenu in the client. Without [back]
   /// what comes next lies over that page too.
@@ -69,13 +67,10 @@ extension People on App {
     for (final person in all) {
       final face = add(line, person.pin == null ? 'face' : 'face locked');
       faces.add(face);
-      final portrait = add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
-      final route = accounts.addressesOf(person.serverId);
-      if (route != null && person.imageTag != null)
-        _portrait(platform, portrait, platform.client(route), person.userId, person.imageTag!);
-      final name = add(face, 'name', person.userName);
-      if (person.pin != null) add(name, 'glyph lock');
-      if (person.isSignedOut || multiple) add(face, 'label', person.isSignedOut ? t('signed_out') : person.serverName);
+      _faceOf(platform, face, person, accounts.addressesOf(person.serverId)).classList.add('portrait');
+      _signed(face, 'name', person.pin == null ? null : 'lock', person.userName);
+      if (person.isSignedOut || multiple)
+        add(face, 'label type-small', person.isSignedOut ? t('signed_out') : person.serverName);
     }
     final extra = add(line, 'face');
     faces.add(extra);
@@ -96,11 +91,8 @@ extension People on App {
       below.textContent = '';
       final account = person();
       if (account == null) return;
-      void button(String icon, String label, Action action) {
-        final button = add(below, 'button $icon');
-        add(button, 'glyph $icon');
-        add(button, 'word', label);
-        tools.add(button);
+      void button(String? icon, String label, Action action) {
+        tools.add(_signed(below, 'button', icon, label));
         actions.add(action);
       }
 
@@ -110,7 +102,7 @@ extension People on App {
         () => _checked(account, again, () => _setPin(account, again)),
       );
       if (account.pin != null)
-        button('lockOpen', t('pin_clear'), () => _checked(account, again, () => _keep(account, null, again)));
+        button(null, t('pin_clear'), () => _checked(account, again, () => _keep(account, null, again)));
       button('signOut', t('remove_person'), () => _remove(account, again));
     }
 
@@ -131,7 +123,7 @@ extension People on App {
       if (key != Key.ok) return;
       final account = person();
       if (account == null) {
-        address(again, all.isEmpty ? '' : accounts.addressesOf(all.first.serverId)!.address.toString());
+        address(again);
       } else {
         _switchTo(account, again);
       }
@@ -139,17 +131,7 @@ extension People on App {
   }
 
   void _switchTo(Account account, Action back) {
-    if (account.isSignedOut) {
-      final url = accounts.addressesOf(account.serverId)!.address;
-      unawaited(
-        load(
-          () => platform.connector.connect(url.toString()),
-          (server) => signIn(server, back, name: account.userName),
-          back,
-        ),
-      );
-      return;
-    }
+    if (account.isSignedOut) return unawaited(_signInOnServerOf(account, back, person: account));
     _checked(account, back, () async {
       _letGoBelow();
       final waiting = open('loading', () {});
@@ -201,18 +183,23 @@ extension People on App {
     }
 
     if (account.pin != null && !account.isSignedOut) return _checked(account, back, () => remove(account));
-    final form = menu('remove-person', t('remove_question', {'name': account.userName}), back);
-    form.button(t('cancel'), back);
-    form.button(t('remove'), () {
-      accounts.reread();
-      final current = accounts.find(account.id);
-      if (current == null || current.token != account.token) return lock();
-      if (current.isSignedOut) {
-        unawaited(remove(current));
-        return;
-      }
-      _checked(current, back, () => remove(current));
-    });
+    _ask(
+      current!,
+      t('remove_question', {'name': account.userName}),
+      answers: [
+        (
+          t('remove'),
+          () {
+            accounts.reread();
+            final current = accounts.find(account.id);
+            if (current == null || current.token != account.token) return lock();
+            if (current.isSignedOut) return unawaited(remove(current));
+            _checked(current, back, () => remove(current));
+          },
+        ),
+        (t('cancel'), () {}),
+      ],
+    );
   }
 
   /// Goes [back] with a few words over what is there.

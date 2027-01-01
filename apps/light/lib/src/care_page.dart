@@ -363,13 +363,11 @@ class _CarePut extends _CareForm {
     button(_buttons, 'save', visit.isMine ? t('care_put_mine') : t('care_put', visit.person.names), _save);
   }
 
-  void _write() {
-    final form = _overlay(page, 'credentials typing covering');
-    _typeOn(form, t('care_words'), (text) {
-      form.back();
-      words = text.trim();
-      draw();
-    }, initial: words);
+  Future<void> _write() async {
+    final text = await _enterText(page, t('care_words'), initial: words);
+    if (text == null) return;
+    words = text.trim();
+    draw();
   }
 
   void _save() {

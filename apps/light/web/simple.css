@@ -128,6 +128,4 @@
 .simple-watch.has-offer .captions { bottom: calc(var(--titleTop) + var(--topBar)); }
 .simple-watch.has-bar.has-offer .captions { bottom: calc(var(--playingHigh) + var(--topBar)); }
 
-.who .avatar { flex: none; width: var(--inList); height: var(--inList); line-height: var(--inList); }
-.who .glyph:not(.chevron) { width: var(--inList); text-align: center; }
 .settings-title { position: absolute; left: var(--gutter); top: var(--aboveTop); }

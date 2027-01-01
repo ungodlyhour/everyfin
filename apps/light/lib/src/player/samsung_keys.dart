@@ -52,8 +52,6 @@ AvKeys _register() {
   web.window.addEventListener(
     'keydown',
     ((web.KeyboardEvent event) {
-      // Somebody is typing an address or a password.
-      if (web.document.activeElement?.tagName == 'INPUT') return;
       final name = codes[event.keyCode] ?? event.key;
       if (keys.press(name, repeat: event.repeat)) {
         event.preventDefault();

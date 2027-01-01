@@ -3,6 +3,7 @@ import { checkPlaces } from './places.mjs';
 import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
+import { signIn as enterAt } from './typing.mjs';
 
 const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin', 0, {
   reply({ path, search, server, json }) {
@@ -72,15 +73,7 @@ async function wait(expression) {
 const see = selector => wait(`!!document.querySelector('${selector}')`);
 const includes = (selector, word) => wait(`document.querySelector('${selector}') && document.querySelector('${selector}').textContent.includes('${word}')`);
 async function signIn(origin = server.origin) {
-  await see('.address input.selected');
-  await type(origin);
-  await press('ok', 'ok');
-  await see('.sign-in');
-  await press('down');
-  await type('Alex');
-  await press('ok');
-  await type('films');
-  await press('ok', 'ok');
+  await enterAt({ press, type, see, names: { down: 'down', right: 'right', ok: 'ok' } }, origin);
 }
 async function bar(name, suggestions = false) {
   await wait("!!document.querySelector('.navigation') && !!document.querySelector('.selected')");
@@ -347,8 +340,7 @@ async function find() {
   await wait(async () => (await text('.recording-notice')) === 'Your server signed Alex out');
   server.expired = false;
   await press('ok');
-  await see('.sign-in');
-  assert.equal(await run('document.querySelector("input").value'), 'Alex');
+  await includes('.sign-in .selected', 'Alex');
   console.log('A revoked sign-in offers the same person a fresh sign-in');
 }
 
@@ -562,10 +554,9 @@ async function play() {
   await bar('Alex');
   await press(...repeat(6, 'down'), 'up', 'ok');
   await see('.address');
-  await press('ok', 'ok');
+  await press('ok');
   await see('.sign-in');
   server.approved = true;
-  await press('ok');
   await see('.home .card.selected');
   await press('ok');
   await see('.detail');
@@ -580,7 +571,7 @@ async function play() {
   await bar('Alex');
   await see('.who .selected');
   await press(...repeat(6, 'down'), 'ok', 'down');
-  await see('.people .lock.selected');
+  await includes('.people .button.selected', 'PIN');
   const pin = ['1', '2', '3', '4'];
   await press('ok', ...pin, '4', '4', '4', '4');
   await see('.pin .wrong');
