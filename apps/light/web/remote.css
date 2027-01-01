@@ -21,9 +21,6 @@
 .other-row .symbol { padding: 0 var(--navPad); }
 .other-level { flex: none; white-space: nowrap; margin-left: calc(var(--otherLevel) - var(--buttonGap)); }
 
-.typing .heading { margin-bottom: 0; }
-.typing-help { margin: var(--typingHelp) 0 calc(var(--titleTop) / 2); color: var(--textMuted); }
-
 .pad-help { padding: 0 var(--optionInset); color: var(--textMuted); }
 .pad { display: flex; flex-wrap: wrap; justify-content: center; width: calc(3 * (var(--padKey) + 2 * var(--padGap))); margin: var(--padTop) auto 0; }
 .pad-key { display: flex; align-items: center; justify-content: center; width: var(--padKey); height: var(--padKey); margin: var(--padGap); border-radius: 50%; background: var(--surfaceRaised); }

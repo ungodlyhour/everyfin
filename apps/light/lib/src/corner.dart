@@ -11,7 +11,7 @@ web.HTMLElement _corner(Page page, Session session) {
 /// The same for a page that says how something goes, once there has been a first page. Until then nobody has gone anywhere.
 void _cornerOnWay(Page page) {
   // One way leads back to a page below the people.
-  if (page.bar == null && page.app.places != null && page.app._below == null) _corner(page, page.app.session!);
+  if (page.bar == null && page.app.places != null && page.app._below.isEmpty) _corner(page, page.app.session!);
 }
 
 /// The remote in the corner of a [page] without the bar. Up from the top of the page leads there, and OK to the people:

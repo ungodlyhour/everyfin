@@ -42,7 +42,7 @@ class _OutsideTitle {
   Page get _page => _stand.page;
 
   void show() {
-    final page = _stand.open(_title.item.backdrop ?? _title.item.wide);
+    final page = _stand.open(_title.item.backdrop ?? _title.item.wide)..resume = show;
     _isOver = false;
     final visit = OutsideVisit(
       item,

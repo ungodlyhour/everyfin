@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
+import { enter } from './typing.mjs';
 
 const person = { PrimaryImageTag: 'try', Name: 'Alex' };
 let isAdministrator = false, current = 'films';
@@ -93,13 +94,22 @@ async function checkOwn() {
   await isLit('Remove password');
   assert.deepEqual(sent, ['picture', 'no password']);
 
-  // Nobody loses theirs by pressing Enter alone.
+  // Nobody loses theirs by going on too soon.
   await open('Profile');
   await reach('Change password');
   await press('Enter');
-  await see('.credentials .selected');
-  await press('Down', 'Down', 'Down', 'Enter');
-  await wait(async () => (await text('.credentials .message')) === 'Enter a new one. To have none, choose Remove password.');
+  const hands = { press, type, see };
+  await enter(hands, 'old');
+  await says('New password');
+  await enter(hands, '');
+  await says('Enter a new one. To have none, choose Remove password.');
+  await enter(hands, 'new');
+  await says('New password once more');
+  await enter(hands, 'other');
+  await says('Those two were not the same.');
+  await enter(hands, 'new');
+  await enter(hands, 'new');
+  await says("That wasn't your password.");
   await press('Escape');
   await isLit('Change password');
 
@@ -122,11 +132,10 @@ async function checkPlace() {
   assert.deepEqual(await names(), ['Speed', 'Server address', 'Add another address']);
   await reach('Add another address');
   await press('Enter');
-  await see('.address .field.selected');
-  assert.equal(await run("document.querySelector('.field').value"), '');
+  await see('.typing .selected');
+  assert.equal(await text('.typing .field'), '');
   const other = origin.replace('127.0.0.1', 'localhost');
-  await type(other);
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, other);
   await see('.setting.selected');
   assert.deepEqual((await names()).slice(0, 4).sort(), ['Add another address', 'Speed', origin, other].sort());
   await says('In use now');

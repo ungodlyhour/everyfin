@@ -25,34 +25,15 @@ class _WhoElse extends _Drawer {
         account.userName,
         _next(() => app._switchTo(account, back)),
         detail: account.isSignedOut ? t('signed_out') : account.serverName,
+        picture: (row) => _faceOf(app.platform, row, account, app.accounts.addressesOf(account.serverId)),
       ),
     ...more,
-    _option(
-      t('add_person'),
-      _next(() => app.address(back, '${app.accounts.addressesOf(session.account.serverId)!.address}')),
-      icon: 'add',
-    ),
+    _option(t('add_person'), _next(() => app.address(back)), icon: 'add'),
     _option(t('manage_people'), _next(() => app.people(back)), icon: 'person'),
   ]);
 
   Action _next(Action open) => () {
-    if (isOver) app._below = _source;
+    if (isOver) app._below.add(_source);
     open();
   };
-
-  @override
-  void select(int index) {
-    super.select(index);
-    for (final (index, account) in _others.indexed) {
-      if (!lines.has(index) || lines[index].querySelector('.avatar') != null) continue;
-      final face = add(lines[index], 'avatar')
-        ..setAttribute('data-initial', String.fromCharCodes(account.userName.runes.take(1)));
-      face.style.background = toneOf(account.id);
-      final route = app.accounts.addressesOf(account.serverId);
-      if (route != null && account.imageTag != null) {
-        _portrait(app.platform, face, app.platform.client(route), account.userId, account.imageTag!);
-      }
-      lines[index].insertBefore(face, lines[index].firstChild);
-    }
-  }
 }

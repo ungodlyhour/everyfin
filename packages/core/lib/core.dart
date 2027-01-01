@@ -15,6 +15,7 @@ export 'src/accounts/profile.dart';
 export 'src/accounts/server_address.dart';
 export 'src/accounts/server_connector.dart';
 export 'src/accounts/sign_in.dart';
+export 'src/accounts/sign_in_offer.dart';
 export 'src/app_clock.dart';
 export 'src/books/audiobooks.dart';
 export 'src/books/book_chapter.dart';

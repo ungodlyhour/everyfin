@@ -14,15 +14,10 @@ extension CarePicking on App {
     void list(String title, PagedList<BaseItemDto> items) =>
         (_PickList(this, session, back, title, choose)..items = items).show();
     _Drawer(page).ask(heading, [
-      _option(
-        t('search'),
-        () => typeWords(t('search'), back, (text) {
-          final term = text.trim();
-          if (term.isEmpty) return back();
-          list(term, session.library.list(Care.titlesIn(null, term: term)));
-        }),
-        icon: 'search',
-      ),
+      _option(t('search'), () async {
+        final term = (await _enterText(page, t('search')))?.trim() ?? '';
+        if (term.isNotEmpty) list(term, session.library.list(Care.titlesIn(null, term: term)));
+      }, icon: 'search'),
       for (final library in libraries)
         _option(
           library.name ?? t('channels'),
@@ -36,18 +31,6 @@ extension CarePicking on App {
         ),
     ]);
   }
-
-  /// One line of text, for which the TV has its keyboard.
-  void typeWords(String title, Action back, void Function(String text) done) =>
-      _typeOn(open('credentials', back), title, done);
-}
-
-/// A field to type in, and a button for when that is [done].
-void _typeOn(Page page, String title, void Function(String text) done, {String? detail, String initial = ''}) {
-  final form = Menu(page, title);
-  if (detail != null) add(form.panel, 'typing-help type-body', detail);
-  final field = form.input('', value: initial);
-  form.button(t('done'), () => done(field.value));
 }
 
 /// Titles to choose one of, in the usual size.
@@ -66,6 +49,7 @@ class _PickList extends _LargeList {
   void show() {
     super.show();
     page!.root.classList.add('picking');
+    page!.resume = show;
     _corner(page!, session);
   }
 

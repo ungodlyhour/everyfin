@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -30,7 +31,6 @@ import '../input/remote.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
-import '../time_words.dart';
 import 'car_app_notes.dart';
 import 'downloads/here_view.dart';
 import 'exit_dialog.dart';

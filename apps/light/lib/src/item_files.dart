@@ -146,5 +146,5 @@ extension MediaInfo on App {
           if (title != null) add(part, 'type-heading', title);
           _addFacts(part, facts);
         }
-      });
+      }, resume: _resumeOver(over, (page) => mediaInfo(session, item, page)));
 }

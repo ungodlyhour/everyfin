@@ -110,6 +110,7 @@ class _Watch {
         if (!_winding) controls.time();
       }),
     ]);
+    _remove.add(_TimeOver(page, session).dispose);
     _startClock();
     unawaited(play(player));
   }

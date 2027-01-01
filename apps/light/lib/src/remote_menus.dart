@@ -102,12 +102,9 @@ extension on _RemoteControls {
         text.isEmpty ? null : await device.tell(text, title: t('message_from', {'name': session.account.userName})),
   );
 
-  void _enter(Page over, String title, String detail, Future<void> Function(String text) done) {
-    final form = _overlay(over, 'credentials typing covering');
-    _typeOn(form, title, (text) {
-      form.back();
-      unawaited(done(text));
-    }, detail: detail);
+  Future<void> _enter(Page over, String title, String detail, Future<void> Function(String text) done) async {
+    final text = await _enterText(over, title, detail: detail);
+    if (text != null) unawaited(done(text));
   }
 }
 

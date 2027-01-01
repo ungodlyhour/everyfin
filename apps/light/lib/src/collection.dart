@@ -149,10 +149,12 @@ class _CollectionPlace {
     _relist = null;
     list == null || _contents.isEmpty ? _showRows() : _showGrid(list);
     final (stop, leave) = (_latest.follow(_page, mark: _mark, say: _say, show: show, onSame: _relist), _page.leave);
-    _page.leave = () {
-      stop();
-      leave();
-    };
+    _page
+      ..resume = show
+      ..leave = () {
+        stop();
+        leave();
+      };
   }
 
   void _drawHead() {

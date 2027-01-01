@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 import { checkLive } from './live.mjs';
+import { enter } from './typing.mjs';
 
 // The other TV has hidden the clock. This TV should read it, then send the newer choice back.
 const debug = [];
@@ -41,7 +42,7 @@ const address = process.env.LIGHT_PAGE || server.origin;
 const browser = await openBrowser(process.env.BROWSER, address);
 let page = browser;
 const run = code => page.run(code);
-const keys = { PageUp: 33, PageDown: 34, Home: 36, MediaPlayPause: 10252, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+const keys = { Backspace: 8, PageUp: 33, PageDown: 34, Home: 36, MediaPlayPause: 10252, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
 for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 async function press(...names) {
   for (const name of names) {
@@ -74,30 +75,28 @@ const shot = async name => {
 };
 
 try {
-  await see('.address input.selected');
+  const hands = { press, type, see };
+  await see('.address .selected');
   await shot('address');
-  await type(server.origin + '/silent');
-  await press('Enter', 'Enter');
-  await wait("document.body.innerText.includes('Nothing answered')");
-  await press('Up');
-  await run('document.activeElement.select()');
-  await type(server.origin);
-  await press('Enter', 'Enter');
-  await see('.sign-in .button.selected');
-  await shot('sign-in');
-  await press('Down');
-  await type('Alex');
   await press('Enter');
-  await type('wrong');
-  await press('Enter', 'Enter');
+  await enter(hands, server.origin + '/silent');
+  await wait("document.body.innerText.includes('Nothing answered')");
+  await press('Enter');
+  await see('.typing');
+  await shot('typing');
+  for (let i = 0; i < '/silent'.length; i++) await press('Backspace');
+  await enter(hands, '');
+  await see('.sign-in .avatar');
+  await shot('sign-in');
+  await press('Enter');
+  await enter(hands, 'wrong');
   await wait("document.body.innerText.includes(\"don't match\")");
-  await see('input[type=password].selected');
-  await type('films');
+  await press('Enter');
   let finishOnNow;
   server.holdOnNow = new Promise(resolve => { finishOnNow = resolve; });
   let finishViews;
   server.holdViews = new Promise(resolve => { finishViews = resolve; });
-  await press('Enter', 'Enter');
+  await enter(hands, 'films');
   try {
     await wait(() => server.requests.includes('/UserViews') && server.requests.some(path => path.startsWith('/DisplayPreferences/')));
     assert.ok(!server.requests.includes('/DisplayPreferences/settings'), 'Home gets the first requests for its rows');
@@ -193,11 +192,9 @@ try {
   await press(...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
   assert.equal(await run("document.querySelector('.navigation')"), null, 'It is about nobody yet');
-  await press('Enter', 'Enter');
-  await see('.sign-in');
   await press('Enter');
-  await see('.quick');
-  await wait("document.body.innerText.includes('123456')");
+  await wait("document.body.innerText.includes('123 456')");
+  await see('.sign-in .qr:not([hidden])');
   assert.ok(await run("document.querySelector('.qr').offsetWidth === document.querySelector('.qr').offsetHeight"));
   await shot('code');
   const asked = server.requests.length;
@@ -402,10 +399,10 @@ try {
   await press('Up', 'Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Enter');
   await see('.people .face-actions');
   await press('Down', 'Right', 'Enter');
-  await see('.remove-person .selected');
-  await press('Enter');
-  await see('.people .face.selected');
-  await press('Down', 'Right', 'Enter', 'Down', 'Enter');
+  await see('.question .selected');
+  await press('Right', 'Enter');
+  await wait("!document.querySelector('.question') && !!document.querySelector('.people .face-actions .selected')");
+  await press('Enter', 'Enter');
   await see('.address');
   assert.deepEqual(page.problems, []);
   console.log('Passed sign-in, home, titles, people and settings');

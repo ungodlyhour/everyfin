@@ -5,6 +5,18 @@ import '../library/item_facts.dart';
 /// What people can look for together.
 enum PickKind { film, series }
 
+/// How long they may take at most, as a choice.
+const pickLengths = {
+  PickKind.film: [
+    Duration(minutes: 60),
+    Duration(minutes: 90),
+    Duration(minutes: 105),
+    Duration(minutes: 120),
+    Duration(minutes: 150),
+  ],
+  PickKind.series: [Duration(minutes: 30), Duration(minutes: 45), Duration(minutes: 60)],
+};
+
 /// What it is that they look for, and how long it may take at most. Null for as long as it likes.
 typedef PickWish = ({PickKind kind, Duration? longest});
 

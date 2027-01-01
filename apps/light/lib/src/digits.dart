@@ -116,7 +116,10 @@ class _Digits {
 extension Digits on App {
   /// Asks for a PIN until [accepts] agrees. Nothing that was typed is still there after the TV has shown something else.
   void _askPin(String title, Action back, void Function(String) complete, {bool Function(String)? accepts}) {
-    final page = open('pin', back)..onHide = back;
+    _typePin(open('pin', back)..onHide = back, title, complete, accepts: accepts);
+  }
+
+  void _typePin(Page page, String title, void Function(String) complete, {bool Function(String)? accepts}) {
     late final _Digits digits;
     digits = _Digits(
       page,
@@ -125,6 +128,30 @@ extension Digits on App {
       show: (_) => '',
       onFull: (pin) => accepts?.call(pin) ?? true ? complete(pin) : digits.reject(t('pin_wrong')),
     );
+  }
+
+  /// Whether [typed] is the PIN of somebody who is still the one that is [known].
+  bool _isPinOf(Account known, String typed) {
+    accounts.reread();
+    final current = accounts.find(known.id);
+    return current?.token == known.token && current?.pin == typed;
+  }
+
+  /// Whether it is [account] who is there, asked over [page]: checkPin in the client.
+  Future<bool> _isThem(Page page, Account account) {
+    if (account.pin == null) return Future.value(true);
+    final answer = Completer<bool>();
+    var isThem = false;
+    final over = _overlay(page, 'pin covering', onClose: () => answer.complete(isThem));
+    over.onHide = () {
+      over.back();
+      page.onHide?.call();
+    };
+    _typePin(over, t('pin_for', {'name': account.userName}), (_) {
+      isThem = true;
+      over.back();
+    }, accepts: (typed) => _isPinOf(account, typed));
+    return answer.future;
   }
 
   void _approve(Session active, Action back) => load(
@@ -162,6 +189,7 @@ extension Digits on App {
       show: (digit) => digit,
       onFull: (code) => unawaited(letIn(code)),
     );
+    page.resume = () => _askCode(active, back);
     _corner(page, active);
     if (!active.profile.isAdministrator) return;
 

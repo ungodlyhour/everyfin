@@ -83,6 +83,7 @@ class _PersonPage {
     _latest.resume(_mark);
     _arrange();
     final page = app.open(person.isOutside ? 'detail outside' : 'detail', back);
+    page.resume = show;
     final backdrop = Backdrop(page, session);
     final face = _corner(page, session);
     final hero = add(page.root, 'hero');

@@ -28,6 +28,7 @@ class _RemoteControls {
     _below = add(lines, 'other-rows');
     final leave = page.leave;
     page
+      ..resume = _resumeOver(_source, (_) => others.control())
       ..press = _press
       ..repeat = ((key) => _press(key, isHeld: true))
       ..release = ((key) => _isOnLine ? _mark.release(key == Key.right ? 1 : -1) : null)
@@ -55,7 +56,8 @@ class _RemoteControls {
   final _OtherDevices others;
   final Action back;
   final Action onClose;
-  late final Page page = _overlay(others.app.current!, 'remote-controls covering', onClose: _dispose);
+  late final Page _source = others.app.current!;
+  late final Page page = _overlay(_source, 'remote-controls covering', onClose: _dispose);
   Session get session => others.session;
   late final RemotePlayer device = others.devices.current.value!;
   late final Backdrop _backdrop;
@@ -102,7 +104,9 @@ class _RemoteControls {
 
   void close() {
     // Somebody is with the people, over all of it. It goes once they come back.
-    if (others.app._below case final below? when page.root.contains(below.root)) return below.whenInFront(close);
+    for (final below in others.app._below) {
+      if (page.root.contains(below.root)) return below.whenInFront(close);
+    }
     comeForward();
     page.back();
   }

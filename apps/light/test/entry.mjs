@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
+import { enter } from './typing.mjs';
 
 const door = readFileSync(new URL('../../../site/public/in.html', import.meta.url), 'utf8');
 const nothing = { hidden: true };
@@ -53,6 +54,11 @@ const held = {};
 const names = { kim: 'a', lee: 'b' };
 const server = await serve(process.env.LIGHT_BUILD, 0, {
   reply({ path, search, body, json, send }) {
+    for (const name of ['broken', 'later']) {
+      if (path !== '/QuickConnect/Connect' || !search.includes(name)) continue;
+      held[name] = () => send(500);
+      return true;
+    }
     if (path === '/QuickConnect/Connect' && search.includes('unknown')) {
       send(404);
       return true;
@@ -108,7 +114,7 @@ async function atTV(test, { origin } = server) {
   /** What the code says that is on the screen, once it is another one than [before]. */
   const code = async (before = '') => {
     const text = await wait(`(() => {
-      const code = document.querySelector('.has-code .qr');
+      const code = document.querySelector('.address:not(.without-code) .qr');
       return !!code && !code.hidden && code.dataset.text !== ${JSON.stringify(before)} && code.dataset.text;
     })()`);
     const { key, name } = phone.findNew(new URL(text).hash.slice(1));
@@ -134,7 +140,7 @@ async function atTV(test, { origin } = server) {
     const shown = await code(before);
     const pair = await phone.visit(shown.key);
     await wait(says(pair.number));
-    assert.ok(await run("!document.querySelector('.has-code .qr').hidden"), 'The code stays for another phone');
+    assert.ok(await run("!document.querySelector('.address:not(.without-code) .qr').hidden"), 'The code stays for another phone');
     await write(shown.key, { isSame: true }, pair.key);
     await wait(says('Go on with your phone'));
     return { ...shown, pair: pair.key, number: pair.number };
@@ -189,7 +195,7 @@ try {
     atTV(async ({ page, phone, run, see, code, write, meet, press, wait, waiting, add }) => {
       const { key, name } = await code();
       assert.equal(name, 'TV');
-      assert.ok(await run("document.querySelector('.address input.selected') !== null"), 'The address can be typed all the same');
+      assert.ok(await run("document.querySelector('.address .selected').textContent.includes('Enter an address')"), 'The address can be typed all the same');
       if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/entry.png');
       await run('meet.beats.forEach(beat => beat())');
       assert.deepEqual(await run('meet.lines[0].said'), [{}], 'The line is not left without a word');
@@ -223,6 +229,24 @@ try {
       await see('.home .card.selected');
       assert.equal(await run(viewer), 'Sam', 'Whoever went back is not signed in behind their back');
       console.log('Back gives up the sign-in that a phone has brought');
+
+      await add();
+      const late = await meet();
+      assert.equal(await write(late.key, answer('broken'), late.pair), true);
+      await wait(() => !!held.broken);
+      await press('Escape');
+      await see('.people:not(.side)');
+      const lit = () => run("document.querySelector('.people .selected')?.textContent");
+      const first = await lit();
+      held.broken();
+      await new Promise(done => setTimeout(done, 500));
+      for (const key of ['Right', 'Left']) {
+        const before = await lit();
+        await press(key);
+        assert.notEqual(await lit(), before, 'The keys are for the page that is there');
+      }
+      assert.equal(await lit(), first);
+      console.log('Nor does anybody hear of it once they have gone back');
     }),
 
     atTV(async ({ see, write, meet, press, wait, add }) => {
@@ -248,8 +272,24 @@ try {
       const { key, pair } = await meet();
       assert.equal(await write(key, answer('unknown'), pair), true);
       await wait(says('Nobody was signed in'));
-      assert.match(await run("document.querySelector('.message').innerText"), /^Nobody was signed in\nSomething went wrong/);
+      assert.match(await run("document.querySelector('.question').innerText"), /^Nobody was signed in\n+Something went wrong/);
       console.log('Numbers that the server no longer knows let nobody in, and the TV says so');
+    }),
+
+    atTV(async ({ run, meet, write, wait, press, see }) => {
+      const { key, pair } = await meet();
+      assert.equal(await write(key, answer('later'), pair), true);
+      await wait(() => !!held.later);
+      await press('Enter');
+      await see('.typing .selected');
+      held.later();
+      await new Promise(done => setTimeout(done, 500));
+      assert.equal(await run("document.querySelector('.question')"), null);
+      await press('Escape');
+      await wait(says('Nobody was signed in'));
+      await press('Enter');
+      await see('.address .selected');
+      console.log('Whoever types an address meanwhile hears of it after that');
     }),
 
     atTV(async ({ run, wait, see, code, meet, write, hear, next }) => {
@@ -260,11 +300,11 @@ try {
       assert.deepEqual(await hear(first.pair), await next(second.key));
       await run('meet.letters.length = 0');
       assert.equal(await write(second.key, { address: server.origin }, first.pair), true, 'It needs no other number');
-      await see('.quick .qr');
+      await see('.sign-in .qr:not([hidden])');
       const { link } = await hear(first.pair);
       assert.equal(new URL(link).hash.slice(1).split('?')[0], server.origin);
       assert.match(link, /code=123456/);
-      assert.equal(await run("document.querySelector('.quick .qr').dataset.text"), link, 'The page goes where the code leads');
+      assert.equal(await run("document.querySelector('.sign-in .qr').dataset.text"), link, 'The page goes where the code leads');
       await wait(() => server.approved);
       await see('.home .card.selected');
       const said = await run('meet.letters.length');
@@ -293,10 +333,13 @@ try {
 
     atTV(async ({ run, see, meet, write, press, type, wait }) => {
       const { key, pair } = await meet();
-      await type(server.origin + '/slow');
-      await press('Enter', 'Enter');
+      await press('Enter');
+      await enter({ press, type, see }, server.origin + '/slow');
       await wait(() => !!held.slow);
+      await press('Enter');
+      await see('.typing');
       assert.equal(await write(key, answer('lee'), pair), true);
+      await wait("!document.querySelector('.typing')");
       await wait(() => !!held.lee);
       held.slow.forEach(send => send());
       await new Promise(done => setTimeout(done, 500));

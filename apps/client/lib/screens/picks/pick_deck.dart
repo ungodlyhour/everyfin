@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/pick_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/button_tiles.dart';
@@ -20,7 +21,6 @@ import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import 'pick_words.dart';
 
 /// Titles as large cards beside each other, to be pulled past one by one. There is no end to them for as long as the server
 /// has more. For the keys all of it is one stop.

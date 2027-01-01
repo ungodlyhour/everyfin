@@ -71,6 +71,7 @@ class _SeasonPlace {
       show: show,
     );
     page
+      ..resume = show
       ..press = _press
       ..hold = (() => _openMenu(_episodes[_index]))
       ..control = (request) {

@@ -1,8 +1,8 @@
-import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'core.dart';
 import 'format.dart';
-import 'i18n.dart';
+import 'words.dart';
 
 /// `48 min left today`. Null for whoever may watch for as long as they like.
 String? describeToday(TimeToday? today) => _isWorthSaying(today)
@@ -31,7 +31,7 @@ String describeChild(ChildTime child) => switch (child.today) {
     }),
     describeTodayShort(today)!,
   ].join('  ·  '),
-  _ => t(child.limit.days.isEmpty ? 'child_no_limit' : 'child_no_limit_today'),
+  _ => child.limit.days.isEmpty ? t('child_no_limit') : t('child_no_limit_today'),
 };
 
 bool _isWorthSaying(TimeToday? today) => today != null && !today.isWholeDay;

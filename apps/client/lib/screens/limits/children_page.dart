@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
@@ -13,12 +14,10 @@ import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
 import '../../components/while_in_front.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../../time_words.dart';
 import '../attempt.dart';
 import '../settings/settings_page.dart';
 

@@ -29,11 +29,8 @@ export async function checkSwitch(controls) {
   server.approved = true;
   await press('Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
-  await press('Enter', 'Enter');
-  await see('.sign-in');
   await press('Enter');
-  await see('.quick');
-  await wait("document.body.innerText.includes('123456')");
+  await wait("document.body.innerText.includes('123 456')");
   await advance(5000);
   await see('.home .card.selected');
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
@@ -43,7 +40,7 @@ export async function checkSwitch(controls) {
   await see('.people .face.selected');
   assert.match(await text('.face.selected'), /Alex/);
   await press('Down', 'Right', 'Enter');
-  await see('.remove-person .selected');
+  await see('.people .question .selected');
   const change = pin => run(`(() => {
     const key = 'everyfin-light:accounts';
     const all = JSON.parse(localStorage.getItem(key));
@@ -53,7 +50,7 @@ export async function checkSwitch(controls) {
   })()`);
   const count = () => run("JSON.parse(localStorage.getItem('everyfin-light:accounts')).length");
   await change('1234');
-  await press('Down', 'Enter');
+  await press('Enter');
   await wait("!!document.querySelector('.pin, .people')");
   assert.equal(await count(), 2, 'Remove must respect the new PIN');
   await see('.pin');

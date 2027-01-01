@@ -65,40 +65,34 @@ extension _ServerSettings on _Settings {
     show();
   }
 
-  void _changeAddress(Uri address) => app._askWhere(
-    session,
-    show,
-    onFound: (server) {
-      if (server.baseUrl != address) {
-        _addresses
-          ..add(server.baseUrl)
-          ..remove(address);
-      }
-      _showPlace();
-    },
-  );
+  Future<void> _changeAddress(Uri address) async {
+    final server = await app._askWhere(app.current!, _account);
+    if (server == null) return;
+    if (server.baseUrl != address) {
+      _addresses
+        ..add(server.baseUrl)
+        ..remove(address);
+    }
+    _showPlace();
+  }
 
-  void _addAddress() => app._askWhere(
-    session,
-    show,
-    initial: '',
-    onFound: (server) {
-      final replaced = _addresses.onHostOf(server.baseUrl);
-      void add() {
-        _addresses.add(server.baseUrl);
-        _showPlace();
-      }
-
-      if (replaced == null || replaced == server.baseUrl) return add();
-      show();
-      _ask(
-        app.current!,
+  Future<void> _addAddress() async {
+    final page = app.current!;
+    final server = await app._askWhere(page, _account, initial: '');
+    if (server == null) return;
+    final replaced = _addresses.onHostOf(server.baseUrl);
+    if (replaced != null && replaced != server.baseUrl) {
+      final isSure = await _isSure(
+        page,
         t('address_replace', {'address': '$replaced'}),
         detail: t('address_replace_detail'),
-        answers: [(t('server_moved_use'), add), (t('cancel'), () {})],
+        yes: t('server_moved_use'),
       );
-    },
-  );
+      if (!isSure) return;
+    }
+    _addresses.add(server.baseUrl);
+    _showPlace();
+  }
 
   void _removeAddress(Uri address) => _ask(
     app.current!,
@@ -123,8 +117,17 @@ extension _ServerSettings on _Settings {
     final where = t('plugin_change', {'app': appName});
     void tell() => _inform(app.current!, t('plugin_here', {'app': appName}), detail: where);
     return [
-      for (final (feature: _, :label, :about, :state) in describeFeatures(answer))
-        _option(label, tell, detail: about, chosen: state, leadsOn: true),
+      for (final (:feature, :label, :about, :state) in describeFeatures(answer))
+        _option(
+          label,
+          // Whoever is told how many children have a limit may set it from here.
+          feature == PluginFeature.limits && answer.countOf(feature) != null
+              ? () => _ChildrenPage(app.current!, session)
+              : tell,
+          detail: about,
+          chosen: state,
+          leadsOn: true,
+        ),
       _option(t('plugin_settings'), tell, detail: where, chosen: answer.version, leadsOn: true),
     ];
   }

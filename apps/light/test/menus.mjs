@@ -1,6 +1,7 @@
 // What can be done with a title, a song, a list, a person or a channel, from its card and from its own page.
 import assert from 'node:assert/strict';
 import { holds, ordinary, walk } from './menus_walk.mjs';
+import { enter } from './typing.mjs';
 
 await walk('A film goes into a list that is there, and into a new one', async app => {
   const { choices, choose, find, gone, isLit, it, openMenu, press, see, shot, toast, type } = app;
@@ -24,9 +25,7 @@ await walk('A film goes into a list that is there, and into a new one', async ap
   await choose('Add to a collection');
   await isLit('New collection');
   await press('Enter');
-  await see('.credentials input');
-  await type('Winter');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'Winter');
   await toast('Added to Winter');
   await see('.home .card.selected');
   assert.deepEqual(holds(it, 'Winter'), [it.titles('Caminandes').Id]);
@@ -139,11 +138,10 @@ await walk('A playlist gets another name, shows who can see it, and changes what
   ]);
   await shot('playlist-more');
   await choose('Rename');
-  await see('.credentials input');
-  assert.equal(await run("document.querySelector('.credentials input').value"), 'Short Films for Tonight');
+  await see('.typing .selected');
+  assert.equal(await text('.typing .field'), 'Short Films for Tonight');
   await shot('playlist-name');
-  await type('!');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, '!');
   await wait(async () => (await text('.split-info .name')) === 'Short Films for Tonight!');
   await press('Left');
   await find('Down', 'More');
@@ -412,9 +410,7 @@ await walk('A song that plays, and the ones that follow it, have a menu of their
   assert.deepEqual(names.slice(0, 4), ['Instant mix', 'Save the queue as a playlist', 'Clear the queue', 'Sleep timer']);
   assert.ok(names.includes('Stop the music') && names.includes('Add to a playlist') && names.some(name => name.startsWith('Go to')));
   await choose('Save the queue as a playlist');
-  await see('.credentials input');
-  await type('Night');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'Night');
   await toast('Added to Night');
   await see('.listening .controls .selected.more');
   assert.deepEqual(holds(it, 'Night'), holds(it, 'Quiet Evening'));
@@ -505,9 +501,8 @@ await walk('Play in the menu of a song plays that song, and Instant mix goes on 
   await press(...Array(7).fill('Right'), 'Enter');
   await see('.drawer .selected');
   await choose('Save the queue as a playlist');
-  await see('.credentials input');
-  await type('Night');
-  await press('Enter', 'MediaStop');
+  await enter({ press, type, see }, 'Night');
+  await press('MediaStop');
   await gone('.listening');
   await press('Enter');
   await app.toast('Added to Night');

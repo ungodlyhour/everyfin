@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { clock } from './hands.mjs';
 import { ordinary, walk } from './menus_walk.mjs';
+import { enter } from './typing.mjs';
 
 let release;
 const late = new Promise(resolve => { release = resolve; });
@@ -126,9 +127,7 @@ await walk('A channel goes on below the options of a series, a description and t
   await press('Enter');
   await find('Down', 'A few words with it');
   await press('Enter');
-  await see('.credentials input');
-  await type('Tonight');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'Tonight');
   await isLit('Tonight');
   await press('Down', 'Enter');
   await gone('.care');

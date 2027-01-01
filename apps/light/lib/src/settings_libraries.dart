@@ -18,7 +18,9 @@ class _LibraryRows {
   BaseItemDto get _here => _libraries[_index];
 
   void show() {
-    _page = _settings.app.open('settings alone', _settings.show)..press = _press;
+    _page = _settings.app.open('settings alone', _settings.show)
+      ..resume = show
+      ..press = _press;
     _corner(_page, _settings.session);
     final pane = add(_page.root, 'setting-pane');
     add(add(pane, 'setting-head'), 'type-title', t('libraries'));

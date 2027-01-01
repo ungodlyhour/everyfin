@@ -15,6 +15,7 @@ import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
 import 'package:core/photo_words.dart';
+import 'package:core/pick_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:core/quality_words.dart' show describeQuality;
 import 'package:core/request_offers.dart';
@@ -22,6 +23,7 @@ import 'package:core/request_words.dart';
 import 'package:core/season_ticks.dart';
 import 'package:core/server_words.dart';
 import 'package:core/simple_words.dart';
+import 'package:core/time_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
 import 'package:core/web.dart';
@@ -31,6 +33,7 @@ import 'package:web/web.dart' as web;
 
 import 'every_minute.dart';
 import 'library_grid.dart';
+import 'library_session.dart' show SignInCheck;
 import 'live_rules.dart';
 import 'look.dart';
 import 'missed_pictures.dart';
@@ -40,6 +43,7 @@ import 'outside.dart';
 import 'platform.dart';
 import 'player/av_player.dart';
 import 'remote.dart';
+import 'screen_time.dart';
 import 'session.dart';
 import 'stops.dart';
 import 'words.dart';
@@ -61,6 +65,7 @@ part 'care_pick.dart';
 part 'carried.dart';
 part 'catalogue.dart';
 part 'collection.dart';
+part 'connect.dart';
 part 'corner.dart';
 part 'details.dart';
 part 'details_outside.dart';
@@ -73,6 +78,7 @@ part 'find_server.dart';
 part 'home.dart';
 part 'instead.dart';
 part 'channel_page.dart';
+part 'children.dart';
 part 'item_files.dart';
 part 'item_lists.dart';
 part 'latest.dart';
@@ -80,6 +86,7 @@ part 'item_menu.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
 part 'library_tools.dart';
+part 'option_list.dart';
 part 'options.dart';
 part 'live_actions.dart';
 part 'live_dial.dart';
@@ -106,6 +113,7 @@ part 'place_library.dart';
 part 'photo_list.dart';
 part 'photo_pictures.dart';
 part 'photo_viewer.dart';
+part 'picks.dart';
 part 'places.dart';
 part 'playing_menus.dart';
 part 'playing_options.dart';
@@ -131,6 +139,7 @@ part 'settings_requests.dart';
 part 'settings_server.dart';
 part 'shelf_rows.dart';
 part 'screensaver.dart';
+part 'sign_in.dart';
 part 'simple_buttons.dart';
 part 'simple_home.dart';
 part 'simple_list.dart';
@@ -145,10 +154,13 @@ part 'split_page.dart';
 part 'spotlight.dart';
 part 'stand.dart';
 part 'story.dart';
+part 'time_over.dart';
+part 'time_today.dart';
 part 'title_head.dart';
 part 'title_page.dart';
 part 'title_rows.dart';
 part 'toasts.dart';
+part 'typing.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
@@ -163,12 +175,6 @@ web.HTMLElement add(web.Element parent, String style, [String? text, String tag 
   if (text != null) element.textContent = text;
   parent.appendChild(element);
   return element;
-}
-
-void logo(web.Element parent) {
-  final brand = add(parent, 'brand');
-  (add(brand, 'icon', null, 'img') as web.HTMLImageElement).src = 'icon.png';
-  add(brand, '', appName);
 }
 
 /// The fins of the icon light up one after the other, once it takes long enough to wonder: Spinner in the client.
@@ -233,6 +239,12 @@ class App {
   Places? places;
   _SimpleStart? simpleStart;
   final toasts = _Toasts();
+
+  /// One over another, where somebody went on from there to choose something else.
+  final _picking = <_PicksPage>[];
+
+  /// Whether whoever comes in next wants to choose something with others first.
+  bool _wishesPicks = false;
   _Arrivals? arrivals;
 
   bool away = false;
@@ -291,8 +303,10 @@ class App {
         platform.presses.down(code);
         isKeyHeld = event.repeat;
         final key = Key.of(code);
-        final typing = web.document.activeElement?.tagName == 'INPUT';
-        if (key == null && !typing) {
+        if (key == null && current?.onTyped != null && !event.ctrlKey && !event.metaKey) {
+          if (noticePress() || (current?.onTyped?.call(event.key) ?? false)) return event.preventDefault();
+        }
+        if (key == null) {
           // The TV intercepts registered keys. Plain keyboards use the same handlers.
           final name = switch (code) {
             >= 48 && <= 57 => '${code - 48}',
@@ -315,7 +329,6 @@ class App {
           }
           return page.onOther?.call();
         }
-        if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
         if (event.repeat && key == Key.back) return;
         if (event.repeat && key == Key.ok) {
@@ -367,16 +380,20 @@ class App {
         accounts.leave(Absence.outOfSight);
         arrivals?.hide();
         current?.cancelHold();
-        final below = _below;
+        final below = [..._below];
         current?.onHide?.call();
-        below?.onHide?.call();
+        for (final page in below) {
+          page.onHide?.call();
+        }
         music?.hide();
       } else if (accounts.comeBack(Absence.outOfSight)) {
         begin();
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
-        _below?.onShow?.call();
+        for (final page in [..._below]) {
+          page.onShow?.call();
+        }
         _showNews();
         arrivals?.show();
         music?.resume();
@@ -404,9 +421,9 @@ class App {
   bool get _isOnBar =>
       (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
-  /// The page that somebody went to the people from, by the face in its corner. It stays as it is below theirs.
-  Page? _below;
-  web.Element? _aside;
+  /// The pages that somebody went to the people from, by the face in their corner. Each stays as it is below what came
+  /// next, until something takes the place of all of them.
+  final _below = <Page>[];
 
   /// What [name] is about concerns those who are here and not the page below.
   Page _openAside(Page below, String name, Action back) {
@@ -414,34 +431,36 @@ class App {
       below.cover();
     } else {
       current!.leave();
-      _aside!.remove();
+      below._aside!.remove();
     }
-    final root = _aside = add(screen, '$name covering');
+    final root = below._aside = add(screen, '$name covering');
     toasts.over(screen);
     return current = Page(this, root, back)..controlBelow = below.controlBelow;
   }
 
-  /// Leads back to [page], with the remote on the face in its corner. Without that page, to the one before it.
+  /// Leads back to [page], with the remote on the face in its corner.
   void _comeBack(Page page) {
-    if (_below != page) return page.back();
-    _below = null;
+    // It can have made room for something that was opened from there.
+    if (_below.lastOrNull != page) return _show(page, page.resume);
+    _below.removeLast();
     current!.leave();
-    _aside!.remove();
+    page._aside!.remove();
     _uncover(page);
   }
 
   /// Somebody else can be here next, or another page comes.
   void _letGoBelow() {
-    final below = _below;
-    _below = null;
-    if (below != current) below?.leave();
+    for (final page in _below) {
+      if (page != current) page.leave();
+    }
+    _below.clear();
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
     saver.touch();
-    if (_below case final below? when _whoPages.contains(name) || _onTheWay.contains(name)) {
+    if (_below.lastOrNull case final below? when _withoutBar.contains(name) || _onTheWay.contains(name)) {
       return _openAside(below, name, back);
     }
     _carried.take(screen);
@@ -452,9 +471,11 @@ class App {
     unawaited(write(session?.preferences.typeface.value ?? Typeface.ordinary));
     final root = add(screen, name);
     final page = current = Page(this, root, back);
-    if (places case final tabs? when name == 'home' || !_whoPages.contains(name) && back == tabs.returnHome) {
+    if (places case final tabs? when name == 'home' || !_withoutBar.contains(name) && back == tabs.returnHome) {
       page.bar = tabs.mount(page);
     }
+    // Whoever is at a place again has found something, or given up.
+    if (page.bar != null || name == 'simple') _endPicks();
     toasts.over(screen);
     music?.attach(page);
     _arrive();
@@ -474,8 +495,6 @@ class App {
     final now = accounts.active.value;
     if (session?.account case final open? when now?.id == open.id && now!.token != open.token) unawaited(begin());
   }
-
-  Menu menu(String name, String title, Action back) => Menu(open(name, back), title);
 
   void askExit() {
     if (!platform.canExit) return;
@@ -507,6 +526,7 @@ class App {
       every: every,
       meanwhile: meanwhile,
     );
+    page.resume = again;
     try {
       final answer = await ask();
       page.whenInFront(() => _show(page, () => show(answer)));
@@ -520,6 +540,7 @@ class App {
             if (session != null && describe(error) == t('error_unexpected'))
               (label: t('report_send'), icon: null, choose: () => unawaited(_report(current!))),
           ])..follow(error, every, ask, show);
+          failed.page.resume = again;
           onFailure?.call(failed.page);
         }),
       );
@@ -547,6 +568,13 @@ class Page {
   final web.HTMLElement root;
   final Action back;
 
+  /// Opens it once more as somebody has left it, when others were in its place.
+  late Action resume = back;
+
+  /// What has come over it by the face in its corner.
+  web.Element? _aside;
+  Backdrop? backdrop;
+
   /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
   Page? behind;
   bool get active => app.current == this || app.current?.behind == this;
@@ -555,6 +583,9 @@ class Page {
   late void Function(Key) press;
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
+
+  /// Hears each key of a real keyboard first. Returns whether that was of use.
+  bool Function(String key)? onTyped;
 
   /// Hears each time that OK comes again because somebody holds it down.
   Action? onHeldOk;
@@ -682,101 +713,11 @@ class Page {
     }
     focus?.classList.remove('selected');
     focus?.classList.remove('enlarged');
-    if (focus?.tagName == 'INPUT') focus?.blur();
     focus = next;
     next?.classList.add('selected');
-    if (next?.tagName == 'INPUT') next?.focus();
     if (const String.fromEnvironment('MEASURE') != '' && next != null) _mark('focus');
   }
 }
 
 @JS('lightMark')
 external void _mark(String event);
-
-class Menu {
-  Menu(this.page, String title) {
-    logo(page.root);
-    panel = add(page.root, 'panel');
-    add(panel, 'heading', title);
-    page.press = _press;
-  }
-
-  final Page page;
-  late final web.HTMLElement panel;
-  final _choices = <({web.HTMLElement element, Action action})>[];
-  late final message = add(panel, 'message');
-  int _index = 0;
-  bool busy = false;
-
-  void _choice(web.HTMLElement element, Action action) {
-    _choices.add((element: element, action: action));
-    if (_choices.length == 1) select(0);
-  }
-
-  web.HTMLElement button(String text, Action action) {
-    final button = add(panel, 'button', text);
-    _choice(button, action);
-    return button;
-  }
-
-  web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
-    add(panel, 'label', label);
-    final field = add(panel, 'field', null, 'input') as web.HTMLInputElement;
-    field.type = secret ? 'password' : 'text';
-    field.autocomplete = 'off';
-    field.value = value;
-    field.placeholder = hint;
-    final index = _choices.length;
-    _choice(field, () => select(index + 1));
-    return field;
-  }
-
-  void select(int index) {
-    if (index < 0 || index >= _choices.length) return;
-    _index = index;
-    final button = _choices[index].element;
-    page.select(button);
-    if (page.root.className == 'login-list') {
-      final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
-      final over = bottom - heightOf('canvas');
-      panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';
-    }
-  }
-
-  void _press(Key key) {
-    if (key == Key.back) return page.back();
-    if (busy) return;
-    switch (key) {
-      case Key.up:
-        if (_index == 0) page.upToMusic();
-        select(_index - 1);
-      case Key.down:
-        select(_index + 1);
-      case Key.ok:
-        _choices[_index].action();
-      default:
-        break;
-    }
-  }
-
-  int _tries = 0;
-
-  /// Returns whether that went well, and nothing newer has taken its place since.
-  Future<bool> submit(Future<void> Function() work, {String Function(Object) describe = problem}) async {
-    final number = ++_tries;
-    bool isNewest() => number == _tries;
-    busy = true;
-    message.textContent = '';
-    final fins = waiting(message);
-    try {
-      await work();
-      return isNewest();
-    } on Object catch (error) {
-      if (page.active && isNewest()) message.textContent = describe(error);
-      return false;
-    } finally {
-      fins.remove();
-      if (isNewest()) busy = false;
-    }
-  }
-}

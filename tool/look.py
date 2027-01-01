@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read the shared TV theme. Run without arguments to update the Roku source, or use css for a stylesheet."""
 import argparse
+import ast
 from functools import partial
 import json
 import math
@@ -998,7 +999,6 @@ def light(data):
         ("otherTime", "../screens/remote/control_timeline", r"target \?\? position\), width: (\d+)"),
         ("otherLeft", "../screens/remote/control_timeline", r"width: (\d+), isLeft: true"),
         ("otherGap", "../screens/remote/control_timeline", r"spacing: isInHand \? \d+ : (\d+)"),
-        ("typingHelp", "../screens/text_entry_screen", r"EdgeInsets.only\(top: (\d+)\)"),
         ("padFlash", "../screens/remote/remote_pad", r"_flash = Duration\(milliseconds: (\d+)\)"),
         ("padKey", "../screens/remote/remote_pad", r"width: (\d+),\s+height: \d+,\s+margin"),
         ("padGap", "../screens/remote/remote_pad", r"margin: const EdgeInsets.all\((\d+)"),
@@ -1010,8 +1010,6 @@ def light(data):
         ("channelLogo", "../screens/live_tv/channel_line", r"_logo = Size\((\d+)"),
         ("logoLine", "../screens/live_tv/channel_line", r"_logo = Size\(\d+, (\d+)"),
         ("keyboard", "../screens/search_view", r"_besideKeyboard\(\) => Row\([\s\S]+?width: (\d+)"),
-        ("requestSize", "../screens/sign_in_screen", r"RequestPicture\(.*?size: (\d+)\)"),
-        ("requestGap", "../screens/sign_in_screen", r"Widget _help\(\) => Row\([\s\S]*?spacing: (\d+)"),
         ("keyHeight", "tv_keyboard", r"_keyHeight = (\d+)"),
         ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
         ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
@@ -1186,6 +1184,8 @@ def light(data):
     books(data)
     simple_home(data)
     care(data)
+    screen_time(data)
+    picks(data)
     # What there is outside the library.
     for name, file, pattern in (
         ("emptyHeight", "components/link_section", r"required String text\}\) => Section\(\s+id: id,\s+height: (\d+) \*"),
@@ -1464,6 +1464,63 @@ def care(data):
     )
 
 
+def screen_time(data):
+    """How long somebody may watch in a day, and the page for when that is over."""
+    measure = partial(measurement, CLIENT)
+    sizes = data["sizes"]
+    over = "screens/limits/time_over"
+    size = re.search(r"_picture = Size\((\d+), (\d+)\);", (CLIENT / (over + ".dart")).read_text())
+    sizes.update(
+        overPicture=dict(w=int(size[1]), h=int(size[2])),
+        overGap=measure(over, r"spacing: compact \? \d+ : (\d+)", "space between the parts"),
+        overAbove=measure(over, r"SizedBox\(height: (\d+)\),\s+// In a low window", "space above the picture"),
+        overBelow=measure(over, r"SizedBox\(height: (\d+)\),\s+ButtonRow", "space above the buttons"),
+        titleNote=measure("screens/details/details_page", r"noteHeight = (\d+),", "note above the buttons"),
+        timeBefore=measure("screens/home_shell", r"TimeSign\(padding: EdgeInsetsDirectional.only\(start: (\d+)\)", "space before the time left"),
+        footSpace=measure("components/panel", r"EdgeInsets.only\(top: (\d+)\), child: foot", "space above the foot of a panel"),
+        noticeAbove=measure("screens/settings/settings_page", r"EdgeInsets.only\(top: (\d+), bottom: bottom\),\s+child: notice", "space above a notice"),
+        timeApart=measure("screens/player_controls", r"CrossAxisAlignment.end,\s+spacing: (\d+),", "space beside the time left"),
+    )
+    data["palette"]["overAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (over + ".dart")).read_text())[1])
+    data["durations"]["timeNoticeDuration"] = 1000 * int(
+        re.search(r"const timeNoticeDuration = Duration\(seconds: (\d+)\)", CONSTANTS.read_text())[1])
+
+
+def picks(data):
+    """Who sits here, and what suits all of them."""
+    measure = partial(measurement, CLIENT)
+    page, people, face, mark = "screens/picks/picks_page", "screens/picks/pick_people", "components/face", "components/choice_mark"
+    shrink = measure(face, r"_markSize = (\d+)\.0;", "mark of a face") / measure(mark, r"const size = (\d+)\.0;", "mark of a choice")
+    data["sizes"].update(
+        picksTop=measure(page, r"_top = (\d+)\.0;", "space above the people"),
+        picksGap=measure(page, r"_gap = (\d+)\.0;", "space around what is said"),
+        picksTools=measure(page, r"_heightOfButtons = (\d+)\.0;", "line of buttons"),
+        pickWords=measure(page, r"_leastWords = (\d+)\.0;", "least room for words"),
+        insteadGap=measure(page, r"spacing: (\d+),\s+children: \[\s+Text\(title, style", "space below why there is nothing"),
+        picksTitle=measure(people, r"_titleWidth = (\d+)\.0;", "width of the title"),
+        pickWidest=measure(people, r"_widest = (\d+)\.0;", "widest place of a face"),
+        pickNarrowest=measure(people, r"_narrowest = (\d+)\.0;", "narrowest place of a face"),
+        pickBelow=measure(people, r"_below = (\d+)\.0;", "space below the people"),
+        pickFace=measure(face, r"const small = (\d+)\.0;", "small face"),
+        pickRing=measure(face, r"_ring = (\d+)\.0;", "space around a face"),
+        pickLine=measure(face, r"Border.all\(color: Palette.accent, width: (\d+)\)", "ring of a face"),
+        pickSpace=measure(face, r"SizedBox\(height: (\d+)\),\s+Row", "space below a face"),
+        pickName=measure(face, r"_nameHeight = (\d+)\.0;", "name of a face"),
+        pickLock=measure(face, r"AppIcons.lock, size: (\d+)", "lock beside a name"),
+        pickLockGap=measure(face, r"spacing: (\d+),\s+children: \[\s+if \(isLocked\)", "space beside a lock"),
+        pickMark=measure(face, r"_markSize = (\d+)\.0;", "mark of a face"),
+        pickMarkEnd=measure(face, r"end: -(\d+),", "how far a mark stands out"),
+        pickMarkFoot=measure(face, r"bottom: -(\d+),", "how far a mark stands out below"),
+        pickCheck=round(shrink * measure(mark, r"_icon = (\d+)\.0;", "tick")),
+        pickMarkLine=round(shrink * measure(mark, r"_line = (\d+)\.0;", "line of an empty mark")),
+        pickPlay=measure("components/play_picture", r"_sign = (\d+)\.0;", "sign that plays"),
+        pickPlayIcon=measure("components/play_picture", r"AppIcons.play, size: (\d+)", "icon that plays"),
+        pickPlaySide=measure("components/play_picture", r"start: (\d+),", "space beside that sign"),
+        pickPlayFoot=measure("components/play_picture", r"bottom: (\d+),", "space below that sign"),
+    )
+    data["palette"]["pickAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (face + ".dart")).read_text())[1])
+
+
 def example_sky():
     """Behind the example of subtitles, from subtitle_settings.dart."""
     source = (CLIENT / "screens/settings/subtitle_settings.dart").read_text()
@@ -1564,11 +1621,15 @@ if __name__ == "__main__":
         elif args.format == "layout":
             light(data)
             keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
-            plain = re.search(r"_plain = (\[.+\]);", keyboard)[1]
+            def rows(name):
+                return ast.literal_eval(re.search(name + r" = (\[.+\]);", keyboard)[1])
+            parts = re.search(r"shortcuts: (\['https://'.+\]),", (CLIENT / "screens/find_server.dart").read_text())[1]
+            port = re.search(r"const defaultHttpPort = (\d+);", CONSTANTS.read_text())[1]
             painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
             sample = re.search(r"_usualName = '(.+?)'", painter)[1]
-            print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample,
-                                  letters=json.loads(plain.replace("'", '"')))))
+            print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample, letters=rows("_plain"),
+                                  typedLetters=rows("_letters"), typedSymbols=rows("_symbols"),
+                                  addressParts=ast.literal_eval(parts.replace("$port", port)))))
         else:
             for path, text in ((OUTPUT, brs(data)), (LANGUAGES, languages(CODES.read_text()))):
                 if not args.check:

@@ -109,6 +109,7 @@ class _SearchPage {
       }),
     ];
     page
+      ..resume = show
       ..press = _press
       ..hold = _rows.hold
       ..control = _rows.control

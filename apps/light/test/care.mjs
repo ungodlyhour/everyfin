@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serveSimple } from './simple_server.mjs';
 import { handsOn } from './hands.mjs';
+import { enter } from './typing.mjs';
 
 const it = await serveSimple(process.env.LIGHT_BUILD, { on: false });
 const [me, sam, robin, kim] = it.server.people;
@@ -134,9 +135,7 @@ async function checkPut() {
   await says('Wing It! makes room for it.');
   assert.deepEqual((await names())[3], 'Coffee Run');
   await press('Down', 'Enter');
-  await see('input.selected');
-  await type('With tea');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'With tea');
   await see('.care-cover');
   await isLit('With tea');
   await press('Down');
@@ -158,9 +157,7 @@ async function checkPlay() {
   await press('Down', 'Enter');
   await see('.drawer .selected');
   await press('Enter');
-  await see('input.selected');
-  await type('spring');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'spring');
   await see('.large-list .card.selected');
   assert.equal(await text('.pick-title'), 'spring');
   await hold();

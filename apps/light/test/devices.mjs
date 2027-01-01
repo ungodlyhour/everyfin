@@ -1,6 +1,7 @@
 // What plays on another TV, and how that is controlled from here.
 import assert from 'node:assert/strict';
 import { ordinary, walk } from './menus_walk.mjs';
+import { enter } from './typing.mjs';
 
 const COMMANDS = ['MoveUp', 'MoveDown', 'MoveLeft', 'MoveRight', 'Select', 'Back', 'SendString', 'DisplayMessage', 'GoHome', 'SetVolume',
   'Mute', 'Unmute', 'SetRepeatMode', 'SetShuffleQueue', 'SetAudioStreamIndex', 'SetSubtitleStreamIndex'];
@@ -94,11 +95,10 @@ await walk('A film goes to another TV, which is controlled from here, and comes 
   await up('Enter');
   await press('Escape');
   await choose('Send a message');
-  await see('.typing input');
+  await see('.typing .selected');
   assert.ok(await run("document.querySelector('.typing').offsetWidth === document.querySelector('#screen').offsetWidth"), 'The form covers the page');
   await shot('control-message');
-  await type('Supper');
-  await press('Enter', 'Enter');
+  await enter({ press, type, see }, 'Supper');
   await told('DisplayMessage Message from Alex Supper');
   await press('Escape', 'Escape');
   await gone('.remote-controls');

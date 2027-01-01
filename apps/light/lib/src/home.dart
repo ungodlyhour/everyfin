@@ -54,7 +54,7 @@ class _Home {
     final page = _waiting;
     _waiting = null;
     _patience?.cancel();
-    if (page == null || page != _app.current || _app._below != null || _drawnIn != _look) {
+    if (page == null || page != _app.current || _app._below.isNotEmpty || _drawnIn != _look) {
       return _app.open('home', _app.askExit);
     }
 
@@ -72,6 +72,7 @@ class _Home {
     // Give the rows and their covers the first connections. The person's last choices are already here while we check
     // for newer ones, and what changes elsewhere only matters from then on.
     Timer.run(() => unawaited(_session.syncSettings().whenComplete(_session.hear)));
+    Timer.run(() => _app._pickAsWished(_session, _places.returnHome));
   }
 
   void show() {
@@ -141,8 +142,8 @@ class _Heading {
   late final line = add(root, 'facts type-fact');
   late final overview = add(root, 'overview type-body');
 
-  /// A [summary] takes the place of what the title is about.
-  void update(BaseItemDto item, Session session, {String? summary}) {
+  /// A [summary] takes the place of what the title is about, and [facts] that of all that is known.
+  void update(BaseItemDto item, Session session, {String? summary, List<ShortFact>? facts}) {
     final episode = item.type == BaseItemKind.episode;
     final name = (episode ? item.seriesName : null) ?? item.name ?? '';
     title.textContent = name;
@@ -158,7 +159,7 @@ class _Heading {
         if (formatAiring(item, now: session.liveTv.now()) case final time?) ShortFact(time),
         if (item.channelName case final name?) ShortFact(name),
       ],
-      ...formatFacts(item),
+      ...facts ?? formatFacts(item),
     ]);
     final lines = size(second?.isNotEmpty ?? false ? 'summaryBelow' : 'summaryLines');
     overview.textContent = lines == 0 ? '' : plainText(summary ?? item.overview ?? '');
@@ -182,7 +183,9 @@ void _writeFacts(web.HTMLElement line, List<ShortFact> facts) {
 /// Decode at most one image at a time. If the highlight moved while it
 /// decoded, only the last settled choice can replace the current picture.
 class Backdrop {
-  Backdrop(this.page, this.session) : root = add(page.root, 'backdrop');
+  Backdrop(this.page, this.session) : root = add(page.root, 'backdrop') {
+    page.backdrop = this;
+  }
 
   final Page page;
   final Session session;
@@ -190,6 +193,7 @@ class Backdrop {
   Timer? _rest;
   Artwork? _wanted, _shown;
   web.HTMLImageElement? _pending, _image;
+  bool _isAtRest = false;
 
   void pause() {
     _rest?.cancel();
@@ -201,6 +205,22 @@ class Backdrop {
     _wanted = art;
     _rest?.cancel();
     if (!_isCarried(art)) _rest = Timer(delay('backdropDelay'), _load);
+  }
+
+  /// Takes no memory as long as another one covers it.
+  void rest() {
+    _isAtRest = true;
+    _rest?.cancel();
+    _image?.remove();
+    _letGo(_image);
+    _image = null;
+    _shown = null;
+  }
+
+  void wake() {
+    if (!_isAtRest || !page.active) return;
+    _isAtRest = false;
+    unawaited(_load());
   }
 
   Uri? _uriOf(Artwork art) => readOutsideId(art.itemId) == null

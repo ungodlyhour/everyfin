@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:client/components/face.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/spinner.dart';
-import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -531,6 +530,8 @@ void main() {
       await ctx.press([down, select]);
       final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
       expect((sent['itemIds']?.first, fake.played.length), ('f1-short', 0));
+      const alone = 'This plays on Bedroom, so it counts as watched for Zed alone.';
+      expect(find.text(alone, skipOffstage: false), findsOneWidget);
       await ctx.finish();
     });
 

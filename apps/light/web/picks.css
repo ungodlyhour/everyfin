@@ -1,0 +1,43 @@
+/* Something for everybody who sits here. */
+.picks-sheet { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; padding-top: var(--picksTop); }
+.picks-sheet > * { flex: none; }
+.picks-head { display: flex; align-items: center; height: calc(var(--pickFace) + 2 * var(--pickRing) + var(--pickSpace) + var(--pickName) + var(--pickBelow)); }
+.picks-title { flex: none; width: calc(var(--gutter) + var(--picksTitle)); padding-left: var(--gutter); white-space: nowrap; }
+.picks { --eye: 0px; }
+.picks.with-eye { --eye: calc(var(--unnotedSign) + var(--cornerGap)); }
+.picks-people { flex: 1; min-width: 0; overflow: hidden; margin-right: calc(var(--gutter) + var(--cornerFace) + var(--cornerGap) + var(--song) + var(--eye)); }
+.picks-faces { display: flex; transition: transform var(--scrollDuration) ease-out; }
+.pick-face { flex: 1 0 var(--pickNarrowest); min-width: 0; max-width: var(--pickWidest); display: flex; flex-direction: column; align-items: center; }
+.pick-ring { position: relative; display: flex; align-items: center; justify-content: center; width: calc(var(--pickFace) + 2 * var(--pickRing)); height: calc(var(--pickFace) + 2 * var(--pickRing)); border-radius: 50%; }
+.pick-ring .avatar { --size: var(--pickFace); }
+.chosen .pick-ring { box-shadow: inset 0 0 0 var(--pickLine) var(--accent); }
+.pick-face:not(.chosen) .avatar { opacity: var(--pickAsleep); }
+.pick-face.selected .avatar { transform: scale(var(--zoom)); }
+.pick-face.selected .pick-ring::before { content: ""; position: absolute; z-index: 1; top: var(--pickRing); right: var(--pickRing); bottom: var(--pickRing); left: var(--pickRing); border-radius: 50%; box-shadow: 0 0 0 var(--border) var(--focus); transform: scale(var(--zoom)); }
+.pick-mark { position: absolute; z-index: 2; right: calc(var(--pickRing) - var(--pickMarkEnd)); bottom: calc(var(--pickRing) - var(--pickMarkFoot)); width: var(--pickMark); height: var(--pickMark); border: var(--pickMarkLine) solid var(--text); border-radius: 50%; background: var(--scrim); }
+.chosen .pick-mark { border: 0; background: var(--accent); color: var(--onFocus); font-size: var(--pickCheck); line-height: var(--pickMark); text-align: center; }
+.pick-name { max-width: 100%; height: var(--pickName); margin-top: var(--pickSpace); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: var(--label-fontWeight); }
+.pick-name .glyph { margin-right: var(--pickLockGap); font-size: var(--pickLock); color: var(--textMuted); }
+.chosen .pick-name, .pick-face.selected .pick-name { color: var(--text); }
+
+.picks-sheet > .picks-words { position: relative; flex: 1; min-height: 0; margin: var(--picksGap) var(--gutter); overflow: hidden; }
+.picks-why { height: calc(var(--label-height) * var(--label-fontSize)); color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picks-words .spotlight { position: static; height: auto; contain: none; }
+.picks-words.waiting > :not(.fins), .picks-words:not(.waiting) > .fins { display: none; }
+.picks-cards { position: relative; height: calc(var(--poster-h) + var(--picksGap)); margin-left: var(--gutter); }
+.picks-cards .caption, .picks-cards .note { display: none; }
+.pick-play { position: absolute; left: var(--pickPlaySide); bottom: var(--pickPlayFoot); width: var(--pickPlay); height: var(--pickPlay); border-radius: 50%; background: var(--scrim); color: var(--text); font-size: var(--pickPlayIcon); line-height: var(--pickPlay); text-align: center; }
+.named .picks-words { visibility: hidden; }
+.named .picks-cards { height: calc(var(--poster-h) + var(--labelHeight) + var(--picksGap)); }
+.named .picks-cards .caption { display: block; }
+.picks-tools { display: flex; align-items: center; height: var(--picksTools); padding-left: var(--gutter); }
+.picks-tools .button + .button { margin-left: var(--buttonGap); }
+.picks-notes { min-height: calc(var(--picksGap) + var(--small-height) * var(--small-fontSize)); padding: 0 var(--gutter) var(--picksGap); }
+
+.picks-instead { display: none; }
+.empty-picks .picks-words, .empty-picks .picks-cards { display: none; }
+.empty-picks .picks-instead { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0 var(--gutter); }
+.instead-words { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.instead-about { margin-top: var(--insteadGap); color: var(--textMuted); }
+.instead-again { flex: none; height: var(--picksTools); }
+.instead-again .button { display: inline-block; }

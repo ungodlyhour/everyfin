@@ -244,10 +244,9 @@ await Promise.all([
     await see('.who .selected');
     await find('Down', 'Sam');
     await press('Enter');
-    await see('.failure .selected');
-    assert.ok(await run("!document.querySelector('.failure .corner')"), 'One way leads back');
-    await press('Up', 'Escape');
-    await gone('.failure');
+    await see('.question .selected');
+    await press('Escape');
+    await gone('.question');
     await see('.story .corner.selected');
     await press('Escape', 'Escape');
     await gone('.story');

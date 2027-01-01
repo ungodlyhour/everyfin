@@ -661,6 +661,22 @@ void main() {
       expect(ctx.news, isEmpty);
     });
 
+    test('waits for whoever has to make room for it', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      await ctx.player.play(BaseItemDto(queue.newItem('e1', type: 'Movie')));
+      await pumpEventQueue();
+
+      final (:start, :begin) = await ctx.sut.ask(round, round.state.value.handful.first);
+      expect((start, ctx.playing.playing), (PickStart.begun, 'e1'));
+
+      unawaited(ctx.player.stop());
+      unawaited(begin!());
+      await pumpEventQueue();
+      expect(ctx.playing.playing, 'f1');
+      expect((ctx.fake.played.length, ctx.news.length), (1, 0));
+    });
+
     test('is the version that is short enough', () async {
       final ctx = _Context();
       ctx.fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];

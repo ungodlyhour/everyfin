@@ -677,6 +677,7 @@ void main() {
         await pumpEventQueue();
 
         expect(ctx.player.state.value.failure, isA<TimeIsOver>());
+        expect(ctx.screen.log, ['time over']);
       });
     }
   });

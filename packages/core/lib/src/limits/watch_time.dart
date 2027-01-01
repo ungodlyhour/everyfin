@@ -31,6 +31,8 @@ enum TimeNews {
   over,
 }
 
+typedef _Answer = ({bool isKnown, TimeToday? today});
+
 /// How long this person may watch today, where an administrator has set that. It is the server that counts, that says when
 /// little is left, and that ends what plays. While something plays this counts along, so that a screen can say how much
 /// is left. Nothing here happens for anybody without a limit.
@@ -100,6 +102,9 @@ class WatchTime {
   Stream<TimeNews> get news => _news.stream;
   final _news = StreamController<TimeNews>.broadcast(sync: true);
   int _attempt = 0;
+
+  /// The latest question, and which attempt that was.
+  ({int attempt, Future<_Answer> answer})? _asked;
   bool _hasStarted = false;
 
   /// Since when what plays is not taken off yet. Null while nothing does.
@@ -148,12 +153,21 @@ class WatchTime {
   /// Asks how it stands now. Returns null for whoever has no limit, and when nobody answers.
   Future<TimeToday?> ask() async => (await _ask()).today;
 
-  Future<({bool isKnown, TimeToday? today})> _ask() async {
+  Future<_Answer> _ask() {
     final attempt = ++_attempt;
+    final answer = _askAs(attempt);
+    _asked = (attempt: attempt, answer: answer);
+    return answer;
+  }
+
+  Future<_Answer> _askAs(int attempt) async {
     try {
       final away = _couldBeAway;
       final said = await (away ? _awayTime!.tell(_client) : _client.send('GET', _address));
-      if (attempt != _attempt || away && said == null) {
+      if (attempt != _attempt) {
+        return await _askedSince(attempt);
+      }
+      if (away && said == null) {
         return (isKnown: false, today: null);
       }
       if (!away) {
@@ -171,6 +185,12 @@ class WatchTime {
       return (isKnown: false, today: null);
     }
   }
+
+  /// A newer question answers this one as well: the order to stop comes right after the news, and asks again.
+  Future<_Answer> _askedSince(int attempt) async => switch (_asked) {
+    (attempt: final latest, :final answer) when latest > attempt => answer,
+    _ => (isKnown: false, today: null),
+  };
 
   /// An administrator has let somebody take films along on this device, or on another one now. Returns whether they may do
   /// that here, or null when nobody knows.

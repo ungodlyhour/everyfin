@@ -95,6 +95,7 @@ class _AlbumPlace {
           ..className = 'glow',
       );
     }
+    page.resume = show;
     _face = _corner(page, session);
     return add(page.root, 'hero')
       ..style.top = '-${_height}px'

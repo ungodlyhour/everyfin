@@ -32,6 +32,7 @@ class _Controls implements _WatchBar {
     bar = add(page.root, 'transport')..concealed = true;
     final line = add(bar, 'watch-title');
     title = add(line, 'name type-title');
+    _stopTime = _showTime(page, session, add(line, 'time-left type-label'), when: _isNearEnd);
     end = add(line, 'ending type-label');
     final row = add(bar, 'readout type-label');
     play = add(row, 'state');
@@ -49,6 +50,7 @@ class _Controls implements _WatchBar {
   final Page page;
   final Session session;
   final Scrubber mark;
+  late final Action _stopTime;
   Playback get playback => session.playback;
   late final web.HTMLElement bar, title, end, recorded, fill, marker, play, place, length, note, buttons;
   late final _Preview preview;
@@ -273,6 +275,7 @@ class _Controls implements _WatchBar {
   @override
   void dispose() {
     closeMenu();
+    _stopTime();
     _notice?.cancel();
     preview.clear();
   }

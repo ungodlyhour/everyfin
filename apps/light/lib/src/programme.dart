@@ -81,6 +81,7 @@ extension ProgrammePages on App {
     final dismiss = page.back;
 
     void resume() => _programme(session, id, back, stay);
+    page.resume = resume;
     Titles? similarRow() => switch (stay.similar) {
       final similar? when similar.isNotEmpty => Titles(t('more_like_this'), similar),
       _ => null,

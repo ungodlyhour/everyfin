@@ -201,7 +201,7 @@ class _Settings {
     }
 
     open();
-    void redraw(Object? _) => sheet.panel.open ? null : sheet.draw();
+    void redraw(Object? _) => page.whenInFront(() => sheet.panel.open ? null : sheet.draw());
     final stops = [
       session.debugInformation.until.listen(redraw),
       session.plugin.offer(PluginFeature.simple).listen(redraw),
@@ -263,6 +263,7 @@ class _Settings {
       },
       at: at,
     );
+    page.resume = () => _alone(title, previous, groups, text: text, empty: empty, at: sheet.at);
     if (sheet.isEmpty) add(sheet.pane, 'type-heading', empty ?? t('library_empty'));
     sheet.enter();
     page.press = (key) {
@@ -619,7 +620,7 @@ class _Settings {
 
   /// Words by themselves. Up and Down go through what doesn't fit on the screen.
   void _read(String title, Action previous, void Function(web.HTMLElement page) write) {
-    final page = app.open('settings alone', previous);
+    final page = app.open('settings alone', previous)..resume = () => _read(title, previous, write);
     _corner(page, session);
     final pane = add(page.root, 'setting-pane');
     add(add(pane, 'setting-head'), 'type-title', title);

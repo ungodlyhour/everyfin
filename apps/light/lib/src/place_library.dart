@@ -51,11 +51,18 @@ class _Sections {
 /// A page that covers [source], and also the song that plays over that. It stays when the song is over.
 Page _above(Page source, String name) => _overlay(source, '$name covering', on: source.app.screen);
 
+/// Opens what lay over [source] once more, over that.
+Action _resumeOver(Page source, void Function(Page page) open) => () {
+  source.app._show(source, source.resume);
+  open(source.app.current!);
+};
+
 extension Layers on App {
   /// Nothing lies over [page] any more.
   void _uncover(Page page) {
     current = page;
     page.uncover();
+    page.backdrop?.wake();
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
     web.window.requestAnimationFrame(
@@ -78,6 +85,8 @@ Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
     if (source.isA('live-tv')) source.onShow?.call();
     if (source.isA('home')) source.focus?.classList.add('enlarged');
   });
+  overlay.resume = () => source.resume();
+  overlay.backdrop = source.backdrop;
   overlay.controlBelow = source.controlBelow;
   overlay.onHide = () => source.onHide?.call();
   overlay.onShow = () => source.onShow?.call();

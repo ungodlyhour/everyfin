@@ -1235,7 +1235,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue, {bool hasHand = true}) {
     final stage = _stage;
     // Whoever is on a channel that fails still has the others.
-    final isLiveInSight = _live.isOn && _waitsForTime == null;
+    final isLiveInSight = _live.isOn && _player.waitsForTime == null;
     final hasHandControls = !stage.isBar && (!_isCovered || isLiveInSight) && (!_isElsewhere || stage.isBelow);
     final cover = _isCovered
         ? _buildCover(state, queue)
@@ -1646,7 +1646,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         cover: cover,
         caption: caption,
         canChangeChannel:
-            _live.isOn && _waitsForTime == null && (_queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed),
+            _live.isOn &&
+            _player.waitsForTime == null &&
+            (_queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed),
         player: _player,
         scrubber: _scrubber,
         timelineNode: _timeline,
@@ -1714,24 +1716,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ];
   }
 
-  /// What waits because the time for today is over. The next episode does, too. Null while nothing does.
-  ({BaseItemDto item, bool isLeftHalfway})? get _waitsForTime {
-    final QueuePlayerState(:phase, :item, :failure) = _player.state.value;
-    final isOver = _player.isTimeOver();
-    final isRefused = phase == QueuePhase.open && _playback.state.value.problem == PlaybackProblem.notAllowed;
-    return switch ((item, _next)) {
-      (final BaseItemDto item, _) when failure is TimeIsOver => (
-        item: item,
-        isLeftHalfway: _player.lastPlayed.value?.item.id == item.id && !_live.isOn,
-      ),
-      (final BaseItemDto item, _) when isOver && isRefused => (item: item, isLeftHalfway: false),
-      (_, final BaseItemDto next) when isOver && phase == QueuePhase.upNext => (item: next, isLeftHalfway: false),
-      _ => null,
-    };
-  }
-
   Widget? _buildCover(PlaybackState state, QueuePlayerState queue) {
-    if (_waitsForTime case (:final item, :final isLeftHalfway)) {
+    if (_player.waitsForTime case (:final item, :final isLeftHalfway)) {
       return Cover(
         child: TimeOver(item: item, isLeftHalfway: isLeftHalfway, onGoOn: () => unawaited(_player.unpause())),
       );

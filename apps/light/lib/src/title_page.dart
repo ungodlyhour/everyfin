@@ -99,12 +99,14 @@ class _TitlePage {
     _drawHead();
     _showRows(_remote);
     final minutes = EveryMinute(session.platform.clock, () => _head.tellTime());
+    final stopTime = session.time.today.listen((_) => _timeNote == _findTimeNote() ? null : _redraw());
     _around.open(page, () => _about.cards);
     final stop = session.library.revision.listen((_) {
       if (_apply(session.library.change)) _redraw();
       unawaited(_renew());
     });
     page
+      ..resume = show
       ..control = _control
       ..leave = () {
         stop();
@@ -115,6 +117,7 @@ class _TitlePage {
         _rowTurn++;
         _seasonTurn++;
         minutes.stop();
+        stopTime();
         _around.close();
         _about.dispose();
       };
@@ -185,10 +188,25 @@ class _TitlePage {
           : describeFile(source, sound: _tracks.findSound(_item, source), is3D: _version.video3DFormat != null),
       mayHaveTagline: _card.mayHaveTagline,
     );
-    _about.tell(_head.story, () => app.about(_item, show));
+    _about
+      ..tell(_head.story, () => app.about(_item, show))
+      ..note(_timeNote = _findTimeNote());
     _addButtons();
     if (source != null && _target != null && !_isSeries) _addChoices(source);
     if (_about.buttons.isEmpty) _about.button('replay', t('back'), back);
+  }
+
+  /// Why it does not end today, for somebody with a limit. As it stands on the page.
+  String? _timeNote;
+
+  String? _findTimeNote() {
+    final target = _target ?? (item: _item, position: Duration.zero);
+    return describeTimeFor(
+      target.item,
+      session.time.today.value,
+      position: target.position,
+      now: session.platform.clock.now(),
+    );
   }
 
   void _addButtons() {

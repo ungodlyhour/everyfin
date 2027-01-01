@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cast/cast.dart';
 import 'package:cast/fcast.dart' show FCastLine;
 import 'package:core/core.dart';
+import 'package:core/pick_words.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -653,11 +654,7 @@ class Session {
     onRefused: (account) => unawaited(_services.checkSignIn(account.token!)),
     onNews: (news) => _services.toasts.show(
       Toast(
-        switch (news) {
-          PickNews.together => t('picks_counts'),
-          PickNews.alone => t('picks_alone', {'name': account.userName}),
-          PickNews.notCounted => t('picks_not_counted', {'name': account.userName}),
-        },
+        describePickNews(news, host: account),
         icon: AppIcons.sofa,
         subject: 'picks',
       ),

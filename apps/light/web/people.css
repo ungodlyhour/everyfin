@@ -1,0 +1,49 @@
+/* Typing with the keys of a TV. */
+.typing-box { width: var(--typingWidth); }
+.typing-detail { margin-top: var(--typingDetail); color: var(--textMuted); }
+.typing .field { margin: var(--typingTop) 0 var(--typingGap); }
+.typing .button.shifted { background: var(--accent); color: var(--onFocus); }
+.typing .button.shifted.selected { background: var(--focus); }
+
+/* Choices on a page. */
+.library-options.listed { position: relative; z-index: auto; flex: 1; min-height: 0; width: 100%; padding: 0; }
+.listed .avatar, .who .avatar { --size: var(--inList); flex: none; }
+.with-faces .glyph:not(.chevron), .who .glyph:not(.chevron) { width: var(--inList); text-align: center; }
+
+.listed .clip { overflow: hidden; }
+
+/* Another device at the left and the people or servers at the right, below one title. */
+.address, .sign-in { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: 100%; height: 100%; padding: var(--signInTop) var(--signInLeft) var(--doorEnd); }
+.door-columns { display: flex; flex: 1; min-height: 0; margin-top: var(--entryTop); }
+.phone-entry, .door-code { position: relative; flex: 6; min-width: 0; margin-right: var(--entrySpace); }
+.door-side { position: relative; flex: 5; display: flex; flex-direction: column; min-width: 0; }
+.phone-entry .help { align-items: flex-start; margin-top: var(--entryGap); }
+.phone-entry .qr { width: var(--entryCode); height: var(--entryCode); margin-right: var(--entryInset); border-radius: var(--radius); }
+.phone-entry .type-code { font-size: var(--pairNumber); margin-bottom: var(--pairGap); }
+.phone-entry .instructions, .door-help > .type-body { color: var(--textMuted); white-space: pre-line; }
+.phone-entry .type-code, .door-code .type-code { color: var(--accent); letter-spacing: var(--code-letterSpacing); padding-left: calc(var(--code-letterSpacing) / 2); white-space: nowrap; }
+.door-status { display: flex; align-items: flex-start; flex: none; height: var(--serverStatus); margin-bottom: var(--serverSpace); color: var(--textMuted); }
+.door-status.failed, .door-message { color: var(--accent); }
+.door-status .fins, .door-title .fins { position: static; flex: none; transform: none; width: var(--statusFins); height: var(--statusFins); margin-left: var(--statusGap); }
+.address.without-code { padding: var(--serversTop) 0 0; align-items: center; }
+.address.without-code .phone-entry { display: none; }
+.address.without-code .heading, .address.without-code .door-columns { width: var(--serverRow); }
+.address.without-code .door-columns { margin-top: var(--serversGap); }
+
+.door-title { display: flex; align-items: center; margin-bottom: var(--doorInset); }
+.door-message:not(:empty) { margin-bottom: var(--doorMessage); }
+.door-notice:not(:empty) { flex: none; margin-top: var(--doorNotice); white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.sign-in.without-code .door-code { display: none; }
+.sign-in.without-code .door-columns::after { content: ""; flex: 4; }
+.door-code .fins { position: static; transform: none; margin-top: var(--codeGap); }
+.door-code .type-code, .door-help { margin-top: var(--codeGap); }
+.door-help, .guests { transform-origin: 0 0; }
+.door-help { width: var(--codeWidth); }
+.door-help { display: flex; align-items: flex-start; }
+.door-help .qr { width: var(--signInCode); height: var(--signInCode); margin-right: var(--helpGap); border-radius: var(--radius); }
+.guests { display: flex; flex-wrap: wrap; width: max-content; max-width: calc(var(--codeWidth) + var(--guestSpace)); margin-top: var(--guestGap); }
+.guest { width: var(--guestWidth); margin: 0 var(--guestSpace) var(--guestRows) 0; text-align: center; }
+.guest .avatar { --size: var(--guestFace); margin: 0 auto var(--guestName); }
+.door-code > .button { display: inline-block; margin-top: calc(var(--guestGap) - var(--guestRows)); }
+
+.held.dimmed { background: var(--scrim); }

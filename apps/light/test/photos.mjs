@@ -5,6 +5,7 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { albumPhotoId, answerPhotos, clipId, folders, libraries, photoId, photoLibrary } from './photo_server.mjs';
 import { serve } from './server.mjs';
 import { television } from './watch_tv.mjs';
+import { signIn } from './typing.mjs';
 
 let account, library, person;
 const broken = new Set();
@@ -822,14 +823,7 @@ async function checkFinding() {
 }
 
 try {
-  await see('.address input.selected');
-  await type(server.origin);
-  await press('Enter', 'Enter');
-  await wait("document.body.innerText.includes('Someone else')");
-  await press('Enter');
-  await see('input[type=password]');
-  await type('films');
-  await press('Enter', 'Enter');
+  await signIn({ press, type, see }, server.origin);
   await see('.home .card.selected, .home .navigation .selected');
   await checkHome();
   await checkList();

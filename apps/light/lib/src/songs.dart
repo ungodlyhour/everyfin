@@ -195,6 +195,7 @@ class _SongList with _Narrowing, _MusicOrder {
       session.library.revision.listen((_) => _renew()),
     ];
     page
+      ..resume = show
       ..press = _press
       ..repeat = ((key) => sections?.above == true ? page.press(key) : _press(key, isRepeat: true))
       ..hold = (() => _songs[_index] == null ? null : app.itemMenu(session, _songs[_index]!, show, pageId: whole?.id))

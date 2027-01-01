@@ -95,6 +95,7 @@ class _PhotoList {
       session.library.revision.listen((_) => _renew()),
     ];
     page
+      ..resume = show
       ..press = _press
       ..isBegun = (() => _menu.open)
       ..repeat = ((key) => tabs?.above == true ? page.press(key) : _press(key, isRepeat: true))

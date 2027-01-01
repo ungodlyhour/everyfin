@@ -55,6 +55,9 @@ class Places {
   bool preview = false;
   bool down = false;
 
+  /// Whether the remote is on the sofa. That stands between the face and the places, and is none of them.
+  bool onSofa = false;
+
   /// Whether these are from last time. The server also answers people about a library who may no longer see it, so none of
   /// them opens before it has named them again.
   bool areKept = false;
@@ -149,11 +152,14 @@ class _Bar {
     final line = add(page.root, 'navigation');
     _bar = add(line, 'bar');
     insert(0);
+    _sofa = add(_bar, 'button symbol');
+    add(_sofa, 'glyph sofa');
     _clip = add(_bar, 'places');
     _track = add(_clip, 'places-track');
     for (var i = 1; i < places.tabs.length; i++) {
       insert(i);
     }
+    final left = add(line, 'time-left type-label');
     final unnoted = add(line, 'unnoted glyph visibilityOff');
     final clock = add(line, 'clock type-label');
 
@@ -170,24 +176,32 @@ class _Bar {
 
     final minute = EveryMinute(page.app.platform.clock, tick);
     _stops = [
+      _showTime(page, places.session, left),
+      places.session.time.today.listen((_) => _reveal()),
       minute.stop,
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),
       places.session.isUnnoted.listen((_) => note()),
-      page.app.accounts.all.listen((_) => _showFace()),
+      page.app.accounts.all.listen((_) {
+        _showFace();
+        _offerSofa();
+      }),
+      places.session.plugin.offer(PluginFeature.picks).listen((_) => _offerSofa()),
+      places.session.profile.user.listen((_) => _offerSofa()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
     note();
     tick();
     focused = places.preview;
+    _offerSofa();
     if (focused) _select();
   }
 
   final Places places;
   final Page page;
   final buttons = <web.HTMLElement>[];
-  late final web.HTMLElement _bar, _clip, _track;
+  late final web.HTMLElement _bar, _sofa, _clip, _track;
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
@@ -238,7 +252,22 @@ class _Bar {
     }
     _tellCurrent();
     _reveal();
-    if (focused && page.bar == this && page.app.current == page) page.highlight(buttons[places.at]);
+    if (focused && page.bar == this && page.app.current == page) page.highlight(_chosen);
+  }
+
+  web.HTMLElement get _chosen => places.onSofa ? _sofa : buttons[places.at];
+
+  bool get _hasSofa => _sofa.parentElement != null;
+
+  void _offerSofa() {
+    final isOffered = _offersPicks(places.session);
+    if (isOffered == _hasSofa) return;
+    isOffered ? _bar.insertBefore(_sofa, _clip) : _sofa.remove();
+    if (places.onSofa) {
+      places.onSofa = false;
+      if (focused) _select();
+    }
+    _reveal();
   }
 
   void dispose() {
@@ -252,12 +281,14 @@ class _Bar {
   void enter() {
     under = page.focus;
     focused = true;
-    places.at = places.current;
+    places
+      ..onSofa = false
+      ..at = places.current;
     _select();
   }
 
   void _select() {
-    page.highlight(buttons[places.at]);
+    page.highlight(_chosen);
     _reveal();
   }
 
@@ -302,12 +333,33 @@ class _Bar {
     if (!focused) page.select(under);
   }
 
+  /// Returns whether the key was for the sofa alone. From there everything else is as it is from the face.
+  bool _pressSofa(Key key) {
+    if (places.onSofa) {
+      if (key == Key.ok) {
+        page.app.pick(places.session, places.returnToFace);
+        return true;
+      }
+      places.onSofa = false;
+      if (key == Key.left) _select();
+      return key == Key.left;
+    }
+    final leadsThere = key == Key.right && places.at == 0 || key == Key.left && places.at == 1;
+    if (!leadsThere || !_hasSofa) return false;
+    places
+      ..onSofa = true
+      ..at = 0;
+    _select();
+    return true;
+  }
+
   /// The song stands after the last place. Whoever holds the key to get to that wants to stop there.
   bool get _leadsToSong => places.at == buttons.length - 1 && page.song != null && !page.app.isKeyHeld;
 
   bool press(Key key) {
     if (!focused) return false;
     _change?.cancel();
+    if (_pressSofa(key)) return true;
     if (key == Key.back) {
       if (places.current == Places.home) {
         page.back();
@@ -338,9 +390,7 @@ web.HTMLElement avatar(web.Element parent, Session session, Account person) {
     add(parent, 'unnoted glyph visibilityOff').concealed = !session.isUnnoted.value;
   }
   final now = session.platform.accounts.find(person.id) ?? person;
-  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(now.userName.runes.take(1)));
-  if (now.imageTag case final tag?) _portrait(session.platform, face, session.client, now.userId, tag);
-  return face;
+  return _faceOf(session.platform, parent, now, session.platform.accounts.addressesOf(now.serverId));
 }
 
 void _portrait(LightPlatform platform, web.Element face, JellyfinClient client, String user, String tag) =>

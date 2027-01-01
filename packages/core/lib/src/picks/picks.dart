@@ -176,30 +176,37 @@ class Picks {
   /// Plays [pick] for everybody in the [round], once the server has said that it still suits all of them. Throws when it
   /// says nothing.
   Future<PickStart> play(PickRound round, Pick pick) async {
+    final (:start, :begin) = await ask(round, pick);
+    unawaited(begin?.call());
+    return start;
+  }
+
+  /// The same for whoever has to make room for it first. Nothing plays before they begin, which they can only when that is
+  /// what came of it.
+  Future<({PickStart start, Future<bool> Function()? begin})> ask(PickRound round, Pick pick) async {
     final (asked, choice, id) = (_player.ask(), round.choice, round.id);
     var chosen = pick;
     if (!isElsewhere) {
       final (:start, :versions) = await _tell(id, pick);
       if (asked != _player.asked.value || round.isClosed || choice != round.choice || id != round.id) {
-        return PickStart.givenUp;
+        return (start: PickStart.givenUp, begin: null);
       }
 
       if (start != PickStart.begun) {
-        return start;
+        return (start: start, begin: null);
       }
 
       chosen = Pick(item: pick.item, start: pick.start, versions: versions, genre: pick.genre);
     }
 
-    _begin(isElsewhere ? null : (round: id!, pick: chosen));
-    unawaited(
-      _player.play(
-        chosen.start,
-        request: asked,
-        tracks: TrackChoice(sourceId: chosen.start.id),
-      ),
+    final show = isElsewhere ? null : (round: id!, pick: chosen);
+    return (
+      start: PickStart.begun,
+      begin: () {
+        _begin(show);
+        return _player.play(chosen.start, tracks: TrackChoice(sourceId: chosen.start.id));
+      },
     );
-    return PickStart.begun;
   }
 
   Future<({PickStart start, Set<String> versions})> _tell(String? round, Pick pick) async {
