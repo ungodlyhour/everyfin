@@ -274,12 +274,9 @@ web.HTMLElement _corner(Page page, Session session) {
 void avatar(web.Element parent, Session session, Account person) {
   final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(person.userName.runes.take(1)));
   if (person.imageTag case final tag?) {
-    _portrait(face, session.client, person.userId, tag);
+    _portrait(session.platform, face, session.client, person.userId, tag);
   }
 }
 
-void _portrait(web.Element face, JellyfinClient client, String user, String tag) {
-  final image = add(face, 'art', null, 'img') as web.HTMLImageElement;
-  image.onerror = ((web.Event _) => image.remove()).toJS;
-  image.src = client.image.getUserImageUri(userId: user, tag: tag).toString();
-}
+void _portrait(LightPlatform platform, web.Element face, JellyfinClient client, String user, String tag) =>
+    _pictureAt(face, client.image.getUserImageUri(userId: user, tag: tag), platform.missedPictures);

@@ -250,21 +250,26 @@ extension Catalogue on App {
 
 web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, int width, int height) {
   if (readOutsideId(art.itemId) == null) {
-    return _pictureAt(parent, art.uriWithin(session.client, width: width, height: height), session);
+    final uri = art.uriWithin(session.client, width: width, height: height);
+    return _pictureAt(parent, uri, session.platform.missedPictures);
   }
   final image = _picture(parent);
   unawaited(session.outside.show(image, art, width));
   return image;
 }
 
-web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, Session session) {
+web.HTMLImageElement _pictureAt(web.Element parent, Uri uri, MissedPictures missed) {
   final image = _picture(parent);
   final giveUp = image.onerror;
   void miss(web.Event _) {
     image
       ..onerror = giveUp
       ..remove();
-    session.platform.missedPictures.add(image, parent, uri);
+    missed.add(parent, () async {
+      if (!await missed.isThere(uri) || !parent.isConnected) return;
+      parent.appendChild(image);
+      image.src = '$uri';
+    });
   }
 
   return image

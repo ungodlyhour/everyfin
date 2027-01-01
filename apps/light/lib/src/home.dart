@@ -173,14 +173,11 @@ class Backdrop {
     }
     final image = _pending = web.HTMLImageElement();
     image.className = 'art';
+    final uri = readOutsideId(art.itemId) == null
+        ? art.uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
+        : null;
     try {
-      if (readOutsideId(art.itemId) != null) {
-        await session.outside.show(image, art, pixels(widthOf('backdrop')));
-      } else {
-        image.src = art
-            .uriWithin(session.client, width: pixels(widthOf('backdrop')), height: pixels(heightOf('backdrop')))
-            .toString();
-      }
+      uri == null ? await session.outside.show(image, art, pixels(widthOf('backdrop'))) : image.src = '$uri';
       await image.decode().toDart;
       if (page.active && art == _wanted) {
         _image?.remove();
@@ -189,8 +186,13 @@ class Backdrop {
         _shown = art;
         root.appendChild(image);
       }
-    } catch (_) {
+    } catch (error) {
       // A missing backdrop must not hide the rows.
+      if (uri == null && error is! ServerUnreachable) return;
+      final missed = session.platform.missedPictures;
+      missed.add(root, () async {
+        if (art == _wanted && (uri == null || await missed.isThere(uri))) unawaited(_load());
+      });
     } finally {
       if (_image != image) image.removeAttribute('src');
       _pending = null;

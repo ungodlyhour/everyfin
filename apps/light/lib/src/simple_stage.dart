@@ -106,7 +106,7 @@ class _WhoElse extends _Drawer {
           'var(--people-${account.id.codeUnits.fold(0, (sum, unit) => sum + unit) % size('tones')})';
       final route = app.accounts.addressesOf(account.serverId);
       if (route != null && account.imageTag != null) {
-        _portrait(face, app.platform.client(route), account.userId, account.imageTag!);
+        _portrait(app.platform, face, app.platform.client(route), account.userId, account.imageTag!);
       }
       lines[index].insertBefore(face, lines[index].firstChild);
     }

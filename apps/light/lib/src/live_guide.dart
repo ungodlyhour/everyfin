@@ -584,11 +584,21 @@ class _LiveRow {
 
   void logo(Session session, String shape) {
     if (image.hasAttribute('src')) return;
-    if (channel?.channelLogo case final art?) {
-      image.src = art
-          .uriWithin(session.client, width: pixels(widthOf(shape)), height: pixels(heightOf(shape)))
-          .toString();
+    final art = channel?.channelLogo;
+    if (art == null) return;
+    final uri = art.uriWithin(session.client, width: pixels(widthOf(shape)), height: pixels(heightOf(shape)));
+    final missed = session.platform.missedPictures;
+    void miss(web.Event _) {
+      image.removeAttribute('src');
+      missed.add(station, () async {
+        // The row can be about another channel by then.
+        if (await missed.isThere(uri) && channel?.channelLogo == art && !image.hasAttribute('src')) image.src = '$uri';
+      });
     }
+
+    image
+      ..onerror = miss.toJS
+      ..src = '$uri';
   }
 
   void remove() {

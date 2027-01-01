@@ -27,6 +27,7 @@ import 'every_minute.dart';
 import 'library_grid.dart';
 import 'live_rules.dart';
 import 'look.dart';
+import 'missed_pictures.dart';
 import 'music_rest.dart';
 import 'network.dart' show WebLetterBoxes;
 import 'outside.dart';

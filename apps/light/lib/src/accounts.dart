@@ -103,7 +103,7 @@ extension Accounts on App {
             final button = form.button(label, () => choose(label));
             final face = add(button, 'avatar')..setAttribute('data-initial', String.fromCharCodes(label.runes.take(1)));
             if (user.id != null && user.primaryImageTag != null) {
-              _portrait(face, client, user.id!, user.primaryImageTag!);
+              _portrait(platform, face, client, user.id!, user.primaryImageTag!);
             }
           }
           final other = form.button(t('another_person'), () => choose(''));

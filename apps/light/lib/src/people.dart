@@ -67,7 +67,7 @@ extension People on App {
       final portrait = add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
       final route = accounts.addressesOf(person.serverId);
       if (route != null && person.imageTag != null)
-        _portrait(portrait, platform.client(route), person.userId, person.imageTag!);
+        _portrait(platform, portrait, platform.client(route), person.userId, person.imageTag!);
       final name = add(face, 'name', person.userName);
       if (person.pin != null) add(name, 'glyph lock');
       if (person.isSignedOut || multiple) add(face, 'label', person.isSignedOut ? t('signed_out') : person.serverName);

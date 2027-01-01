@@ -362,7 +362,11 @@ class _PhotoTile {
     if (_image != null) return;
     if (item?.wide case final art?) {
       // By the width alone, because an upright photo fills the tile too.
-      _image = _pictureAt(_frame, art.uri(session.client, width: pixels(size('photoWidth'))), session);
+      _image = _pictureAt(
+        _frame,
+        art.uri(session.client, width: pixels(size('photoWidth'))),
+        session.platform.missedPictures,
+      );
     }
   }
 
