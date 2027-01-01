@@ -23,10 +23,14 @@ void main() {
       for (final size in TextSize.values) {
         ctx.session.books.preferences.textSize.value = size;
         await ctx.settle();
-        final pieces = tester.widget<TextPageView>(find.byType(TextPageView).first).page.pieces.cast<LinesPiece>();
-        for (final LinesPiece(:place, :painter, :above) in pieces) {
+        final pieces = tester
+            .widget<TextPageView>(find.byType(TextPageView).first)
+            .page
+            .pieces
+            .cast<LinesPiece<PaintedText>>();
+        for (final LinesPiece(:place, :paragraph, :above) in pieces) {
           var edge = 0.0;
-          final edges = [edge, for (final line in painter.computeLineMetrics()) edge += line.height];
+          final edges = [edge, for (final line in paragraph.painter.computeLineMetrics()) edge += line.height];
           for (final cut in [above, above + place.height]) {
             expect(edges.any((edge) => (edge - cut).abs() < 0.1), isTrue, reason: '$size: $cut is within a line');
           }

@@ -3,6 +3,7 @@ import 'package:client/i18n.dart';
 import 'package:client/screens/books/book_picture.dart';
 import 'package:client/screens/books/book_screen.dart';
 import 'package:client/screens/books/comic_page.dart';
+import 'package:client/screens/books/page_look.dart';
 import 'package:client/screens/books/place_bar.dart';
 import 'package:client/screens/books/text_page.dart';
 import 'package:client/screens/books/text_reader.dart';

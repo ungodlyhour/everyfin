@@ -14,8 +14,8 @@ void main() {
     BookPreferences(MemoryStore(), 'me')
       ..textSize.value = size
       ..hasTwoColumns.value = hasTwoColumns,
-    screen: screen,
-    around: const TextStyle(fontFamily: 'Figtree'),
+    width: screen.width,
+    height: screen.height,
   );
 
   Future<List<BookPage>> make(
@@ -35,7 +35,8 @@ void main() {
       ),
     );
     final chapter = await book.getChapter(0);
-    return PageLayout(book: book, look: look ?? newLook(), isRightToLeft: isRightToLeft).make(chapter.blocks);
+    final make = pageMaker(book, look ?? newLook(), around: const TextStyle(fontFamily: 'Figtree'));
+    return make(chapter.blocks, isRightToLeft: isRightToLeft);
   }))!;
 
   String sentence(int number) =>
@@ -64,8 +65,8 @@ void main() {
           for (final (index, page) in pages.indexed) {
             expect(page.start, index == 0 ? 0 : pages[index - 1].end);
             for (final piece in page.pieces) {
-              expect(look.pageArea.inflate(0.1).contains(piece.place.topLeft), isTrue);
-              expect(look.pageArea.inflate(0.1).contains(piece.place.bottomRight), isTrue);
+              expect(look.pageArea.rect.inflate(0.1).contains(piece.place.rect.topLeft), isTrue);
+              expect(look.pageArea.rect.inflate(0.1).contains(piece.place.rect.bottomRight), isTrue);
             }
           }
         });
@@ -90,7 +91,7 @@ void main() {
 
     final picture = pages.single.pieces.single;
     expect(picture, isA<PicturePiece>());
-    expect(picture.place.center.dx, screen.width / 2);
+    expect(picture.place.rect.center.dx, screen.width / 2);
     expect(picture.place.height, newLook().pageArea.height);
   });
 
@@ -102,7 +103,7 @@ void main() {
     );
 
     final picture = pages.expand((page) => page.pieces).whereType<PicturePiece>().single;
-    expect(picture.place.width, moreOrLessEquals(newLook().columnSize.width));
+    expect(picture.place.width, moreOrLessEquals(newLook().columnWidth));
     expect(pages.map((page) => page.text).join('\n'), 'Before.\nAfter.');
   });
 

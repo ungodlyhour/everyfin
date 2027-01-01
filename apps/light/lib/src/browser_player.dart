@@ -31,6 +31,7 @@ class BrowserPlayer implements VideoPlayer {
       if (_plays('audio/mpeg')) 'mp3',
     ],
     picksSound: false,
+    speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
     segmentFormat: SegmentFormat.fmp4,
     segmentVideoCodecs: const ['h264'],
     segmentAudioCodecs: const ['aac'],

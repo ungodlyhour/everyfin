@@ -34,6 +34,7 @@ bool canBrowse(BaseItemDto view) =>
       CollectionType.music ||
       CollectionType.homevideos ||
       CollectionType.musicvideos ||
+      CollectionType.books ||
       CollectionType.unknown ||
       null => true,
       _ => false,
@@ -63,11 +64,10 @@ class LightPlatform {
     BaseItemKind.photoAlbum,
     BaseItemKind.musicVideo,
     BaseItemKind.person,
+    BaseItemKind.book,
+    BaseItemKind.audioBook,
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
-
-  /// Nobody reads a book on such a TV.
-  bool canShow(Shelf row) => row.kind != ShelfKind.continueReading && row.view?.collectionType != CollectionType.books;
 
   bool get canExit => _tizen != null;
   void exit() => _application().exit();

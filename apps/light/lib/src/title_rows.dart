@@ -15,6 +15,7 @@ String _signOf(BaseItemDto item) => switch (item.collectionType) {
   CollectionType.playlists => 'queue',
   CollectionType.music || CollectionType.musicvideos => 'music',
   CollectionType.homevideos || CollectionType.photos => 'photo',
+  CollectionType.books => 'book',
   _ => switch (item.type) {
     BaseItemKind.collectionFolder || BaseItemKind.userView || BaseItemKind.folder => 'folder',
     BaseItemKind.boxSet => 'collection',
@@ -23,6 +24,7 @@ String _signOf(BaseItemDto item) => switch (item.collectionType) {
     BaseItemKind.musicAlbum => 'album',
     BaseItemKind.audio => 'music',
     BaseItemKind.photo || BaseItemKind.photoAlbum => 'photo',
+    BaseItemKind.book || BaseItemKind.audioBook => 'book',
     BaseItemKind.tvChannel || BaseItemKind.program || BaseItemKind.recording => 'liveTv',
     _ => 'movie',
   },

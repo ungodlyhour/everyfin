@@ -154,6 +154,14 @@ class _PlayingOptions extends _Options {
     ], detail: (i) => formatClock(chapters[i].start));
   }
 
+  void speed() => choose(
+    t('speed'),
+    session.platform.playing.capabilities.speeds,
+    playback.state.value.speed,
+    describeSpeed,
+    player.setSpeed,
+  );
+
   /// Everything else about the video or the channel that plays. What is not beside this menu comes [first].
   void more({List<_Option> first = const []}) {
     final state = playback.state.value;
@@ -219,12 +227,7 @@ class _PlayingOptions extends _Options {
           icon: 'quality',
         ),
       if (capabilities.speeds.length > 1 && player.canSetSpeed)
-        _option(
-          t('speed'),
-          () => choose(t('speed'), capabilities.speeds, state.speed, describeSpeed, player.setSpeed),
-          detail: describeSpeed(state.speed),
-          icon: 'speed',
-        ),
+        _option(t('speed'), speed, detail: describeSpeed(state.speed), icon: 'speed'),
       if (capabilities.pictureShapes.length > 1)
         _option(
           t('picture_size'),

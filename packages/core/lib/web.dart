@@ -4,5 +4,6 @@ library;
 export 'src/browser_files.dart';
 export 'src/browser_store.dart';
 export 'src/browser_table.dart';
+export 'src/own_inflater.dart';
 export 'src/web_background.dart';
 export 'src/web_inflater.dart';

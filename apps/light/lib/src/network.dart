@@ -125,22 +125,48 @@ class NetworkRequests implements ApiTransport, FileReader {
     required int end,
     int wholeLimit = wholeFileLimit,
   }) async {
-    final xhr = await _ask(
-      ApiRequest(
-        method: 'GET',
-        uri: uri,
-        headers: {'Authorization': authorization, 'Range': 'bytes=$start-${end - 1}'},
-      ),
+    Future<web.XMLHttpRequest> ask([Map<String, String> range = const {}]) => _ask(
+      ApiRequest(method: 'GET', uri: uri, headers: {'Authorization': authorization, ...range}),
       limit: wholeLimit,
     );
-    final bytes = _bytes(xhr);
-    if (xhr.status == 200) {
+    FilePart readWhole(web.XMLHttpRequest xhr) {
+      if (xhr.status != 200) throw ApiException.fromStatus(xhr.status, uri.path);
+      final bytes = _bytes(xhr);
       if (bytes.length > wholeLimit) throw const FileTooLarge();
       return FilePart(bytes: bytes, start: 0, total: bytes.length);
     }
-    if (xhr.status != 206) throw ApiException.fromStatus(xhr.status, uri.path);
+
+    final xhr = await ask({'Range': 'bytes=$start-${end - 1}'});
+    if (xhr.status == 416 && start == 0) return FilePart(bytes: Uint8List(0), start: 0, total: 0);
+    if (xhr.status != 206) return readWhole(xhr);
     final range = RegExp(r'bytes (\d+)-\d+/(\d+)').firstMatch(xhr.getResponseHeader('Content-Range') ?? '');
-    if (range == null) throw const ServerUnreachable('Missing range');
-    return FilePart(bytes: bytes, start: int.parse(range[1]!), total: int.parse(range[2]!));
+    if (range != null) return FilePart(bytes: _bytes(xhr), start: int.parse(range[1]!), total: int.parse(range[2]!));
+    final total = start > 0 && _lengths.containsKey(uri) ? _lengths[uri] : await _findLength(uri, authorization);
+    return total == null ? readWhole(await ask()) : FilePart(bytes: _bytes(xhr), start: start, total: total);
+  }
+
+  /// How long the files are whose parts do not say so.
+  final _lengths = <Uri, int>{};
+
+  /// A server at another address has to allow that the page sees which part it is. The length of a whole file it always
+  /// sees, unless the server does not know that itself.
+  Future<int?> _findLength(Uri uri, String authorization) async {
+    final xhr = web.XMLHttpRequest();
+    final length = Completer<int?>();
+    void look() {
+      if (length.isCompleted || xhr.readyState < web.XMLHttpRequest.HEADERS_RECEIVED) return;
+      length.complete(xhr.status == 200 ? int.tryParse(xhr.getResponseHeader('Content-Length') ?? '') : null);
+      xhr.abort();
+    }
+
+    xhr
+      ..open('GET', '$uri')
+      ..timeout = 30000
+      ..setRequestHeader('Authorization', authorization)
+      ..onreadystatechange = ((web.Event _) => look()).toJS
+      ..send();
+    final found = await length.future;
+    if (found != null) _lengths[uri] = found;
+    return found;
   }
 }

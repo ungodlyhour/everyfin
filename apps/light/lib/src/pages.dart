@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:math' show max, min;
+import 'dart:math' show max, min, sqrt;
+import 'dart:typed_data';
 
 import 'package:core/about_words.dart';
 import 'package:core/arrival_words.dart';
+import 'package:core/book_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:core/core.dart' as core show Place;
@@ -48,6 +50,11 @@ part 'arrivals.dart';
 part 'artist.dart';
 part 'asking.dart';
 part 'below_grid.dart';
+part 'book_comic.dart';
+part 'book_page.dart';
+part 'book_pictures.dart';
+part 'book_reader.dart';
+part 'book_text.dart';
 part 'care.dart';
 part 'care_page.dart';
 part 'care_pick.dart';
@@ -282,6 +289,7 @@ class App {
       ((web.KeyboardEvent event) {
         final code = event.keyCode;
         platform.presses.down(code);
+        isKeyHeld = event.repeat;
         final key = Key.of(code);
         final typing = web.document.activeElement?.tagName == 'INPUT';
         if (key == null && !typing) {
@@ -297,7 +305,6 @@ class App {
           if (keys.press(name, repeat: event.repeat)) return event.preventDefault();
         }
         if (noticePress()) return event.preventDefault();
-        isKeyHeld = event.repeat;
         final page = current;
         if (page == null) return;
         if (key == null) {
@@ -332,6 +339,7 @@ class App {
       'keyup',
       ((web.KeyboardEvent event) {
         platform.presses.up(event.keyCode);
+        isKeyHeld = false;
         if (Key.of(event.keyCode) case final key?) {
           if (music?.selected == true) {
             music?._playing?.release(key);

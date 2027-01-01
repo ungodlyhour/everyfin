@@ -797,10 +797,6 @@ void main() {
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',
       for (final typeface in Typeface.values) 'typeface_${typeface.name}',
-      for (final size in TextSize.values) 'text_size_${keyOf(size)}',
-      for (final colours in PageColours.values) 'page_colours_${keyOf(colours)}',
-      for (final view in ComicView.values) 'comic_pages_${keyOf(view)}',
-      for (final direction in ReadingDirection.values) 'reading_direction_${keyOf(direction)}',
       for (final sort in MusicSort.values)
         if (sort != MusicSort.albumArtist) 'sort_${sort.name}',
       for (final place in PermitPlace.values) 'new_version_permit_${keyOf(place)}',

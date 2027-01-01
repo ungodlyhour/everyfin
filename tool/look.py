@@ -904,6 +904,48 @@ TITLES = [(name, "../" + file, pattern) for file, found in {
 }.items() for name, pattern in found]
 
 
+# A book and its pages.
+BOOKS = [(name, "../" + file, pattern) for file, found in {
+    "screens/books/reader_frame": (
+        ("bookTop", r"top: ([1-9]\d*)\)\.copyWith\(bottom"),
+        ("bookTopShade", r"top: [1-9]\d*\)\.copyWith\(bottom: (\d+)"),
+        ("bookFoot", r"_buildControls\(\) => Container\([\s\S]*?bottom: (\d+)\)"),
+        ("bookFootShade", r"_buildControls\(\) => Container\([\s\S]*?copyWith\(top: (\d+)"),
+        ("unnotedGap", r"UnnotedSign\(padding: EdgeInsetsDirectional.only\(start: (\d+)"),
+        ("bookButtons", r"const SizedBox\(height: (\d+)\),\s*ButtonRow\(focusNode: _buttons"),
+    ),
+    "screens/books/place_bar": (
+        ("bookBarHeight", r"_height = (\d+)"),
+        ("bookBarLit", r"height: _hasFocus \? (\d+)"),
+        ("bookBarThin", r"height: _hasFocus \? \d+ : (\d+)"),
+        ("bookBarRadius", r"BorderRadius.circular\((\d+)\)"),
+        ("bookBarMark", r"width: (\d+),\s*height: \d+,\s*decoration"),
+        ("bookBarAbove", r"bottom: _height \+ (\d+)"),
+    ),
+    "components/line_mouse": (
+        ("bookBarWidest", r"class LineLabel [\s\S]*?maxWidth: (\d+)"),
+        ("bookBarSide", r"class LineLabel [\s\S]*?horizontal: (\d+)"),
+        ("bookBarPad", r"class LineLabel [\s\S]*?vertical: (\d+)"),
+    ),
+    "screens/books/text_page": (
+        ("bookDot", r"_dot = (\d+)"),
+        ("bookDots", r"_dotGap = (\d+)"),
+        ("bookOverhang", r"_overhang = (\d+)"),
+        ("bookBeside", r"spacing: (\d+)"),
+    ),
+    "screens/books/book_image": (("bookGround", r"_margin = (\d+)"),),
+    "screens/books/book_screen": (
+        ("bookMissing", r"AppIcons.book, size: (\d+)"),
+        ("bookMissingGap", r"spacing: (\d+),\s*children: \[\s*const Icon\(AppIcons.book"),
+        ("bookMissingWidth", r"width: (\d+)"),
+    ),
+    "screens/books/comic_page": (
+        ("comicMissing", r"AppIcons.photo, size: (\d+)"),
+        ("comicMissingGap", r"spacing: (\d+),\s*children: \[\s*const Icon\(AppIcons.photo"),
+    ),
+}.items() for name, pattern in found]
+
+
 def light(data):
     """The DOM and the window of cards use the same logical pixels."""
     sizes = data["sizes"]
@@ -974,6 +1016,7 @@ def light(data):
         ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
         ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
         ("playingCover", "../screens/music/now_playing_screen", r"size: _coverSize\(\s*(\d+)"),
+        ("largePicture", "artwork_image", r"_large = (\d+)"),
         ("personActions", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: \d+\),\s*SizedBox\(\s*height: (\d+)"),
         ("actionsGap", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: (\d+)"),
         ("pinWidth", "digit_input", r"_keyboardWidth = (\d+)"),
@@ -1055,6 +1098,7 @@ def light(data):
         ("waitWidth", "../screens/music/song_list", r"width: (\d+),\s*height: \d+,\s*decoration"),
         ("waitHeight", "../screens/music/song_list", r"width: \d+,\s*height: (\d+),\s*decoration"),
         *PHOTOS,
+        *BOOKS,
         *TITLES,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
@@ -1139,6 +1183,7 @@ def light(data):
     for name, (colours, stops) in zip(("side", "down"), re.findall(r"colors: \[(.*?)\],\s*stops: \[(.*?)\]", fade)[:2], strict=True):
         for i, (c, stop) in enumerate(zip(colours.split(", "), stops.split(", "), strict=True)):
             data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
+    books(data)
     simple_home(data)
     care(data)
     # What there is outside the library.
@@ -1359,6 +1404,20 @@ def simple_home(data):
     palette.update({name + "Share": sizes[name] / 100 for name in ("logoSide", "logoAbove", "logoBelow")})
     palette.update(digitShare=digit, iconShare=float(re.search(r"size: font \* ([\d.]+)", pages["large_buttons"])[1]),
                    faceShare=float(re.search(r"size \* ([\d.]+)\)\),\s+\),\s+\),\s+\),", pages["places"])[1]))
+
+
+def books(data):
+    """The colours of pages and of what stands over them."""
+    folder, palette = CLIENT / "screens/books", data["palette"]
+    look = (folder / "page_look.dart").read_text()
+    for name, *parts in re.findall(r"PageColours\.(\w+) => \(paper: (.+?), ink: (.+?), quiet: (.+\))\),", look):
+        tones = [colour(part.removeprefix("const ").removeprefix("Palette."), palette) for part in parts]
+        palette[f"page-{name}"] = dict(zip(("paper", "ink", "quiet"), tones))
+    frame = (folder / "reader_frame.dart").read_text()
+    palette["bookAbove"] = fade(frame, palette, "_fromTop =")
+    palette["bookBelow"] = fade(frame, palette, "_fromBottom =", "to top, ")
+    track = re.search(r"Color\(0x[0-9A-F]{8}\)", (folder / "place_bar.dart").read_text())
+    palette["bookBarTrack"] = colour(track[0], palette)
 
 
 def care(data):

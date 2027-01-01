@@ -171,6 +171,11 @@ async function checkAbove() {
   await see('.alone .corner.selected');
   await press('Down');
   assert.equal(await lit(), first);
+  await press('Enter');
+  await see('.library-options .selected');
+  assert.ok((await all('.library-options .option-label')).includes('Continue reading'), 'Every row can be put there');
+  await press('Escape');
+  await gone('.library-options');
   await press('Escape');
   await isLit('Rows');
 

@@ -51,9 +51,6 @@ class _SimpleStage implements SimpleStage {
   void renew() => _session.board.renew();
 
   @override
-  bool canOpen(SimplePlace place) => _app.canOpenPlace(place);
-
-  @override
   Future<void> open(SimplePlace place) async {
     _app.saver.touch();
     _app.music?.wake();

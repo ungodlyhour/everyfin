@@ -79,7 +79,6 @@ class Home {
     required LiveTv liveTv,
     required KeptViews kept,
     required KeptRows keptRows,
-    bool Function(Shelf)? include,
   }) : _client = client,
        _library = library,
        _profile = profile,
@@ -87,8 +86,7 @@ class Home {
        _logger = logger,
        _liveTv = liveTv,
        _kept = kept,
-       _keptRows = keptRows,
-       _include = include {
+       _keptRows = keptRows {
     library.revision.listen((_) => _onChange());
     liveTv.revision.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
     _arrangement = _describe(profile.user.value);
@@ -118,7 +116,6 @@ class Home {
   final LiveTv _liveTv;
   final KeptViews _kept;
   final KeptRows _keptRows;
-  final bool Function(Shelf)? _include;
   final shelves = Shelves();
   late final _source = ItemSource(_client, fields: describedFields);
 
@@ -338,7 +335,7 @@ class Home {
     bool isNew(HomeSection section) =>
         !(_preferences.isNextUpMerged.value && _merged.contains(section) && seen.any(_merged.contains)) &&
         seen.add(section);
-    final arranged = <Shelf>[
+    shelves.show([
       for (final row in rows.all)
         ...switch (row) {
           PinnedRow() => [_pinned(row)],
@@ -349,9 +346,7 @@ class Home {
           },
         },
       ..._suggestions.rows,
-    ];
-    final include = _include;
-    shelves.show(include == null ? arranged : arranged.where(include).toList());
+    ]);
   }
 
   List<Shelf> _shelvesFor(HomeSection section, List<BaseItemDto> views) => switch (section) {

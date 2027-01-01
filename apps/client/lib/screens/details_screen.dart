@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/book_words.dart';
 import 'package:core/core.dart';
 import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
@@ -321,7 +322,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
       if (canRead) ...[
         PageAction(
           RowAction(
-            label: t(_item.isStarted ? 'read_on' : 'read'),
+            label: describeReading(_item),
             icon: AppIcons.book,
             isMain: true,
             onSelect: () => openBook(context, _item),
@@ -636,13 +637,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           id: 'volumes',
           title: _item.wholeName!,
           items: _related.volumes,
-          caption: (volume) => (
-            title: volume.name ?? '',
-            detail: switch (volume.runtime) {
-              final Duration runtime when volume.isPlayable => formatRuntime(runtime),
-              _ => volume.years,
-            },
-          ),
+          caption: captionVolume,
           initialIndex: max(0, _related.volumes.indexWhere((volume) => volume.id == _item.id)),
           // As with episodes, Back leads out of the series in one step.
           onSelect: (volume) => volume.id == _item.id ? null : openItem(context, volume, isReplacing: true),

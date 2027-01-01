@@ -100,7 +100,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
       return json({ Id: 'settings', CustomPrefs: { settings: JSON.stringify(state.followed) } });
     }
     if (live?.answer(path, search, body, json, send)) return;
-    if (reply?.({ method: request.method, headers: request.headers, path, search, body, send, json, server })) return;
+    if (reply?.({ method: request.method, headers: request.headers, path, search, body, send, json, server, response })) return;
     if (path === '/report') {
       state.reports.push(body);
       console.log(JSON.stringify(body));
@@ -123,6 +123,14 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
       const sound = item.Type === 'Audio' ? { TranscodingUrl: '/Audio/' + item.Id + '/stream.aac' } : {};
       return json({ MediaSources: [{ ...item.Source, ...sound, SupportsDirectPlay: true }], PlaySessionId: 'watch' });
     }
+    /** An old browser finds no place in what it cannot have in parts. */
+    const sendFrom = (file, type) => {
+      const from = Number(/bytes=(\d+)/.exec(request.headers.range)?.[1] || 0);
+      response.setHeader('Accept-Ranges', 'bytes');
+      response.setHeader('Content-Length', file.length - from);
+      if (request.headers.range) response.setHeader('Content-Range', `bytes ${from}-${file.length - 1}/${file.length}`);
+      return send(request.headers.range ? 206 : 200, file.subarray(from), type);
+    };
     if (/^\/Audio\/[^/]+\/stream/.test(path)) {
       // One minute of silence at 8 kHz, mono, 16-bit PCM.
       const wav = Buffer.alloc(44 + 60 * 16000);
@@ -138,15 +146,11 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
       wav.writeUInt16LE(16, 34);
       wav.write('data', 36);
       wav.writeUInt32LE(wav.length - 44, 40);
-      return send(200, wav, 'audio/wav');
+      return sendFrom(wav, 'audio/wav');
     }
     if (path.startsWith('/Videos/') && path.endsWith('/stream.mp4')) {
       const video = film ?? readFileSync('site/public/films/download.mp4');
-      const from = Number(/bytes=(\d+)/.exec(request.headers.range)?.[1] || 0);
-      response.setHeader('Accept-Ranges', 'bytes');
-      response.setHeader('Content-Length', video.length - from);
-      if (request.headers.range) response.setHeader('Content-Range', `bytes ${from}-${video.length - 1}/${video.length}`);
-      return send(request.headers.range ? 206 : 200, video.subarray(from), 'video/mp4');
+      return sendFrom(video, 'video/mp4');
     }
     if (path === '/Sessions/Playing') state.start = body.PositionTicks;
     if (path === '/Sessions/Playing/Stopped') {

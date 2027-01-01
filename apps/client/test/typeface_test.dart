@@ -1,5 +1,6 @@
 import 'package:client/components/toasts.dart';
 import 'package:client/screens/books/book_screen.dart';
+import 'package:client/screens/books/page_layout.dart';
 import 'package:client/screens/books/text_page.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
@@ -102,7 +103,11 @@ void main() {
   testWidgets('books are laid out in it', (tester) async {
     final book = newBook('b1');
     final ctx = await openBookOf(tester, item: book, file: newStory());
-    String? family() => tester.widget<TextPageView>(find.byType(TextPageView)).page.look.around.fontFamily;
+    String? family() {
+      final pieces = tester.widget<TextPageView>(find.byType(TextPageView)).page.pieces;
+      return pieces.whereType<LinesPiece<PaintedText>>().first.paragraph.painter.text!.style!.fontFamily;
+    }
+
     expect(family(), _ordinary);
 
     await ctx.back();
