@@ -204,12 +204,54 @@ async function checkSongs() {
   console.log('All songs of a library are a list, which plays from any of them');
 }
 
+/** Each library can be carried to another place, and opens where somebody wants it to. */
+async function checkArranging() {
+  await press(...Array(4).fill('Escape'), 'Up');
+  for (let i = 0; i < 20 && !await run("!!document.querySelector('.navigation .selected[data-settings]')"); i++) await press('Right');
+  await press('Enter', 'Down');
+  await isLit('Home');
+  await press('Right');
+  for (let i = 0; i < 20 && !(await lit()).startsWith('Arrange libraries'); i++) await press('Down');
+  await press('Enter');
+  await see('.library-rows .entry.selected');
+  const names = () => run("Array.from(document.querySelectorAll('.library-rows .entry')).sort((a, b) => a.offsetTop - b.offsetTop).map(row => row.querySelector('.type-label').textContent)");
+  const before = await names();
+  for (let i = 0; i < 9 && await lit() !== 'Music'; i++) await press('Down');
+  await press('Enter');
+  await isLit('Move');
+  await press('Enter');
+  await see('.entry.lifted');
+  await press('Up', 'Escape');
+  assert.deepEqual(await names(), before, 'Back puts it where it was');
+  await press('Enter', 'Enter', 'Up', 'Up', 'Enter');
+  const moved = before.filter(name => name !== 'Music');
+  moved.splice(before.indexOf('Music') - 2, 0, 'Music');
+  assert.deepEqual(await names(), moved);
+
+  await press('Enter', 'Down', 'Down', 'Down');
+  await isLit('Opens on');
+  await press('Enter', 'Down', 'Down', 'Down', 'Enter');
+  await wait(async () => (await text('.setting.selected .option-chosen')) === 'Artists');
+  await press('Escape');
+  await wait(async () => (await text('.entry.selected .note')) === 'Opens on Artists');
+  await press('Escape', 'Escape', 'Escape', 'Escape');
+  await see('.home .card.selected');
+  await press('Up');
+  for (let i = 0; i < 12 && await lit() !== 'Music'; i++) await press('Right');
+  await wait(async () => (await all('.navigation .button')).filter(name => before.includes(name)).indexOf('Music') === moved.indexOf('Music'));
+  await press('Enter');
+  await see('.library .card.round.selected');
+  assert.equal(await text('.sub-bar .current'), 'Artists');
+  console.log('A library is carried to another place, and opens where somebody wants it to');
+}
+
 try {
   await see('.home .card.selected');
   await checkTabs();
   await checkOrder();
   await checkGenre();
   await checkSongs();
+  await checkArranging();
   assert.deepEqual(page.problems, []);
 } catch (error) {
   if (process.env.LIGHT_SHOTS) await page.shoot(`${process.env.LIGHT_SHOTS}/music-problem.png`);

@@ -989,6 +989,8 @@ def light(data):
         ("entryHeight", "../screens/details/playlist_screen", r"_wide = Size\(\d+, (\d+)"),
         ("entryWidth", "../screens/details/playlist_screen", r"_wide = Size\((\d+)"),
         ("songCover", "../screens/details/playlist_screen", r"_square = Size.square\((\d+)"),
+        ("libraryWidth", "../screens/settings/libraries_page", r"_picture = Size\((\d+),"),
+        ("libraryHeight", "../screens/settings/libraries_page", r"_picture = Size\(\d+, (\d+)"),
         ("rowExtra", "row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)"),
         ("splitLeft", "split_page", r"copyWith\(start: (\d+)"),
         ("optionHeight", "option_menu", r"defaultRowHeight = (\d+)"),

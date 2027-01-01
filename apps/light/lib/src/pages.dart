@@ -100,6 +100,7 @@ part 'search_outside.dart';
 part 'search_page.dart';
 part 'season_window.dart';
 part 'settings.dart';
+part 'settings_libraries.dart';
 part 'settings_own.dart';
 part 'settings_playback.dart';
 part 'settings_requests.dart';

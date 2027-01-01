@@ -510,6 +510,10 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .setting-name .glyph { margin-right: var(--optionGap); }
 .setting-pane { position: absolute; left: calc(var(--gutter) - var(--optionInset) + var(--namesWidth) + var(--namesGap)); right: calc(var(--gutter) - var(--optionInset)); top: var(--topBar); bottom: 0; max-width: var(--optionWidth); display: flex; flex-direction: column; }
 .alone .setting-pane { left: calc((var(--canvas-w) - var(--optionWidth))/2); width: var(--optionWidth); top: var(--settingsAlone); }
+.library-rows { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.library-rows .track { margin-top: var(--titleTop); }
+.library-rows .note:empty { display: none; }
+.library-rows .cover .glyph { font-size: var(--missing-fontSize); color: var(--textMuted); }
 .setting-head { flex: none; padding-bottom: var(--settingsGap); }
 .alone .setting-head { padding-bottom: var(--settingsBelow); }
 .licence { white-space: pre-line; overflow-wrap: break-word; padding-bottom: var(--gutter); color: var(--textMuted); }

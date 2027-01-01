@@ -461,62 +461,8 @@ class _Settings {
     show,
   );
 
-  void _libraries() => app.load(arrangement.getLibraries, (all) {
-    final libraries = all.toList();
-    var index = 0;
-    void list() => _alone(
-      t('libraries_arrange'),
-      show,
-      (panel) => [
-        _group([
-          for (final (i, library) in libraries.indexed)
-            _option(library.name ?? '', () {
-              index = i;
-              _alone(
-                library.name ?? '',
-                list,
-                (panel) => [_group(_library(panel, library, libraries, (i) => index = i))],
-              );
-            }, leadsOn: true),
-        ]),
-      ],
-      at: index,
-    );
-    list();
-  }, show);
-
-  List<_Option> _library(
-    _PlayingOptions panel,
-    BaseItemDto library,
-    List<BaseItemDto> libraries,
-    void Function(int) onMove,
-  ) {
-    final sections = LibrarySection.of(library);
-    return [
-      if (profile.canChange) ...[
-        if (libraries.length > 1)
-          _option(
-            t('move'),
-            () => panel.choose(t('move'), libraries, library, (v) => v.name ?? '', (place) {
-              final index = libraries.indexOf(place);
-              libraries.remove(library);
-              libraries.insert(index, library);
-              arrangement.saveOrder(libraries);
-              onMove(index);
-            }),
-            detail: t('library_move_about'),
-            leadsOn: true,
-          ),
-        panel.flag(t('library_hide'), arrangement.isHidden(library)),
-        if (hasNews(library)) panel.flag(t('library_leave_out'), arrangement.isLeftOut(library)),
-      ],
-      if (sections.length > 1 && library.collectionType != CollectionType.music)
-        panel.setting(t('library_start'), profile.custom(LibrarySection.startSettingFor(library)), [
-          '',
-          for (final section in sections.skip(1)) section.stored,
-        ], (value) => describeSection(sections.where((s) => s.stored == value).firstOrNull ?? sections.first, library)),
-    ];
-  }
+  void _libraries() =>
+      app.load(arrangement.getLibraries, (libraries) => _LibraryRows(this, libraries.toList()).show(), show);
 
   /// A small screen with a line of subtitles, just as they will be on the large one.
   void _example(web.HTMLElement parent) {
