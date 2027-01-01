@@ -57,9 +57,11 @@ class SimpleBoard {
   Timer? _later;
   Timer? _confirmation;
 
-  /// Puts them on the screen. Nothing is asked for while they are not [isInFront].
-  void open({required bool Function() isInFront, required void Function() onChange}) {
+  /// Puts them on the screen. Nothing is asked for while they are not [isInFront]. Returns what takes them off it again, but
+  /// not once they have been put there anew.
+  void Function() open({required bool Function() isInFront, required void Function() onChange}) {
     close();
+    final opened = _opened;
     _isInFront = isInFront;
     _onChange = onChange;
     _failure = null;
@@ -73,6 +75,7 @@ class SimpleBoard {
       _onChange?.call();
       if (before != null) renew();
     });
+    return () => opened == _opened ? close() : null;
   }
 
   void close() {

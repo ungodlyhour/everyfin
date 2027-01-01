@@ -26,6 +26,7 @@ import 'package:client/screens/simple_home/large_buttons.dart';
 import 'package:client/screens/simple_home/places.dart';
 import 'package:client/screens/simple_home/title.dart';
 import 'package:core/core.dart';
+import 'package:core/words.dart' show reading;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1332,6 +1333,29 @@ void main() {
     expect(ctx.session.watch.channel.value, isNotNull);
     await ctx.back();
     expect(find.byType(SixPlaces), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('another language makes the page anew, which still follows the server', (tester) async {
+    final home = _Home(tester);
+    final ctx = home.ctx;
+    await home.start();
+    final before = reading.value;
+    addTearDown(() => reading.value = before);
+    reading.value = (
+      language: const LanguageTag(language: 'da'),
+      local: before.local,
+      texts: before.texts,
+      is24Hour: before.is24Hour,
+      dates: before.dates,
+    );
+    await ctx.settle();
+    home.places[1] = _place('m2');
+    home.rev++;
+    home.change();
+    await ctx.settle();
+    expect(find.text('Coffee Run'), findsOneWidget);
+    expect(find.text('Northlight'), findsNothing);
     await ctx.finish();
   });
 

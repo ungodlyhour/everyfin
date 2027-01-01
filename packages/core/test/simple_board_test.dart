@@ -45,6 +45,17 @@ void main() {
     expect(ctx.reads, 1);
   });
 
+  test('a page that goes after the next one has come leaves them to that', () async {
+    final ctx = _Context();
+    final close = ctx.sut.open(isInFront: () => true, onChange: () {});
+    await ctx.open();
+    close();
+    final before = (reads: ctx.reads, changes: ctx.changes);
+    ctx.sut.renew();
+    await pumpEventQueue();
+    expect((ctx.reads, ctx.changes), (before.reads + 1, before.changes + 1));
+  });
+
   test('a server that does not answer is a failure until it does', () async {
     final ctx = _Context()..server.answers['GET $page'] = const ServerUnreachable('down');
     await ctx.open();

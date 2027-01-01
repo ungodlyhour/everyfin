@@ -54,9 +54,8 @@ class _SimpleStartState extends State<SimpleStart> {
   void initState() {
     super.initState();
     _app = SightListener(_services.platform, onShow: _board.renew);
-    _board.open(isInFront: () => _front && _app.isInSight && !widget.isAway, onChange: _onChange);
     _stops = [
-      _board.close,
+      _board.open(isInFront: () => _front && _app.isInSight && !widget.isAway, onChange: _onChange),
       _session.library.revision.listen((_) => _board.renew()),
       _session.places.stream.listen(_goTo).cancel,
       ?_services.platform.titles?.isAskedFor.listen((_) => _here()),
