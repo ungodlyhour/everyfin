@@ -1,6 +1,5 @@
 import 'package:core/core.dart';
-
-import 'browser_table.dart';
+import 'package:core/web.dart';
 
 /// What the tabs of a browser tell each other. In the other store of a browser each of them would find for a moment what stood
 /// there before, and nobody could keep the others from writing.

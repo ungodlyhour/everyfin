@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/web.dart' show BrowserFiles;
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/web.dart';
 import 'package:web/web.dart' as web;
@@ -11,7 +12,6 @@ import '../platform.dart';
 import 'ask_browser.dart';
 import 'browser_clock.dart';
 import 'browser_controls.dart';
-import 'browser_files.dart';
 import 'browser_gamepads.dart';
 import 'browser_name.dart';
 import 'browser_note.dart';

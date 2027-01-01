@@ -1,14 +1,14 @@
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
 import 'browser_table.dart';
+import 'ports.dart';
 
 /// Files in a database of the browser.
 class BrowserFiles implements SpareFiles {
-  /// For [name], see `nameOfStore`.
+  /// The [name] sets them apart from what other pages keep at the same address.
   BrowserFiles(this._logger, {required String name}) : _table = BrowserTable(name);
 
   final Logger _logger;
