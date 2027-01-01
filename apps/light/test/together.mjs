@@ -266,6 +266,8 @@ await walk('A channel and a song are for everybody in the group as well', async 
     await gone('.watch');
     assert.equal(await text('.listening .heading'), await sam.text('.listening .heading'));
     await shot('song');
+    await wait(async () => it.groups.all[0].state === 'Playing');
+    await see('.listening .playPause .pause');
     await press('Enter');
     await sam.wait(told(it, 'Pause', 'Alex'));
     await sam.see('.listening .playPause .play');
