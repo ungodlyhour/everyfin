@@ -8,7 +8,18 @@ web.HTMLElement _corner(Page page, Session session) {
   return corner;
 }
 
-/// The same for a page that says how something goes, once there has been a first page. Until then nobody has gone anywhere.
+/// The song comes along to [page] from the one below, and goes back there with what this returns.
+Action _bringSong(Page page) {
+  final app = page.app;
+  final below = app.music?.page;
+  if (below == null || below == page) return () {};
+  app.music!.attach(page);
+  return () {
+    if (below.root.isConnected) app.music?.attach(below);
+  };
+}
+
+/// The corner of a page that says how something goes, once there has been a first page. Until then nobody has gone anywhere.
 void _cornerOnWay(Page page) {
   // One way leads back to a page below the people.
   if (page.bar != null || page.app.places == null || page.app._below.lastOrNull?.holds == _isAboutPeople) return;

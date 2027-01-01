@@ -115,7 +115,10 @@ class MusicStrip {
   }
 
   void _stand() {
-    final corner = page.ground.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
+    final corner =
+        page.root.querySelector('.corner') ??
+        page.ground.root.querySelector('.corner') ??
+        (_corner ??= add(app.screen, 'corner'));
     if (_sign.root.parentElement != corner) corner.insertBefore(_sign.root, corner.firstChild);
   }
 

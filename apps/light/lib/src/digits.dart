@@ -116,7 +116,9 @@ class _Digits {
 extension Digits on App {
   /// Asks for a PIN until [accepts] agrees. Nothing that was typed is still there after the TV has shown something else.
   void _askPin(String title, Action back, void Function(String) complete, {bool Function(String)? accepts}) {
-    _typePin(open('pin', back)..onHide = back, title, complete, accepts: accepts);
+    final page = open('pin', back);
+    page.onHide = page.backOnceThere;
+    _typePin(page, title, complete, accepts: accepts);
   }
 
   void _typePin(Page page, String title, void Function(String) complete, {bool Function(String)? accepts}) {
@@ -144,7 +146,7 @@ extension Digits on App {
     var isThem = false;
     final over = _overlay(page, 'pin covering', onClose: () => answer.complete(isThem));
     over.onHide = () {
-      over.back();
+      over.backOnceThere();
       page.onHide?.call();
     };
     _typePin(over, t('pin_for', {'name': account.userName}), (_) {

@@ -142,10 +142,7 @@ class _PicksPage {
     _buttons = add(sheet, 'picks-tools');
     _notes = add(sheet, 'picks-notes type-small');
     _corner(page, session);
-    // The song comes along from the page below, and goes back there.
-    final pageOfSong = app.music?.page;
-    final isSongBelow = pageOfSong != null && pageOfSong != page;
-    if (isSongBelow) app.music!.attach(page);
+    final giveBackSong = _bringSong(page);
     page
       ..resume = show
       ..press = _press
@@ -155,7 +152,7 @@ class _PicksPage {
       }
       ..leave = () {
         _backdrop.dispose();
-        if (isSongBelow && pageOfSong.root.isConnected) app.music?.attach(pageOfSong);
+        giveBackSong();
       };
     _draw();
   }
@@ -225,6 +222,13 @@ class _PicksPage {
   void _draw() {
     // Something that was opened from here is in front. All of it is drawn once they come back.
     if (!_page.root.isConnected) return;
+    // A film lies over it, and nothing has a size there.
+    if (_page.root.concealed) {
+      _page.whenBrowsing = _draw;
+      return;
+    }
+
+    _page.whenBrowsing = null;
     _drawPeople();
     _drawTools();
     _drawNotes();

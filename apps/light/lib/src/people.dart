@@ -37,7 +37,7 @@ extension People on App {
           _option(
             t('picks'),
             () {
-              if (back == null) _stay(page, _isAboutPeople);
+              if (back == null) _stay(page, _stage?.isForChannels ?? false ? _isBesideChannel : _isAboutPeople);
               pick(session, back ?? () => _comeBack(page));
             },
             detail: t('picks_detail'),

@@ -35,13 +35,15 @@ extension on App {
     final isKept = old?.giveWay() ?? true;
     if (isKept) _stay(page, _isStage);
     final back = isKept ? () => _returnTo(page) : page.back;
-    if (isForChannels) {
-      _LivePage(open('live-tv', back), session, fromCard: true).adopt(item!);
-    } else {
-      _screen(session, back)
-        ..start((_) async => true)
-        ..checkWait();
+    if (isForChannels && !session.usesSimpleHome) {
+      return _LivePage(open('live-tv', back), session, fromCard: true).adopt(item!);
     }
+
+    final screen = _screen(session, back);
+    if (isForChannels && screen is _SimpleWatch) screen.follow();
+    screen
+      ..start((_) async => true)
+      ..checkWait();
   }
 
   /// A song has no picture, so the page for that goes first.

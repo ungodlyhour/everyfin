@@ -694,6 +694,9 @@ class Page {
       ? work()
       : _later(() => whenFree(work));
 
+  /// Also below something else, which [back] would take away with it.
+  void backOnceThere() => app.current == this ? back() : whenInFront(back);
+
   void _later(Action work) {
     if (root.isConnected) _waiting.add(work);
   }
@@ -741,7 +744,11 @@ class Page {
     _covered = lit;
   }
 
-  void uncover() => relight(_covered);
+  void uncover() {
+    relight(_covered);
+    // What changed there meanwhile had no size.
+    bar?._reveal();
+  }
 
   /// Gives the highlight back to what had it. On Home that has grown by then.
   void relight(web.HTMLElement? lit) {

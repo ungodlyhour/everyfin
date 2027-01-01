@@ -8,6 +8,7 @@ bool _looksAfterChildren(Session session) =>
 abstract class _TimePage {
   _TimePage(this._over, this.session) {
     _corner(page, session);
+    _giveBackSong = _bringSong(page);
     page
       ..resume = _resumeOver(_over, open)
       ..isBegun = (() => _sheet.panel.open)
@@ -25,6 +26,7 @@ abstract class _TimePage {
   late final Page page = _overlay(_over, 'settings alone covering', onClose: _close);
   late final _SettingSheet _sheet;
   late final List<Action> _stops;
+  late final Action _giveBackSong;
   Children get children => session.children;
 
   /// Opens it [over] another page.
@@ -47,6 +49,7 @@ abstract class _TimePage {
   void onFailure(Exception error) {}
 
   void _close() {
+    _giveBackSong();
     for (final stop in _stops) {
       stop();
     }

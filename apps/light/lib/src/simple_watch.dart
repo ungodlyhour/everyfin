@@ -31,6 +31,11 @@ class _SimpleWatch extends _Watch {
 
   /// Only while a channel is on.
   LiveWatch? live;
+  @override
+  bool get isForChannels => live != null;
+
+  /// Out of sight since the channel last played.
+  bool _isAway = false;
   late final _dial = _LiveDial(page, session, isWatching: () => true, tune: tune, closed: _rest);
 
   /// A change belongs to this video alone.
@@ -45,6 +50,12 @@ class _SimpleWatch extends _Watch {
 
   void tune(BaseItemDto channel) {
     if (live case final watching?) return unawaited(watching.goTo(channel));
+    follow();
+    start((_) => live!.goTo(channel));
+  }
+
+  /// From now on a channel is on, which may be so already.
+  void follow() {
     final watching = live = session.watching;
     _remove.add(
       watching.channel.listen((_) {
@@ -58,7 +69,6 @@ class _SimpleWatch extends _Watch {
       ..onDigit = (digit) {
         if (_active && !controls.panel.open) _dial.type(digit);
       };
-    start((_) => watching.goTo(channel));
   }
 
   void _step(int by) {
@@ -69,15 +79,23 @@ class _SimpleWatch extends _Watch {
 
   void goHome() => unawaited(_stop(page.app.startAgain));
 
-  /// A channel gives its tuner back. Whoever returns finds the six places.
+  /// A channel gives its tuner back. Whoever returns finds the six places, or the channel again if a group has it.
   @override
   void _hidePage() {
-    if (live == null || _leaving) return super._hidePage();
+    _isAway = live != null && session.group.value != null;
+    if (live == null || _leaving || _isAway) return super._hidePage();
     _leaving = true;
     unawaited(session.playback.suspend());
     unawaited(session.stop());
     page.app.startAgain();
   }
+
+  /// There are only the large words and buttons, and the name of what plays stands where the group would be.
+  @override
+  bool get _hasRoomForGroup => false;
+
+  @override
+  void checkWait() => _isAway && session.group.value == null ? goHome() : super.checkWait();
 
   @override
   void _dispose() {
@@ -87,6 +105,7 @@ class _SimpleWatch extends _Watch {
 
   @override
   void _update() {
+    if (playback.state.value.phase == PlaybackPhase.playing) _isAway = false;
     if (_item != player.state.value.item?.id) useSubtitles(session.board.page?.subtitles ?? SimpleSubtitles.off);
     super._update();
   }

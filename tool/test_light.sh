@@ -13,7 +13,7 @@ export BROWSER=${BROWSER:-$(command -v google-chrome chromium chromium-browser |
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
 # Each has a browser and a server of its own.
 running=()
-for test in pages door find watch_pages entry simple simple_states simple_watch simple_afar simple_requests care over later lost photos requests requests_slow offers bar refusals titles titles_late alone menus devices channel_on waiting settings music measure corner known kept current meanwhile lists books time children picks picks_back picks_pages together group_goes_on; do
+for test in pages door find watch_pages entry simple simple_states simple_watch simple_afar simple_requests care over later lost photos requests requests_slow offers bar refusals titles titles_late alone menus devices channel_on waiting settings music measure corner known kept current meanwhile lists books time children picks picks_back picks_pages together group_goes_on layers; do
   node $line "apps/light/test/$test.mjs" &
   running+=($!)
 done

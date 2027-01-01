@@ -43,7 +43,7 @@ class _Sections {
       case Key.left || Key.right:
         at = (at + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1);
         page.select(buttons[at]);
-        if (at != index) _pause = Timer(delay('backdropDelay'), () => change(at, true));
+        if (at != index) _pause = Timer(delay('backdropDelay'), () => page.whenInFront(() => change(at, true)));
     }
   }
 }

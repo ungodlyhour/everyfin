@@ -72,8 +72,8 @@ class _GroupPanel extends _PlayingOptions {
       leave();
     };
     _stops = [
-      session.group.listen((_) => _isListed ? _begin() : null),
-      _group.isAside.listen((_) => _isListed ? _begin() : null),
+      session.group.listen((_) => page.whenInFront(_renew)),
+      _group.isAside.listen((_) => page.whenInFront(_renew)),
     ];
     _refresh = Timer.periodic(delay('panelRefresh'), (_) => unawaited(_look()));
     _begin();
@@ -105,6 +105,8 @@ class _GroupPanel extends _PlayingOptions {
     _rest();
     super.closed();
   }
+
+  void _renew() => _isListed ? _begin() : null;
 
   void _begin() {
     _isListed = true;

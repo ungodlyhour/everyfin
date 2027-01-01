@@ -50,7 +50,7 @@ class _Watch implements _Stage {
   late final offers = _Offers(page, session, onAge: _settle);
   late final cover = _Cover(page, session);
   late final _fins = _waitingPicture(page);
-  late final _badge = _GroupBadge(page, session, hasControls: () => controls.visible, hasRoom: () => !info.isShown);
+  late final _badge = _GroupBadge(page, session, hasControls: () => controls.visible, hasRoom: () => _hasRoomForGroup);
   final _remove = <Action>[];
   Timer? _hide, _tick;
   bool _leaving = false;
@@ -62,6 +62,8 @@ class _Watch implements _Stage {
   bool get _next => player.state.value.phase == QueuePhase.upNext;
   bool get _busy => player.hasFailed || _next;
   bool get _winding => mark.target.value != null;
+
+  bool get _hasRoomForGroup => !info.isShown;
 
   _WatchBar newBar() => _Controls(page, session, mark);
 

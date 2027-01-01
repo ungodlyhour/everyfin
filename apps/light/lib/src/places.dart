@@ -283,7 +283,7 @@ class _Bar {
   /// Where there is no room for all places, the one somebody is on stands in the middle, or else the one that is open.
   /// The face before them stays where it is, and they stay while somebody is on that: ButtonRow in the client.
   void _reveal() {
-    if (focused && places.at == 0) return;
+    if (focused && places.at == 0 || _clip.clientWidth == 0) return;
     final button = buttons[focused ? places.at : places.current];
     _moveAlong(_track, button, room: _clip.clientWidth, length: _track.offsetWidth);
   }
@@ -343,7 +343,7 @@ class _Bar {
       places.at = (places.at + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1);
       _select();
       if (places.at != 0 && places.at != places.current) {
-        _change = Timer(delay('backdropDelay'), () => _show(preview: true));
+        _change = Timer(delay('backdropDelay'), () => page.whenInFront(() => _show(preview: true)));
       }
     }
     return true;
@@ -386,7 +386,8 @@ class _Signs {
       }
 
       _there.remove(sign)!.remove();
-      if (_places.sign != sign) continue;
+    }
+    if (_places.sign case final sign? when !_there.containsKey(sign)) {
       _places.sign = null;
       if (_bar.focused) _bar._select();
     }
@@ -410,7 +411,8 @@ class _Signs {
       _ => -1,
     };
     if (next < 0 || next >= stops.length) {
-      _places.sign = null;
+      // Up and Back can lead nowhere, or to something that leads back here.
+      if (key != Key.up && key != Key.back) _places.sign = null;
       return false;
     }
 

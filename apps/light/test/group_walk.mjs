@@ -36,6 +36,8 @@ export async function openGroups(hands) {
 }
 
 export async function startGroup(hands) {
+  // What the server says about it comes over the line.
+  await hands.wait(() => hands.it.lines.size > 0);
   await openGroups(hands);
   await hands.press('Enter');
   await hands.see('.navigation .to-group');
