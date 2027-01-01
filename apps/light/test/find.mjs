@@ -334,6 +334,7 @@ async function find() {
   await page.send('Page.reload');
   await see('.people .selected');
   assert.match(await text(), /Signed out/);
+  await wait(async () => (await text('.recording-notice')) === 'Your server signed Alex out');
   server.expired = false;
   await press('ok');
   await see('.sign-in');

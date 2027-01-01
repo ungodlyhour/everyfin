@@ -1113,6 +1113,7 @@ def light(data):
         ("emptySpace", "screens/shelves_view", r"EdgeInsetsDirectional.only\(bottom: (\d+)\)"),
         ("stripHeight", "screens/shelves_view", r"height: (\d+) \* RoomText.growthOf"),
         ("toastWidth", "components/toasts", r"_width = (\d+)"),
+        ("toastSign", "components/toasts", r"Icon\(icon, size: (\d+), color: Palette\.accent"),
         ("toastGap", "components/toasts", r"spacing: (\d+),\s+children: \[\s+for \(final toast"),
         ("standingHeight", "screens/requests/outside_screen", r"static const height = (\d+)"),
         ("standingLine", "screens/requests/outside_screen", r"_width = (\d+)"),

@@ -27,11 +27,11 @@ extension Accounts on App {
     }
     if (accounts.active.value case final Account account) {
       accounts.leave(Absence.idle);
-      final next = session = Session(platform, account, begin);
+      final next = session = Session(platform, account, () => unawaited(_onSignedOut(account)));
       next.followLibraries(() => places?.rearrange());
       next.followPerson();
       next.notices.all.listen((notice) {
-        if (next == session) toasts.show(describeNotice(notice), subject: 'server ${notice.name}');
+        if (next == session) toasts.show(describeNotice(notice), icon: 'server', subject: 'server ${notice.name}');
       });
       next.updateReading();
       next.debugInformation.until.listen((end) {
@@ -48,6 +48,11 @@ extension Accounts on App {
     } else {
       address(askExit);
     }
+  }
+
+  Future<void> _onSignedOut(Account account) async {
+    await begin();
+    toasts.show(t('signed_out_by_server', {'name': account.userName}), icon: 'signOut');
   }
 
   void address(Action back, [String initial = '']) {
