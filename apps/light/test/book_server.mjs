@@ -98,11 +98,12 @@ export const comic = () => zip(Object.fromEntries(Array.from({ length: 12 }, (_,
 export const strip = () => zip(Object.fromEntries([0, 1, 2].flatMap(i => [[`page ${i + 1}.png`, png(300, 1800, tones[i], { bar: 0.5 })], [`between ${i + 1}`, randomBytes(2 ** 20)]])));
 
 /** The part of a [file] that was asked for. */
-export function sendPart(file, { headers, response }) {
+export function sendPart(file, { headers, response }, { isQuiet = false } = {}) {
+  if (!headers.range) return response.writeHead(200, { 'Content-Length': file.length }).end(file);
   const [, from, to] = headers.range.match(/bytes=(\d+)-(\d+)/).map(Number);
   const part = file.subarray(from, to + 1);
   response.writeHead(206, { 'Content-Type': 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range',
-    'Content-Range': `bytes ${from}-${from + part.length - 1}/${file.length}` });
+    ...(!isQuiet && { 'Content-Range': `bytes ${from}-${from + part.length - 1}/${file.length}` }) });
   response.end(part);
 }
 
@@ -144,13 +145,15 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
     places: {},
     /** Set to refuse the files. */
     refusal: null,
+    /** Set where nobody is told which part of a file came. */
+    isQuiet: false,
     answer(data) {
       const { method, path, body, server } = data;
       if (!isPrepared) prepare(server);
       isPrepared = true;
       if (method === 'GET' && path.endsWith('/File')) {
         state.asked.push(data.headers.range);
-        state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data);
+        state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data, state);
         return true;
       }
       const id = body?.ItemId ?? (path.startsWith('/UserItems/') && path.endsWith('/UserData') && path.split('/')[2]);

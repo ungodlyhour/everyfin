@@ -373,6 +373,16 @@ await walk('a comic while the server is away', async ({ find, press, leaf, says,
   await leaf(1);
 });
 
+await walk('a book from a server that keeps quiet about the parts of a file', async ({ find, press, words, books, turn }) => {
+  books.isQuiet = true;
+  await find('The Lamp');
+  await press('Enter');
+  const first = await words();
+  assert.ok(first.startsWith('Chapter 1\nThis is sentence 1 of chapter 1'), first);
+  await turn();
+  assert.ok(books.asked.includes(undefined), 'How long it is was asked for');
+});
+
 await walk('an audiobook', async ({ find, press, all, text, run, see, wait, gone }) => {
   await find('Winter 1');
   assert.deepEqual(await all('.hero .button'), ['Resume from 0:15', 'Play from the start', 'Finished', 'Favourite', 'More']);
