@@ -69,6 +69,7 @@ part 'find_server.dart';
 part 'home.dart';
 part 'instead.dart';
 part 'channel_page.dart';
+part 'children.dart';
 part 'item_files.dart';
 part 'item_lists.dart';
 part 'latest.dart';

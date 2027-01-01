@@ -154,6 +154,7 @@ class Session {
 
   bool get canGoUnnoted => profile.hasAgeLimit == false && !WatchTime.wasLimited(plugin.answer.value);
   late final time = ScreenTime(this);
+  late final children = platform.childrenWith(client);
   late final profile = Profile(client: client, logger: _journal);
   late final details = DetailsLoader(
     client: client,

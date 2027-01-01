@@ -201,7 +201,7 @@ class _Settings {
     }
 
     open();
-    void redraw(Object? _) => sheet.panel.open ? null : sheet.draw();
+    void redraw(Object? _) => page.whenInFront(() => sheet.panel.open ? null : sheet.draw());
     final stops = [
       session.debugInformation.until.listen(redraw),
       session.plugin.offer(PluginFeature.simple).listen(redraw),

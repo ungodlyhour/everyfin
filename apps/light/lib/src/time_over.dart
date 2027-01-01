@@ -136,7 +136,7 @@ class _TimeOver {
     final page = _page!;
     final parent = await _chooseParent(page);
     if (parent == null || !await _app._isThem(page, parent)) return;
-    final children = _app.platform.childrenOf(parent);
+    final children = _app.platform.childrenWith(_app.platform.clientOf(parent));
     if (!await _attempt(page, () => children.give(_session.account.userId, timeGift))) return;
     await _session.time.ask();
   }

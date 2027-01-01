@@ -28,9 +28,11 @@ class _Options {
     Action? onBack,
     String? Function(int)? detail,
     _Option Function(int)? look,
+    String? foot,
   }) {
     final panel = begin(title, onBack: onBack);
     final clip = add(panel, 'clip');
+    if (foot != null) add(panel, 'options-foot type-small', foot);
     list = add(clip, 'choices');
     room = clip.clientHeight;
     choices = options;

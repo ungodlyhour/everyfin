@@ -94,7 +94,7 @@ extension TimeOfOthers on LightPlatform {
   /// Asks the server of [account] in their name.
   JellyfinClient clientOf(Account account) => client(accounts.addressesOf(account.serverId)!, token: account.token);
 
-  /// Those whose time [account] sets, on their server.
-  Children childrenOf(Account account) =>
-      Children(client: clientOf(account), now: clock.now, knowsPlace: () => !clock.isDeviceLost);
+  /// Those whose time somebody sets, by the [client] that asks in their name.
+  Children childrenWith(JellyfinClient client) =>
+      Children(client: client, now: clock.now, knowsPlace: () => !clock.isDeviceLost);
 }

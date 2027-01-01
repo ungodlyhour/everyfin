@@ -28,6 +28,8 @@ extension People on App {
       back ?? () => _comeBack(page),
       more: [
         _option(t('play_on'), () => unawaited(othersFor(session).open()), detail: _others?.chosen, icon: 'cast'),
+        if (_looksAfterChildren(session))
+          _option(t('plugin_limits'), () => _ChildrenPage(page, session), detail: t('children_detail'), icon: 'timer'),
         if (session.canGoUnnoted)
           _option(
             t('unnoted'),

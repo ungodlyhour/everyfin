@@ -15,3 +15,11 @@
 .over-name.type-small { color: var(--textMuted); }
 .over-words .answers { display: flex; margin-top: calc(2 * var(--overGap) + var(--overBelow)); }
 .over-words .button + .button { margin-left: var(--buttonGap); }
+
+/* How long others may watch. */
+.child-stand, .alone .drawer .name { white-space: pre-wrap; }
+.child-notice { margin-top: calc(var(--settingsBelow) + var(--noticeAbove)); }
+.options-foot { flex: none; padding: var(--footSpace) var(--optionInset) 0; color: var(--textMuted); }
+.setting .avatar { --size: var(--inList); flex: none; }
+.settings .setting-window .empty { top: 50%; }
+.setting-sheet:empty { display: none; }

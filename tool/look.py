@@ -1417,6 +1417,8 @@ def screen_time(data):
         overBelow=measure(over, r"SizedBox\(height: (\d+)\),\s+ButtonRow", "space above the buttons"),
         titleNote=measure("screens/details/details_page", r"noteHeight = (\d+),", "note above the buttons"),
         timeBefore=measure("screens/home_shell", r"TimeSign\(padding: EdgeInsetsDirectional.only\(start: (\d+)\)", "space before the time left"),
+        footSpace=measure("components/panel", r"EdgeInsets.only\(top: (\d+)\), child: foot", "space above the foot of a panel"),
+        noticeAbove=measure("screens/settings/settings_page", r"EdgeInsets.only\(top: (\d+), bottom: bottom\),\s+child: notice", "space above a notice"),
         timeApart=measure("screens/player_controls", r"CrossAxisAlignment.end,\s+spacing: (\d+),", "space beside the time left"),
     )
     data["palette"]["overAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (over + ".dart")).read_text())[1])

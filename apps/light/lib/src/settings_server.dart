@@ -117,8 +117,17 @@ extension _ServerSettings on _Settings {
     final where = t('plugin_change', {'app': appName});
     void tell() => _inform(app.current!, t('plugin_here', {'app': appName}), detail: where);
     return [
-      for (final (feature: _, :label, :about, :state) in describeFeatures(answer))
-        _option(label, tell, detail: about, chosen: state, leadsOn: true),
+      for (final (:feature, :label, :about, :state) in describeFeatures(answer))
+        _option(
+          label,
+          // Whoever is told how many children have a limit may set it from here.
+          feature == PluginFeature.limits && answer.countOf(feature) != null
+              ? () => _ChildrenPage(app.current!, session)
+              : tell,
+          detail: about,
+          chosen: state,
+          leadsOn: true,
+        ),
       _option(t('plugin_settings'), tell, detail: where, chosen: answer.version, leadsOn: true),
     ];
   }
