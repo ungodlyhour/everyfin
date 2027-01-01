@@ -50,8 +50,8 @@ class _Sections {
 
 /// A page over [source], which has neither keys nor the highlight until this is gone.
 Page _overlay(Page source, String name, {Action? onClose}) {
-  final root = add(source.root, name);
   final app = source.app;
+  final root = add(app.music?._playing?.root ?? source.root, name);
   source.cover();
   final overlay = app.current = Page(app, root, () {
     onClose?.call();
@@ -62,7 +62,9 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     if (source.root.classList.contains('home')) source.focus?.classList.add('enlarged');
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
-    web.window.requestAnimationFrame(((num _) => app.current == source ? source.whenBrowsing?.call() : null).toJS);
+    web.window.requestAnimationFrame(
+      ((num _) => app.current == source && !(app.music?.selected ?? false) ? source.whenBrowsing?.call() : null).toJS,
+    );
   });
   overlay.onHide = () => source.onHide?.call();
   overlay.onShow = () => source.onShow?.call();

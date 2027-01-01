@@ -46,6 +46,9 @@ class _SongLine {
     }
   }
 
+  /// The sign that it is being moved takes the place of the heart.
+  void showMoving() => add(root.querySelector('.song-heart')!..textContent = '', 'glyph move');
+
   void load(Session session) {
     if (_image != null || _isPlaying == true) return;
     final side = pixels(size('songPicture'));

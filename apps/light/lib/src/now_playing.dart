@@ -45,6 +45,7 @@ class NowPlaying {
   late final panel = _PlayingOptions(page, session, root, update);
   final controls = <_SongButton, web.HTMLElement>{};
   final rows = Window<web.HTMLElement>();
+  final lines = Window<_SongLine>();
   _SongButton button = _SongButton.playPause;
   _SongFocus focus = _SongFocus.buttons;
   String? songId;
@@ -52,11 +53,20 @@ class NowPlaying {
   int at = 0;
   int? reading;
   Duration? follow;
+
+  /// What is moved in the queue, and where it was.
+  ({String id, int from})? lifted;
+  Timer? _hold;
   (Lyrics?, int?, int, int)? _shown;
-  (QueueState, int)? _queueShown;
+  (QueueState, int, Object?)? _queueShown;
   Lyrics? get lyrics => !queue && session.preferences.isShowingLyrics.value ? session.listening.lyrics.value : null;
 
   void dispose() {
+    _hold?.cancel();
+    // What is in front of it goes with it.
+    for (var over = strip.app.current!; over != page && root.contains(over.root); over = strip.app.current!) {
+      over.back();
+    }
     for (final stop in stops) {
       stop();
     }
@@ -136,7 +146,7 @@ class NowPlaying {
       page.highlight(switch (focus) {
         _SongFocus.buttons => controls[button],
         _SongFocus.timeline => timeline,
-        _SongFocus.side => queue ? rows[at] : side,
+        _SongFocus.side => queue ? lines[at].root : side,
       });
     }
   }
@@ -156,29 +166,37 @@ class NowPlaying {
       focus = _SongFocus.buttons;
       return;
     }
-    if (focus != _SongFocus.side) at = state.index;
+    if (focus != _SongFocus.side) {
+      at = state.index;
+    } else if (_queueShown case (final before, _, _) when before != state && lifted == null) {
+      List<String> idsOf(QueueState state) => [for (final entry in state.entries) entry.id];
+      at = followHighlight(at, from: idsOf(before), to: idsOf(state));
+    }
     at = at.clamp(0, state.entries.length - 1);
-    if (_queueShown == (state, at)) return;
-    if (_queueShown?.$1 != state) {
+    if (_queueShown == (state, at, lifted)) return;
+    if (_queueShown?.$1 != state || _queueShown?.$3 != lifted) {
+      _clearSide();
       _shown = null;
-      rows.clear((e) => e.remove());
-      side.textContent = '';
-      add(side, 'type-title', t('queue'));
+      final title = add(side, 'queue-title type-heading', t('queue'));
+      add(title, 'queue-place type-small', describeQueue(state), 'span');
       add(add(side, 'song-queue'), 'queue-lines');
     }
-    _queueShown = (state, at);
+    _queueShown = (state, at, lifted);
     final clip = side.lastElementChild as web.HTMLElement;
     final list = clip.firstElementChild as web.HTMLElement;
-    final strip = Strip(count: state.entries.length, step: size('optionHeight'), extent: clip.clientHeight, focus: at);
-    rows.show(strip.kept, (i) {
-      final song = state.entries[i].item;
-      final row = add(list, i == state.index ? 'button current' : 'button');
-      row.style.top = '${i * size('optionHeight')}px';
-      add(row, 'option-label', song.name);
-      add(row, 'option-detail type-small', song.playedLine);
-      return row;
-    }, (row) => row.remove());
+    final strip = Strip(count: state.entries.length, step: size('songRow'), extent: clip.clientHeight, focus: at);
+    lines.show(strip.kept, (i) {
+      final line = _SongLine(list, state.entries[i].item, i, hasArtist: true)..showPlaying(session);
+      if (state.entries[i].id == lifted?.id) line.showMoving();
+      return line..load(session);
+    }, (line) => line.remove());
     list.style.transform = 'translateY(-${strip.offset}px)';
+  }
+
+  void _clearSide() {
+    rows.clear((row) => row.remove());
+    lines.clear((line) => line.remove());
+    side.textContent = '';
   }
 
   void _drawLyrics(Lyrics? lyrics) {
@@ -192,8 +210,7 @@ class NowPlaying {
     final state = (lyrics, reading, sung, cut);
     if (_shown == state && _queueShown == null) return;
     if (_shown?.$1 != lyrics || _queueShown != null) {
-      rows.clear((e) => e.remove());
-      side.textContent = '';
+      _clearSide();
       _queueShown = null;
       if (lyrics != null) add(side, 'verses type-title');
     }
@@ -236,19 +253,6 @@ class NowPlaying {
     list.style.transform = 'translateY($offset)';
   }
 
-  void _more() {
-    final item = strip.song!;
-    panel.menu(t('more'), [
-      if (item.isSong) _option(t('instant_mix'), () => session.listening.playMix(item), icon: 'mix'),
-      if (player.queue.state.value.entries.length > 1)
-        _option(t('queue_clear'), player.queue.keepCurrent, icon: 'delete'),
-      panel.sleep,
-      if (session.canGoUnnoted) panel.wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
-      _option(t('music_settings'), panel.musicSettings, icon: 'volume'),
-      _option(t('music_stop'), () => strip.control(const ControlPress(ControlButton.stop)), icon: 'stop'),
-    ]);
-  }
-
   void _act() {
     final playQueue = player.queue;
     switch (button) {
@@ -272,7 +276,7 @@ class NowPlaying {
       case _SongButton.heart:
         unawaited(session.listening.toggleFavorite());
       case _SongButton.more:
-        _more();
+        openMenu();
     }
   }
 
@@ -294,14 +298,8 @@ class NowPlaying {
       }
     } else if (queue) {
       final entry = state.entries[at];
-      if (key == Key.ok) unawaited(player.goTo(entry));
-      if (key == Key.right && count > 1) {
-        panel.menu(entry.item.name ?? '', [
-          if (at > 0) _option(t('move_to_top'), () => player.queue.move(entry.id, 0)),
-          if (at < count - 1) _option(t('move_to_end'), () => player.queue.move(entry.id, count - 1)),
-          if (entry != state.current) _option(t('queue_remove'), () => player.queue.remove(entry.id)),
-        ]);
-      }
+      if (key != Key.ok) return;
+      _hold = Timer(delay('holdDelay'), () => openEntry(entry));
     } else if (key == Key.ok && words!.isTimed) {
       final start = words.verses[here].start;
       if (start == null) return;
@@ -312,15 +310,25 @@ class NowPlaying {
   }
 
   void channel(int direction) {
+    if (lifted case final entry?) return carryFar(entry, direction);
     if (!panel.open) unawaited(direction > 0 ? player.next() : player.previous());
   }
 
   void release(Key key) {
+    if (key == Key.ok && _hold?.isActive == true) {
+      _hold!.cancel();
+      return unawaited(player.goTo(player.queue.state.value.entries[at]));
+    }
     if (key == Key.left || key == Key.right) mark.release(key == Key.right ? 1 : -1);
   }
 
   void press(Key key, bool repeat) {
     if (panel.open) return panel.press(key);
+    _hold?.cancel();
+    if (lifted case final entry?) {
+      carry(entry, key);
+      return update();
+    }
     if (mark.target.value != null && (key == Key.ok || key == Key.back)) {
       key == Key.ok ? mark.confirm() : mark.cancel();
     } else if (key == Key.back) {

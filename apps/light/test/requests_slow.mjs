@@ -415,7 +415,7 @@ await Promise.all([
     await openIn(app, 'Collections');
     await wait(row('Not in your library'));
     const words = '.track > .row-title';
-    assert.equal(await read(words), 'Nothing in it yet');
+    assert.equal(await read(words), 'Nothing in it yet. Hold OK on a film to add it');
     const first = await edges(words);
     assert.ok(first.bottom <= (await edges('.row .row-title')).top);
     await press('Down');

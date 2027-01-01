@@ -88,6 +88,7 @@ part 'photo_list.dart';
 part 'photo_pictures.dart';
 part 'photo_viewer.dart';
 part 'places.dart';
+part 'playing_menus.dart';
 part 'playing_options.dart';
 part 'playlist.dart';
 part 'playlist_access.dart';
@@ -226,7 +227,7 @@ class App {
     });
     keys.channels.listen((direction) {
       if (noticePress()) return;
-      if (music?._playing case final playing?) {
+      if (music?._playing case final playing? when music!.selected) {
         playing.channel(direction);
       } else if (music?.selected != true) {
         current?.onChannel?.call(direction);
@@ -476,7 +477,7 @@ class Page {
       tabs.under = next;
       return;
     }
-    if (app.music case final strip? when strip.selected) return strip.remember(next);
+    if (app.music case final strip? when strip.isOver(this)) return strip.remember(next);
     highlight(next);
   }
 

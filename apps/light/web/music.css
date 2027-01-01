@@ -22,7 +22,7 @@
 .song-line .cover .glyph { font-size: var(--songSignless); }
 .song-line.playing { color: var(--accent); }
 .song-line.playing .cover { background: var(--clear); color: inherit; }
-.song-line.playing .cover .glyph { font-size: var(--playing-fontSize); }
+.song-line.playing .cover .glyph { font-size: var(--optionIcon); }
 .song-words { flex: 1; min-width: 0; }
 .song-words > *, .song-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song-words .type-label { color: inherit; }

@@ -41,11 +41,20 @@ class _ActionMenu extends _Drawer {
 extension ItemMenus on App {
   /// The menu for holding OK on [item], or for More on the page about it, which has [pageId] then. Nothing leads to where
   /// somebody is already. [back] shows the page anew, also after something has changed.
-  void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId, List<MenuChoice> special = const []}) {
+  /// [onGone] is for when the server has nothing left of what the page is about.
+  void itemMenu(
+    Session session,
+    BaseItemDto item,
+    Action back, {
+    String? pageId,
+    Action? onGone,
+    List<MenuChoice> special = const [],
+  }) {
     if (item.isOutside) return outsideMenu(session, item, back);
     if (broadcastMenu(session, item, back)) return;
     final page = current!;
-    List<_Option> list(BaseItemDto item) => _ItemActions(page, session, item, back, pageId: pageId).all(special);
+    List<_Option> list(BaseItemDto item) =>
+        _ItemActions(page, session, item, back, pageId: pageId, onGone: onGone).all(special);
     final menu = _ActionMenu(page, item.name ?? '')..offer(list(item));
     // Some of it, such as whether it may be deleted, a card does not know.
     if (item.id != pageId) unawaited(menu.complete(() async => list(await session.library.getItem(item.id!))));
@@ -66,13 +75,14 @@ extension ItemMenus on App {
 
 /// What can be done with an item wherever it is shown, in the order and the words of the client: itemActions there.
 class _ItemActions {
-  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId});
+  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId, this.onGone});
 
   final Page page;
   final Session session;
   final BaseItemDto item;
   final Action back;
   final String? pageId;
+  final Action? onGone;
   App get app => page.app;
   bool get _isOwnPage => item.id == pageId;
   bool get _canPlay => item.canPlay && session.profile.canPlayMedia;
