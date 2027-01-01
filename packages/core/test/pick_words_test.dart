@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:core/core.dart';
 import 'package:core/pick_words.dart';
 import 'package:core/words.dart';
@@ -11,8 +8,16 @@ void main() {
   setUp(() {
     final previous = english;
     addTearDown(() => english = previous);
-    final words = File('../../apps/client/assets/i18n/en.json').readAsStringSync();
-    english = (jsonDecode(words) as Map<String, Object?>).cast();
+    english = {
+      'ends_at': 'Ends at {time}',
+      'picks_counts': "Once you've seen it to its end, it counts as watched for all of you.",
+      'picks_counts_elsewhere': 'This plays on {place}, so it counts as watched for {name} alone.',
+      'picks_counts_nobody': 'It counts as watched for nobody, because “{setting}” is on.',
+      'picks_first_episode': 'First episode {time}',
+      'picks_why': '{genre}, which all of you watch',
+      'runtime_hours': '{hours}h {minutes}m',
+      'unnoted': "Don't note what I watch",
+    };
   });
 
   const anna = Account(serverId: 's', serverName: 'Home', userId: 'a', userName: 'Anna', token: 'a');
