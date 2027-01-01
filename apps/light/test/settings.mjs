@@ -29,6 +29,13 @@ const it = await serveSimple(process.env.LIGHT_BUILD, {
       sent.push(body.ResetPassword ? 'no password' : body.NewPw);
       return send(204), true;
     }
+    if (path === '/QuickConnect/Enabled') return json(true), true;
+    if (path === '/QuickConnect/Authorize') {
+      const asked = new URLSearchParams(search);
+      sent.push(`${asked.get('code')} for ${server.people.find(one => one.Id === asked.get('userId')).Name}`);
+      return asked.get('code') === '111111' ? json(true) : send(404), true;
+    }
+    if (path === '/Users') return json(server.people.map(({ Id, Name }) => ({ Id, Name }))), true;
     if (path !== '/Localization/Cultures') return false;
     json([['German', 'ger', 'de'], ['French', 'fre', 'fr'], ['English', 'eng', 'en']].map(([DisplayName, ThreeLetterISOLanguageName, TwoLetterISOLanguageName]) =>
       ({ Name: DisplayName, DisplayName, ThreeLetterISOLanguageName, TwoLetterISOLanguageName, ThreeLetterISOLanguageNames: [ThreeLetterISOLanguageName] })));
@@ -132,6 +139,7 @@ async function checkPlace() {
 
   // Whoever runs the server reads what our plugin does there.
   isAdministrator = true;
+  sent.length = 0;
   say('UserUpdated');
   await wait(async () => (await names()).includes('Subtitles without waiting'));
   assert.match(await text('.setting-pane'), /from 1:00 to 7:00|from 01:00 to 07:00/);
@@ -216,6 +224,44 @@ async function checkPlayback() {
 }
 
 /** What the server says of itself stands in the corner. */
+/** Another device is let in by its code, and by whoever looks after the server also as somebody else. */
+async function checkCode() {
+  isAdministrator = true;
+  sent.length = 0;
+  say('UserUpdated', { Id: it.server.people[0].Id });
+  await open('Profile');
+  await wait(async () => !(await names()).includes('Remove password'));
+  await reach('Sign in another device');
+  await press('Enter');
+  await see('.approval .button.selected');
+  assert.equal(await lit(), '1');
+  await press(1, 2);
+  assert.deepEqual(await all('.digit'), ['1', '2', '', '', '', '']);
+  await press('Down', 'Down', 'Right', 'Down');
+  assert.equal(await lit(), 'Delete');
+  await press('Enter');
+  assert.deepEqual(await all('.digit'), ['1', '', '', '', '', '']);
+  await press(2, 3, 4, 5, 6);
+  await wait(async () => (await text('.digits-message.wrong'))?.startsWith("That code doesn't work"));
+  assert.deepEqual(await all('.digit'), Array(6).fill(''));
+
+  await press('Down', 'Enter');
+  await see('.drawer .selected');
+  assert.match(await lit(), /^Alex/);
+  await press('Down', 'Enter');
+  assert.match(await lit(), /For Sam$/);
+  await press('Up', ...Array(3).fill('Up'));
+  assert.equal(await lit(), '2', 'The key above it');
+  await press('Up');
+  await see('.corner.selected');
+  await press('Down', 'Left', ...Array(6).fill('Enter'));
+  await says('signing in as Sam');
+  assert.deepEqual(sent, ['123456 for Alex', '111111 for Sam']);
+  await press('Enter');
+  await isLit('Sign in another device');
+  console.log('A device is let in by its code, also as somebody else');
+}
+
 async function checkNotices() {
   say('ServerRestarting');
   await wait(async () => (await text('.recording-notice')) === 'Your server is restarting');
@@ -233,6 +279,7 @@ try {
   await checkPlace();
   await checkAbove();
   await checkPlayback();
+  await checkCode();
   await checkNotices();
   assert.deepEqual(page.problems, []);
 } catch (error) {

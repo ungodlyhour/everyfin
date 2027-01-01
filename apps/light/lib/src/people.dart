@@ -150,7 +150,7 @@ extension People on App {
     final known = accounts.find(account.id);
     if (known == null || known.pin != account.pin || known.token != account.token) return lock();
     if (known.pin == null) return proceed();
-    _digits(
+    _askPin(
       t('pin_for', {'name': known.userName}),
       back,
       (_) => proceed(),
@@ -163,8 +163,8 @@ extension People on App {
   }
 
   void _setPin(Account account, Action back) {
-    _digits(t('pin_choose', {'name': account.userName}), back, (pin) {
-      _digits(t('pin_repeat'), back, (_) => _keep(account, pin, back), accepts: (second) => second == pin);
+    _askPin(t('pin_choose', {'name': account.userName}), back, (pin) {
+      _askPin(t('pin_repeat'), back, (_) => _keep(account, pin, back), accepts: (second) => second == pin);
     });
   }
 
@@ -207,79 +207,5 @@ extension People on App {
   void _tell(String message, Action back, {String? detail}) {
     back();
     _inform(current!, message, detail: detail);
-  }
-
-  void _approve(Session active, Action back) {
-    load(active.own.canApproveDevices, (enabled) {
-      if (!enabled) return _tell(t('approve_off'), back, detail: t('approve_off_detail'));
-      void enter() => _digits(t('approve_help'), back, (code) {
-        load(() => active.own.approveDevice(code), (answer) {
-          if (answer != CodeAnswer.approved) return _tell(t('approve_unknown'), enter);
-          _tell(t('approved'), back, detail: t('approved_detail', {'name': active.person.userName}));
-        }, back);
-      }, secret: false);
-      enter();
-    }, back);
-  }
-
-  /// Digits from a remote and the on-screen keys go through one completion
-  /// check. A partial PIN or a successful first entry never survives hiding.
-  void _digits(
-    String title,
-    Action back,
-    void Function(String) complete, {
-    bool secret = true,
-    bool Function(String)? accepts,
-  }) {
-    final page = open(secret ? 'pin' : 'approval', back);
-    final box = add(page.root, 'digits');
-    add(box, 'type-title', title);
-    final shown = add(box, 'type-display');
-    final error = add(box, 'type-label');
-    final length = size(secret ? 'pinLength' : 'quickConnectLength');
-    var value = '';
-    final buttons = <web.HTMLElement>[];
-    for (final line in ['123', '456', '789', '0<']) {
-      final row = add(box, 'key-row');
-      for (final c in line.split('')) {
-        buttons.add(c == '<' ? add(row, 'button glyph delete') : add(row, 'button', c));
-      }
-    }
-    var at = 0;
-    void paint() {
-      shown.textContent = (secret ? '•' * value.length : value).padRight(length, '–');
-      page.select(buttons[at]);
-    }
-
-    void type(String digit) {
-      if (!page.active || away) return;
-      error.textContent = '';
-      error.classList.remove('wrong');
-      if (digit == '<') {
-        if (value.isNotEmpty) value = value.substring(0, value.length - 1);
-      } else if (int.tryParse(digit) != null) {
-        value += digit;
-      }
-      if (value.length == length) {
-        if (accepts?.call(value) ?? true) return complete(value);
-        value = '';
-        error.classList.add('wrong');
-        error.textContent = t('pin_wrong');
-      }
-      paint();
-    }
-
-    paint();
-    page.onHide = back;
-    page.onDigit = type;
-    page.press = (key) {
-      if (key == Key.back) return back();
-      if (key == Key.ok) return type('1234567890<'[at]);
-      if (key == Key.left && at % 3 > 0) at--;
-      if (key == Key.right && at % 3 < 2 && at < buttons.length - 1) at++;
-      if (key == Key.up && at >= 3) at -= 3;
-      if (key == Key.down && at < 9) at = (at + 3).clamp(0, buttons.length - 1);
-      paint();
-    };
   }
 }

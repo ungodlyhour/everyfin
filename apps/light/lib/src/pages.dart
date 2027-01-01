@@ -52,6 +52,7 @@ part 'collection.dart';
 part 'corner.dart';
 part 'details.dart';
 part 'details_outside.dart';
+part 'digits.dart';
 part 'discover.dart';
 part 'entry.dart';
 part 'failure.dart';

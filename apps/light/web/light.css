@@ -541,12 +541,21 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .people .face .name .glyph { font-size: var(--pinLock); margin-left: var(--badgeGap); }
 .face-actions { display: flex; align-items: center; height: var(--personActions); margin-top: var(--actionsGap); }
 .face-actions .button { display: flex; align-items: center; margin: 0 calc(var(--buttonGap)/2); }
-.digits { width: var(--settingsWidth); position: absolute; text-align: center; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.digits .type-display { margin-top: var(--settingGap); letter-spacing: var(--cardGap); padding-left: var(--cardGap); }
-.digits .type-label { height: var(--settingTop); color: var(--accent); padding-top: var(--gap); }
-.digits .key-row { width: var(--pinWidth); margin-left: auto; margin-right: auto; }
-.digits .button { height: var(--padHeight); font-size: var(--count); }
-.digits .button.glyph { font-family: Icons; }
+.digits { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; width: var(--approveHelp); text-align: center; }
+.digits-help { margin-top: var(--approveTop); color: var(--textMuted); }
+.digit-line { display: flex; margin-top: var(--approveGap); }
+.digit { display: flex; align-items: center; justify-content: center; width: var(--digitCell-w); height: var(--digitCell-h); border: var(--pinStroke) solid var(--surfaceRaised); border-radius: var(--radius); background: var(--surface); }
+.digit + .digit { margin-left: var(--digitSpace); }
+.digit.typed { border-color: var(--accent); }
+.digits-message { display: flex; align-items: center; justify-content: center; height: var(--approveMessage); color: var(--accent); }
+.digits .keyboard { width: var(--pinWidth); }
+.digits .wide { flex: 2; }
+.digits-below .button { display: flex; align-items: center; margin-top: var(--approveBelow); }
+.pin .digit-line { margin-top: var(--pinTitleGap); }
+.pin .digit { width: var(--pinDot); height: var(--pinDot); border-color: var(--textMuted); border-radius: 50%; background: var(--clear); }
+.pin .digit + .digit { margin-left: var(--pinSpace); }
+.pin .digit.typed { border-color: var(--accent); background: var(--accent); }
+.pin .digits-message { height: var(--pinMessage); }
 .asking { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
 .question { width: var(--questionWidth); padding: var(--questionTop) var(--questionInset); border-radius: var(--questionRadius); background: var(--surface); text-align: center; }
 .question-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
