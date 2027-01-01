@@ -1,6 +1,6 @@
 part of 'pages.dart';
 
-enum _SongButton { lyrics, queue, shuffle, previous, playPause, next, repeat, heart, more }
+enum _SongButton { lyrics, chapters, queue, shuffle, previous, playPause, next, repeat, speed, heart, more }
 
 enum _SongFocus { buttons, timeline, side }
 
@@ -19,8 +19,12 @@ class NowPlaying {
     }
     stops = [
       player.queue.state.listen((_) => update()),
+      player.chapters.listen((_) => update()),
       mark.target.listen((_) => time()),
       session.preferences.isShowingLyrics.listen((_) => update()),
+      session.playback.notices.listen((notice) {
+        if (notice == PlaybackNotice.speedRefused) strip.app.toasts.show(t('player_notice_speed'), subject: 'player');
+      }).cancel,
     ];
     page.highlight(controls[button]);
   }
@@ -59,6 +63,24 @@ class NowPlaying {
   Timer? _hold;
   (Lyrics?, int?, int, int)? _shown;
   (QueueState, int, Object?)? _queueShown;
+
+  /// Nobody sings in a book, or wants its files in another order. It has chapters, and can be read faster.
+  List<_SongButton> get _offered {
+    final isSong = strip.song!.isSong;
+    final hasChapters = !isSong && player.chapters.value.length > 1;
+    final hasSpeeds = !isSong && session.platform.playing.capabilities.speeds.length > 1 && player.canSetSpeed;
+    return [
+      for (final button in _SongButton.values)
+        if (switch (button) {
+          _SongButton.lyrics || _SongButton.shuffle || _SongButton.repeat => isSong,
+          _SongButton.chapters => hasChapters,
+          _SongButton.speed => hasSpeeds,
+          _ => true,
+        })
+          button,
+    ];
+  }
+
   Lyrics? get lyrics => !queue && session.preferences.isShowingLyrics.value ? session.listening.lyrics.value : null;
 
   void dispose() {
@@ -83,7 +105,9 @@ class NowPlaying {
       panel.clear();
       mark.cancel();
       reading = null;
-      albumArt(cover, song, session, pixels(size('playingCover')));
+      cover.textContent = '';
+      final side = pixels(size('playingCover'));
+      _fillCover(cover, session, song.poster, 'album', width: side, height: side);
       name.textContent = song.name;
       artist.textContent = song.playedLine;
       album.textContent = song.albumLine;
@@ -96,9 +120,16 @@ class NowPlaying {
     }
     final paused = session.playback.state.value.phase == PlaybackPhase.paused || player.hasFailed;
     final state = player.queue.state.value;
+    final speed = session.playback.state.value.speed;
+    final offered = _offered;
+    for (final MapEntry(key: action, value: control) in controls.entries) {
+      control.concealed = !offered.contains(action);
+    }
+    if (!offered.contains(button)) button = _SongButton.playPause;
     final hasLyrics = session.listening.lyrics.value != null;
     final hasSide = queue || lyrics != null;
     root.classList.toggle('beside', hasSide);
+    cover.classList.toggle('roomy', size(hasSide ? 'songSide' : 'playingCover') >= size('largePicture'));
     if (!hasSide && focus == _SongFocus.side) focus = _SongFocus.buttons;
     void icon(_SongButton action, String glyph, String label, {bool on = false, bool faint = false}) {
       final control = controls[action]!;
@@ -118,16 +149,18 @@ class NowPlaying {
       on: lyrics != null,
       faint: !hasLyrics,
     );
+    icon(_SongButton.chapters, 'chapters', t('chapters'));
     icon(_SongButton.queue, 'queue', t('queue'), on: queue);
     icon(_SongButton.shuffle, 'shuffle', state.isShuffled ? t('shuffle_on') : t('shuffle_off'), on: state.isShuffled);
-    icon(_SongButton.previous, 'previous', t('previous_song'));
+    icon(_SongButton.previous, 'previous', song.isSong ? t('previous_song') : t('previous'));
     icon(_SongButton.playPause, paused ? 'play' : 'pause', paused ? t('play') : t('pause'));
-    icon(_SongButton.next, 'next', t('next_song'), faint: state.after == null);
+    icon(_SongButton.next, 'next', song.isSong ? t('next_song') : t('next'), faint: state.after == null);
     icon(_SongButton.repeat, state.repeat == RepeatMode.repeatOne ? 'repeatOne' : 'repeat', switch (state.repeat) {
       RepeatMode.repeatAll => t('repeat_all'),
       RepeatMode.repeatOne => t('repeat_song'),
       _ => t('repeat_off'),
     }, on: state.repeat != RepeatMode.repeatNone);
+    icon(_SongButton.speed, 'speed', [t('speed'), if (speed != 1) describeSpeed(speed)].join(_apart), on: speed != 1);
     icon(
       _SongButton.heart,
       song.isFavorite ? 'favorite' : 'favoriteBorder',
@@ -261,6 +294,10 @@ class NowPlaying {
         final pref = session.preferences.isShowingLyrics;
         pref.value = queue || !pref.value;
         queue = false;
+      case _SongButton.chapters:
+        panel.chapters();
+      case _SongButton.speed:
+        panel.speed();
       case _SongButton.queue:
         queue = !queue;
       case _SongButton.shuffle:
@@ -335,8 +372,8 @@ class NowPlaying {
       return strip.dismiss();
     } else if (focus == _SongFocus.buttons) {
       if (key == Key.left || key == Key.right) {
-        final buttons = _SongButton.values;
-        button = buttons[(button.index + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1)];
+        final buttons = _offered;
+        button = buttons[(buttons.indexOf(button) + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1)];
       } else if (key == Key.up) {
         focus = _SongFocus.timeline;
       } else if (key == Key.ok) {

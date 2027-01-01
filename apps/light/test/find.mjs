@@ -449,7 +449,7 @@ async function play() {
   await wait("state === 'PLAYING'");
   await see('.sung');
   await see('.listening.beside .controls .playPause.selected');
-  assert.equal(await run("document.querySelectorAll('.controls .button').length"), 9);
+  assert.equal(await run("document.querySelectorAll('.controls .button:not([hidden])').length"), 9);
   assert.match(await text('.sung'), /First/);
   await press('pause');
   await wait("state === 'PAUSED'");

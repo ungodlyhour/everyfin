@@ -190,6 +190,20 @@ class Session {
 
   bool _hadVideo = false;
 
+  /// The files of audiobooks that were on, by their ID.
+  final _audiobooks = <String, BaseItemDto>{};
+
+  void _onPlayer(QueuePlayerState state) {
+    if (state.item case final item? when item.isBook) _audiobooks[item.id!] = item;
+    _noteVideo();
+  }
+
+  /// Whoever comes back from a video asks how things stand by themselves. The page of an audiobook is there all the time,
+  /// and a server behind a proxy may have no line to say it over.
+  void _onStopped(LibraryChange change) {
+    if (_known() && change.isAbout(_audiobooks.values)) _news.tell(change);
+  }
+
   void _noteVideo() {
     if (_hadVideo && !hasVideo) _news.tellSoon();
     _hadVideo = hasVideo;
@@ -389,7 +403,7 @@ class Session {
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
   bool get isAnythingOn => _player?.isIdle == false;
-  QueuePlayer get player => _player ??= _newPlayer()..state.listen((_) => _noteVideo());
+  QueuePlayer get player => _player ??= _newPlayer()..state.listen(_onPlayer);
   QueuePlayer _newPlayer() => QueuePlayer(
     playback: playback,
     queue: _queue,
@@ -454,6 +468,7 @@ class Session {
       streams: _streams,
       kept: _kept,
       now: platform.clock.steadyNow,
+      onStopped: _onStopped,
     ),
   );
 

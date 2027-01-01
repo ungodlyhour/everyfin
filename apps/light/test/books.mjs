@@ -1,7 +1,7 @@
 // Run like pages.mjs. What is read, and what is listened to.
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { bookLibrary, brokenId, foreignId, issueId, lockedId, mirroredId, novelId, sequelId, stripId } from './book_server.mjs';
+import { bookLibrary, brokenId, fileId, foreignId, issueId, lockedId, mirroredId, novelId, sequelId, stripId } from './book_server.mjs';
 import { handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
 
@@ -372,3 +372,72 @@ await walk('a comic while the server is away', async ({ find, press, leaf, says,
   books.refusal = null;
   await leaf(1);
 });
+
+await walk('an audiobook', async ({ find, press, all, text, run, see, wait, gone }) => {
+  await find('Winter 1');
+  assert.deepEqual(await all('.hero .button'), ['Resume from 0:15', 'Play from the start', 'Finished', 'Favourite', 'More']);
+  await press('Down', 'Down', 'Down');
+  await wait(`document.querySelector('.row.active .row-title').innerText === 'Chapters'`);
+  assert.deepEqual(await all('.row.active .caption'), ['Part 1', 'Part 2', 'Part 3']);
+
+  // A chapter begins where it begins, and the files after this one follow.
+  await press('Right', 'Enter');
+  await see('.listening');
+  await wait(`/^0:2\\d$/.test(document.querySelector('.song-time').innerText)`);
+  const signs = () => run(`[...document.querySelectorAll('.controls .button')].filter(one => one.offsetWidth).map(one => one.className.split(' ')[1]).join()`);
+  await wait(async () => await signs() === 'chapters,queue,previous,playPause,next,speed,heart,more');
+  const label = () => run(`document.querySelector('.controls .selected').getAttribute('data-label')`);
+  assert.equal(await run(`document.querySelectorAll('.listening > .cover .lacking').length`), 1);
+
+  await press('Left');
+  assert.equal(await label(), 'Previous');
+  await press('Left', 'Left', 'Left');
+  assert.equal(await label(), 'Chapters');
+  await press('Enter');
+  await wait(`document.querySelector('.library-options .selected')?.innerText.startsWith('Part 2')`);
+  await press('Down', 'Enter');
+  await wait(`/^0:4\\d$/.test(document.querySelector('.song-time').innerText)`);
+
+  await press('Right', 'Right', 'Right', 'Right');
+  assert.equal(await label(), 'Next');
+  await press('Right', 'Enter');
+  await wait(`document.querySelector('.library-options .selected')?.innerText.trim() === 'Normal'`);
+  await press('Down', 'Down', 'Enter');
+  await gone('.library-options');
+  const speed = () => run(`document.querySelector('video, audio')?.playbackRate`);
+  await wait(async () => (await label()).endsWith('1.5×'));
+  assert.equal(await speed(), 1.5);
+
+  // The speed goes with the book into its next file.
+  await press('Left', 'Enter');
+  await wait(`document.querySelector('.listening .heading').innerText === 'Winter 2'`);
+  await wait(async () => await speed() === 1.5);
+  await press('Left', 'Left', 'Left', 'Enter');
+  await see('.song-queue');
+  assert.deepEqual(await all('.song-queue .song-words > :first-child'), ['Winter 1', 'Winter 2', 'Winter 3']);
+  await press('Escape');
+}, { places: { [fileId(1)]: 150000000 } });
+
+await walk('an audiobook that is stopped and played again', async ({ find, press, text, see, wait, gone, it }) => {
+  await find('Winter 1');
+  // The page of what plays is there before the server has said how.
+  let answer;
+  it.server.holdPlayback = new Promise(done => { answer = done; });
+  await press('Enter');
+  await see('.listening');
+  assert.equal(await text('.listening .heading'), 'Winter 1');
+  answer();
+  await wait(`/^0:(1[7-9]|[2-5]\\d)$/.test(document.querySelector('.song-time').innerText)`);
+  const reached = Number((await text('.song-time')).split(':')[1]);
+
+  // Nothing but the app says here how far somebody is by now.
+  await press('MediaStop');
+  await gone('.listening');
+  await wait(`/^Resume from 0:\\d\\d$/.test(document.querySelector('.hero .button').innerText) && document.querySelector('.hero .button').innerText !== 'Resume from 0:15'`);
+  const left = Number((await text('.hero .button')).split(':')[1]);
+  assert.ok(left >= reached && left < reached + 5, `${left} after ${reached}`);
+  await press('Enter');
+  await see('.listening');
+  await wait(() => it.server.requests.filter(one => one === '/Sessions/Playing').length === 2);
+  assert.ok(Math.abs(it.server.start / 1e7 - left) < 1, it.server.start);
+}, { places: { [fileId(1)]: 150000000 } });

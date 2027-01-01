@@ -1016,6 +1016,7 @@ def light(data):
         ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
         ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
         ("playingCover", "../screens/music/now_playing_screen", r"size: _coverSize\(\s*(\d+)"),
+        ("largePicture", "artwork_image", r"_large = (\d+)"),
         ("personActions", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: \d+\),\s*SizedBox\(\s*height: (\d+)"),
         ("actionsGap", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: (\d+)"),
         ("pinWidth", "digit_input", r"_keyboardWidth = (\d+)"),

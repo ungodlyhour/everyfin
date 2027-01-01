@@ -333,6 +333,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .black { z-index: 6; }
 .listening { --edge: calc((var(--canvas-w) - var(--playingCover) - var(--playingGap) - var(--playingWidth))/2); }
 .listening > .cover { left: var(--edge); top: var(--faceWords); width: var(--playingCover); height: var(--playingCover); }
+.listening > .cover.roomy > .lacking { font-size: var(--cover-fontSize); }
 .listening .record { left: calc(var(--edge) + var(--playingCover) + var(--playingGap)); width: var(--playingWidth); top: calc(var(--faceWords) + var(--playingCover)/2); transform: translateY(-50%); }
 .listening .record > div { margin-top: var(--radius); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .listening .record > div:empty { display: none; }
@@ -474,9 +475,9 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .song-timeline .rail { margin: 0 var(--cardGap); height: var(--songRail); }
 .song-timeline.selected .rail { height: var(--railLit); }
 .song-timeline.selected .marker::after { width: var(--songKnob); height: var(--songKnob); }
-.controls { top: auto; bottom: var(--buttons); display: flex; align-items: center; width: calc(var(--canvas-w) - var(--gutter) * 2); justify-content: center; }
-.controls .button { position: relative; overflow: visible; display: flex; justify-content: center; align-items: center; width: var(--control); height: var(--control); border-radius: 50%; padding: 0; }
-.controls .button + .button { margin-left: var(--controlGap); }
+.controls { top: auto; bottom: var(--buttons); display: flex; align-items: center; left: calc(var(--gutter) - var(--controlGap)); width: calc(var(--canvas-w) - var(--gutter) * 2 + var(--controlGap)); justify-content: center; }
+.controls .button { position: relative; overflow: visible; display: flex; justify-content: center; align-items: center; width: var(--control); height: var(--control); border-radius: 50%; padding: 0; margin-left: var(--controlGap); }
+.controls .button[hidden] { display: none; }
 .controls .button:not(.selected) { background: var(--clear); }
 .controls .button .glyph { font-size: calc(var(--control)/2); margin: 0; }
 .controls .button.faint .glyph { opacity: var(--controlFaint); }

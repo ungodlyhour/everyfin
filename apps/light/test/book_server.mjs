@@ -155,7 +155,7 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
       }
       const id = body?.ItemId ?? (path.startsWith('/UserItems/') && path.endsWith('/UserData') && path.split('/')[2]);
       const item = server.library.items.get(id);
-      if (item?.Type !== 'Book') return false;
+      if (!['Book', 'AudioBook'].includes(item?.Type)) return false;
       const ticks = body?.PositionTicks ?? body?.PlaybackPositionTicks;
       state.said.push([path.split('/').at(-1), id, ticks]);
       if (path === '/Sessions/Playing/Stopped') {
