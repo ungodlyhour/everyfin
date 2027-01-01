@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import { Server } from '../../../site/try/server/answers.js';
 import { liveServer } from './live_server.mjs';
 
+// It is always eight in the evening here. Nothing on television begins or ends for the next quarter of an hour, and midnight is far.
+const now = Date.now.bind(Date);
+const wait = new Date().setHours(20, 0, 30, 0) - now();
+Date.now = () => now() + wait;
+
 const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 'image/png', ttf: 'font/ttf', otf: 'font/otf' };
 
 /** The site's sample library, with two ways in and a server that never answers. */
