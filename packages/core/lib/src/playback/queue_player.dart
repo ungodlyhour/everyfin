@@ -1704,7 +1704,12 @@ class QueuePlayer {
     }
   }
 
+  /// A refusal that is only about the time would still be known once there is more.
   void _prepareNext() {
+    if (isTimeOver()) {
+      return;
+    }
+
     if (queue.state.value.next case final QueueEntry next) {
       unawaited(_prepare(_dress(next.item), previous: playback.state.value));
     }

@@ -380,5 +380,38 @@ void main() {
       await ctx.playing.wait(const Duration(minutes: 5));
       expect(ctx.playing.phase, QueuePhase.upNext);
     });
+
+    test('and it plays at once when there is more, although it was refused until then', () async {
+      final ctx = _Context();
+      final next = queue.newItem('e2');
+      next['MediaSources'] = [
+        {
+          ...(next['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
+          'Protocol': 'File',
+          'MediaStreams': [
+            {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
+          ],
+        },
+      ];
+      ctx.server.answers.addAll({
+        _me: _example('limits/me-finishing'),
+        'GET /Items/e2': next,
+        'POST /Items/e2/PlaybackInfo': _refused,
+      });
+      await ctx.start();
+      await ctx.play();
+      await ctx.playing.playUpTo(const Duration(minutes: 19, seconds: 50));
+      await ctx.playing.finishItem();
+
+      ctx.server.answers.addAll({
+        _me: _left(const Duration(minutes: 15)),
+        'POST /Items/e2/PlaybackInfo': {'PlaySessionId': 'e2', 'MediaSources': next['MediaSources']},
+      });
+      await ctx.sut.ask();
+      await ctx.player.next();
+      await pumpEventQueue();
+
+      expect((ctx.playing.phase, ctx.playing.playing, ctx.player.hasFailed), (QueuePhase.open, 'e2', false));
+    });
   });
 }
