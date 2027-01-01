@@ -68,6 +68,11 @@ void main() {
   check(lines(20).offset == 58 * 16, 'In a long list the highlight is in the middle, with whole lines above it');
   check(lines(49).offset == 58 * 50 + 40 - 580, 'There is some room below the last line');
 
+  Strip menu(int focus) => Strip.around(count: 12, step: 58, extent: 604, focus: focus);
+  check(menu(4).offset == 0, 'The top of a menu stays where it is');
+  check(menu(5).offset == 17, 'What is lit is in the middle of a menu, to the pixel');
+  check(menu(11).offset == 92, 'The last line of a menu ends where the menu does');
+
   final window = Window<Object>();
   final released = <Object>{};
   void release(Object card) => check(released.add(card), 'A card and its picture are released only once');

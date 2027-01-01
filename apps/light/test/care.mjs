@@ -273,8 +273,8 @@ async function checkLiveTv() {
   await press('Escape');
   await see('.channels .live-row.selected');
   await hold();
-  await see('.live-options .selected');
-  assert.deepEqual(await all('.live-options .option-label'), ['Watch', 'Add to favourites', "Put on somebody's home page"]);
+  await see('.item-menu .selected');
+  assert.deepEqual(await all('.item-menu .option-label'), ['Watch', 'Add to favourites', "Put on somebody's home page", "What's coming up"]);
   await press('Down', 'Down', 'Enter');
   await see('.care-cover');
   await press('Escape');

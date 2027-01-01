@@ -2,90 +2,18 @@ part of 'pages.dart';
 
 /// A side panel leaves the guide and the playing channel in place.
 class _LiveOptions extends _Options {
-  _LiveOptions(this.live) : super(live.page, 'live-options');
+  _LiveOptions(this.live) : super(live.page, 'library-options live-options');
   final _LivePage live;
-  bool submitting = false;
-  Timer? timeout;
-  web.HTMLElement? notice;
 
-  void dispose() {
-    timeout?.cancel();
-    clear();
-  }
+  void favorite(BaseItemDto item, {required bool isWanted}) => unawaited(_setFavorite(item, isWanted));
 
-  Future<void> submit(Future<void> Function() work, {String? done}) async {
-    if (submitting) return;
-    submitting = true;
+  Future<void> _setFavorite(BaseItemDto item, bool isWanted) async {
     try {
-      await work();
+      await live.session.library.setFavorite(item.id!, isFavorite: isWanted);
+      if (live.page.active) live.markFavorite(item, isWanted: isWanted);
     } on Exception catch (error) {
-      done = _explain(error);
-    } finally {
-      submitting = false;
+      if (live.page.active) live.page.app.toasts.show(_explain(error));
     }
-    if (!live.page.active || done == null) return;
-    timeout?.cancel();
-    notice?.remove();
-    notice = add(live.page.root, 'live-notice type-label', done);
-    timeout = Timer(delay('noticeDuration'), () => notice?.remove());
-  }
-
-  void favorite(BaseItemDto item, bool wanted) => submit(() async {
-    final data = await live.session.library.setFavorite(item.id!, isFavorite: wanted);
-    if (!live.page.active) return;
-    final strip = live.strip;
-    if (strip != null && strip.channel.id == item.id) {
-      strip.favorite = data.isFavorite == true;
-      strip.draw();
-    }
-    live.guide.reloadChannels();
-  });
-
-  List<_Choice> recordings(Programme programme) {
-    final tv = live.session.liveTv;
-    final choices = recordingActions(programme, now: live.now, canRecord: tv.canRecord);
-    void confirmStop() {
-      show(t('recording_stop_question'), [
-        (name: t('cancel'), on: false, choose: () {}),
-        (
-          name: t('recording_stop'),
-          on: false,
-          choose: () => submit(() => tv.cancelTimer(programme.timerId!), done: t('recording_stopped')),
-        ),
-      ]);
-    }
-
-    return [
-      if (choices.contains(RecordingAction.record))
-        (
-          name: t('record'),
-          on: false,
-          choose: () => submit(
-            () => tv.record(programme.id),
-            done: programme.isOnAt(live.now) ? t('recording_started') : t('recording_planned'),
-          ),
-        ),
-      if (choices.contains(RecordingAction.stop)) (name: t('recording_stop'), on: false, choose: confirmStop),
-      if (choices.contains(RecordingAction.cancel))
-        (
-          name: t('recording_cancel'),
-          on: false,
-          choose: () => submit(() async {
-            final timer = await tv.getTimer(programme.timerId!);
-            if (timer.status == RecordingStatus.inProgress) {
-              if (live.page.active) confirmStop();
-            } else {
-              await tv.cancelTimer(programme.timerId!);
-            }
-          }),
-        ),
-      if (choices.contains(RecordingAction.recordSeries))
-        (
-          name: t('record_series'),
-          on: false,
-          choose: () => submit(() => tv.recordSeries(programme.id), done: t('series_recording_planned')),
-        ),
-    ];
   }
 
   @override
@@ -95,7 +23,37 @@ class _LiveOptions extends _Options {
   }
 }
 
+/// The same for a row of the guide, and for what is playing. All but the page of a channel stays over it.
+class _OnGuide extends _OnTv {
+  _OnGuide(this.live, this.channel) : super(live.page, live.session, live.returnToList, onChange: () {});
+
+  final _LivePage live;
+  final BaseItemDto channel;
+
+  @override
+  void watchLive(Programme show) => live.tune(channel, liveOnly: true);
+
+  @override
+  void watchChannel(BaseItemDto channel) => live.tune(channel);
+
+  @override
+  void openDetails(Programme show) => app.programme(session, show.id, back, guide: page);
+
+  @override
+  void setFavorite(BaseItemDto channel, {required bool isWanted}) => live.options.favorite(channel, isWanted: isWanted);
+
+  void hold(Programme? show) => show == null ? openChannel(channel) : openShow(show);
+}
+
 extension _GuideSettings on _LivePage {
+  void markFavorite(BaseItemDto channel, {required bool isWanted}) {
+    if (strip case final strip? when strip.channel.id == channel.id) {
+      strip.favorite = isWanted;
+      strip.draw();
+    }
+    guide.reloadChannels();
+  }
+
   void guideSettings([int focus = 0]) {
     final settings = session.liveTv.settings;
     final rows = <_Choice>[];

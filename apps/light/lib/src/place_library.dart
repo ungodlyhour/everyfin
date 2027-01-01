@@ -48,12 +48,6 @@ class _Sections {
   }
 }
 
-Menu _choices(Page source, String title, {Action? dismiss, String style = ''}) {
-  final menu = Menu(_overlay(source, 'item-menu side $style'), title);
-  if (dismiss != null) menu.page.press = (key) => key == Key.back ? dismiss() : menu._press(key);
-  return menu;
-}
-
 /// A page over [source], which has neither keys nor the highlight until this is gone.
 Page _overlay(Page source, String name, {Action? onClose}) {
   final root = add(source.root, name);

@@ -140,9 +140,6 @@
 .channel-list .live-viewport { bottom: var(--gutter); }
 .channel-list .station > .station-name { display: none; }
 .channel-list .live-current .station-name { margin: 0 0 var(--smallGap); display: block; white-space: nowrap; }
-.live-options { z-index: 5; width: var(--panel); }
-.live-options .button { white-space: pre; }
-.live-options .button:not(.selected) { background: var(--clear); }
 .live-dial { position: absolute; z-index: 3; background: var(--surface); padding: var(--count) var(--titleTop); border-radius: var(--radius); }
 .live-dial { box-shadow: 0 0 0 var(--canvas-w) var(--scrim); }
 .live-dial { right: var(--gutter); top: var(--peek); width: var(--logoWidth); z-index: 4; }
@@ -178,7 +175,8 @@
 .live-buttons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .live-buttons .button.live-favorite:not(.selected) { color: var(--accent); }
 .live-message:not(:empty) { position: absolute; bottom: var(--transport); padding: var(--gap); background: var(--surface); border-radius: var(--radius); }
-.live-notice {
-  position: absolute; z-index: 5; bottom: var(--gutter); left: 50%; transform: translateX(-50%);
-  background: var(--surfaceRaised); padding: var(--gap) var(--buttonPad); border-radius: var(--radius);
-}
+.channel-page .channel-picture { position: relative; display: flex; align-items: center; width: var(--channelWide); height: var(--channelHigh); }
+.channel-picture .art { object-fit: contain; object-position: left; }
+.channel-page .agenda, .channel-page .beside { left: calc(var(--gutter) + var(--albumSide) + var(--splitLeft) - var(--timerInset)); top: var(--titleTop); }
+.channel-page .beside { position: absolute; right: var(--gutter); bottom: 0; }
+.channel-page .beside:empty { display: none; }

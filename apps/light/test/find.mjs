@@ -157,7 +157,7 @@ async function find() {
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
   await see('.item-menu .selected');
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
-  await press('down', 'down');
+  await press('down', 'down', 'down');
   assert.equal(await text(), 'Add to favourites');
   await press('ok');
   await see('.grid .card.selected');

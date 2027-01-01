@@ -175,27 +175,7 @@ class _Listing {
     final channel = guide.channels.value[cursor.place.value.row];
     if (channel == null) return;
     final show = guideMode && !cursor.place.value.isOnChannel ? cursor.cell?.programme : null;
-    final options = live.options;
-    final isOn = show?.isOnAt(live.now) ?? true;
-    options.show(show?.name ?? channel.name ?? '', [
-      if (isOn) (name: t('watch'), on: false, choose: () => live.tune(channel)),
-      if (show == null)
-        (
-          name: channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
-          on: false,
-          choose: () => options.favorite(channel, !channel.isFavorite),
-        )
-      else ...[
-        ...options.recordings(show),
-        (name: t('open_details'), on: false, choose: () => details(show)),
-      ],
-      if (show == null && live.session.care.canPut(channel))
-        (
-          name: t('care_more'),
-          on: false,
-          choose: () => unawaited(page.app.openCare(live.session, live.returnToList, title: channel)),
-        ),
-    ]);
+    _OnGuide(live, channel).hold(show);
   }
 
   void press(Key key) {

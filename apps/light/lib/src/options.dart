@@ -16,11 +16,7 @@ class _Options {
   late web.HTMLElement list;
   late int at;
   Action? back;
-  static const most = 9;
-  int get step => style == 'live-options' ? size('navHeight') + size('lineInset') : size('optionHeight');
-
-  /// How many lines there is room for.
-  late int shown;
+  late int room;
   String? Function(int)? detail;
   _Option Function(int)? look;
 
@@ -35,7 +31,7 @@ class _Options {
     final panel = _begin(title, onBack);
     final clip = add(panel, 'clip');
     list = add(clip, 'choices');
-    shown = min(most, (panel.clientHeight - clip.offsetTop - size('panelInset')) ~/ step);
+    room = clip.clientHeight;
     choices = options;
     this.detail = detail;
     this.look = look;
@@ -61,19 +57,19 @@ class _Options {
 
   void select(int index) {
     at = index;
-    final first = (index - shown ~/ 2).clamp(0, choices.length > shown ? choices.length - shown : 0);
-    lines.show(Iterable.generate(shown, (i) => first + i).takeWhile((i) => i < choices.length), (i) {
+    final strip = Strip.around(count: choices.length, step: size('optionHeight'), extent: room, focus: index);
+    lines.show(strip.kept, (i) {
       final choice = choices[i];
       final row = _optionRow(
         list,
         look?.call(i) ?? _option(choice.name, choice.choose, detail: detail?.call(i)),
         style: choice.on ? 'button chosen' : 'button',
       );
-      row.style.top = '${i * step}px';
+      row.style.top = '${i * strip.step}px';
       return row;
     }, (line) => line.remove());
     if (look != null) _tuckChosen(lines.values);
-    list.style.transform = 'translateY(-${first * step}px)';
+    list.style.transform = 'translateY(-${strip.offset}px)';
     highlight(lines[at]);
   }
 

@@ -55,10 +55,13 @@ part 'find_server.dart';
 part 'home.dart';
 part 'home_requests.dart';
 part 'instead.dart';
+part 'channel_page.dart';
+part 'item_menu.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
 part 'library_tools.dart';
 part 'options.dart';
+part 'live_actions.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
 part 'live_menus.dart';
@@ -535,9 +538,6 @@ class Menu {
     return button;
   }
 
-  /// A button with a sign before its words.
-  void option(String icon, String text, Action action) => add(button(text, action), 'glyph $icon');
-
   web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
     add(panel, 'label', label);
     final field = add(panel, 'field', null, 'input') as web.HTMLInputElement;
@@ -555,7 +555,7 @@ class Menu {
     _index = index;
     final button = _choices[index].element;
     page.select(button);
-    if (page.root.className == 'login-list' || page.root.classList.contains('long-menu')) {
+    if (page.root.className == 'login-list') {
       final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
       final over = bottom - heightOf('canvas');
       panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';

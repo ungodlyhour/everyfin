@@ -180,7 +180,7 @@ class _LivePlaces {
         list.press(key, resume);
         row = list.index;
       };
-      page.hold = () => list.open(resume);
+      page.hold = () => list.hold(resume);
       list.draw(select: !bar.focused);
     }
 

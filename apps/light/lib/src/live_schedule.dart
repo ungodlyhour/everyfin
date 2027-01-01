@@ -97,7 +97,16 @@ class _Schedule {
       }
       return page.app.title(session, item, resume);
     }
-    page.app.programme(session, shows[index].id, resume);
+    final show = shows[index];
+    if (!show.isSetByHand) return page.app.programme(session, show.id, resume);
+    if (session.liveTv.canRecord) unawaited(_OnTv(page, session, resume)._openOptions(show.timerId!));
+  }
+
+  /// What can be done with it. A rule has a page for that.
+  void hold(Action resume) {
+    if (items?[index] case final item?) return page.app.itemMenu(session, item, resume);
+    if (shows.isEmpty || shows[index].isSetByHand) return open(resume);
+    _OnTv(page, session, resume).openShow(shows[index]);
   }
 
   void press(Key key, Action resume) {
@@ -128,9 +137,7 @@ extension SchedulePages on App {
           if (page.active) list.draw(reload: true);
         });
         page.onChannel = list.jump;
-        page.hold = () {
-          if (items[list.index] case final item?) itemMenu(session, item, resume);
-        };
+        page.hold = () => list.hold(resume);
         page.press = (key) => key == Key.back ? back() : list.press(key, resume);
       },
       back,
@@ -226,15 +233,13 @@ extension SchedulePages on App {
 }
 
 void _pick<T>(Page page, String label, T value, List<T> options, String Function(T) describe, void Function(T) change) {
-  final menu = _choices(page, label);
-  menu.page.root.classList.add('long-menu');
-  for (final choice in options) {
-    menu.button(describe(choice), () {
-      menu.page.back();
-      if (choice != value) change(choice);
-    });
-  }
-  menu.select(options.indexOf(value));
+  final chosen = options.indexOf(value);
+  _Drawer(page).ask(
+    label,
+    [for (final choice in options) _option(describe(choice), () => choice == value ? null : change(choice))],
+    chosen: {chosen},
+    focus: chosen,
+  );
 }
 
 List<(String, String)> get _paddingOptions => [

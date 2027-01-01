@@ -111,6 +111,10 @@ class Strip {
     required int margin,
   }) : offset = ((focus + 0.5 - extent / step / 2).round() * step).clamp(0, max(0, count * step + margin - extent));
 
+  /// The same for a list that can begin with a part of a row.
+  Strip.around({required this.count, required this.step, required this.extent, required int focus})
+    : offset = ((focus + 0.5) * step - extent / 2).round().clamp(0, max(0, count * step - extent));
+
   final int count;
   final int step;
   final int extent;

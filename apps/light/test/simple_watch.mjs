@@ -223,7 +223,7 @@ async function checkChannelMenu() {
   const name = (await text('.large-card.selected')).split('\n')[0];
   await hold('Enter');
   await see('.item-menu .selected');
-  assert.deepEqual(await all('.item-menu .button'), ['Watch', 'Add to favourites', "Put on somebody's home page"]);
+  assert.deepEqual(await all('.item-menu .button'), ['Watch', 'Add to favourites', "Put on somebody's home page", "What's coming up"]);
   await press('Down', 'Enter');
   await see('.large-card.selected');
   assert.ok(it.answers.library.dataOf(titles(name), it.server.people[0]).IsFavorite);

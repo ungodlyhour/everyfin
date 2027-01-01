@@ -73,7 +73,7 @@ export async function checkPlaylist({ run, press, wait, see, advance, text, keyE
   await advance(500);
   await keyEvent('Enter', 'keyUp');
   await see('.item-menu .selected');
-  await press('Down');
+  await press('Down', 'Down');
   assert.equal(await text('.item-menu .selected'), 'Move');
   await press('Enter', 'Up');
   await see('.entry.lifted.selected');

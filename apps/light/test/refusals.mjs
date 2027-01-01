@@ -44,7 +44,7 @@ async function goTo(name) {
 }
 async function menu() {
   await down('Enter');
-  await see('.item-menu .selected, .live-options .selected');
+  await see('.item-menu .selected');
   await up('Enter');
 }
 const toast = words => wait(async () => (await text('.recording-notice')) === words);
@@ -68,9 +68,9 @@ async function checkTitles() {
   await menu();
   await find('Down', /favourites$/);
   await press('Enter');
-  await wait(async () => (await text('.item-menu')).includes(ACT));
-  await press('Escape');
+  await toast(ACT);
   await gone('.item-menu');
+  await gone('.recording-notice');
 
   refused = /^GET \/Items\/[^/?]+(\?|$)/;
   await press('Enter');
@@ -120,7 +120,7 @@ async function checkLive() {
   await menu();
   await find('Down', /favourites$/);
   await press('Enter');
-  await wait(async () => (await text('.live-notice')) === ACT);
+  await toast(ACT);
   refused = null;
 }
 

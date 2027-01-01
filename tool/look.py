@@ -934,6 +934,8 @@ def light(data):
         ("noticeTop", "toasts", r"isAtFoot \? null : (\d+)"),
         ("programmeLogo", "../screens/live_tv/programme_screen", r"size: const Size\((\d+)"),
         ("programmeLogoHeight", "../screens/live_tv/programme_screen", r"size: const Size\(\d+, (\d+)"),
+        ("channelWide", "../screens/live_tv/channel_screen", r"_picture = Size\((\d+)"),
+        ("channelHigh", "../screens/live_tv/channel_screen", r"_picture = Size\(\d+, (\d+)"),
         ("channelRow", "../screens/live_tv/channel_list", r"const extent = (\d+)"),
         ("channelLogo", "../screens/live_tv/channel_line", r"_logo = Size\((\d+)"),
         ("logoLine", "../screens/live_tv/channel_line", r"_logo = Size\(\d+, (\d+)"),

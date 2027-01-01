@@ -20,7 +20,7 @@ extension OutsideLoads on App {
           try {
             final answer = await ask();
             // Whatever is over the page keeps it as it is. The next answer comes soon.
-            if (!page.active || music?.selected == true || page.root.querySelector('.side') != null) return;
+            if (!page.active || music?.selected == true || page.app.current != page) return;
             places?.preview = page.bar?.focused ?? false;
             show(answer);
           } on Exception catch (error) {

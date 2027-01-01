@@ -212,11 +212,6 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   padding: var(--navHeight) var(--tick) var(--tick); overflow: hidden; box-shadow: 0 0 var(--titleTop) var(--ground);
   justify-content: flex-end;
 }
-.item-menu { bottom: 0; }
-.item-menu .panel { position: static; width: 100%; transform: none; }
-.item-menu .heading { font-size: var(--title-fontSize); margin: 0 var(--buttonPad) var(--count); }
-.item-menu .button { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; margin-top: var(--smallGap); }
-.item-menu .message { position: static; }
 .person-head, .person-foot { display: flex; width: 100%; align-items: center; justify-content: space-between; padding-left: var(--cardGap); }
 .person-head { margin-bottom: var(--buttonPad); }
 .person-foot { border-top: var(--overlap) solid var(--surfaceRaised); padding-top: var(--smallGap); }
@@ -394,14 +389,13 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   background: var(--surface); padding: var(--gutter) var(--titleTop);
 }
 .drawer .name { margin: 0 var(--buttonPad) var(--cardGap); font-size: var(--title-fontSize); }
-.drawer .clip { overflow: hidden; height: calc((var(--navHeight) + var(--lineInset)) * 9); }
+.drawer .clip { overflow: hidden; }
 .drawer .button { height: var(--navHeight); margin-bottom: var(--lineInset); }
-.live-options .choices, .library-options .choices { position: relative; }
-.live-options .button, .library-options .button { position: absolute; left: 0; right: 0; }
-.live-options .option-label { display: inline; }
-.library-options { z-index: 5; width: var(--panel); padding: var(--panelTop) var(--panelInset) var(--panelInset); }
-.library-options .name { margin-left: var(--optionInset); font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) var(--typeface), sans-serif; }
-.library-options .clip { height: calc(9 * var(--optionHeight)); }
+.library-options .choices { position: relative; }
+.library-options .button { position: absolute; left: 0; right: 0; }
+.library-options { z-index: 5; display: flex; flex-direction: column; width: var(--panel); padding: var(--panelTop) var(--panelInset) var(--panelInset); }
+.library-options .name { flex: none; margin-left: var(--optionInset); font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) var(--typeface), sans-serif; }
+.library-options .clip { flex: 1; min-height: 0; }
 .library-options .button {
   display: flex; align-items: center; margin: var(--overlap) 0;
   height: calc(var(--optionHeight) - var(--smallGap)); padding: 0 var(--optionInset);
