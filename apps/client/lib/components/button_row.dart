@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -11,7 +12,6 @@ import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'button_tiles.dart';
-import 'highlight.dart';
 import 'observe.dart';
 import 'option_menu.dart';
 import 'pressable.dart';

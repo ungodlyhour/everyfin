@@ -15,26 +15,6 @@ Future<void> _save(Page page, Future<void> Function() work, Action done) async {
   if (await _attempt(page, work)) done();
 }
 
-void _confirm(Page page, String title, String detail, String yes, Action accept) {
-  final form = _choices(page, title);
-  add(form.panel, 'type-body', detail);
-  form.button(t('cancel'), form.page.back);
-  form.button(yes, () {
-    form.page.back();
-    accept();
-  });
-}
-
-void _cancelRule(Page page, LiveTv tv, String id, String name, Action done) {
-  _confirm(
-    page,
-    t('series_recording_cancel_question', {'name': name}),
-    t('series_recording_cancel_detail'),
-    t('series_recording_cancel'),
-    () => _save(page, () => tv.cancelSeriesRule(id), done),
-  );
-}
-
 /// What the page of a programme knows, and where somebody was on it, for when they come back.
 class _ProgrammeStay {
   BaseItemDto? item;
@@ -76,10 +56,10 @@ extension ProgrammePages on App {
     );
   }
 
-  void programme(Session session, String id, Action back, {Page? guide}) =>
-      _programme(session, id, back, _ProgrammeStay(), guide: guide);
+  void programme(Session session, String id, Action back, {_OnTv? over}) =>
+      _programme(session, id, back, _ProgrammeStay(), over: over);
 
-  void _programme(Session session, String id, Action back, _ProgrammeStay stay, {Page? guide}) {
+  void _programme(Session session, String id, Action back, _ProgrammeStay stay, {_OnTv? over}) {
     final tv = session.liveTv;
     late Action refresh;
     Timer? boundary;
@@ -94,7 +74,7 @@ extension ProgrammePages on App {
       about?.dispose();
     }
 
-    page = guide == null ? open('programme', back) : _overlay(guide, 'programme', onClose: dispose);
+    page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
     page.root.classList.add('detail');
     final leave = page.leave;
     page.leave = () {
@@ -186,98 +166,13 @@ extension ProgrammePages on App {
       final buttons = head.buttons;
       void action(String icon, String label, Action press) => head.button(icon, label, press, id: label);
 
-      void watchLive() => onAir(session, item, resume, liveOnly: true);
+      final onTv = _OnTv(page, session, resume, onChange: refresh, live: over?.live);
       if (show != null) {
-        if (show.isOnAt(now) && session.profile.canPlayMedia) {
-          final running = show.isRecordingAt(now);
-          action('play', running ? t('watch_live') : t('watch'), watchLive);
-          if (running) action('replay', t('watch_from_start'), () => fromBeginning(session, show, resume, watchLive));
+        for (final option in onTv.ofOwnPage(show)) {
+          action(option.icon!, option.name, option.choose);
         }
-        void changed(String text) {
-          _notice(page, text);
-          refresh();
-        }
-
-        void cancel() => _save(page, () => tv.cancelTimer(show.timerId!), () => changed(t('recording_cancelled')));
-        void stopNow() => _save(page, () => tv.cancelTimer(show.timerId!), () => changed(t('recording_stopped')));
-        void stop() =>
-            _confirm(page, t('recording_stop_question'), t('recording_stop_detail'), t('recording_stop'), stopNow);
-        void checkTimer(void Function(TimerInfoDto) use) {
-          late TimerInfoDto timer;
-          _save(page, () async {
-            timer = await tv.getTimer(show.timerId!);
-          }, () => use(timer));
-        }
-
-        void checkCancel() => checkTimer((timer) => timer.status == RecordingStatus.inProgress ? stop() : cancel());
-        void options(TimerInfoDto timer) {
-          final menu = _choices(page, show.name);
-          for (final (key, label) in _paddingOptions) {
-            final seconds = (timer.json[key] as num?)?.toInt() ?? 0;
-            menu.button('$label   ${_duration(seconds)}', () {
-              _pick(menu.page, label, seconds, _seconds(seconds), _duration, (chosen) {
-                menu.page.back();
-                _save(page, () => tv.saveTimer(show.timerId!, key, chosen), () => checkTimer(options));
-              });
-            });
-          }
-          menu.button(t('recording_cancel'), () {
-            menu.page.back();
-            checkCancel();
-          });
-        }
-
-        for (final option in recordingActions(show, now: now, canRecord: tv.canRecord)) {
-          switch (option) {
-            case RecordingAction.record:
-              action(
-                'record',
-                t('record'),
-                () => _save(
-                  page,
-                  () => tv.record(id),
-                  () => changed(show.isOnAt(tv.now()) ? t('recording_started') : t('recording_planned')),
-                ),
-              );
-            case RecordingAction.recordSeries:
-              action(
-                'recordSeries',
-                t('record_series'),
-                () => _save(page, () => tv.recordSeries(id), () => changed(t('series_recording_planned'))),
-              );
-            case RecordingAction.stop:
-              action('stop', t('recording_stop'), stop);
-            case RecordingAction.cancel:
-              action('close', t('recording_cancel'), checkCancel);
-            case RecordingAction.options:
-              action('timer', t('recording_options'), () => checkTimer(options));
-            case RecordingAction.seriesOptions:
-              action(
-                'recordSeries',
-                t('series_recording_options'),
-                () => seriesRule(session, show.seriesTimerId!, resume),
-              );
-            case RecordingAction.cancelSeries:
-              action(
-                'close',
-                t('series_recording_cancel'),
-                () => _cancelRule(
-                  page,
-                  tv,
-                  show.seriesTimerId!,
-                  show.name,
-                  () => changed(t('series_recording_cancelled')),
-                ),
-              );
-          }
-        }
-      }
-      if (item.channelId case final channel? when channel.isNotEmpty) {
-        action(
-          'liveTv',
-          t('channel_open'),
-          () => coming(session, item.channelName ?? '', () => tv.listComing(channel), resume),
-        );
+      } else if (item.channelId case final channel? when channel.isNotEmpty) {
+        action('liveTv', t('channel_open'), () => onTv.openProgrammes(channel));
       }
       if (buttons.isEmpty) action('back', t('back'), dismiss);
       final rows = [

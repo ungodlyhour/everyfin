@@ -6,7 +6,9 @@ import 'package:core/about_words.dart';
 import 'package:core/arrival_words.dart';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
+import 'package:core/core.dart' as core show Place;
 import 'package:core/file_words.dart';
+import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
 import 'package:core/photo_words.dart';
@@ -57,10 +59,15 @@ part 'find_server.dart';
 part 'home.dart';
 part 'home_requests.dart';
 part 'instead.dart';
+part 'channel_page.dart';
+part 'item_files.dart';
+part 'item_lists.dart';
+part 'item_menu.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
 part 'library_tools.dart';
 part 'options.dart';
+part 'live_actions.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
 part 'live_menus.dart';
@@ -72,6 +79,7 @@ part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
 part 'now_playing.dart';
+part 'other_devices.dart';
 part 'outside_list.dart';
 part 'outside_load.dart';
 part 'outside_menu.dart';
@@ -84,11 +92,15 @@ part 'photo_list.dart';
 part 'photo_pictures.dart';
 part 'photo_viewer.dart';
 part 'places.dart';
+part 'playing_menus.dart';
 part 'playing_options.dart';
 part 'playlist.dart';
+part 'playlist_access.dart';
 part 'programme.dart';
 part 'question.dart';
 part 'recordings.dart';
+part 'remote_controls.dart';
+part 'remote_menus.dart';
 part 'request_list.dart';
 part 'request_page.dart';
 part 'search_outside.dart';
@@ -193,6 +205,7 @@ class App {
   /// What people here should know, for the next page that is not busy with something else.
   final _news = <String>{};
   MusicStrip? music;
+  _OtherDevices? _others;
   late final saver = _Saver(this);
   Places? places;
   _SimpleStart? simpleStart;
@@ -226,7 +239,7 @@ class App {
     });
     keys.channels.listen((direction) {
       if (noticePress()) return;
-      if (music?._playing case final playing?) {
+      if (music?._playing case final playing? when music!.selected) {
         playing.channel(direction);
       } else if (music?.selected != true) {
         current?.onChannel?.call(direction);
@@ -234,10 +247,10 @@ class App {
     });
     keys.presses.listen((request) {
       if (noticePress()) return;
-      session?.callOff(request);
+      final isCalledOff = session?.callOff(request) ?? false;
       if (music case final strip? when strip.visible) {
         strip.control(request);
-      } else {
+      } else if (isCalledOff || !(_others?.answer(request) ?? false)) {
         current?.control?.call(request);
       }
     });
@@ -423,13 +436,20 @@ class Page {
   void Function(Key)? repeat, release;
   Action? onOther, onHome, onShow, onHide;
   void Function(ControlRequest)? control;
+
+  /// Whether [control] is for all keys for playing, also while another device plays.
+  bool hasOwnKeys = false;
+
+  /// What Play would start, where that can be something on TV.
+  BaseItemDto? Function()? lit;
   void Function(int)? onChannel;
   void Function(String)? onDigit;
   _Bar? bar;
   bool handleBar(Key key) => bar?.press(key) ?? false;
   void upToMusic() {
     if (bar != null && !bar!.focused) return bar!.enter();
-    app.music?.select();
+    // It belongs to the page below, if this lies over one.
+    if (app.music case final strip? when strip.page == this) strip.select();
   }
 
   bool saving = false;
@@ -476,7 +496,7 @@ class Page {
       tabs.under = next;
       return;
     }
-    if (app.music case final strip? when strip.selected) return strip.remember(next);
+    if (app.music case final strip? when strip.isOver(this)) return strip.remember(next);
     highlight(next);
   }
 
@@ -542,9 +562,6 @@ class Menu {
     return button;
   }
 
-  /// A button with a sign before its words.
-  void option(String icon, String text, Action action) => add(button(text, action), 'glyph $icon');
-
   web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
     add(panel, 'label', label);
     final field = add(panel, 'field', null, 'input') as web.HTMLInputElement;
@@ -562,7 +579,7 @@ class Menu {
     _index = index;
     final button = _choices[index].element;
     page.select(button);
-    if (page.root.className == 'login-list' || page.root.classList.contains('long-menu')) {
+    if (page.root.className == 'login-list') {
       final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
       final over = bottom - heightOf('canvas');
       panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';

@@ -24,6 +24,9 @@ extension Find on App {
     /// What was found last, to be there at once for whoever comes back.
     ({String typed, List<Shelf> shelves})? found;
 
+    /// The state of the library that it has caught up with.
+    var seen = session.library.revision.value;
+
     void show() {
       final page = open('search', back);
       if (session.usesSimpleHome) page.root.classList.add('bare');
@@ -231,14 +234,32 @@ extension Find on App {
         }
       }
 
-      Future<void> renew(List<Shelf> shelves, int request) async {
-        final known = [for (final shelf in shelves) shelf.items.value];
-        await Future.wait([
+      /// Asks again for [shelves], or only for those that a change [about] something could show in.
+      Future<void> renew(List<Shelf> shelves, int request, {LibraryChange? about}) async {
+        final ours = [
           for (final shelf in shelves)
-            if (!_SearchOutside.has(shelf)) shelf.renew(),
+            if (!_SearchOutside.has(shelf)) shelf,
+        ];
+        final known = [for (final shelf in ours) shelf.items.value];
+        await Future.wait([
+          if (about == null)
+            for (final shelf in ours) shelf.renew()
+          else
+            for (final shelf in shelves) shelf.refresh(about),
         ]);
         if (!page.active || request != version) return;
-        if (shelves.indexed.any((at) => at.$2.items.value != known[at.$1])) display(shelves, complete: true);
+        if (ours.indexed.any((at) => at.$2.items.value != known[at.$1])) display(shelves, complete: true);
+      }
+
+      /// What was marked is seen in [shelves] at once. Returns what has changed in the library, if anything has.
+      LibraryChange? catchUp(List<Shelf> shelves) {
+        final change = _changeSince(session.library, seen);
+        seen = session.library.revision.value;
+        if (change == null) return null;
+        for (final Shelf(:items) in shelves) {
+          if (items.value case final before?) items.value = [...before.map(change.applyTo)];
+        }
+        return change;
       }
 
       offer = () async {
@@ -248,7 +269,9 @@ extension Find on App {
         final rows = scope == null ? outside.offersAmong(usual.shelves) : usual.shelves;
         await _ensure(rows);
         if (!page.active || request != version) return;
+        final change = catchUp(rows);
         display(rows, complete: true);
+        if (change != null) unawaited(renew(rows, request, about: change));
         if (scope == null) unawaited(outside.suggest().onError<Exception>((_, _) {}));
       };
 
@@ -258,6 +281,7 @@ extension Find on App {
         guess = search.guess(typed);
         if (found case (typed: final before, :final shelves) when before == typed) {
           if (typed.trim().isEmpty) return offer();
+          catchUp(shelves);
           display(shelves, complete: true);
           unawaited(renew(shelves, request));
           return;
@@ -353,6 +377,13 @@ extension Find on App {
 
     show();
   }
+
+  /// Null if nothing has.
+  LibraryChange? _changeSince(Library library, int revision) => switch (library.revision.value - revision) {
+    0 => null,
+    1 => library.change,
+    _ => const LibraryChange.anything(),
+  };
 
   Future<void> _ensure(List<Shelf> rows) => Future.wait([
     for (final row in rows)

@@ -2,90 +2,17 @@ part of 'pages.dart';
 
 /// A side panel leaves the guide and the playing channel in place.
 class _LiveOptions extends _Options {
-  _LiveOptions(this.live) : super(live.page, 'live-options');
+  _LiveOptions(this.live) : super(live.page, 'library-options live-options');
   final _LivePage live;
-  bool submitting = false;
-  Timer? timeout;
-  web.HTMLElement? notice;
 
-  void dispose() {
-    timeout?.cancel();
-    clear();
-  }
+  void favorite(BaseItemDto item, {required bool isWanted}) => unawaited(_setFavorite(item, isWanted));
 
-  Future<void> submit(Future<void> Function() work, {String? done}) async {
-    if (submitting) return;
-    submitting = true;
+  Future<void> _setFavorite(BaseItemDto item, bool isWanted) async {
     try {
-      await work();
+      await live.session.library.setFavorite(item.id!, isFavorite: isWanted);
     } on Exception catch (error) {
-      done = _explain(error);
-    } finally {
-      submitting = false;
+      if (live.page.active) live.page.app.toasts.show(_explain(error));
     }
-    if (!live.page.active || done == null) return;
-    timeout?.cancel();
-    notice?.remove();
-    notice = add(live.page.root, 'live-notice type-label', done);
-    timeout = Timer(delay('noticeDuration'), () => notice?.remove());
-  }
-
-  void favorite(BaseItemDto item, bool wanted) => submit(() async {
-    final data = await live.session.library.setFavorite(item.id!, isFavorite: wanted);
-    if (!live.page.active) return;
-    final strip = live.strip;
-    if (strip != null && strip.channel.id == item.id) {
-      strip.favorite = data.isFavorite == true;
-      strip.draw();
-    }
-    live.guide.reloadChannels();
-  });
-
-  List<_Choice> recordings(Programme programme) {
-    final tv = live.session.liveTv;
-    final choices = recordingActions(programme, now: live.now, canRecord: tv.canRecord);
-    void confirmStop() {
-      show(t('recording_stop_question'), [
-        (name: t('cancel'), on: false, choose: () {}),
-        (
-          name: t('recording_stop'),
-          on: false,
-          choose: () => submit(() => tv.cancelTimer(programme.timerId!), done: t('recording_stopped')),
-        ),
-      ]);
-    }
-
-    return [
-      if (choices.contains(RecordingAction.record))
-        (
-          name: t('record'),
-          on: false,
-          choose: () => submit(
-            () => tv.record(programme.id),
-            done: programme.isOnAt(live.now) ? t('recording_started') : t('recording_planned'),
-          ),
-        ),
-      if (choices.contains(RecordingAction.stop)) (name: t('recording_stop'), on: false, choose: confirmStop),
-      if (choices.contains(RecordingAction.cancel))
-        (
-          name: t('recording_cancel'),
-          on: false,
-          choose: () => submit(() async {
-            final timer = await tv.getTimer(programme.timerId!);
-            if (timer.status == RecordingStatus.inProgress) {
-              if (live.page.active) confirmStop();
-            } else {
-              await tv.cancelTimer(programme.timerId!);
-            }
-          }),
-        ),
-      if (choices.contains(RecordingAction.recordSeries))
-        (
-          name: t('record_series'),
-          on: false,
-          choose: () => submit(() => tv.recordSeries(programme.id), done: t('series_recording_planned')),
-        ),
-    ];
   }
 
   @override
@@ -96,6 +23,18 @@ class _LiveOptions extends _Options {
 }
 
 extension _GuideSettings on _LivePage {
+  /// A channel can also be marked on its own page, which lies over this.
+  void noteHeart() {
+    final change = session.library.change;
+    bool isNew(BaseItemDto channel) => change.applyTo(channel).isFavorite != channel.isFavorite;
+    if (strip case final strip? when isNew(strip.channel)) {
+      strip.channel = change.applyTo(strip.channel);
+      strip.favorite = strip.channel.isFavorite;
+      strip.draw();
+    }
+    if (guide.channels.value.find(isNew, near: cursor.place.value.row) != null) guide.reloadChannels();
+  }
+
   void guideSettings([int focus = 0]) {
     final settings = session.liveTv.settings;
     final rows = <_Choice>[];

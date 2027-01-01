@@ -398,23 +398,5 @@ class _Everything extends _LargeList {
 
   @override
   void Function(BaseItemDto) get hold =>
-      (item) => item.isTvChannel ? _channelMenu(item) : app.itemMenu(session, item, show);
-
-  void _channelMenu(BaseItemDto channel) {
-    final form = _choices(page!, channel.name ?? '');
-    if (session.profile.canPlayMedia) form.option('play', t('watch'), () => choose(channel));
-    form.option(
-      channel.isFavorite ? 'favorite' : 'favoriteBorder',
-      channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
-      () => form.submit(() async {
-        await session.library.setFavorite(channel.id!, isFavorite: !channel.isFavorite);
-        if (form.page.active) show();
-      }, describe: _explain),
-    );
-    if (!session.care.canPut(channel)) return;
-    form.option('home', t('care_more'), () {
-      form.page.back();
-      unawaited(app.openCare(session, show, title: channel));
-    });
-  }
+      (item) => app.itemMenu(session, item, show);
 }

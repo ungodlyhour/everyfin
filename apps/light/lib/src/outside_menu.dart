@@ -30,26 +30,25 @@ extension OutsideMenus on App {
 
   void _outsideMenu(Session session, BaseItemDto item, Action back) {
     final source = current!;
-    final form = _choices(source, nameOutside(item), style: 'of-requests');
-    form.option('info', t('open_details'), () => title(session, item, back));
+    final menu = _ActionMenu(source, nameOutside(item), around: 'item-menu of-requests');
+    final details = _option(t('open_details'), () => title(session, item, back), icon: 'info');
+    menu.offer([details]);
     if (item.type == BaseItemKind.person) return;
-    void offer(OutsideFacts facts) {
-      if (!form.page.active) return;
-      if (facts.title.inLibrary != null) {
-        form.page.back();
-        return _menuFor(session, source, facts, item, back);
-      }
-      final asking = _Asking(source, facts);
-      for (final offer in asking.offers.ofTitle) {
-        form.option(_offerIcon(offer.kind), offer.label, () {
-          form.page.back();
-          asking.take(offer);
-        });
-      }
-    }
-
     // What there is to do comes below as soon as it is known.
-    unawaited(session.outside.requests.getFacts(item).then(offer).onError<Exception>((_, _) {}));
+    unawaited(
+      menu.complete(() async {
+        final facts = await session.outside.requests.getFacts(item);
+        final asking = _Asking(source, facts);
+        if (facts.title.inLibrary case final ours?) {
+          return _ItemActions(source, session, ours, back).all(asking.choicesOf(asking.offers.decisions));
+        }
+        return [
+          details,
+          for (final offer in asking.offers.ofTitle)
+            _option(offer.label, () => asking.take(offer), icon: _offerIcon(offer.kind)),
+        ];
+      }),
+    );
   }
 
   /// For the play key on something outside. Only plays what is in the library after all.

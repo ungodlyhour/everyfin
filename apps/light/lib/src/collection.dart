@@ -52,8 +52,7 @@ extension CollectionPage on App {
 typedef _Collected = ({BaseItemDto item, CollectionContents contents});
 
 Future<_Collected> _findCollection(Session session, String id) async {
-  final collections = Collections(client: session.client, library: session.library);
-  final (item, contents) = await (session.library.getItem(id), collections.getContents(id)).wait;
+  final (item, contents) = await (session.library.getItem(id), session.collections.getContents(id)).wait;
   return (item: item, contents: contents);
 }
 
@@ -82,6 +81,7 @@ class _CollectionPlace {
   bool get _canPlay => !_contents.isEmpty && session.profile.canPlayMedia;
 
   void show() {
+    _found = (item: session.library.change.applyTo(_item), contents: _contents);
     final list = _contents.list;
     final first = list?[0] ?? _contents.groups.firstOrNull?.items.firstOrNull;
     _about = _HeadedPage(app.open('detail', back), session, _item.backdrop ?? first?.backdrop, stops: _stops)..clear();
@@ -99,17 +99,14 @@ class _CollectionPlace {
     }
     if (!_contents.isEmpty && _item.canMarkPlayed) _about.watched(_item, _mark);
     _about.favorite(_item, _mark);
-    _about.button('more', t('more'), () => app.itemMenu(session, _item, show, pageId: _item.id));
+    if (app.hasItemMenu(session, _item)) {
+      _about.button('more', t('more'), () => app.itemMenu(session, _item, show, pageId: _item.id));
+    }
   }
 
   void _play() => app.playList(session, _item, show);
 
-  Future<void> _mark(Future<UserItemDataDto> Function() work) async {
-    final page = _page;
-    if (!await _attempt(page, work) || !page.active) return;
-    _found = (item: session.library.change.applyTo(_item), contents: _contents);
-    show();
-  }
+  void _mark(Future<UserItemDataDto> Function() work) => unawaited(_alter(_page, work, show));
 
   /// What somebody did elsewhere. The page stays as it is until that has come.
   Future<void> _renew() async {
@@ -134,15 +131,12 @@ class _CollectionPlace {
     show,
     special: [
       if (!entry.isOutside && session.profile.canManageCollections)
-        (icon: 'close', label: t('remove_from_collection'), choose: () => unawaited(_remove(entry))),
+        (icon: 'close', label: t('remove_from_collection'), choose: () => _remove(entry)),
     ],
   );
 
-  Future<void> _remove(BaseItemDto entry) async {
-    final page = _page;
-    final collections = Collections(client: session.client, library: session.library);
-    if (await _attempt(page, () => collections.remove(_item.id!, [entry.id!])) && page.active) unawaited(_renew());
-  }
+  void _remove(BaseItemDto entry) =>
+      unawaited(_alter(_page, () => session.collections.remove(_item.id!, [entry.id!]), () => unawaited(_renew())));
 
   static Titles _titles(String name, List<BaseItemDto> items, BaseItemKind? kind) => Titles(
     name,
@@ -156,7 +150,7 @@ class _CollectionPlace {
       for (final group in _contents.groups)
         _titles(group.kind == null ? t('other') : describeKind(group.kind!), group.items, group.kind),
       ?_around.missingRow,
-    ];
+    ]..mark(session.library.change);
     final remote = Remote([1, for (final row in rows) row.items.length], row: min(_remote.row, rows.length));
     for (var row = 1; row < min(remote.lengths.length, _remote.lengths.length); row++) {
       remote.remember(row, _remote.at(row));

@@ -4,11 +4,8 @@ extension SimpleWatching on App {
   /// Shows the channel a programme is on. One that is being recorded can also be seen from its beginning: watchProgramme
   /// in the client.
   void onAirSimply(Session session, Programme show, Action back, {bool liveOnly = false}) {
-    void live() => load(
-      () => session.liveTv.getChannel(show.channelId),
-      (channel) => _SimpleWatch.open(this, session, back).tune(channel),
-      back,
-    );
+    void live() =>
+        load(() => session.liveTv.getChannel(show.channelId), (channel) => tuneSimply(session, channel, back), back);
     if (liveOnly || !show.isRecordingAt(session.liveTv.now())) return live();
     _ask(
       current!,
@@ -17,6 +14,11 @@ extension SimpleWatching on App {
       answers: [(t('watch_live'), live), (t('watch_from_start'), () => fromBeginning(session, show, back, live))],
     );
   }
+
+  /// With another device chosen there is nothing to see of it here.
+  void tuneSimply(Session session, BaseItemDto channel, Action back) => session.isDirected
+      ? othersFor(session).play(back, (player) => player.play(channel))
+      : _SimpleWatch.open(this, session, back).tune(channel);
 }
 
 /// A film or a channel with a few large buttons, as the player of the client has them with the simple home page. Back leads

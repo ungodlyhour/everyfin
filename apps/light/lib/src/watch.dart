@@ -9,7 +9,9 @@ extension Watch on App {
     Duration? position,
     TrackChoice tracks = const TrackChoice(),
   }) {
-    _screen(session, back).start(
+    _play(
+      session,
+      back,
       (player) =>
           player.play(target, from: position ?? player.getResumePoint(target, target.resumePosition), tracks: tracks),
     );
@@ -17,11 +19,15 @@ extension Watch on App {
 
   void watchAll(Session session, Lineup lineup, Action back, {required bool shuffle}) {
     if (lineup.items.any((item) => item.isHeard)) music ??= MusicStrip(this, session);
-    _screen(
+    _play(
       session,
       back,
-    ).start((player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle));
+      (player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle),
+    );
   }
+
+  void _play(Session session, Action back, Future<bool> Function(QueuePlayer) play) =>
+      session.isDirected ? othersFor(session).play(back, play) : _screen(session, back).start(play);
 
   _Watch _screen(Session session, Action back) =>
       session.usesSimpleHome ? _SimpleWatch.open(this, session, back) : _Watch(open('watch', back), session);
@@ -226,14 +232,7 @@ class _Watch {
     _dismiss?.cancel();
     _offered = offer != null;
     prompt.textContent = switch (offer) {
-      SkipOffer(:final segment) => switch (segment.type) {
-        MediaSegmentType.intro => t('skip_intro'),
-        MediaSegmentType.recap => t('skip_recap'),
-        MediaSegmentType.outro => t('skip_credits'),
-        MediaSegmentType.preview => t('skip_preview'),
-        MediaSegmentType.commercial => t('skip_commercial'),
-        _ => t('skip'),
-      },
+      SkipOffer(:final segment) => describeSkip(segment.type),
       NextOffer(:final item, :final secondsLeft) => _following(item, secondsLeft),
       SleepOffer(:final secondsLeft) => t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
       null => '',

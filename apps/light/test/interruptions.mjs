@@ -7,8 +7,8 @@ export async function checkSwitch(controls) {
   await see('.guide .live-cell.selected');
   live.hold = true;
   await press('Enter');
-  await see('.item-menu .selected');
-  assert.equal(await text('.item-menu .selected'), 'Live');
+  await see('.asking .selected');
+  assert.equal(await text('.asking .selected'), 'Live');
   await press('Enter');
   await wait(() => !!live.reply);
   const id = 'stream-' + live.opens.length;

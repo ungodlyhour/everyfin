@@ -61,6 +61,7 @@
 .season-line:not(.selected) .onItsWay { color: var(--accent); }
 .toasts { position: absolute; z-index: 7; top: var(--noticeTop); right: var(--gutter); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
 .toasts .recording-notice { position: static; max-width: var(--toastWidth); display: flex; align-items: center; }
+.recording-notice > .glyph { flex: none; margin-right: var(--noticeSpace); font-size: var(--optionIcon); color: var(--accent); }
 .recording-notice + .recording-notice { margin-top: var(--toastGap); }
 .toast-words { min-width: 0; white-space: pre-line; }
 .request-list { height: 100%; }
@@ -83,3 +84,4 @@
 .arrival-cover { position: relative; overflow: hidden; flex: none; width: var(--arrivalPicture-w); height: var(--arrivalPicture-h); margin-right: var(--headGap); border-radius: var(--arrivalRadius); background: var(--surface); }
 .card.season .glyph { margin-right: var(--buttonIconGap); }
 .row-note { white-space: pre; }
+.story-part > .type-heading { margin-bottom: var(--storyLine); }

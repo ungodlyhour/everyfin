@@ -4,7 +4,15 @@ List<Programme> _programmes(Iterable<TimerInfoDto> timers) => timers.map(Program
 
 /// The same rows serve the full schedule, a single series and the programmes on a channel.
 class _Schedule {
-  _Schedule(this.page, this.session, {this.shows = const [], this.rules = const [], this.items, int index = 0}) {
+  _Schedule(
+    this.page,
+    this.session, {
+    this.shows = const [],
+    this.rules = const [],
+    this.items,
+    this.channel,
+    int index = 0,
+  }) {
     this.index = index.clamp(0, count - 1);
   }
 
@@ -13,6 +21,9 @@ class _Schedule {
   final List<Programme> shows;
   final List<SeriesTimerInfoDto> rules;
   final PagedList<BaseItemDto>? items;
+
+  /// The one that all of them are on, which the rows do not say again then.
+  final BaseItemDto? channel;
   late int index;
   int get count => items?.total ?? (rules.isEmpty ? shows.length : rules.length);
   final rows = Window<web.HTMLElement>();
@@ -62,6 +73,7 @@ class _Schedule {
     if (badgeOf(show, tv.settings) case final badge?) add(detail, 'accent', '$badge   ', 'span');
     detail.appendChild(web.Text(episodeOf(show) ?? formatRuntime(show.end.difference(show.start))));
     if (show.plan != RecordingPlan.none) _planMark(add(row, 'plan'), show.plan);
+    if (channel != null) return row;
     final logo = add(row, 'schedule-logo');
     if (show.channelLogo case final art?) {
       picture(logo, art, session, pixels(size('rulePicture')), pixels(size('navHeight')));
@@ -97,7 +109,16 @@ class _Schedule {
       }
       return page.app.title(session, item, resume);
     }
-    page.app.programme(session, shows[index].id, resume);
+    final show = shows[index];
+    if (!show.isSetByHand) return page.app.programme(session, show.id, resume);
+    if (session.liveTv.canRecord) unawaited(_OnTv(page, session, resume)._openOptions(show.timerId!));
+  }
+
+  /// What can be done with it. A rule has a page for that.
+  void hold(Action resume) {
+    if (items?[index] case final item?) return page.app.itemMenu(session, item, resume);
+    if (shows.isEmpty || shows[index].isSetByHand) return open(resume);
+    _OnTv(page, session, resume).openShow(shows[index]);
   }
 
   void press(Key key, Action resume) {
@@ -128,9 +149,7 @@ extension SchedulePages on App {
           if (page.active) list.draw(reload: true);
         });
         page.onChannel = list.jump;
-        page.hold = () {
-          if (items[list.index] case final item?) itemMenu(session, item, resume);
-        };
+        page.hold = () => list.hold(resume);
         page.press = (key) => key == Key.back ? back() : list.press(key, resume);
       },
       back,
@@ -226,15 +245,13 @@ extension SchedulePages on App {
 }
 
 void _pick<T>(Page page, String label, T value, List<T> options, String Function(T) describe, void Function(T) change) {
-  final menu = _choices(page, label);
-  menu.page.root.classList.add('long-menu');
-  for (final choice in options) {
-    menu.button(describe(choice), () {
-      menu.page.back();
-      if (choice != value) change(choice);
-    });
-  }
-  menu.select(options.indexOf(value));
+  final chosen = options.indexOf(value);
+  _Drawer(page).ask(
+    label,
+    [for (final choice in options) _option(describe(choice), () => choice == value ? null : change(choice))],
+    chosen: {chosen},
+    focus: chosen,
+  );
 }
 
 List<(String, String)> get _paddingOptions => [

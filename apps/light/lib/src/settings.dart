@@ -239,6 +239,7 @@ class _Settings {
   /// What a page leads to stands by itself, in the middle.
   void _alone(String title, Action previous, _Groups groups, {String? text, int at = 0}) {
     final page = app.open('settings alone', previous);
+    avatar(add(page.root, 'corner'), session, session.account);
     final sheet = _SettingSheet(
       page,
       session,

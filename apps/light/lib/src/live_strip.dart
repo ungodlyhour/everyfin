@@ -76,7 +76,7 @@ class _LiveStrip {
     button = select;
     rest?.cancel();
     rest = Timer(delay('controlsTimeout'), () {
-      if (live.listing != null || live.options.open || live.dial.open) return;
+      if (live.listing != null || live.options.open || live.dial.open || !live.page.active) return;
       if (playback.state.value.phase == PlaybackPhase.playing && !player.hasFailed) hide();
     });
     draw();
@@ -154,13 +154,13 @@ class _LiveStrip {
           case LiveButton.last:
             if (watch.previous case final previous?) tune(previous);
           case LiveButton.favorite:
-            live.options.favorite(channel, !favorite);
+            live.options.favorite(channel, isWanted: !favorite);
           case LiveButton.record:
             final programme = live.guide.lookAt(channel.id!, watch.shownAt).now.programme;
             if (programme == null) return;
-            final choices = live.options.recordings(programme);
-            if (choices.length == 1) return choices.single.choose();
-            if (choices.isNotEmpty) live.options.show(programme.name, choices);
+            final actions = live.onTv.recording(programme);
+            if (actions.length == 1) return actions.single.choose();
+            if (actions.isNotEmpty) _ActionMenu(live.page, programme.name).offer(actions);
           case LiveButton.more:
             more();
           case LiveButton.live:
@@ -196,6 +196,7 @@ class _LiveStrip {
         if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), _Menu.subtitles),
         if (session.platform.playing.capabilities.pictureShapes.length > 1) tracks(t('picture_size'), _Menu.shape),
       ],
+      (name: t('play_on'), on: false, choose: () => unawaited(_sendOn())),
       (
         name: t('playback_info'),
         on: visible.value,
@@ -205,6 +206,12 @@ class _LiveStrip {
         },
       ),
     ]);
+  }
+
+  /// Where another device has the channel, there is nothing more to see of it here.
+  Future<void> _sendOn() async {
+    await live.page.app.othersFor(live.session).open();
+    if (live.session.isDirected && live.strip == this) live.stop();
   }
 
   String _failure() {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../limits/children.dart';
 import '../observable.dart';
 import '../plugin/plugin_answer.dart';
 import '../plugin/server_plugin.dart';
@@ -47,6 +48,30 @@ class Watching {
     }
     return item.isInProgress ||
         _rows.any((row) => row.items.value?.any((one) => one.id == item.id || one.seriesId == item.id) ?? false);
+  }
+
+  /// Takes [item] out. Where the server cannot keep the place in it, [forget] erases that instead, for one that somebody
+  /// left halfway. Null when it is no longer [isWanted] once the server has said which.
+  Future<({bool isKept, Undo? undo})?> takeOut(
+    BaseItemDto item, {
+    required bool Function() isWanted,
+    Future<void> Function()? forget,
+  }) async {
+    final isKept = (item.isVideo || item.type == BaseItemKind.series) && await _plugin.confirms(PluginFeature.watching);
+    if (!isWanted()) {
+      return null;
+    }
+
+    if (isKept) {
+      return (isKept: true, undo: await remove(item.id!));
+    }
+
+    if (forget == null) {
+      throw const ChangedMeanwhile();
+    }
+
+    await forget();
+    return (isKept: false, undo: null);
   }
 
   /// Never fall back to erasing a position when the plugin that offered to keep it goes away.

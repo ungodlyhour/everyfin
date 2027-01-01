@@ -6,7 +6,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   const hold = async () => {
     const key = type => run(`document.dispatchEvent(new KeyboardEvent('${type}', { key: 'Enter', keyCode: 13 }))`);
     await key('keydown');
-    await see('.live-options .selected');
+    await see('.item-menu .selected');
     await key('keyup');
   };
   const named = number => wait(`document.querySelector('.live-info .eyebrow').textContent.startsWith('${number}   ')`);
@@ -63,7 +63,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   assert.ok((await edges('.guide-name')).length);
   assert.deepEqual(await edges('.guide-name'), await edges('.guide-detail'), 'A name begins where the line below it does');
   await hold();
-  assert.ok(await run("document.querySelector('.live-options').innerText.includes('Details')"));
+  assert.ok(await run("document.querySelector('.item-menu').innerText.includes('Details')"));
   await press('Escape');
   await run("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: 37, repeat: true }))");
   await see('.live-cell.selected');
@@ -111,10 +111,10 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await see('.programme .selected .glyph.close');
   await see('.programme .red');
   await press('Right', 'Enter');
-  await see('.item-menu .selected');
+  await see('.drawer .selected');
   assert.match(await selected(), /Start early/);
   await press('Enter', 'Down', 'Enter');
-  await wait("document.querySelector('.item-menu .selected') && document.querySelector('.item-menu .selected').textContent.includes('1 minute')");
+  await wait("document.querySelector('.drawer .selected') && document.querySelector('.drawer .selected').textContent.includes('1 minute')");
   await press('Escape', 'Escape');
   await see('.guide .live-cell.selected .record-mark');
   await press('Enter');
@@ -175,7 +175,8 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await on(1);
 
   live.holdGuide = true;
-  await press(...Array(30).fill('Right'));
+  // A day and more, whatever the time is now.
+  await press(...Array(50).fill('Right'));
   await wait(() => live.held.length > 0);
   assert.notEqual(await day(), today);
   await press('Up', 'Up', 'Right', 'Right', 'Enter');
@@ -211,12 +212,12 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('Down', 'Right', 'Right');
   await see('.live-buttons .live-record.selected');
   await press('Enter');
-  if (await run("!!document.querySelector('.live-options')")) await press('Enter');
+  if (await run("!!document.querySelector('.item-menu')")) await press('Enter');
   await see('.live-buttons .live-stop.selected');
   await press('Enter');
   if (await selected() === 'Stop recording') await press('Enter');
   assert.equal(await selected(), 'Cancel');
-  await press('Down', 'Enter');
+  await press('Right', 'Enter');
   await see('.live-buttons .live-record.selected');
   await press('Right', 'Right', 'Enter');
   await see('.live-buttons .live-favorite.selected');

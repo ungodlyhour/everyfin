@@ -157,7 +157,7 @@ async function find() {
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
   await see('.item-menu .selected');
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
-  await press('down', 'down');
+  await press('down', 'down', 'down');
   assert.equal(await text(), 'Add to favourites');
   await press('ok');
   await see('.grid .card.selected');
@@ -385,8 +385,8 @@ async function shufflePlaylist() {
   await wait("state === 'PLAYING'");
   assert.ok(await run("!!document.querySelector('.controls .shuffle.on')"), 'Shuffle must be on for the playlist');
   await press('left', 'left', 'ok', 'left', 'ok');
-  await see('.song-queue .option-label');
-  assert.deepEqual(await run("Array.from(document.querySelectorAll('.song-queue .option-label'), e => e.textContent)"), songs);
+  await see('.song-queue .type-label');
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.song-queue .type-label'), e => e.textContent)"), songs);
 }
 
 async function play() {
@@ -450,17 +450,19 @@ async function play() {
   await wait("state === 'PLAYING'");
   await press('left', 'left', 'left', 'ok', 'up', 'up');
   await see('.song-queue .selected');
-  await press('down', 'right');
+  await press('down');
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
   await see('.listening .drawer .selected');
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
   await press('back', 'left', 'down', 'ok');
   await see('.verse.current');
   await press('right', 'ok');
   await see('.controls .shuffle.on');
   await press('ok', 'right', 'right', ...repeat(4, 'right'), 'ok');
   assert.match(await text('.listening .drawer'), /Sleep timer/);
-  await press('down', 'down', 'ok');
+  await press('down', 'down', 'down', 'ok');
   assert.match(await text('.listening .drawer'), /30 minutes/);
-  await press('back', 'back', 'left', 'ok');
+  await press('back', 'left', 'ok');
   await see('.controls .heart.on');
   await press('ok', 'left', 'left', 'left');
   assert.match(await run('result.files[0]'), /\/Audio\//);

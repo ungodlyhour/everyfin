@@ -23,9 +23,12 @@ class PlaylistAccess {
   final bool isPublic;
   final List<PlaylistUserPermissions> shares;
 
+  /// What one person can have. What everyone can see, each of them can too.
+  List<PlaylistRight> get rights => isPublic ? const [PlaylistRight.view, PlaylistRight.edit] : PlaylistRight.values;
+
   PlaylistRight rightOf(String userId) {
     final share = shares.where((share) => share.userId == userId).firstOrNull;
-    return share == null ? PlaylistRight.none : ((share.canEdit ?? false) ? PlaylistRight.edit : PlaylistRight.view);
+    return share == null ? rights.first : ((share.canEdit ?? false) ? PlaylistRight.edit : PlaylistRight.view);
   }
 }
 

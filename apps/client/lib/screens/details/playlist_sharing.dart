@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/item_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -54,20 +55,17 @@ class PlaylistSharing extends StatelessWidget {
   }
 
   SettingRow _personRow(UserDto person, PlaylistAccess access, Playlists playlists) {
-    // What everyone can see, this person can too.
-    final choices = access.isPublic ? const [PlaylistRight.view, PlaylistRight.edit] : PlaylistRight.values;
-    final own = access.rightOf(person.id!);
-    final right = choices.contains(own) ? own : PlaylistRight.view;
+    final right = access.rightOf(person.id!);
     return SettingRow(
       label: person.name ?? '',
-      chosen: () => _describe(right),
+      chosen: () => describeRight(right),
       leadsOn: true,
       onSelect: (context) async {
         final choice = await showOptions(
           context,
           title: person.name ?? '',
           selected: right,
-          options: [for (final choice in choices) Option(value: choice, label: _describe(choice))],
+          options: [for (final choice in access.rights) Option(value: choice, label: describeRight(choice))],
         );
         if (choice != null && choice.value != right && context.mounted) {
           await attempt(context, () => playlists.share(_id, userId: person.id!, right: choice.value));
@@ -76,9 +74,3 @@ class PlaylistSharing extends StatelessWidget {
     );
   }
 }
-
-String _describe(PlaylistRight right) => switch (right) {
-  PlaylistRight.none => t('right_none'),
-  PlaylistRight.view => t('right_view'),
-  PlaylistRight.edit => t('right_edit'),
-};

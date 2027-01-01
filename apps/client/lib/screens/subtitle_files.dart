@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/item_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -45,7 +46,7 @@ Future<void> findSubtitles(BuildContext context, BaseItemDto item, MediaSourceIn
               onSelect: (option) => Navigator.of(context).pop(option.value),
               options: [
                 for (final result in results)
-                  Option(value: result, label: result.name ?? '', detail: _describeResult(result)),
+                  Option(value: result, label: result.name ?? '', detail: describeFound(result)),
               ],
             ),
     ),
@@ -62,20 +63,6 @@ Future<void> findSubtitles(BuildContext context, BaseItemDto item, MediaSourceIn
     say(t('subtitles_refused'));
   }
 }
-
-/// What decides comes first, because the end may be cut off.
-String _describeResult(RemoteSubtitleInfo result) => [
-  if (result.isHashMatch ?? false) t('subtitles_exact_match'),
-  if (result.aiTranslated ?? false)
-    t('subtitles_by_ai')
-  else if (result.machineTranslated ?? false)
-    t('subtitles_by_machine'),
-  if (result.forced ?? false) t('info_forced'),
-  if (result.hearingImpaired ?? false) t('info_hearing_impaired'),
-  ?result.providerName,
-  ?result.format?.toUpperCase(),
-  if (result.downloadCount case final int count) plural('downloads', count),
-].join('  ·  ');
 
 /// Lets someone delete one of the files with subtitles beside the video.
 Future<void> deleteSubtitles(BuildContext context, MediaSourceInfo version) async {

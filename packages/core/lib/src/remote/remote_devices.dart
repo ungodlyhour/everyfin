@@ -70,7 +70,7 @@ class RemoteDevices {
     required QueuePlayer player,
     required Library library,
     required Music music,
-    required SyncPlay syncPlay,
+    SyncPlay? syncPlay,
     required String userId,
     required Duration Function() steady,
     required Logger logger,
@@ -91,7 +91,9 @@ class RemoteDevices {
   final QueuePlayer _player;
   final Library _library;
   final Music _music;
-  final SyncPlay _syncPlay;
+
+  /// Null where nobody watches together with others.
+  final SyncPlay? _syncPlay;
   final String _userId;
   final Duration Function() _steady;
   final Logger _logger;
@@ -169,7 +171,7 @@ class RemoteDevices {
     final plays = _events.all.where(_isPlay).listen((_) => release());
     _stops = [
       () => unawaited(plays.cancel()),
-      _syncPlay.group.listen((group) => group == null ? null : release()),
+      ?_syncPlay?.group.listen((group) => group == null ? null : release()),
       ?_casts?.isOn.listen((isOn) => isOn ? null : _quitCasts()),
     ];
   }
@@ -271,7 +273,7 @@ class RemoteDevices {
     }
 
     final choice = _chooseAnew();
-    await _syncPlay.leave();
+    await _syncPlay?.leave();
     if (choice != _choices) {
       return const DeviceChoice.missed();
     }
@@ -341,7 +343,7 @@ class RemoteDevices {
   Future<DeviceChoice> _bring(ComingCast cast) async {
     final choice = _chooseAnew(cast);
     try {
-      await _syncPlay.leave();
+      await _syncPlay?.leave();
       if (choice != _choices) {
         return const DeviceChoice.missed();
       }

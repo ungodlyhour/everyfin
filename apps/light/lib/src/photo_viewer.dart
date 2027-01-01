@@ -112,6 +112,7 @@ class _PhotoViewer {
       ..repeat = ((key) => _press(key, isRepeat: true))
       ..hold = _closer
       ..control = _control
+      ..hasOwnKeys = true
       ..onOther = _wake
       ..leave = () {
         _hiding?.cancel();
@@ -137,7 +138,12 @@ class _PhotoViewer {
     _isStaying = false;
   }
 
-  void _play(BaseItemDto item, {required Duration from}) => _change(() {
+  void _play(BaseItemDto item, {required Duration from}) {
+    if (session.isDirected) return app.othersFor(session).play(_build, (player) => player.play(item, from: from));
+    _change(() => _playHere(item, from: from));
+  }
+
+  void _playHere(BaseItemDto item, {required Duration from}) {
     final screen = app._screen(session, () {
       session.watched();
       _change(_build);
@@ -148,7 +154,7 @@ class _PhotoViewer {
       leave();
       _left();
     };
-  });
+  }
 
   /// The screensaver may come again.
   void _rest() {

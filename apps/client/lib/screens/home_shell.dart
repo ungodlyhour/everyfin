@@ -9,7 +9,6 @@ import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/edges.dart';
 import '../components/ended_by_back.dart';
-import '../components/highlight.dart';
 import '../components/item_card.dart';
 import '../components/kept_page.dart';
 import '../components/load_view.dart';

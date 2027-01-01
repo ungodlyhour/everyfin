@@ -124,10 +124,7 @@ class _ArtistPlace {
       final found = await session.music.getArtist(artist.id!);
       void change() {
         // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-        if (!page.active ||
-            app.music?.isBusy == true ||
-            page.bar?.focused == true ||
-            page.root.querySelector('.side') != null) {
+        if (!page.active || app.music?.isBusy == true || page.bar?.focused == true || app.current != page) {
           page.whenBrowsing = change;
           return;
         }
@@ -180,6 +177,9 @@ class _ArtistPlace {
       button('queue', t('all_songs'), () => app.songsOf(session, artist, show));
     }
     _heart = button('favoriteBorder', t('favorite'), _toggleFavorite, 'button symbol');
+    if (app.hasItemMenu(session, artist)) {
+      button('more', t('more'), () => app.itemMenu(session, artist, show, pageId: artist.id), 'button symbol');
+    }
     _drawHeart();
     return (buttons, commands);
   }

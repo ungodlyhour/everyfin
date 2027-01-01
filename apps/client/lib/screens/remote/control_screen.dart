@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -26,7 +27,6 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
 import '../live_tv/channel_dial.dart';
-import '../player/offer_view.dart';
 import '../track_options.dart';
 import 'cast_texts.dart';
 import 'control_menu.dart';

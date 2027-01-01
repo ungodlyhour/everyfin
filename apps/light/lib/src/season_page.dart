@@ -33,6 +33,8 @@ class _SeasonPlace {
   List<BaseItemDto> get _all => _around.withThoseComing(_found.episodes, season.indexNumber);
 
   void show() {
+    final change = session.library.change;
+    _found = (season: change.applyTo(season), episodes: [..._found.episodes.map(change.applyTo)]);
     _take(_all);
     if (session.played != _before) {
       _before = session.played;
@@ -81,11 +83,15 @@ class _SeasonPlace {
     _split.option(
       season.isPlayed ? 'watched' : 'check',
       season.isPlayed ? t('mark_unwatched') : t('mark_watched'),
-      () => _mark(() => session.library.setPlayed(season.id!, isPlayed: !season.isPlayed)),
+      () => unawaited(_alter(_page, () => session.library.setPlayed(season.id!, isPlayed: !season.isPlayed), show)),
     );
     if (season.overview?.isNotEmpty ?? false) _split.option('info', t('about_more'), () => app.about(season, show));
-    final special = [_favoriteChoice(session, season, _mark)];
-    _split.option('more', t('more'), () => app.itemMenu(session, season, show, pageId: season.id, special: special));
+    _split.option(
+      'more',
+      t('more'),
+      () =>
+          app.itemMenu(session, season, show, pageId: season.id, special: [app.favoriteChoice(session, season, show)]),
+    );
   }
 
   /// The highlight stays on its episode, also where that has another place now.
@@ -157,14 +163,6 @@ class _SeasonPlace {
 
   void _openMenu(BaseItemDto episode) =>
       episode.isComing ? _around.tellComing(episode) : app.itemMenu(session, episode, show);
-
-  Future<void> _mark(Future<UserItemDataDto> Function() work) async {
-    final page = _page;
-    if (!await _attempt(page, work) || !page.active) return;
-    final change = session.library.change;
-    _found = (season: change.applyTo(season), episodes: [..._found.episodes.map(change.applyTo)]);
-    show();
-  }
 
   /// What somebody did elsewhere. The page stays as it is until that has come.
   Future<void> _renew() async {

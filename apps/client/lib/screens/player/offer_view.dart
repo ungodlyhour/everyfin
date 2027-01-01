@@ -1,6 +1,6 @@
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
@@ -74,15 +74,6 @@ class OfferView extends StatelessWidget {
     ),
   };
 }
-
-String describeSkip(MediaSegmentType type) => switch (type) {
-  MediaSegmentType.intro => t('skip_intro'),
-  MediaSegmentType.outro => t('skip_credits'),
-  MediaSegmentType.recap => t('skip_recap'),
-  MediaSegmentType.preview => t('skip_preview'),
-  MediaSegmentType.commercial => t('skip_commercial'),
-  _ => t('skip'),
-};
 
 /// As wide as there is room for, up to what suits it. In a narrow room the words and the buttons need all of that.
 class _Card extends StatelessWidget {

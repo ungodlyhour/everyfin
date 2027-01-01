@@ -1,8 +1,15 @@
 part of 'pages.dart';
 
 /// A question in the middle, over what somebody was doing there: askQuestion in the client. The remote starts on the
-/// first answer. Back is none of them.
-void _ask(Page page, String title, {String? detail, required List<(String, Action)> answers, String style = ''}) {
+/// first answer. Back is none of them, and leads on to [onBack].
+void _ask(
+  Page page,
+  String title, {
+  String? detail,
+  required List<(String, Action)> answers,
+  Action? onBack,
+  String style = '',
+}) {
   final asking = _overlay(page, 'asking $style');
   final panel = add(asking.root, 'question');
   add(panel, 'question-title type-title', title);
@@ -12,7 +19,10 @@ void _ask(Page page, String title, {String? detail, required List<(String, Actio
   var at = 0;
   asking.select(buttons.first);
   asking.press = (key) {
-    if (key == Key.back) return asking.back();
+    if (key == Key.back) {
+      asking.back();
+      return onBack?.call();
+    }
     if (key == Key.ok) {
       asking.back();
       return answers[at].$2();
@@ -85,14 +95,30 @@ Future<bool> _attempt(
     ) ??
     false;
 
+/// The same for what makes [page] another one. It is made anew however long that took, unless somebody has gone on.
+Future<void> _alter(Page page, Future<void> Function() act, Action renew, {String? done}) async {
+  var hasWorked = false;
+  void finish() {
+    if (hasWorked && page.active) renew();
+  }
+
+  await _attempt(page, () async {
+    await act();
+    hasWorked = true;
+    finish();
+  }, done: done);
+  finish();
+}
+
 /// Something to choose at the side of a page.
 class _Drawer extends _Options {
-  _Drawer(Page source, [String style = 'library-options']) : super(_overlay(source, 'over'), style) {
+  _Drawer(Page source, {String style = '', String around = 'over'})
+    : super(_overlay(source, around), 'library-options $style') {
     page.press = press;
   }
 
-  /// The [chosen] ones have a tick.
-  void ask(String title, List<_Option> options, {Set<int> chosen = const {}, int focus = 0}) => show(
+  /// The [chosen] ones have a tick. Back leads to [onBack], or else closes it.
+  void ask(String title, List<_Option> options, {Set<int> chosen = const {}, int focus = 0, Action? onBack}) => show(
     title,
     [
       for (final (index, option) in options.indexed)
@@ -100,7 +126,24 @@ class _Drawer extends _Options {
     ],
     look: (index) => options[index],
     focus: focus,
+    onBack: onBack,
   );
+
+  /// Asks for what [fill] needs, which can take a while.
+  Future<void> load<T>(String title, Future<T> Function() find, void Function(T) fill) async {
+    final request = begin(title);
+    waiting(request);
+    bool isWanted() => page.active && root == request;
+    try {
+      final found = await find();
+      if (isWanted()) fill(found);
+    } on Exception catch (error) {
+      if (isWanted()) fail(title, error, () => load(title, find, fill));
+    }
+  }
+
+  /// What there is instead of something to choose.
+  void say(String title, String text) => add(begin(title), 'nothing type-body', text);
 
   void choose(_Option option) {
     closed();

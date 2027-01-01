@@ -78,10 +78,7 @@ extension HomePage on App {
         Timer? refresh;
         void replace() {
           // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-          if (!page.active ||
-              music?.selected == true ||
-              page.root.querySelector('.side') != null ||
-              rows.isNotEmpty && page.bar!.focused) {
+          if (current != page || music?.selected == true || rows.isNotEmpty && page.bar!.focused) {
             page.whenBrowsing = replace;
             return;
           }

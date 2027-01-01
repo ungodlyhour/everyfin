@@ -10,9 +10,16 @@ class _Toasts {
 
   /// A newer one about the same [subject] takes the place of the older one. With a [title], [text] is about that.
   /// Returns its box, for a picture.
-  web.HTMLElement show(String text, {String? title, String subject = 'attempt', String time = 'noticeDuration'}) {
+  web.HTMLElement show(
+    String text, {
+    String? title,
+    String? icon,
+    String subject = 'attempt',
+    String time = 'noticeDuration',
+  }) {
     remove(subject);
     final toast = _shown[subject] = add(_root, 'recording-notice');
+    if (icon != null) add(toast, 'glyph $icon');
     final words = add(toast, 'toast-words');
     if (title != null) add(words, 'type-label', title);
     add(words, title == null ? 'type-label' : 'type-small', text);

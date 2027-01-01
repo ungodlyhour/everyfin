@@ -242,6 +242,7 @@ class _PlayingOptions extends _Options {
           icon: 'repeat',
         ),
       sleep,
+      _option(t('play_on'), () => unawaited(page.app.othersFor(session).open()), icon: 'cast'),
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
       if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)

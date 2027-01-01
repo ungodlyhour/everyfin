@@ -16,11 +16,7 @@ class _Options {
   late web.HTMLElement list;
   late int at;
   Action? back;
-  static const most = 9;
-  int get step => style == 'live-options' ? size('navHeight') + size('lineInset') : size('optionHeight');
-
-  /// How many lines there is room for.
-  late int shown;
+  late int room;
   String? Function(int)? detail;
   _Option Function(int)? look;
 
@@ -32,10 +28,10 @@ class _Options {
     String? Function(int)? detail,
     _Option Function(int)? look,
   }) {
-    final panel = _begin(title, onBack);
+    final panel = begin(title, onBack: onBack);
     final clip = add(panel, 'clip');
     list = add(clip, 'choices');
-    shown = min(most, (panel.clientHeight - clip.offsetTop - size('panelInset')) ~/ step);
+    room = clip.clientHeight;
     choices = options;
     this.detail = detail;
     this.look = look;
@@ -44,14 +40,15 @@ class _Options {
 
   /// Instead of choices that the server did not give.
   void fail(String title, Object failure, Action again, {Action? onBack}) {
-    final note = add(_begin(title, onBack), 'empty');
+    final note = add(begin(title, onBack: onBack), 'empty');
     _sign(note, failure);
     choices = [(name: t('try_again'), on: false, choose: again)];
     at = 0;
     highlight(_lit(note));
   }
 
-  web.HTMLElement _begin(String title, Action? onBack) {
+  /// Until there is something to choose.
+  web.HTMLElement begin(String title, {Action? onBack}) {
     clear();
     back = onBack;
     final panel = root = add(parent, 'drawer $style');
@@ -61,19 +58,19 @@ class _Options {
 
   void select(int index) {
     at = index;
-    final first = (index - shown ~/ 2).clamp(0, choices.length > shown ? choices.length - shown : 0);
-    lines.show(Iterable.generate(shown, (i) => first + i).takeWhile((i) => i < choices.length), (i) {
+    final strip = Strip.around(count: choices.length, step: size('optionHeight'), extent: room, focus: index);
+    lines.show(strip.kept, (i) {
       final choice = choices[i];
       final row = _optionRow(
         list,
         look?.call(i) ?? _option(choice.name, choice.choose, detail: detail?.call(i)),
         style: choice.on ? 'button chosen' : 'button',
       );
-      row.style.top = '${i * step}px';
+      row.style.top = '${i * strip.step}px';
       return row;
     }, (line) => line.remove());
     if (look != null) _tuckChosen(lines.values);
-    list.style.transform = 'translateY(-${first * step}px)';
+    list.style.transform = 'translateY(-${strip.offset}px)';
     highlight(lines[at]);
   }
 
@@ -96,7 +93,7 @@ class _Options {
     if (key == Key.up || key == Key.down) {
       if (choices.length < 2) return;
       select((at + (key == Key.down ? 1 : -1)).clamp(0, choices.length - 1));
-    } else if (key == Key.back || key == Key.left || key == Key.ok) {
+    } else if (key == Key.back || key == Key.left || key == Key.ok && choices.isNotEmpty) {
       final action = key == Key.ok ? choices[at].choose : back;
       clear();
       action?.call();

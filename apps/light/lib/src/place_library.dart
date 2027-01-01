@@ -48,16 +48,13 @@ class _Sections {
   }
 }
 
-Menu _choices(Page source, String title, {Action? dismiss, String style = ''}) {
-  final menu = Menu(_overlay(source, 'item-menu side $style'), title);
-  if (dismiss != null) menu.page.press = (key) => key == Key.back ? dismiss() : menu._press(key);
-  return menu;
-}
+/// A page that covers [source], and also the song that plays over that. It stays when the song is over.
+Page _above(Page source, String name) => _overlay(source, '$name covering', on: source.app.screen);
 
 /// A page over [source], which has neither keys nor the highlight until this is gone.
-Page _overlay(Page source, String name, {Action? onClose}) {
-  final root = add(source.root, name);
+Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final app = source.app;
+  final root = add(on ?? app.music?._playing?.root ?? source.root, name);
   source.cover();
   final overlay = app.current = Page(app, root, () {
     onClose?.call();
@@ -68,7 +65,9 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     if (source.root.classList.contains('home')) source.focus?.classList.add('enlarged');
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
-    web.window.requestAnimationFrame(((num _) => app.current == source ? source.whenBrowsing?.call() : null).toJS);
+    web.window.requestAnimationFrame(
+      ((num _) => app.current == source && !(app.music?.selected ?? false) ? source.whenBrowsing?.call() : null).toJS,
+    );
   });
   overlay.onHide = () => source.onHide?.call();
   overlay.onShow = () => source.onShow?.call();

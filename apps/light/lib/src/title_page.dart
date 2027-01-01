@@ -169,11 +169,11 @@ class _TitlePage {
     if (_canPlay && _item.isHolder) _about.button('shuffle', t('shuffle'), _shuffle);
     if (_item.canMarkPlayed) _about.watched(_version, _mark);
     if (_item.canFavorite) _about.favorite(_item, _mark);
-    if (_canPlay || _item.canMarkPlayed || _item.canFavorite) {
+    if (app.hasItemMenu(session, _version, special: _around.choices)) {
       _about.button(
         'more',
         t('more'),
-        () => app.itemMenu(session, _item, show, pageId: _item.id, special: _around.choices),
+        () => app.itemMenu(session, _version, show, pageId: _version.id, special: _around.choices),
       );
     }
   }

@@ -140,6 +140,7 @@ class _LivePlaces {
         if (cards.selected.id != null && titles[remote.row - 1].shelf?.kind != ShelfKind.recordingFolders)
           app.itemMenu(session, cards.selected, resume);
       };
+      page.lit = () => cards.lit;
       page.control = (request) {
         if (request.isPlay && !bar.focused) {
           if (cards.selected.id == null || titles[remote.row - 1].shelf?.kind == ShelfKind.recordingFolders)
@@ -180,7 +181,7 @@ class _LivePlaces {
         list.press(key, resume);
         row = list.index;
       };
-      page.hold = () => list.open(resume);
+      page.hold = () => list.hold(resume);
       list.draw(select: !bar.focused);
     }
 

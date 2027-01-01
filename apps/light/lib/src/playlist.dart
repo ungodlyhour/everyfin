@@ -3,7 +3,7 @@ part of 'pages.dart';
 extension PlaylistPage on App {
   /// Starts [at] this entry, or on what there is to do with the list where that was the last [choice].
   void playlist(Session session, BaseItemDto card, Action back, {int at = 0, int? choice}) {
-    final lists = Playlists(client: session.client, library: session.library, userId: session.account.userId);
+    final lists = session.playlists;
     final id = card.id!;
     final entries = lists.entries(id);
     load(
@@ -59,13 +59,21 @@ extension PlaylistPage on App {
             ..option('play', t('play'), () => start(0))
             ..option('shuffle', t('shuffle'), () => playList(session, item, resume, shuffle: true));
         }
-        void mark(Future<UserItemDataDto> Function() work) =>
-            unawaited(_attempt(page, work).then((worked) => worked && page.active ? resume() : null));
-        split.option(
-          'more',
-          t('more'),
-          () => itemMenu(session, item, resume, pageId: id, special: [_favoriteChoice(session, item, mark)]),
+        void rename() => _askForName(
+          page,
+          t('playlist_name'),
+          (name) => name == item.name ? Future.value() : lists.rename(id, name),
+          resume,
+          initial: item.name ?? '',
         );
+        List<MenuChoice> special() => [
+          favoriteChoice(session, item, resume),
+          if (access.canEdit) ...[
+            (icon: 'edit', label: t('rename'), choose: rename),
+            (icon: 'group', label: t('playlist_access'), choose: () => playlistAccess(session, item, resume)),
+          ],
+        ];
+        split.option('more', t('more'), () => itemMenu(session, item, resume, pageId: id, special: special()));
         if (total == 0) split.tell(access.canEdit ? t('playlist_empty') : t('nothing_in_it'));
         action = min(action, buttons.length - 1);
 
@@ -121,51 +129,40 @@ extension PlaylistPage on App {
             lifted = null;
             return draw(renew: true);
           }
-          load(
-            () => lists.move(id, itemId: entry.id!, from: from, to: to),
-            (_) => resume(),
-            resume,
-            describe: _explain,
+          unawaited(
+            _alter(page, () => lists.move(id, itemId: entry.id!, from: from, to: to), resume).then((_) {
+              if (!page.active) return;
+              index = from;
+              draw(renew: true);
+            }),
           );
         }
 
+        void lift(BaseItemDto entry) {
+          lifted = index;
+          movingItem = entry;
+          draw(renew: true);
+        }
+
+        List<MenuChoice> choicesFor(BaseItemDto entry) => [
+          if (session.profile.canPlayMedia) (icon: 'playlist', label: t('play_from_here'), choose: () => start(index)),
+          if (access.canEdit) ...[
+            if (total > 1) (icon: 'move', label: t('move'), choose: () => lift(entry)),
+            if (total > shortPlaylist) ...[
+              if (index > 0) (icon: 'moveToTop', label: t('move_to_top'), choose: () => move(index, 0)),
+              if (index < total - 1) (icon: 'moveToEnd', label: t('move_to_end'), choose: () => move(index, total - 1)),
+            ],
+            (
+              icon: 'playlistRemove',
+              label: t('remove_from_playlist'),
+              choose: () => unawaited(_alter(page, () => lists.remove(id, itemId: entry.id!, index: index), resume)),
+            ),
+          ],
+        ];
+
         page.hold = () {
-          if (lifted != null || page.saving) return;
-          final entry = entries[index];
-          if (entry == null) return;
-          final form = _choices(page, entry.name ?? '');
-          if (session.profile.canPlayMedia)
-            form.button(t('play_from_here'), () {
-              form.page.back();
-              start(index);
-            });
-          if (access.canEdit) {
-            if (total > 1)
-              form.button(t('move'), () {
-                form.page.back();
-                lifted = index;
-                movingItem = entry;
-                draw(renew: true);
-              });
-            if (index > 0) form.button(t('move_to_top'), () => move(index, 0));
-            if (index < total - 1) form.button(t('move_to_end'), () => move(index, total - 1));
-            form.button(
-              t('remove_from_playlist'),
-              () => form.submit(() async {
-                page.saving = true;
-                try {
-                  await lists.remove(id, itemId: entry.id!, index: index);
-                  if (form.page.active || page.active) resume();
-                } finally {
-                  page.saving = false;
-                }
-              }, describe: _explain),
-            );
-          }
-          form.button(t('more'), () {
-            form.page.back();
-            itemMenu(session, entry, resume);
-          });
+          if (lifted != null) return;
+          if (entries[index] case final entry?) itemMenu(session, entry, resume, special: choicesFor(entry));
         };
         page.press = (key) {
           if (key == Key.back) {
@@ -176,7 +173,6 @@ extension PlaylistPage on App {
             lifted = null;
             return draw(renew: true);
           }
-          if (page.saving) return;
           if (side) {
             if (key == Key.ok) return buttons[action].invoke();
             if (key == Key.right && total > 0) side = false;
@@ -198,7 +194,6 @@ extension PlaylistPage on App {
           draw(renew: lifted != null, moving: true);
         };
         page.control = (request) {
-          if (page.saving) return;
           if (request.isPlay && total > 0) start(side ? 0 : index);
         };
         page.leave = entries.revision.listen((_) => draw(renew: true));

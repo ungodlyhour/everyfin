@@ -71,6 +71,7 @@ class _AlbumPlace {
   ];
 
   void show() {
+    _found = _after(session.library.change);
     final page = _page = app.open('detail album', back);
     if (_album.poster case final art?) {
       (add(page.root, 'glow', null, 'img') as web.HTMLImageElement).src = art
@@ -163,7 +164,9 @@ class _AlbumPlace {
       button('mix', t('instant_mix'), () => unawaited(_strip.playMix(_album)));
     }
     button(_album.isFavorite ? 'favorite' : 'favoriteBorder', t('favorite'), _toggleFavorite);
-    button('more', t('more'), () => app.itemMenu(session, _album, show, pageId: _album.id));
+    if (app.hasItemMenu(session, _album)) {
+      button('more', t('more'), () => app.itemMenu(session, _album, show, pageId: _album.id));
+    }
     return buttons;
   }
 
@@ -174,21 +177,20 @@ class _AlbumPlace {
     strip.open();
   }
 
-  Future<void> _toggleFavorite() async {
-    final page = _page!;
-    final isFavorite = !_album.isFavorite;
-    if (!await _attempt(page, () => session.library.setFavorite(_album.id!, isFavorite: isFavorite))) return;
-    _found = _with(session.library.change.applyTo(_album));
-    if (page.active) show();
-  }
+  void _toggleFavorite() =>
+      unawaited(_alter(_page!, () => session.library.setFavorite(_album.id!, isFavorite: !_album.isFavorite), show));
 
-  AlbumPage _with(BaseItemDto album) => AlbumPage(
-    album: album,
-    tracks: _tracks,
-    moreFromArtist: _found.moreFromArtist,
-    similar: _found.similar,
-    videos: _found.videos,
-  );
+  /// What somebody has just marked is seen before the server has said the rest anew.
+  AlbumPage _after(LibraryChange change) {
+    List<BaseItemDto> all(List<BaseItemDto> items) => [...items.map(change.applyTo)];
+    return AlbumPage(
+      album: change.applyTo(_album),
+      tracks: all(_tracks),
+      moreFromArtist: all(_found.moreFromArtist),
+      similar: all(_found.similar),
+      videos: all(_found.videos),
+    );
+  }
 
   /// How far down the song at [index] is, below the headings of the discs up to it.
   int _topOf(int index) =>

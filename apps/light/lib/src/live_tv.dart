@@ -26,12 +26,18 @@ extension LiveTvPages on App {
     }
   }
 
-  void onAir(Session session, BaseItemDto item, Action back, {bool liveOnly = false}) {
+  void onAir(Session session, BaseItemDto item, Action back) {
     final show = Programme.of(item);
     if (show == null || !show.isOnAt(session.liveTv.now())) return programme(session, item.id!, back);
-    if (session.usesSimpleHome) return onAirSimply(session, show, back, liveOnly: liveOnly);
+    watchShow(session, show, back);
+  }
+
+  /// Shows the channel that [show] is on. One that is being recorded can also be seen from its beginning, which this is
+  /// [isAsking] about.
+  void watchShow(Session session, Programme show, Action back, {bool isAsking = true}) {
+    if (session.usesSimpleHome) return onAirSimply(session, show, back, liveOnly: !isAsking);
     load(() => session.liveTv.getChannel(show.channelId), (channel) {
-      _LivePage(open('live-tv', back), session, fromCard: true).tune(channel, show: show, liveOnly: liveOnly);
+      _LivePage(open('live-tv', back), session, fromCard: true).tune(channel, show: show, liveOnly: !isAsking);
     }, back);
   }
 
@@ -78,6 +84,7 @@ class _LivePage {
         listen();
         listing?.draw(refresh: true);
       }),
+      session.library.revision.listen((_) => noteHeart()),
       for (final setting in session.liveTv.settings.lookSettings)
         setting.listen((_) {
           if (listing case final list?) {
@@ -104,6 +111,7 @@ class _LivePage {
         _press(key);
       }
       ..control = _control
+      ..lit = (() => listing == null ? null : guide.channels.value[cursor.place.value.row])
       ..onChannel = _step
       ..onDigit = (digit) {
         if (!options.open) dial.type(digit);
@@ -112,14 +120,17 @@ class _LivePage {
         if (!dial.open && !options.open) listing?.now();
       };
     page.onHide = () => stop(hidden: true);
-    page.onShow = follow;
+    page.onShow = () {
+      follow();
+      if (listing == null) strip?.show(select: strip?.button);
+    };
     page.leave = () {
       for (final cancel in updates) {
         cancel();
       }
       stopRows?.call();
       refresh.cancel();
-      options.dispose();
+      options.clear();
       dial.close();
       listing?.remove();
       cursor.dispose();
@@ -141,6 +152,7 @@ class _LivePage {
   DateTime get now => session.liveTv.now();
   late final cursor = GuideCursor(guide: guide, now: session.liveTv.now);
   late final options = _LiveOptions(this);
+  late final onTv = _OnTv(page, session, returnToList, onChange: () {}, live: this);
   int get guideWidth => widthOf('canvas') - size('gutter') + size('guideGutter') - size('station');
   late final span = _span();
 
@@ -241,23 +253,26 @@ class _LivePage {
   }
 
   void tune(BaseItemDto channel, {bool playKey = false, Programme? show, bool liveOnly = false}) {
+    if (session.isDirected) {
+      unawaited(session.player.play(channel));
+      return fromCard ? page.back() : null;
+    }
     final current =
         show ??
         guide.lookAt(channel.id!, now).now.programme ??
         (channel.currentProgram == null ? null : Programme.of(channel.currentProgram!));
     if (!liveOnly && current != null && current.isRecordingAt(now)) {
-      final form = _choices(page, current.name, dismiss: fromCard && strip == null ? page.back : null);
-      add(form.panel, 'type-body', t('recording_running'));
       void watch() => tune(channel, liveOnly: true);
-      form.button(t('watch_live'), () {
-        form.page.back();
-        watch();
-      });
-      form.button(t('watch_from_start'), () {
-        form.page.back();
-        page.app.fromBeginning(session, current, returnToList, watch);
-      });
-      return;
+      return _ask(
+        page,
+        current.name,
+        detail: t('recording_running'),
+        answers: [
+          (t('watch_live'), watch),
+          (t('watch_from_start'), () => page.app.fromBeginning(session, current, returnToList, watch)),
+        ],
+        onBack: fromCard && strip == null ? page.back : null,
+      );
     }
     if (listing != null) {
       if (strip == null) wasGuide = listing!.guideMode;

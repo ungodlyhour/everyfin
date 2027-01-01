@@ -2,7 +2,7 @@ part of 'pages.dart';
 
 extension PersonPages on App {
   /// Someone of a film or series, or who is in nothing of ours, and what they are in here and elsewhere.
-  void personPage(Session session, BaseItemDto card, Action back) {
+  void personPage(Session session, BaseItemDto card, Action back, {_PersonPage? before}) {
     if (card.isOutside) {
       final requests = session.outside.requests;
       return loadOutside(() => requests.getPerson(card), (person) {
@@ -15,7 +15,9 @@ extension PersonPages on App {
     unawaited(
       load(() => (session.library.getItem(card.id!), session.people.getWork(card.id!)).wait, (answer) {
         final (person, work) = answer;
-        _PersonPage(this, session, person, work, back).show();
+        final page = _PersonPage(this, session, person, work, back);
+        if (before != null) page.keepPlaces(before);
+        page.show();
       }, back),
     );
   }
@@ -46,10 +48,18 @@ class _PersonPage {
   final Action back;
   final _rows = <Titles>[];
   final _work = <Titles, Work>{};
-  final _remote = Remote([1]);
+  late final _revision = session.library.revision.value;
+  Remote _remote = Remote([1]);
   late final _around = _DetailOutside(app, session, person);
 
+  /// The same page as it was [before] something on it changed.
+  void keepPlaces(_PersonPage before) =>
+      _remote = _keepPlaces(before._remote, before._rows, _rows, buttons: before._remote.lengths[0]);
+
   void show() {
+    if (_revision != session.library.revision.value && !person.isOutside) {
+      return app.personPage(session, person, back, before: this);
+    }
     final page = app.open(person.isOutside ? 'detail outside' : 'detail', back);
     final backdrop = Backdrop(page, session);
     final face = add(page.root, 'corner');
@@ -141,6 +151,8 @@ class _PersonPage {
     ],
     if (person.isOutside || (person.overview ?? '').isNotEmpty)
       (icon: 'info', label: t('about_more'), choose: () => app.about(person, show)),
+    if (!person.isOutside && app.hasItemMenu(session, person))
+      (icon: 'more', label: t('more'), choose: () => app.itemMenu(session, person, show, pageId: person.id)),
   ];
 
   void _favorite(Page page) => unawaited(

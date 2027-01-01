@@ -603,6 +603,9 @@ const musicReturnLimit = Duration(minutes: 10);
 /// More than this in one collection would take a TV too long to group.
 const collectionLimit = 500;
 
+/// In a playlist longer than this, moving something to one of its ends by hand takes too many presses.
+const shortPlaylist = 10;
+
 /// The server says what someone may do with a playlist one at a time. This many are asked about at once.
 const playlistRequestLimit = 10;
 

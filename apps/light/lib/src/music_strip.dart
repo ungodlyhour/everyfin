@@ -32,7 +32,10 @@ class MusicStrip {
   /// The request that the last song came with.
   int? _asked;
   bool _selected = false;
-  bool get selected => _selected;
+
+  /// Whether it has the keys. What is opened from it is in front of it.
+  bool get selected => _selected && app.current == page;
+  bool isOver(Page page) => _selected && page == this.page;
 
   /// Somebody is on the strip or the page of a song, or will be as soon as that has come.
   bool get isBusy => _selected || _opening != null;
@@ -174,7 +177,17 @@ class MusicStrip {
     return session.player.asked.value == request && page.active;
   }
 
+  static String? _describeAdded(MusicNotice notice) => switch (notice) {
+    MusicNotice.queued => t('notice_queued'),
+    MusicNotice.playsNext => t('notice_plays_next'),
+    _ => null,
+  };
+
   void _tell(MusicNotice notice) {
+    if (_describeAdded(notice) case final added?) {
+      app.toasts.show(added);
+      return;
+    }
     final words = switch (notice) {
       MusicNotice.nothingToPlay => t('nothing_to_play'),
       MusicNotice.failed => t('error_unexpected'),
@@ -209,7 +222,7 @@ class MusicStrip {
   }
 
   bool press(Key key, {required bool repeat}) {
-    if (!_selected) return false;
+    if (!selected) return false;
     if (_playing case final playing?) {
       playing.press(key, repeat);
     } else if (key == Key.ok) {

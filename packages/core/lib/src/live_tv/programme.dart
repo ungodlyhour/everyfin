@@ -122,6 +122,9 @@ class Programme {
   final String? timerId;
   final String? seriesTimerId;
 
+  /// A timer that somebody set by hand stands for no programme, and has nothing but options.
+  bool get isSetByHand => id == timerId;
+
   RecordingPlan get plan => switch ((timerId, seriesTimerId)) {
     (null, null) => RecordingPlan.none,
     (_, null) => RecordingPlan.single,

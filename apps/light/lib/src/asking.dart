@@ -61,17 +61,14 @@ class _Asking {
 
   /// Which series is meant, where the service could not tell by itself.
   void _choose(List<SeriesMatch> matches, void Function(SeriesMatch) onChoice) {
-    final form = _choices(page, t('request_which_series'), style: 'of-requests');
-    for (final match in matches) {
-      final button = form.button('', () {
-        form.page.back();
-        onChoice(match);
-      });
-      final words = add(button, 'option-words');
-      add(words, 'option-label', match.name);
-      final detail = match.year == null ? match.overview : [match.year, ?match.overview].join(' · ');
-      if (detail != null) add(words, 'option-detail type-small', detail);
-    }
+    _Drawer(page, around: 'item-menu of-requests').ask(t('request_which_series'), [
+      for (final match in matches)
+        _option(
+          match.name,
+          () => onChoice(match),
+          detail: match.year == null ? match.overview : [match.year, ?match.overview].join(' · '),
+        ),
+    ]);
   }
 
   void _question({required List<int> ticked, required bool is4k, SeriesMatch? match}) {

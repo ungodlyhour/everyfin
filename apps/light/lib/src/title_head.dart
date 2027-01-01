@@ -93,13 +93,6 @@ web.HTMLElement _storyIn(web.Element place, String text, {required int lines, St
 /// Does what changes what the server knows of a title, and shows that.
 typedef _Mark = void Function(Future<UserItemDataDto> Function() work);
 
-/// For a page that has no button for it.
-MenuChoice _favoriteChoice(Session session, BaseItemDto item, _Mark mark) => (
-  icon: item.isFavorite ? 'favorite' : 'favoriteBorder',
-  label: item.isFavorite ? t('favorite_remove') : t('favorite_add'),
-  choose: () => mark(() => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
-);
-
 /// A [key] on a page that has rows of [cards] below these [stops].
 void _pressAbove(Stops<web.HTMLElement> stops, Cards cards, Key key) {
   final remote = cards.remote;

@@ -36,6 +36,15 @@ String describeSubtitleOffset(Duration offset) {
   return offset.isNegative ? t('subtitles_later', {'seconds': seconds}) : t('subtitles_earlier', {'seconds': seconds});
 }
 
+String describeSkip(MediaSegmentType type) => switch (type) {
+  MediaSegmentType.intro => t('skip_intro'),
+  MediaSegmentType.outro => t('skip_credits'),
+  MediaSegmentType.recap => t('skip_recap'),
+  MediaSegmentType.preview => t('skip_preview'),
+  MediaSegmentType.commercial => t('skip_commercial'),
+  _ => t('skip'),
+};
+
 String describeSubtitleColor(SubtitleColor color) => switch (color) {
   SubtitleColor.original => t('color_original'),
   SubtitleColor.white => t('color_white'),

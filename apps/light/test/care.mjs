@@ -235,8 +235,9 @@ async function checkMore() {
   await hold();
   await see('.item-menu .selected');
   assert.ok((await all('.item-menu .button')).some(label => /Put on somebody's home page/.test(label)));
-  await press(...Array(5).fill('Down'), 'Enter');
-  await see('.drawer .selected');
+  for (let i = 0; i < 9 && !(await lit()).startsWith('Put on'); i++) await press('Down');
+  await press('Enter');
+  await wait(async () => (await lit()) === 'My home page');
   assert.deepEqual(await all('.drawer .option-label'), ['My home page', 'Sam', 'Robin', 'Kim']);
   await down('Down');
   await repeat('Down');
@@ -273,8 +274,8 @@ async function checkLiveTv() {
   await press('Escape');
   await see('.channels .live-row.selected');
   await hold();
-  await see('.live-options .selected');
-  assert.deepEqual(await all('.live-options .option-label'), ['Watch', 'Add to favourites', "Put on somebody's home page"]);
+  await see('.item-menu .selected');
+  assert.deepEqual(await all('.item-menu .option-label'), ['Watch', 'Add to favourites', "Put on somebody's home page", "What's coming up"]);
   await press('Down', 'Down', 'Enter');
   await see('.care-cover');
   await press('Escape');

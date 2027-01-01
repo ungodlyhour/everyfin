@@ -109,6 +109,43 @@ void main() {
     expect(server.to('$_removed/first').every((request) => request.body == null && !request.uri.hasQuery), isTrue);
   });
 
+  group('takeOut', () {
+    final forgotten = <String>[];
+    Future<void> forget() async => forgotten.add('film');
+    bool isWanted() => true;
+    setUp(forgotten.clear);
+
+    test('keeps the place where the server can, and can be undone', () async {
+      server.answers['PUT $_removed/film'] = _example('watching/removed');
+      final taken = await sut.takeOut(_film, isWanted: isWanted, forget: forget);
+      expect(taken!.isKept, isTrue);
+      expect(taken.undo, isNotNull);
+      expect(forgotten, isEmpty);
+    });
+
+    test('forgets the place where the server cannot keep it', () async {
+      server.answers[_about] = _example('about/without-features');
+      await plugin.ask();
+      final taken = await sut.takeOut(_film, isWanted: isWanted, forget: forget);
+      expect(taken, (isKept: false, undo: null));
+      expect(forgotten, ['film']);
+      expect(server.changes, isEmpty);
+    });
+
+    test('says that things have changed where nobody agreed to lose the place', () async {
+      server.answers[_about] = _example('about/without-features');
+      await plugin.ask();
+      await expectLater(sut.takeOut(_film, isWanted: isWanted), throwsA(isA<ChangedMeanwhile>()));
+      expect(server.changes, isEmpty);
+    });
+
+    test('changes nothing for whoever has gone', () async {
+      expect(await sut.takeOut(_film, isWanted: () => false, forget: forget), isNull);
+      expect(forgotten, isEmpty);
+      expect(server.changes, isEmpty);
+    });
+  });
+
   test('a repeated removal clears the stale row but has nothing to undo', () async {
     server.answers['PUT $_removed/first'] = {'state': 'removed', 'changed': false};
     expect(await sut.remove('first'), isNull);

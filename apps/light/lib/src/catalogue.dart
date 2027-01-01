@@ -171,16 +171,13 @@ bool _isAlike(BaseItemDto item, BaseItemDto other) =>
         (item.timerId, item.seriesTimerId) == (other.timerId, other.seriesTimerId) &&
         (item.poster, item.wide) == (other.poster, other.wide);
 
-/// Something in a menu that only the page it is on knows of.
-typedef MenuChoice = ({String icon, String label, Action choose});
-
 typedef DetailPlace = ({int row, int column, String? id});
 
 extension Catalogue on App {
   void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
     if (item.isOutside) return playOutside(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
-    if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder) {
+    if (item.type case BaseItemKind.boxSet || BaseItemKind.playlist || BaseItemKind.folder || BaseItemKind.person) {
       return playList(session, item, back);
     }
     if (item.isProgramme) return onAir(session, item, back);
@@ -203,77 +200,6 @@ extension Catalogue on App {
       back,
       describe: item.isHolder ? _explain : problem,
     );
-  }
-
-  /// Nothing leads to the page that is about [pageId], where that is the one below.
-  void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId, List<MenuChoice> special = const []}) {
-    if (item.isOutside) return outsideMenu(session, item, back);
-    final form = _choices(current!, item.name ?? '');
-
-    if ((item.canPlay || item.isProgramme) && session.profile.canPlayMedia) {
-      final resume = item.resumePosition > Duration.zero;
-      form.option('play', resume ? t('resume_now') : t('play'), () {
-        // The page of the song comes up over the one that has the menu.
-        if (canListen(item)) form.page.back();
-        playCard(session, item, back);
-      });
-      if (resume) form.option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
-    }
-    for (final (:icon, :label, :choose) in special) {
-      form.option(icon, label, () {
-        form.page.back();
-        choose();
-      });
-    }
-    if (item.isProgramme) form.option('info', t('open_details'), () => programme(session, item.id!, back));
-    if (item.type == BaseItemKind.photo) {
-      form.option('info', t('open_details'), () {
-        form.page.back();
-        photoInfo(session, item);
-      });
-    } else if (!item.isSong && !item.isProgramme) {
-      form.option('info', t('open_details'), () => title(session, item, back));
-    }
-    void mark(String icon, String label, Future<UserItemDataDto> Function() work) {
-      form.option(
-        icon,
-        label,
-        () => form.submit(() async {
-          await work();
-          if (form.page.active) back();
-        }, describe: _explain),
-      );
-    }
-
-    if (item.canMarkPlayed) {
-      mark(
-        item.isPlayed ? 'watched' : 'check',
-        item.isPlayed ? t('mark_unwatched') : t('mark_watched'),
-        () => session.library.setPlayed(item.id!, isPlayed: !item.isPlayed),
-      );
-    }
-    if (item.canFavorite && item.id != pageId) {
-      mark(
-        item.isFavorite ? 'favorite' : 'favoriteBorder',
-        item.isFavorite ? t('favorite_remove') : t('favorite_add'),
-        () => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite),
-      );
-    }
-    if (session.care.canPut(item)) {
-      form.option('home', t('care_more'), () {
-        form.page.back();
-        unawaited(openCare(session, back, title: item));
-      });
-    }
-    void link(String icon, String label, BaseItemDto to) {
-      if (to.id == null || to.id == pageId || to.type == item.type) return;
-      form.option(icon, label, () => title(session, to, back));
-    }
-
-    link('album', t('go_to_album'), item.albumCard);
-    for (final artist in item.artistCards) {
-      link('person', t('go_to_artist', {'name': artist.name ?? ''}), artist);
-    }
   }
 }
 
@@ -326,6 +252,7 @@ class Cards {
     if (bind) {
       page.press = press;
       page.hold = () => onHold?.call(selected);
+      page.lit = () => lit;
       page.leave = dispose;
     }
   }
@@ -355,6 +282,9 @@ class Cards {
   late final web.HTMLElement track;
   late Action onAction;
   BaseItemDto get selected => rows[remote.row - 1].items[remote.column];
+
+  /// Null while the highlight is on a button, or on something beside them.
+  BaseItemDto? get lit => page.focus?.classList.contains('card') ?? false ? selected : null;
   void Function(BaseItemDto)? onHighlight, onHold;
 
   /// Hears of each row that comes near the screen.

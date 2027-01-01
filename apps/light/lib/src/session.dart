@@ -188,15 +188,27 @@ class Session {
     include: platform.canShow,
     liveTv: liveTv,
     kept: KeptViews(store: platform.store, accountId: account.id, isKnown: _known),
-    keptRows: KeptRows(
-      client: client,
-      files: NoFiles(),
-      accountId: account.id,
-      profile: profile,
-      background: const PageBackground(),
-      isKnown: _known,
-      logger: _journal,
-    ),
+    keptRows: _keptRows,
+  );
+  late final _keptRows = KeptRows(
+    client: client,
+    files: NoFiles(),
+    accountId: account.id,
+    profile: profile,
+    background: const PageBackground(),
+    isKnown: _known,
+    logger: _journal,
+  );
+  late final continuing = Watching(client: client, plugin: plugin, home: home.shelves, keptRows: _keptRows);
+  late final playlists = Playlists(client: client, library: library, userId: account.userId);
+  late final collections = Collections(client: client, library: library);
+  late final editor = ItemEditor(client: client, library: library);
+  late final subtitles = SubtitleSearch(
+    client: client,
+    library: library,
+    player: player,
+    logger: _journal,
+    onAdded: library.markChanged,
   );
 
   void Function()? _stopViews;
@@ -311,6 +323,28 @@ class Session {
     now: platform.clock.steadyNow,
   );
 
+  /// Whether everything plays on another device.
+  bool get isDirected => _player?.director != null;
+
+  /// Nothing is asked about other devices before somebody wants to play on one.
+  RemoteDevices get devices => _devices ??= _findDevices();
+  RemoteDevices? _devices;
+  RemoteDevices _findDevices() {
+    events.open();
+    final devices = RemoteDevices(
+      client: client,
+      events: events,
+      player: player,
+      library: library,
+      music: music,
+      userId: account.userId,
+      steady: () => platform.clock.steady,
+      logger: _journal,
+    )..start();
+    isHidden.listen((isHidden) => isHidden ? devices.hide() : devices.show());
+    return devices;
+  }
+
   late final playback = Playback(
     initialSubtitle: (source) =>
         !usesSimpleHome || board.page == null ? null : simpleTrack(source, board.page!.subtitles),
@@ -346,9 +380,13 @@ class Session {
 
   Future<void> stop() => endPlayer(player, close: false);
 
-  /// While nothing plays, Stop is about what somebody has only asked for so far, also from afar.
-  void callOff(ControlRequest request) {
-    if (request case ControlPress(button: ControlButton.stop) when _player?.isIdle == true) unawaited(stop());
+  /// While nothing plays, Stop is about what somebody has only asked for so far, also from afar. Returns whether there was
+  /// any of that.
+  bool callOff(ControlRequest request) {
+    if (_player?.isIdle != true || request is! ControlPress || request.button != ControlButton.stop) return false;
+    final isComing = listening.isFetching.value || follower.isAsked;
+    unawaited(stop());
+    return isComing;
   }
 
   void suspend() {
@@ -371,6 +409,7 @@ class Session {
     _signIn.close();
     names.stop();
     home.shelves.dispose();
+    _devices?.stop();
     if (_player case final player?) {
       await Future.wait([endPlayer(player), ?_suspending]);
     }

@@ -7,7 +7,7 @@ const minutes = count => count * 60 * 10000000;
 const RUN_TIMES = [10, 4, 3, 12, 4, 11, 4, 5, 3, 15, 30, 10, 8, 5];
 
 /** The sample library on a server with our plugin, which keeps the six places of whoever is asked for. */
-export async function serveSimple(folder, { port = 0, on = true, features, reply } = {}) {
+export async function serveSimple(folder, { port = 0, on = true, features, policy, reply } = {}) {
   const lines = new Set();
   const asked = [];
   const pages = new Map();
@@ -32,6 +32,7 @@ export async function serveSimple(folder, { port = 0, on = true, features, reply
     sample: true,
     prepare(recorded) {
       serverId = recorded.server.Id;
+      Object.assign(recorded.policy, policy);
       const films = recorded.items.filter(item => item.Type === 'Movie');
       films.forEach((film, i) => { film.RunTimeTicks = film.Source.RunTimeTicks = minutes(RUN_TIMES[i]); });
       const pictured = recorded.items.find(item => item.Name === 'Llamigos');
@@ -41,7 +42,7 @@ export async function serveSimple(folder, { port = 0, on = true, features, reply
         recorded.items.push({ Id: Name.toLowerCase(), Name, SortName: Name.toLowerCase(), Type: 'Photo', MediaType: 'Photo', ParentId,
           ImageTags: pictured.ImageTags, Pictures: pictured.Pictures });
       const all = [...recorded.items, ...recorded.channels];
-      titles = name => all.find(item => item.Name === name);
+      titles = state.titles = name => all.find(item => item.Name === name);
     },
     reply(data) {
       const { path, search, body, json, send, server } = data;

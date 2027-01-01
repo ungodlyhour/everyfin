@@ -71,6 +71,10 @@ void main() {
   Strip rows(int focus) => Strip.around(count: 20, step: 134, extent: 680, focus: focus, margin: 80);
   check(rows(1).offset == 0 && rows(19).offset == 20 * 134 + 80 - 680, 'A list of rows ends where its last one does');
   check(rows(5).offset == 5 * 134 + 67 - 340, 'In between a row is right in the middle, and another one can be cut');
+  Strip menu(int focus) => Strip.around(count: 12, step: 58, extent: 604, focus: focus);
+  check(menu(4).offset == 0, 'The top of a menu stays where it is');
+  check(menu(5).offset == 17, 'What is lit is in the middle of a menu, to the pixel');
+  check(menu(11).offset == 92, 'The last line of a menu ends where the menu does');
 
   final window = Window<Object>();
   final released = <Object>{};
