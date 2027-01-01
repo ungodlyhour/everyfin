@@ -155,6 +155,22 @@ class Session {
   bool get canGoUnnoted => profile.hasAgeLimit == false && !WatchTime.wasLimited(plugin.answer.value);
   late final time = ScreenTime(this);
   late final children = platform.childrenWith(client);
+
+  /// Something to watch for them and others here together.
+  late final picks = Picks(
+    host: account,
+    accounts: platform.accounts,
+    clientOf: platform.clientOf,
+    plugin: plugin,
+    library: library,
+    player: player,
+    store: platform.store,
+    onRefused: (account) => onRefused?.call(account),
+    onNews: (news) => onPickNews?.call(news),
+    logger: _journal,
+  );
+  void Function(Account account)? onRefused;
+  void Function(PickNews news)? onPickNews;
   late final profile = Profile(client: client, logger: _journal);
   late final details = DetailsLoader(
     client: client,

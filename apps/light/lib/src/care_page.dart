@@ -16,7 +16,7 @@ abstract class _CareForm {
   final Action? exit;
 
   /// The page that this lies over, if it does not take its place.
-  final Page? over;
+  Page? over;
 
   late Page page;
   late web.HTMLElement _sheet;
@@ -39,6 +39,13 @@ abstract class _CareForm {
 
     final here = page = over == null ? app.open('care', back) : _overlay(over!, 'care covering', onClose: close);
     final Page(:leave, :onShow) = here;
+    here.resume = switch (over) {
+      final below? => _resumeOver(below, (page) {
+        over = page;
+        show();
+      }),
+      null => show,
+    };
     _corner(here, session);
     _sheet = add(here.root, 'care-sheet');
     build(add(_sheet, 'care-row'));

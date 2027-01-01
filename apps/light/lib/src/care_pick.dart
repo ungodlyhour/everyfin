@@ -49,6 +49,7 @@ class _PickList extends _LargeList {
   void show() {
     super.show();
     page!.root.classList.add('picking');
+    page!.resume = show;
     _corner(page!, session);
   }
 

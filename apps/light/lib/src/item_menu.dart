@@ -49,13 +49,22 @@ extension ItemMenus on App {
     String? pageId,
     Action? onChange,
     Action? onGone,
+    Action? onPlay,
     List<MenuChoice> special = const [],
   }) {
     if (item.isOutside) return outsideMenu(session, item, back);
     if (broadcastMenu(session, item, back)) return;
     final page = current!;
-    List<_Option> list(BaseItemDto item) =>
-        _ItemActions(page, session, item, back, pageId: pageId, onChange: onChange, onGone: onGone).all(special);
+    List<_Option> list(BaseItemDto item) => _ItemActions(
+      page,
+      session,
+      item,
+      back,
+      pageId: pageId,
+      onChange: onChange,
+      onGone: onGone,
+      onPlay: onPlay,
+    ).all(special);
     final menu = _ActionMenu(page, item.name ?? '')..offer(list(item));
     // Some of it, such as whether it may be deleted, a card does not know.
     if (item.id != pageId) unawaited(menu.complete(() async => list(await session.library.getItem(item.id!))));
@@ -76,7 +85,7 @@ extension ItemMenus on App {
 
 /// What can be done with an item wherever it is shown, in the order and the words of the client: itemActions there.
 class _ItemActions {
-  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId, Action? onChange, this.onGone})
+  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId, Action? onChange, this.onGone, this.onPlay})
     : renew = onChange ?? back;
 
   final Page page;
@@ -85,6 +94,9 @@ class _ItemActions {
   final Action back, renew;
   final String? pageId;
   final Action? onGone;
+
+  /// How it plays from a list that has a way of its own for that, also on another device.
+  final Action? onPlay;
   App get app => page.app;
   bool get _isOwnPage => item.id == pageId;
   bool get _canPlay => item.canPlay && session.profile.canPlayMedia;
@@ -103,7 +115,8 @@ class _ItemActions {
         ),
       if (item.canFavorite) favorite,
     ],
-    if (_canPlay) _option(t('play_on'), () => unawaited(app.othersFor(session).send(item, back)), icon: 'cast'),
+    if (_canPlay)
+      _option(t('play_on'), () => unawaited(app.othersFor(session).send(item, back, onPlay: onPlay)), icon: 'cast'),
     if (session.care.canPut(item))
       _option(t('care_more'), () => unawaited(app.openCare(session, back, title: item)), icon: 'home'),
     ...lists,
@@ -121,7 +134,11 @@ class _ItemActions {
     if (!_canPlay) return const [];
     final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
     return [
-      _option(isResumable ? t('resume_now') : t('play'), () => app.playCard(session, item, back), icon: 'play'),
+      _option(
+        isResumable ? t('resume_now') : t('play'),
+        onPlay ?? () => app.playCard(session, item, back),
+        icon: 'play',
+      ),
       if (isResumable)
         _option(t('play_from_start'), () => app.playCard(session, item, back, restart: true), icon: 'replay'),
       if (item.isHolder) _option(t('shuffle'), _shuffle, icon: 'shuffle'),

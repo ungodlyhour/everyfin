@@ -68,6 +68,7 @@ extension OutsideLists on App {
     }
 
     void resume() => outsideList(session, title, list, back, suggestions: suggestions, index: grid.index);
+    page.resume = resume;
     final stops = [
       list.revision.listen((_) => draw()),
       session.outside.requests.revision.listen((_) {

@@ -1140,6 +1140,7 @@ def light(data):
     simple_home(data)
     care(data)
     screen_time(data)
+    picks(data)
     # What there is outside the library.
     for name, file, pattern in (
         ("emptyHeight", "components/link_section", r"required String text\}\) => Section\(\s+id: id,\s+height: (\d+) \*"),
@@ -1424,6 +1425,41 @@ def screen_time(data):
     data["palette"]["overAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (over + ".dart")).read_text())[1])
     data["durations"]["timeNoticeDuration"] = 1000 * int(
         re.search(r"const timeNoticeDuration = Duration\(seconds: (\d+)\)", CONSTANTS.read_text())[1])
+
+
+def picks(data):
+    """Who sits here, and what suits all of them."""
+    measure = partial(measurement, CLIENT)
+    page, people, face, mark = "screens/picks/picks_page", "screens/picks/pick_people", "components/face", "components/choice_mark"
+    shrink = measure(face, r"_markSize = (\d+)\.0;", "mark of a face") / measure(mark, r"const size = (\d+)\.0;", "mark of a choice")
+    data["sizes"].update(
+        picksTop=measure(page, r"_top = (\d+)\.0;", "space above the people"),
+        picksGap=measure(page, r"_gap = (\d+)\.0;", "space around what is said"),
+        picksTools=measure(page, r"_heightOfButtons = (\d+)\.0;", "line of buttons"),
+        pickWords=measure(page, r"_leastWords = (\d+)\.0;", "least room for words"),
+        insteadGap=measure(page, r"spacing: (\d+),\s+children: \[\s+Text\(title, style", "space below why there is nothing"),
+        picksTitle=measure(people, r"_titleWidth = (\d+)\.0;", "width of the title"),
+        pickWidest=measure(people, r"_widest = (\d+)\.0;", "widest place of a face"),
+        pickNarrowest=measure(people, r"_narrowest = (\d+)\.0;", "narrowest place of a face"),
+        pickBelow=measure(people, r"_below = (\d+)\.0;", "space below the people"),
+        pickFace=measure(face, r"const small = (\d+)\.0;", "small face"),
+        pickRing=measure(face, r"_ring = (\d+)\.0;", "space around a face"),
+        pickLine=measure(face, r"Border.all\(color: Palette.accent, width: (\d+)\)", "ring of a face"),
+        pickSpace=measure(face, r"SizedBox\(height: (\d+)\),\s+Row", "space below a face"),
+        pickName=measure(face, r"_nameHeight = (\d+)\.0;", "name of a face"),
+        pickLock=measure(face, r"AppIcons.lock, size: (\d+)", "lock beside a name"),
+        pickLockGap=measure(face, r"spacing: (\d+),\s+children: \[\s+if \(isLocked\)", "space beside a lock"),
+        pickMark=measure(face, r"_markSize = (\d+)\.0;", "mark of a face"),
+        pickMarkEnd=measure(face, r"end: -(\d+),", "how far a mark stands out"),
+        pickMarkFoot=measure(face, r"bottom: -(\d+),", "how far a mark stands out below"),
+        pickCheck=round(shrink * measure(mark, r"_icon = (\d+)\.0;", "tick")),
+        pickMarkLine=round(shrink * measure(mark, r"_line = (\d+)\.0;", "line of an empty mark")),
+        pickPlay=measure("components/play_picture", r"_sign = (\d+)\.0;", "sign that plays"),
+        pickPlayIcon=measure("components/play_picture", r"AppIcons.play, size: (\d+)", "icon that plays"),
+        pickPlaySide=measure("components/play_picture", r"start: (\d+),", "space beside that sign"),
+        pickPlayFoot=measure("components/play_picture", r"bottom: (\d+),", "space below that sign"),
+    )
+    data["palette"]["pickAsleep"] = float(re.search(r"_asleep = ([\d.]+);", (CLIENT / (face + ".dart")).read_text())[1])
 
 
 def example_sky():

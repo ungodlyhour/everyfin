@@ -100,6 +100,7 @@ class _PlaylistPlace {
       },
     );
     page
+      ..resume = show
       ..press = _press
       ..isBegun = (() => _isCarrying)
       ..hold = () {

@@ -13,6 +13,7 @@ import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
 import 'package:core/photo_words.dart';
+import 'package:core/pick_words.dart';
 import 'package:core/playing_words.dart';
 import 'package:core/quality_words.dart' show describeQuality;
 import 'package:core/request_offers.dart';
@@ -30,6 +31,7 @@ import 'package:web/web.dart' as web;
 
 import 'every_minute.dart';
 import 'library_grid.dart';
+import 'library_session.dart' show SignInCheck;
 import 'live_rules.dart';
 import 'look.dart';
 import 'missed_pictures.dart';
@@ -104,6 +106,7 @@ part 'place_library.dart';
 part 'photo_list.dart';
 part 'photo_pictures.dart';
 part 'photo_viewer.dart';
+part 'picks.dart';
 part 'places.dart';
 part 'playing_menus.dart';
 part 'playing_options.dart';
@@ -229,6 +232,12 @@ class App {
   Places? places;
   _SimpleStart? simpleStart;
   final toasts = _Toasts();
+
+  /// One over another, where somebody went on from there to choose something else.
+  final _picking = <_PicksPage>[];
+
+  /// Whether whoever comes in next wants to choose something with others first.
+  bool _wishesPicks = false;
   _Arrivals? arrivals;
 
   bool away = false;
@@ -363,16 +372,20 @@ class App {
         accounts.leave(Absence.outOfSight);
         arrivals?.hide();
         current?.cancelHold();
-        final below = _below;
+        final below = [..._below];
         current?.onHide?.call();
-        below?.onHide?.call();
+        for (final page in below) {
+          page.onHide?.call();
+        }
         music?.hide();
       } else if (accounts.comeBack(Absence.outOfSight)) {
         begin();
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
-        _below?.onShow?.call();
+        for (final page in [..._below]) {
+          page.onShow?.call();
+        }
         _showNews();
         arrivals?.show();
         music?.resume();
@@ -400,9 +413,9 @@ class App {
   bool get _isOnBar =>
       (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
-  /// The page that somebody went to the people from, by the face in its corner. It stays as it is below theirs.
-  Page? _below;
-  web.Element? _aside;
+  /// The pages that somebody went to the people from, by the face in their corner. Each stays as it is below what came
+  /// next, until something takes the place of all of them.
+  final _below = <Page>[];
 
   /// What [name] is about concerns those who are here and not the page below.
   Page _openAside(Page below, String name, Action back) {
@@ -410,34 +423,36 @@ class App {
       below.cover();
     } else {
       current!.leave();
-      _aside!.remove();
+      below._aside!.remove();
     }
-    final root = _aside = add(screen, '$name covering');
+    final root = below._aside = add(screen, '$name covering');
     toasts.over(screen);
     return current = Page(this, root, back)..controlBelow = below.controlBelow;
   }
 
-  /// Leads back to [page], with the remote on the face in its corner. Without that page, to the one before it.
+  /// Leads back to [page], with the remote on the face in its corner.
   void _comeBack(Page page) {
-    if (_below != page) return page.back();
-    _below = null;
+    // It can have made room for something that was opened from there.
+    if (_below.lastOrNull != page) return _show(page, page.resume);
+    _below.removeLast();
     current!.leave();
-    _aside!.remove();
+    page._aside!.remove();
     _uncover(page);
   }
 
   /// Somebody else can be here next, or another page comes.
   void _letGoBelow() {
-    final below = _below;
-    _below = null;
-    if (below != current) below?.leave();
+    for (final page in _below) {
+      if (page != current) page.leave();
+    }
+    _below.clear();
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
     saver.touch();
-    if (_below case final below? when _whoPages.contains(name) || _onTheWay.contains(name)) {
+    if (_below.lastOrNull case final below? when _withoutBar.contains(name) || _onTheWay.contains(name)) {
       return _openAside(below, name, back);
     }
     _carried.take(screen);
@@ -448,9 +463,11 @@ class App {
     unawaited(write(session?.preferences.typeface.value ?? Typeface.ordinary));
     final root = add(screen, name);
     final page = current = Page(this, root, back);
-    if (places case final tabs? when name == 'home' || !_whoPages.contains(name) && back == tabs.returnHome) {
+    if (places case final tabs? when name == 'home' || !_withoutBar.contains(name) && back == tabs.returnHome) {
       page.bar = tabs.mount(page);
     }
+    // Whoever is at a place again has found something, or given up.
+    if (page.bar != null || name == 'simple') _endPicks();
     toasts.over(screen);
     music?.attach(page);
     _arrive();
@@ -501,6 +518,7 @@ class App {
       every: every,
       meanwhile: meanwhile,
     );
+    page.resume = again;
     try {
       final answer = await ask();
       page.whenInFront(() => _show(page, () => show(answer)));
@@ -514,6 +532,7 @@ class App {
             if (session != null && describe(error) == t('error_unexpected'))
               (label: t('report_send'), icon: null, choose: () => unawaited(_report(current!))),
           ])..follow(error, every, ask, show);
+          failed.page.resume = again;
           onFailure?.call(failed.page);
         }),
       );
@@ -540,6 +559,13 @@ class Page {
   final App app;
   final web.HTMLElement root;
   final Action back;
+
+  /// Opens it once more as somebody has left it, when others were in its place.
+  late Action resume = back;
+
+  /// What has come over it by the face in its corner.
+  web.Element? _aside;
+  Backdrop? backdrop;
 
   /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
   Page? behind;

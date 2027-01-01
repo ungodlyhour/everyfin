@@ -143,6 +143,7 @@ class _SimpleStart {
     if (_isUp || !_board.isAnswered) return;
     _isUp = true;
     unawaited(session.syncSettings());
+    app._pickAsWished(session, app.startAgain);
   }
 
   void _draw() {

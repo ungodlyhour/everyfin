@@ -47,6 +47,7 @@ class _RequestLists {
     if (_acts != _requests.acts.value) _renew();
     final isAlone = _filters.length == 1;
     final page = app.open(isAlone ? 'request-list outside' : 'request-list tabbed outside', back);
+    page.resume = show;
     _corner(page, session);
     add(page.root, 'list-name type-title', t(isAlone ? 'your_requests' : 'requests'));
     final tabs = isAlone ? null : _openTabs(page, isPreview: isPreview);

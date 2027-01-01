@@ -106,6 +106,7 @@ class _TitlePage {
       unawaited(_renew());
     });
     page
+      ..resume = show
       ..control = _control
       ..leave = () {
         stop();

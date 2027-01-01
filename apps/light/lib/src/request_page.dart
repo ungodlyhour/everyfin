@@ -31,7 +31,7 @@ class _RequestPage {
     ..onStory = (() => app.about(_visit.item, show));
 
   void show() {
-    final page = _stand.open(_visit.item.backdrop ?? _visit.item.wide);
+    final page = _stand.open(_visit.item.backdrop ?? _visit.item.wide)..resume = show;
     // Also after a no, when it may be decided all the same.
     final stop = _requests.acts.listen((_) => unawaited(_load()));
     page.leave = () {

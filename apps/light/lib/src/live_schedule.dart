@@ -147,6 +147,7 @@ extension SchedulePages on App {
         }
         final list = _Schedule(page, session, items: items, index: at)..draw();
         void resume() => coming(session, name, find, back, at: list.index);
+        page.resume = resume;
         page.leave = items.revision.listen((_) {
           if (page.active) list.draw(reload: true);
         });
@@ -173,9 +174,10 @@ extension SchedulePages on App {
       if (schedule == null) add(page.root, 'agenda type-body', t('rule_nothing_planned'));
       final panel = add(page.root, 'rule-options');
       var onList = (timer != null || !tv.canRecord) && schedule != null;
+      page.resume = () => seriesRule(session, id, back, at: at, timer: onList ? schedule?.index : null);
       void resume() {
+        if (over == null) return page.resume();
         timer = onList ? schedule?.index : null;
-        if (over == null) return seriesRule(session, id, back, at: at, timer: timer);
         unawaited(
           _hold(page, find).then((latest) {
             if (latest == null) return;

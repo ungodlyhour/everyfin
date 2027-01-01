@@ -11,6 +11,7 @@ extension Accounts on App {
 
   Future<void> begin({bool signOut = false}) async {
     places = null;
+    _endPicks();
     _letGoBelow();
     if (session case final old?) {
       final waiting = open('loading', () {});
@@ -35,6 +36,9 @@ extension Accounts on App {
       next.notices.all.listen((notice) {
         if (next == session) toasts.show(describeNotice(notice), icon: 'server', subject: 'server ${notice.name}');
       });
+      next
+        ..onPickNews = ((news) => _tellPicks(next, news))
+        ..onRefused = ((account) => unawaited(_checkSignIn(account)));
       next.time.onNews = (news, words) => _tellTime(next, news, words);
       next.updateReading();
       next.debugInformation.until.listen((end) {

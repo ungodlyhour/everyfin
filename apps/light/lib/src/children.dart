@@ -9,6 +9,7 @@ abstract class _TimePage {
   _TimePage(this._over, this.session) {
     _corner(page, session);
     page
+      ..resume = _resumeOver(_over, open)
       ..isBegun = (() => _sheet.panel.open)
       ..press = _press;
     _sheet = _SettingSheet(page, session, add(page.root, 'setting-pane'), groups, still: head);
@@ -26,6 +27,8 @@ abstract class _TimePage {
   late final List<Action> _stops;
   Children get children => session.children;
 
+  /// Opens it [over] another page.
+  void open(Page over);
   void head(web.HTMLElement parent);
   List<_Group> groups(_PlayingOptions panel);
 
@@ -81,6 +84,9 @@ class _ChildrenPage extends _TimePage {
     _lastFailure = error;
     if (_failure != null) page.whenFree(draw);
   }
+
+  @override
+  void open(Page over) => _ChildrenPage(over, session);
 
   @override
   void head(web.HTMLElement parent) {
@@ -145,6 +151,9 @@ class _ChildPage extends _TimePage {
   static const _choices = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300, 360];
 
   ChildTime? get _child => children.find(_id);
+
+  @override
+  void open(Page over) => _ChildPage(over, session, _id, _name);
 
   @override
   void head(web.HTMLElement parent) {

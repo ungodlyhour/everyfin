@@ -18,7 +18,7 @@ extension FindServer on App {
     final server = await _findServer(account);
     if (server != null) return signIn(server, back, person: person);
     // Nobody has left for the people after all.
-    if (current == _below) _below = null;
+    if (_below.lastOrNull == current) _below.removeLast();
   }
 
   /// Null when they give up. Everybody on it moves along, once somebody here agrees.

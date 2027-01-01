@@ -33,18 +33,19 @@ class SignInCheck implements ApiTransport {
     return answer;
   }
 
-  Future<bool> _refused() async {
+  /// Something else may have taken over the address, so this also asks who answers.
+  static Future<bool> isRefused(JellyfinClient client, Account account) async {
     try {
-      await original.user.getCurrentUser();
+      await client.user.getCurrentUser();
       return false;
     } on RequestRejected catch (error) {
-      return error.isUnauthorized && (await original.system.getPublicSystemInfo()).id == account.serverId;
+      return error.isUnauthorized && (await client.system.getPublicSystemInfo()).id == account.serverId;
     }
   }
 
   Future<void> _check() async {
     try {
-      if (!await _refused() || _closed) return;
+      if (!await isRefused(original, account) || _closed) return;
     } on Exception {
       return;
     }

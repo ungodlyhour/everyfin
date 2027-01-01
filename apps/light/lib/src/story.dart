@@ -17,6 +17,7 @@ extension Stories on App {
       final known = facts ?? (item.type == BaseItemKind.person ? const <Fact>[] : describeAbout(item));
       if (known.isNotEmpty) _addFacts(text, known);
     },
+    resume: () => about(item, back, facts: facts),
   );
 
   void _addFacts(web.Element parent, List<Fact> facts) {
@@ -30,9 +31,10 @@ extension Stories on App {
 
   /// More text than fits on the screen, moved with Up and Down: ReadingPage in the client.
   void _story(String title, Action back, void Function(web.HTMLElement text) write) =>
-      _tellOn(open('story', back), title, write);
+      _tellOn(open('story', back), title, write, resume: () => _story(title, back, write));
 
-  void _tellOn(Page page, String title, void Function(web.HTMLElement text) write) {
+  void _tellOn(Page page, String title, void Function(web.HTMLElement text) write, {required Action resume}) {
+    page.resume = resume;
     final face = _corner(page, session!);
     final text = add(page.root, 'story-text');
     add(text, 'type-title', title);

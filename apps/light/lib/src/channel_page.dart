@@ -57,6 +57,7 @@ class _ChannelPage {
     ];
     final leave = page.leave;
     page
+      ..resume = _resume
       ..press = _press
       ..hold = _hold
       ..onChannel = ((by) => isOnList ? _list?.jump(by) : null)

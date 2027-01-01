@@ -30,10 +30,10 @@ class _OtherDevices {
 
   /// Plays [item] on a device to be chosen, as does everything after it. What plays here already moves there with its queue,
   /// from where it is.
-  Future<void> send(BaseItemDto item, Action back) async {
+  Future<void> send(BaseItemDto item, Action back, {Action? onPlay}) async {
     if (session.hasPlayer && session.player.state.value.item?.id == item.id) return open();
     _origin = (page: app.current!, back: back);
-    await _choose(Instead(item, () async => app.playCard(session, item, back)));
+    await _choose(Instead(item, () async => onPlay == null ? app.playCard(session, item, back) : onPlay()));
   }
 
   /// Returns whether anything came of it.

@@ -189,6 +189,7 @@ extension Digits on App {
       show: (digit) => digit,
       onFull: (code) => unawaited(letIn(code)),
     );
+    page.resume = () => _askCode(active, back);
     _corner(page, active);
     if (!active.profile.isAdministrator) return;
 

@@ -7,11 +7,12 @@ import { television } from './watch_tv.mjs';
 const only = process.argv[2];
 
 /** The app of Alex, in a [world] with a policy, features of our plugin and answers of its own. Something [early] runs before the app.
- *  The first of some [people] is the one who is here, and [own] is what else the TV knows of them. */
+ *  The first of some [people] is the one who is here, [settings] are theirs, and [own] is what else the TV
+ *  knows of them. */
 export async function walk(what, steps, world = {}) {
   if (only && !what.includes(only)) return;
   const it = await serveSimple(process.env.LIGHT_BUILD, { on: false, ...world });
-  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: (world.early ?? '') + (world.onTv ? `(${television})(true);` : '') + it.signIn(world.people ?? ['Alex'], {}, world.own) });
+  const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: (world.early ?? '') + (world.onTv ? `(${television})(true);` : '') + it.signIn(world.people ?? ['Alex'], world.settings, world.own) });
   const hands = handsOn(page);
   const { all, down, press, rest, run, see, text, up, wait } = hands;
   const lit = () => text('.selected');

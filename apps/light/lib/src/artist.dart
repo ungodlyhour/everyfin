@@ -122,6 +122,7 @@ class _ArtistPlace {
       ..onTitle = ((item) => cards.isAmongSongs ? _playFrom(cards.remote.column) : app.title(session, item, show))
       ..onHold = (item) => app.itemMenu(session, item, show, pageId: cards.isAmongSongs ? artist.id : null);
     page
+      ..resume = show
       ..press = (key) {
         cards.press(key);
         if (page.active) place();

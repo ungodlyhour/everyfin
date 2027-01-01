@@ -152,6 +152,7 @@ class _LibraryList with _Narrowing {
     if (layout() case final room when room.columns != grid.columns) grid = room..follow(grid);
     final drawer = menu = _Options(here, 'library-options');
     if (!titles) here.root.classList.add('pictures-only');
+    here.resume = show;
     if (nested) _corner(here, session);
     final bar = add(here.root, 'tools');
     addName(bar);

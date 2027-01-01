@@ -3,6 +3,9 @@ part of 'pages.dart';
 /// These ask who is there, or let somebody else in. They are about nobody yet, so there is no bar.
 const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in'};
 
+/// Whoever sits down together is asked who is there as well.
+const _withoutBar = {..._whoPages, 'picks'};
+
 /// What stands between two of these.
 const _onTheWay = {'loading', 'failure'};
 
@@ -24,9 +27,20 @@ extension People on App {
   /// what comes next lies over that page too.
   void offerPeople(Page page, [Action? back]) {
     final session = this.session!;
+    if (back != null) page.resume = back;
     _WhoElse(this, session, page, isOver: back == null).offer(
       back ?? () => _comeBack(page),
       more: [
+        if (_offersPicks(session))
+          _option(
+            t('picks'),
+            () {
+              if (back == null) _below.add(page);
+              pick(session, back ?? () => _comeBack(page));
+            },
+            detail: t('picks_detail'),
+            icon: 'sofa',
+          ),
         _option(t('play_on'), () => unawaited(othersFor(session).open()), detail: _others?.chosen, icon: 'cast'),
         if (_looksAfterChildren(session))
           _option(t('plugin_limits'), () => _ChildrenPage(page, session), detail: t('children_detail'), icon: 'timer'),
@@ -57,6 +71,7 @@ extension People on App {
     if (accounts.active.value?.pin != null) return lock();
     if (accounts.all.value.isEmpty) return address(askExit);
     final page = open('people', back);
+    _wishesPicks = false;
     final root = page.root;
     final all = accounts.all.value;
     final multiple = all.map((account) => account.serverId).toSet().length > 1;
@@ -98,6 +113,12 @@ extension People on App {
         actions.add(action);
       }
 
+      // The first page of the evening is where people sit down together.
+      if (session == null && Picks.isLikelyFor(account, accounts: accounts, store: platform.store))
+        button('sofa', t('picks'), () {
+          _wishesPicks = true;
+          _switchTo(account, again);
+        });
       button(
         'lock',
         account.pin == null ? t('pin_set') : t('pin_change'),
