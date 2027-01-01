@@ -330,7 +330,9 @@ try {
   const words = await run('Object.values(localStorage).join()');
   const token = /"token":"([^"]+)"/.exec(words)[1];
   page.problems.length = 0;
-  await run(`setTimeout(() => { throw new TypeError('Broken at ${server.origin}/Items with ${token}'); }); Promise.reject(new Error('Given up')); 0`);
+  // An old browser does not say what went wrong in a script that has no address of its own.
+  const broken = `setTimeout(() => { throw new TypeError('Broken at ${server.origin}/Items with ${token}'); }); Promise.reject(new Error('Given up'));`;
+  await run(`document.head.appendChild(Object.assign(document.createElement('script'), { textContent: ${JSON.stringify(broken)} })); 0`);
   while (page.problems.length < 2) await run('new Promise(requestAnimationFrame)');
   page.problems.length = 0;
   await press('Enter');
@@ -339,7 +341,7 @@ try {
   assert.match(await run('document.body.innerText'), /under Logs: upload_everyfin.log/);
   assert.match(report, /^Everyfin [\d.]+ on TV, software Mozilla/);
   assert.ok(report.includes('with Jellyfin') && !report.includes('films'), 'and it has no password');
-  assert.match(report, /ERROR Unhandled error\n.*Broken at .*\n[\s\S]*ERROR Unhandled error\n.*Given up/);
+  for (const words of ['Broken at ', 'Given up']) assert.match(report, new RegExp(`ERROR Unhandled error\\n.*${words}`));
   assert.ok(!report.includes(token), 'What opens the door stays here');
   await press('Escape', 'Down', 'Enter');
   await see('.alone .qr');

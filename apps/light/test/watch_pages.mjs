@@ -72,7 +72,7 @@ async function wait(condition, limit = 5000) {
   throw Error('Not seen: ' + condition);
 }
 const see = selector => wait(`!!document.querySelector('${selector}')`);
-const text = selector => run(`document.querySelector('${selector}').innerText`);
+const text = selector => run(`document.querySelector('${selector}').innerText.trim()`);
 const shot = async name => {
   if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/' + name + '.png');
 };
