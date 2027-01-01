@@ -361,16 +361,20 @@ class App {
         accounts.leave(Absence.outOfSight);
         arrivals?.hide();
         current?.cancelHold();
-        final below = _below;
+        final below = [for (final (:page, holds: _) in _below) page];
         current?.onHide?.call();
-        below?.onHide?.call();
+        for (final page in below) {
+          page.onHide?.call();
+        }
         music?.hide();
       } else if (accounts.comeBack(Absence.outOfSight)) {
         begin();
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
-        _below?.onShow?.call();
+        for (final (:page, holds: _) in _below) {
+          page.onShow?.call();
+        }
         _showNews();
         arrivals?.show();
         music?.resume();
@@ -398,46 +402,59 @@ class App {
   bool get _isOnBar =>
       (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
-  /// The page that somebody went to the people from, by the face in its corner. It stays as it is below theirs.
-  Page? _below;
-  web.Element? _aside;
+  /// The pages that stay as they are below the ones that somebody went on to from there, as long as those [holds] them.
+  final _below = <({Page page, bool Function(String name) holds})>[];
+  final _aside = <web.Element>[];
 
-  /// What [name] is about concerns those who are here and not the page below.
+  bool _isBelow(Page page) => _below.any((one) => one.page == page);
+
+  /// What comes next lies over [page].
+  void _stay(Page page, bool Function(String name) holds) {
+    if (!_isBelow(page)) _below.add((page: page, holds: holds));
+  }
+
   Page _openAside(Page below, String name, Action back) {
     if (current == below) {
       below.cover();
     } else {
       current!.leave();
-      _aside!.remove();
+      _aside.removeLast().remove();
     }
-    final root = _aside = add(screen, '$name covering');
+    final root = add(screen, '$name covering');
+    _aside.add(root);
     toasts.over(screen);
     return current = Page(this, root, back)..controlBelow = below.controlBelow;
   }
 
-  /// Leads back to [page], with the remote on the face in its corner. Without that page, to the one before it.
+  /// Leads back to [page], as it was. Without that page, to the one before it.
   void _comeBack(Page page) {
-    if (_below != page) return page.back();
-    _below = null;
-    current!.leave();
-    _aside!.remove();
+    if (!_isBelow(page)) return page.back();
+    var over = current!;
+    while (_isBelow(page)) {
+      if (over != page) {
+        over.leave();
+        _aside.removeLast().remove();
+      }
+      over = _below.removeLast().page;
+    }
     _uncover(page);
   }
 
   /// Somebody else can be here next, or another page comes.
   void _letGoBelow() {
-    final below = _below;
-    _below = null;
-    if (below != current) below?.leave();
+    final below = [..._below.reversed];
+    _below.clear();
+    _aside.clear();
+    for (final (:page, holds: _) in below) {
+      if (page != current) page.leave();
+    }
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
     saver.touch();
-    if (_below case final below? when _whoPages.contains(name) || _onTheWay.contains(name)) {
-      return _openAside(below, name, back);
-    }
+    if (_below.lastOrNull case (:final page, :final holds)? when holds(name)) return _openAside(page, name, back);
     _carried.take(screen);
     _letGoBelow();
     current?.leave();

@@ -6,6 +6,8 @@ const _whoPages = {'people', 'pin', 'approval', 'address', 'sign-in', 'login-lis
 /// What stands between two of these.
 const _onTheWay = {'loading', 'failure'};
 
+bool _isAboutPeople(String name) => _whoPages.contains(name) || _onTheWay.contains(name);
+
 /// A colour of its own for every [name].
 String toneOf(String name) => 'var(--people-${name.codeUnits.fold(0, (sum, unit) => sum + unit) % size('tones')})';
 

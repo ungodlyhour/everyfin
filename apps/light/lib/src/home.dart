@@ -54,7 +54,7 @@ class _Home {
     final page = _waiting;
     _waiting = null;
     _patience?.cancel();
-    if (page == null || page != _app.current || _app._below != null || _drawnIn != _look) {
+    if (page == null || page != _app.current || _app._below.isNotEmpty || _drawnIn != _look) {
       return _app.open('home', _app.askExit);
     }
 

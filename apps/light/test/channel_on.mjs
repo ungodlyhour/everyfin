@@ -151,6 +151,71 @@ await walk('A channel goes on below the options of a series, a description and t
 const setHidden = isHidden => `Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} });
   document.dispatchEvent(new Event('visibilitychange'));`;
 
+await walk('A channel goes on below the titles and the people that somebody looks at from a programme', async app => {
+  const { choose, find, openMenu, press, run, see, shot, wait } = app;
+  const isOn = async () => assert.equal(await run('tv.state'), 'playing');
+  const openDetails = async () => {
+    await openMenu();
+    await choose('Details');
+  };
+  await tuneIn(app);
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await choose("What's coming up");
+  await see('.channel-page .planned');
+  await press('Right', 'Down');
+  await openDetails();
+  await see('.programme .hero .button.selected');
+  await wait(async () => (await app.all('.programme .row-title')).includes('More like this'));
+  await find('Down', 'Spring');
+  await press('Enter');
+  await see('.detail:not(.programme) .play.selected');
+  await shot('title-over');
+  await isOn();
+  // The people lie over that again.
+  await press('Up');
+  for (let i = 0; i < 3 && !await run('!!document.querySelector(".detail:not(.programme) .corner.selected")'); i++) await press('Up');
+  await press('Enter');
+  await choose('Manage people');
+  await see('.people .selected');
+  await isOn();
+  await press('Escape');
+  await see('.detail:not(.programme) .corner.selected');
+  await press('Down', 'Escape');
+  await see('.programme .card.selected');
+  assert.equal(await run(`document.querySelectorAll('.programme').length`), 1);
+  await openMenu();
+  await choose('Mark as watched');
+  await see('.programme .card.selected .badge.watched');
+  await isOn();
+  await press('Escape');
+  await see('.channel-page .planned.selected');
+  await isOn();
+
+  // What plays itself takes the place of the channel, and the way back leads to the programme.
+  await openDetails();
+  await see('.programme .hero .button.selected');
+  await find('Down', 'Spring');
+  await openMenu();
+  await choose('Play');
+  await see('.watch');
+  await wait('tv.state === "playing"');
+  assert.equal(await run(`document.querySelectorAll('.live-tv, .programme').length`), 0);
+  await app.leaveVideo();
+  await see('.programme .card.selected');
+  await press('Escape');
+  await see('.channel-page .planned.selected');
+}, {
+  onTv: true,
+  reply({ path, search, headers, body, json, server, state }) {
+    if (!path.endsWith('/Similar')) return false;
+    server.answer({ method: 'GET', path: '/Items/' + state.titles('Spring').Id, search: '', body, headers: new Headers(headers) })
+      .then(({ json: film }) => json({ Items: [film], TotalRecordCount: 1, StartIndex: 0 }));
+    return true;
+  },
+});
+
 await walk('A channel below the people hears the keys for playing, and is given back when the TV shows something else', async app => {
   const { choose, find, openMenu, press, run, see, wait } = app;
   const isOn = state => wait(`tv.state === '${state}'`);

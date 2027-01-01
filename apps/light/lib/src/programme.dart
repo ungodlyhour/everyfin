@@ -28,6 +28,12 @@ class _ProgrammeStay {
   final stops = Stops<web.HTMLElement>();
 }
 
+/// These play something themselves, or begin anew.
+const _insteadOfChannel = {'home', 'watch', 'live-tv', 'photo-page', 'playlist', 'album', 'artist'};
+
+/// Whether a channel can go on below the page of this [name].
+bool _isBesideChannel(String name) => !name.split(' ').any(_insteadOfChannel.contains);
+
 extension ProgrammePages on App {
   void fromBeginning(Session session, Programme show, Action back, Action live) {
     final tv = session.liveTv;
@@ -61,7 +67,8 @@ extension ProgrammePages on App {
 
   void _programme(Session session, String id, Action back, _ProgrammeStay stay, {_OnTv? over}) {
     final tv = session.liveTv;
-    late final Action refresh, renew;
+    late final Page page;
+    late final Action refresh, renew, mark;
     Timer? boundary;
     final revision = tv.revision.listen((_) => renew());
     _HeadedPage? about;
@@ -69,9 +76,10 @@ extension ProgrammePages on App {
       boundary?.cancel();
       revision();
       about?.dispose();
+      _below.removeWhere((one) => one.page == page);
     }
 
-    final page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
+    page = over == null ? open('programme', back) : _overlay(over.page, 'programme', onClose: dispose);
     page.root.classList.add('detail');
     final leave = page.leave;
     page.leave = () {
@@ -80,7 +88,12 @@ extension ProgrammePages on App {
     };
     final dismiss = page.back;
 
-    void resume() => _programme(session, id, back, stay);
+    void resume() => _isBelow(page) ? _comeBack(page) : _programme(session, id, back, stay);
+    void goOn(Action open) {
+      if (over?.live?.strip != null) _stay(page, _isBesideChannel);
+      open();
+    }
+
     Titles? similarRow() => switch (stay.similar) {
       final similar? when similar.isNotEmpty => Titles(t('more_like_this'), similar),
       _ => null,
@@ -182,8 +195,8 @@ extension ProgrammePages on App {
         ..remote = _keepPlaces(stay.remote, stay.rows, rows, buttons: stay.remote.lengths.first)
         ..rows = rows;
       head.show(rows, stay.remote, name: stay.stop ?? head.stops.nameAt(head.first))
-        ..onTitle = ((entry) => title(session, entry, resume))
-        ..onHold = ((entry) => itemMenu(session, entry, resume))
+        ..onTitle = ((entry) => goOn(() => title(session, entry, resume)))
+        ..onHold = ((entry) => goOn(() => itemMenu(session, entry, resume, onChange: mark)))
         ..draw();
       head
         ..onMove = (() => stay.stop = head.name ?? stay.stop)
@@ -208,6 +221,10 @@ extension ProgrammePages on App {
       };
     }
 
+    mark = () {
+      stay.similar = stay.similar?.map(session.library.change.applyTo).toList();
+      if (stay.item case final item?) page.whenFree(() => draw(item));
+    };
     refresh = () {
       late BaseItemDto item;
       Object? failure;
