@@ -4,6 +4,9 @@ part of 'pages.dart';
 class _Leaf {
   _BookPicture? picture;
   PictureProblem? problem;
+
+  /// What is on its way, for whoever turns to it before it has come.
+  Future<PictureProblem?>? coming;
 }
 
 /// Shows a comic page by page: ComicReader in the client.
@@ -166,11 +169,14 @@ class _ComicReader extends _Reader {
 
   /// Returns what went wrong, or null when it is there.
   Future<PictureProblem?> _bring(int page, _PictureBox box) async {
-    final key = (page, box);
-    final leaf = _leaves[key] ??= _Leaf();
+    final leaf = _leaves[(page, box)] ??= _Leaf();
     if (leaf.picture != null) return null;
+    return leaf.coming ??= _fetch(leaf, page, box).whenComplete(() => leaf.coming = null);
+  }
+
+  Future<PictureProblem?> _fetch(_Leaf leaf, int page, _PictureBox box) async {
     final (:picture, :problem) = await _unpack(page, box);
-    if (_leaves[key] != leaf || leaf.picture != null) {
+    if (_leaves[(page, box)] != leaf) {
       picture?.letGo();
       return null;
     }

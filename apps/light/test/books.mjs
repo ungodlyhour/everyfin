@@ -1,7 +1,8 @@
 // Run like pages.mjs. What is read, and what is listened to.
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
-import { bookLibrary, brokenId, fileId, foreignId, issueId, lockedId, mirroredId, novelId, sequelId, stripId } from './book_server.mjs';
+import { bookLibrary, brokenId, fileId, foreignId, issueId, lockedId, mirroredId, novelId, png, sequelId, stripId, zip } from './book_server.mjs';
 import { handsOn } from './hands.mjs';
 import { serveSimple } from './simple_server.mjs';
 
@@ -23,12 +24,12 @@ const WORDS = `(() => {
 })()`;
 
 /** Runs [steps] in an app of its own, where somebody is as far in the books as [places] says. */
-async function walk(what, steps, { places = {}, chosen = {}, server = {} } = {}) {
+async function walk(what, steps, { places = {}, chosen = {}, files = {}, server = {} } = {}) {
   let books;
   const it = await serveSimple(process.env.LIGHT_BUILD, {
     on: false,
     prepare: recorded => {
-      books = bookLibrary(recorded);
+      books = bookLibrary(recorded, { files });
       Object.assign(books.places, places);
       for (let i = 0; i < 7; i++) recorded.display.CustomPrefs['homesection' + i] = ['resumebook', 'resumeaudio', 'latestmedia'][i] ?? 'none';
     },
@@ -372,6 +373,32 @@ await walk('a comic while the server is away', async ({ find, press, leaf, says,
   books.refusal = null;
   await leaf(1);
 });
+
+/** Four pages that are each asked for as a whole. */
+const heavy = zip(Object.fromEntries([1, 2, 3, 4].map(number => [`page ${number}.png`, Buffer.concat([png(400, 600, [200, 85, 61], { bar: number / 5 }), randomBytes(2 ** 19)])])));
+
+await walk('a comic whose next page is still on its way', async ({ find, press, leaf, books, see, wait, rest }) => {
+  const whole = () => books.asked.filter(range => { const [from, to] = range.match(/\d+/g).map(Number); return to - from > 2 ** 19; });
+  await find('Moon Patrol 1');
+  await press('Enter');
+  await leaf(1);
+  await wait(() => whole().length === 2);
+  await rest(300);
+  let answer;
+  const answered = new Promise(done => { answer = done; });
+  books.holdOn = () => whole().includes(books.asked.at(-1)) ? answered : null;
+  await press('Right');
+  await leaf(1);
+  await wait(() => whole().length === 3);
+  await rest(300);
+  await press('Right');
+  await see('.comic-sheet:not(.gone) .fins');
+  await rest(300);
+  answer();
+  await leaf(1);
+  await wait(() => whole().length >= 4);
+  assert.deepEqual(whole(), [...new Set(whole())], 'Nothing is asked for twice');
+}, { files: { [issueId(1)]: heavy } });
 
 await walk('a book from a server that keeps quiet about the parts of a file', async ({ find, press, words, books, turn }) => {
   books.isQuiet = true;

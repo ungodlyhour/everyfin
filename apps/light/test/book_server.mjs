@@ -147,13 +147,17 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
     refusal: null,
     /** Set where nobody is told which part of a file came. */
     isQuiet: false,
+    /** Says what the part of a file that was asked for last waits for. */
+    holdOn: () => null,
     answer(data) {
       const { method, path, body, server } = data;
       if (!isPrepared) prepare(server);
       isPrepared = true;
       if (method === 'GET' && path.endsWith('/File')) {
         state.asked.push(data.headers.range);
-        state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data, state);
+        const give = () => state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data, state);
+        const hold = state.holdOn();
+        hold ? hold.then(give) : give();
         return true;
       }
       const id = body?.ItemId ?? (path.startsWith('/UserItems/') && path.endsWith('/UserData') && path.split('/')[2]);
