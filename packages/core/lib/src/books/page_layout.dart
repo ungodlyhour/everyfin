@@ -199,6 +199,10 @@ class PageLayout<T extends LaidText> {
         end: block.start + end,
       );
       line += count;
+      // What room there still is was left for a reason.
+      if (line < lines && !_isAtTop) {
+        _endColumn();
+      }
     }
   }
 

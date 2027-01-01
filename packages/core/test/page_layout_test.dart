@@ -93,6 +93,22 @@ void main() {
     }
   }
 
+  test('the last line of a paragraph does not stand alone in the next column', () async {
+    final look = newLook(hasTwoColumns: false);
+    final perLine = look.columnWidth * 2 ~/ look.fontSize;
+    for (var before = 1; before < 20; before++) {
+      final pages = await make('${'<p>One</p>' * before}<p>${'x' * perLine * 4}</p>', look: look);
+
+      final parts = [
+        for (final page in pages)
+          for (final piece in page.pieces.whereType<LinesPiece<_Typed>>())
+            if (piece.text.startsWith('x')) (piece.place.height / piece.paragraph.lineHeight).round(),
+      ];
+      expect(parts.fold(0, (sum, count) => sum + count), 4);
+      expect(parts, isNot(contains(1)), reason: '$before before it');
+    }
+  });
+
   test('the number of an item stands beside it, on the other side where lines run from the right', () async {
     for (final isRightToLeft in [false, true]) {
       final page = (await make('<ol><li>First</li></ol>', isRightToLeft: isRightToLeft)).single;
