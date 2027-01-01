@@ -59,6 +59,9 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await see('.guide .live-cell.selected');
   await wait("Array.from(document.querySelectorAll('.live-cell')).every(cell => cell.textContent !== '…')");
   await shot('guide');
+  const edges = name => run(`Array.from(document.querySelectorAll('.live-cell'), cell => cell.querySelector('.guide-detail') && cell.querySelector('${name}').offsetLeft).filter(edge => edge !== null)`);
+  assert.ok((await edges('.guide-name')).length);
+  assert.deepEqual(await edges('.guide-name'), await edges('.guide-detail'), 'A name begins where the line below it does');
   await hold();
   assert.ok(await run("document.querySelector('.live-options').innerText.includes('Details')"));
   await press('Escape');

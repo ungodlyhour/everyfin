@@ -136,5 +136,5 @@
 
 .who .avatar { flex: none; width: var(--inList); height: var(--inList); line-height: var(--inList); }
 .who .glyph:not(.chevron) { width: var(--inList); text-align: center; }
-.above { position: absolute; left: var(--gutter); top: var(--aboveTop); }
+.settings-title { position: absolute; left: var(--gutter); top: var(--aboveTop); }
 .search.bare { --topBar: var(--titleTop); }

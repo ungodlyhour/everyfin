@@ -143,7 +143,7 @@ class _Settings {
 
   void show() {
     final page = app.open('settings', back);
-    if (session.usesSimpleHome) add(page.root, 'above type-title', t('settings'));
+    if (session.usesSimpleHome) add(page.root, 'settings-title type-title', t('settings'));
     final window = add(page.root, 'setting-names');
     final list = add(window, 'setting-list');
     final pane = add(page.root, 'setting-pane');
