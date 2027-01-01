@@ -253,17 +253,22 @@ await Promise.all([
     assert.equal(await lit(), 'Version: 4K');
   }),
 
-  walk('Try again leads to the episode to watch, in a row as high as before', 'Caminandes', async ({ goes, press, reads, rest, run, see }, it) => {
+  walk('Try again leads to the episode to watch, in a row as high as before', 'Caminandes', async ({ all, goes, press, reads, rest, run, see }, it) => {
     await see('.seasons');
     await goes('Down', 'Series 1');
     await goes('Down', 'Try again');
     await rest(300);
+    assert.deepEqual(await all('.failed > *'), ['', 'Something went wrong', 'Try again\nSend a report'], 'There is a sign, and no name of a row');
+    const middle = await run("Array.from(document.querySelectorAll('.failed > *')).map(one => { const { left, right } = one.getBoundingClientRect(); return left + right - innerWidth; })");
+    assert.ok(middle.every(off => Math.abs(off) <= 2), `All of it is in the middle, not ${middle} beside it`);
+    await goes('Right', 'Send a report');
+    await goes('Left', 'Try again');
     const before = await run(tops);
     it.away = null;
     await press('Enter');
     await reads(LIT, 'Gran Dillama');
     assert.deepEqual((await run(tops)).slice(0, before.length), before);
-  }, { away: EPISODES }),
+  }, { away: EPISODES, refusal: 500 }),
 
   walk('A long season does not ask for the pictures that somebody only passes', 'Series 2', async ({ asked, goes, lit, rest, repeat, see, up, wait }) => {
     const PICTURES = /^\/Items\/second-\d+\/Images/;

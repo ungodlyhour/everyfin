@@ -7,9 +7,9 @@ const audio = (Index, Language, LocalizedLanguage) => ({ Type: 'Audio', Index, L
 const list = Items => ({ Items, TotalRecordCount: Items.length });
 
 /** The sample library with titles of which a lot is known, and others of which nothing is. Home has nothing but what [show]
- * puts there, and what matches [away] is out of reach. */
+ * puts there, and what matches [away] has only a [refusal], usually that the server is out of reach. Nobody may see the title [unseen] any more. */
 export async function serveTitles(folder) {
-  const state = { shown: [], isGone: true, plays: [], starts: [], hold: null, away: null };
+  const state = { shown: [], asked: [], unseen: null, isGone: true, plays: [], starts: [], hold: null, away: null, refusal: 503 };
   let named;
   const server = await serve(folder, 0, {
     sample: true,
@@ -43,7 +43,7 @@ export async function serveTitles(folder) {
         server.library.change(named('Llama Drama'), server.people[0], { Played: true, PlayCount: 1 });
       }
       if (state.away?.test(path)) {
-        send(503);
+        send(state.refusal);
         return true;
       }
       if (path.endsWith('/PlaybackInfo')) state.plays.push(body);
@@ -54,10 +54,21 @@ export async function serveTitles(folder) {
         answer.json ? json(alter(answer.json)) : send(answer.status);
       };
       const programme = { Overview: STORY, People: [person('Mara', 'Ines'), person('Nora', '', 'Director')], Genres: ['Drama'] };
+      if (path === '/Items' && /[?&]ids=/i.test(search)) {
+        state.asked.push(search);
+        patch(answer => list(answer.Items.filter(item => item.Name !== state.unseen)));
+        return true;
+      }
       const answers = {
         '/everyfin/api/about': () => send(404),
-        '/Items/Latest': () => json(state.shown.filter(named).map(name => ({ ...named(name), MediaSources: undefined }))),
-        '/LiveTv/Programs/Recommended': () => json(list(state.shown.includes('programme') ? [server.guide.describe(server.guide.find(state.programme))] : [])),
+        '/Items/Latest': async () => {
+          await state.hold?.(path);
+          json(state.shown.filter(named).map(name => ({ ...named(name), MediaSources: undefined })));
+        },
+        '/LiveTv/Programs/Recommended': async () => {
+          await state.hold?.(path);
+          json(list(state.shown.includes('programme') ? [server.guide.describe(server.guide.find(state.programme))] : []));
+        },
         '/Items/rich': () => patch(item => ({ ...item, MediaSources: search.includes('rich-hd') ? item.MediaSources : named('The Lamp').MediaSources })),
         '/Items/rich-hd': async () => {
           await state.hold?.(path);

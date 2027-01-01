@@ -72,7 +72,7 @@ class _ButtonLine implements _Row {
   _ButtonLine(web.Element parent, Titles titles, int top, this.extent, {String style = ''})
     : root = add(parent, 'row $style') {
     root.style.top = '${top}px';
-    _addRowTitle(root, titles);
+    titles.note == null ? _addRowTitle(root, titles) : _explain(titles);
     track = add(root, 'track strip');
     for (final (index, item) in titles.items.indexed) {
       final button = add(track, index == titles.current ? 'button current' : 'button');
@@ -86,6 +86,15 @@ class _ButtonLine implements _Row {
   final int extent;
   late final web.HTMLElement track;
   final buttons = <web.HTMLElement>[];
+
+  /// Why there is nothing else in the row, in the middle of its place: ErrorPanel in the client.
+  void _explain(Titles titles) {
+    root
+      ..classList.add('failed')
+      ..style.height = '${titles.extent}px';
+    add(root, 'glyph error');
+    add(root, 'type-heading', titles.note);
+  }
 
   @override
   web.HTMLElement at(int column) => buttons[column];

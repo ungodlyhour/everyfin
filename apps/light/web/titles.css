@@ -35,6 +35,12 @@
 .seasons .button { padding-top: var(--overlap); padding-bottom: 0; }
 .seasons .button .glyph { margin-right: var(--buttonIconGap); }
 
+/* Instead of a row that did not come: ErrorPanel in the client. */
+.failed { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.failed > * + * { margin-top: var(--errorGap); }
+.failed > .glyph { font-size: var(--errorSign); color: var(--textMuted); }
+.failed .button:last-child { margin-right: 0; }
+
 /* The place of a card that is on its way: EmptyCard in the client. */
 .frame:empty { background: var(--surface); }
 .card > .note { position: relative; top: calc(var(--overlap) / 2); }

@@ -504,7 +504,7 @@ class _TitlePage {
     ];
   }
 
-  /// Empty places hold the row until its episodes are there. One that did not come has a button to ask again.
+  /// Empty places hold the row until its episodes are there. In the place of one that did not come is what helps.
   Titles? _episodeRow(int? number) {
     if (_seriesId == null || _listed == null) return null;
     final name = t('episodes');
@@ -518,10 +518,14 @@ class _TitlePage {
     }
     _around.showEpisodes(const [], null);
     if (_failure case final failure?) {
+      final reason = problem(failure);
       return Titles(
         name,
-        [BaseItemDto.of(name: t('try_again'))],
-        note: problem(failure),
+        [
+          BaseItemDto.of(name: t('try_again')),
+          if (reason == t('error_unexpected')) BaseItemDto.of(name: t('report_send')),
+        ],
+        note: reason,
         wide: true,
         strip: true,
         episodes: true,
@@ -577,6 +581,7 @@ class _TitlePage {
     final row = _row!;
     if (_around.choose(row, entry)) return;
     if (row.strip) {
+      if (_remote.column > 0) return unawaited(app._report(_page));
       _failure = null;
       unawaited(_loadEpisodes());
     } else if (row.shared?[_remote.column] case final shared?) {
