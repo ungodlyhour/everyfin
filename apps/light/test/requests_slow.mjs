@@ -357,6 +357,39 @@ await Promise.all([
     assert.doesNotMatch(await read('.navigation'), /Discover/);
   }, { early: hurryFrom(5000) }),
 
+  walk('Whoever loses the account there comes back to what a title was opened from', asks, async (app, seerr) => {
+    const { press, read, reads, see } = app;
+    const openTitle = async name => {
+      await see('.card.selected .caption');
+      await press(...Array(6).fill('Left'));
+      for (let i = 0; i < 9 && !(await read('.card.selected') || '').includes(name); i++) await press('Right');
+      await press('Enter');
+      await see('.detail.outside .hero .button.selected');
+    };
+    await reads('.navigation', 'Discover');
+    await openIn(app, 'Collections');
+    await goTo(app, 'Not in your library');
+    await openTitle('Low Tide');
+    seerr.isClosed = true;
+    await reads('.collection .card.selected', 'Big Buck Bunny');
+
+    seerr.isClosed = false;
+    await press('Escape', 'Escape');
+    await openDiscover(app);
+    await goTo(app, 'Trending');
+    await openTitle('North Window');
+    seerr.isClosed = true;
+    await reads('.failure .heading', 'Whoever runs your server can add you');
+    assert.equal(await read('.navigation .current'), 'Discover');
+
+    seerr.isClosed = false;
+    await goTo(app, 'Trending');
+    await openTitle('North Window');
+    seerr.isTaken = true;
+    await see('.home .card.selected');
+    assert.equal(await read('.navigation .current'), 'Home');
+  }, { early: hurry }),
+
   walk('An empty Discover says so', 0, async (app, seerr) => {
     const { press, read, reads, wait, run } = app;
     await reads('.navigation', 'Discover');

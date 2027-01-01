@@ -32,17 +32,15 @@ extension DiscoverPlace on App {
     if (session?.outside case final outside? when !outside.isOn) _closeOutside(outside);
   }
 
-  /// What is open of it goes with it, and so do the menus and questions about it on pages of ours. As long as there is a
-  /// place for Discover, that says what is wrong.
+  /// What is open of it goes with it, and so do the menus and questions about it on pages of ours. What it was opened
+  /// from comes back. As long as there is a place for Discover, that says what is wrong.
   void _closeOutside(Outside outside) {
-    while (current?.root.matches('.of-requests') ?? false) {
-      current!.back();
+    Page? closed;
+    while (current != closed && current?.root.closest('.of-requests, .outside') != null) {
+      if (outside.hasPlace && current!.root.matches('.home, .failure')) return;
+      closed = current;
+      closed!.back();
     }
-    final root = current?.root;
-    if (root?.closest('.outside') == null) return;
-    if (outside.hasPlace && root!.matches('.home, .failure')) return;
-    final places = this.places;
-    places == null ? startAgain() : places.returnHome();
   }
 
   void discover(Session session, Action back) => _Discover(this, session, back).start();
@@ -114,6 +112,7 @@ class _Discover {
   }
 
   void show() {
+    if (!outside.hasPlace) return back();
     if (!outside.isOn || _moves != outside.seerr.moves.value) return start();
     _arrange();
     final page = app.open('home outside', back);
