@@ -161,6 +161,9 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
   state.http = http;
   await new Promise(resolve => http.listen(port, '127.0.0.1', resolve));
   state.origin = 'http://127.0.0.1:' + http.address().port;
-  state.close = () => { http.close(); http.closeAllConnections(); };
+  // Those that are no longer about requests count as well.
+  const sockets = new Set();
+  http.on('connection', socket => sockets.add(socket.once('close', () => sockets.delete(socket))));
+  state.close = () => { http.close(); for (const socket of sockets) socket.destroy(); };
   return state;
 }

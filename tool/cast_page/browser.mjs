@@ -1,7 +1,7 @@
 // Drives a browser over its own line for that, from Chromium 70 on.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const sleep = (time) => new Promise((done) => setTimeout(done, time));
@@ -15,6 +15,12 @@ const free = ['--autoplay-policy=no-user-gesture-required', '--ignore-certificat
   // No test meets anybody on the web.
   '--host-resolver-rules=MAP meet.everyfin.org ~NOTFOUND'];
 
+/** What ends each browser that is open. One that outlived its test would ask for the server of that again and again, and come
+ * to whichever test has the same port later. */
+const ends = new Set();
+process.once('exit', () => { for (const end of ends) end(); });
+for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(128 + constants.signals[signal]));
+
 /** Opens [url] in the browser at [path]. [early] runs before anything of the page does. [more] are switches of the browser. */
 export async function openBrowser(path, url, { width = 1920, height = 1080, early, more = [] } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'cast-page-'));
@@ -26,6 +32,20 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
     cwd: home,
     env: { ...process.env, TMPDIR: '.' },
   });
+  const kill = () => {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // It has ended by itself.
+    }
+  };
+  // Its helpers write into the folder for a moment longer than it does itself.
+  const clear = () => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  const end = () => {
+    kill();
+    clear();
+  };
+  ends.add(end);
   let said = '';
   const gone = new Promise((done, fail) => {
     child.once('error', fail).once('exit', (code, signal) => fail(new Error(`${path} has ended (${signal || code}): ${said.slice(-SAID)}`)));
@@ -49,6 +69,7 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
 
   return {
     ...page,
+    pid: child.pid,
     /** Another tab of the same browser, which comes to the front. The first one stays in sight when this is in a window [isBeside] it. */
     async openTab(url, { isBeside = false } = {}) {
       const { targetId } = await page.send('Target.createTarget', { url: 'about:blank', newWindow: isBeside });
@@ -56,14 +77,10 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
       return { ...tab, close: () => tab.send('Page.close') };
     },
     async close() {
-      // Its helpers write into the folder for a moment longer than it does itself.
-      try {
-        process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // It has ended by itself.
-      }
+      kill();
       await gone.catch(() => {});
-      rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      clear();
+      ends.delete(end);
     },
   };
 }
