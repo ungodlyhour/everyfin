@@ -174,36 +174,33 @@ extension Catalogue on App {
   void itemMenu(Session session, BaseItemDto item, Action back, {String? pageId, List<MenuChoice> special = const []}) {
     if (item.isOutside) return outsideMenu(session, item, back);
     final form = _choices(current!, item.name ?? '');
-    void option(String icon, String text, Action action) {
-      add(form.button(text, action), 'glyph $icon');
-    }
 
     if ((item.canPlay || item.isProgramme) && session.profile.canPlayMedia) {
       final resume = item.resumePosition > Duration.zero;
-      option('play', resume ? t('resume_now') : t('play'), () {
+      form.option('play', resume ? t('resume_now') : t('play'), () {
         // The page of the song comes up over the one that has the menu.
         if (canListen(item)) form.page.back();
         playCard(session, item, back);
       });
-      if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
+      if (resume) form.option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
     }
     for (final (:icon, :label, :choose) in special) {
-      option(icon, label, () {
+      form.option(icon, label, () {
         form.page.back();
         choose();
       });
     }
-    if (item.isProgramme) option('info', t('open_details'), () => programme(session, item.id!, back));
+    if (item.isProgramme) form.option('info', t('open_details'), () => programme(session, item.id!, back));
     if (item.type == BaseItemKind.photo) {
-      option('info', t('open_details'), () {
+      form.option('info', t('open_details'), () {
         form.page.back();
         photoInfo(session, item);
       });
     } else if (!item.isSong && !item.isProgramme) {
-      option('info', t('open_details'), () => title(session, item, back));
+      form.option('info', t('open_details'), () => title(session, item, back));
     }
     void mark(String icon, String label, Future<UserItemDataDto> Function() work) {
-      option(
+      form.option(
         icon,
         label,
         () => form.submit(() async {
@@ -228,14 +225,14 @@ extension Catalogue on App {
       );
     }
     if (session.care.canPut(item)) {
-      option('home', t('care_more'), () {
+      form.option('home', t('care_more'), () {
         form.page.back();
         unawaited(openCare(session, back, title: item));
       });
     }
     void link(String icon, String label, BaseItemDto to) {
       if (to.id == null || to.id == pageId || to.type == item.type) return;
-      option(icon, label, () => title(session, to, back));
+      form.option(icon, label, () => title(session, to, back));
     }
 
     link('album', t('go_to_album'), item.albumCard);

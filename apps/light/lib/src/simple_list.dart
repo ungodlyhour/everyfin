@@ -402,9 +402,8 @@ class _Everything extends _LargeList {
 
   void _channelMenu(BaseItemDto channel) {
     final form = _choices(page!, channel.name ?? '');
-    void option(String icon, String label, Action choose) => add(form.button(label, choose), 'glyph $icon');
-    if (session.profile.canPlayMedia) option('play', t('watch'), () => choose(channel));
-    option(
+    if (session.profile.canPlayMedia) form.option('play', t('watch'), () => choose(channel));
+    form.option(
       channel.isFavorite ? 'favorite' : 'favoriteBorder',
       channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
       () => form.submit(() async {
@@ -413,7 +412,7 @@ class _Everything extends _LargeList {
       }),
     );
     if (!session.care.canPut(channel)) return;
-    option('home', t('care_more'), () {
+    form.option('home', t('care_more'), () {
       form.page.back();
       unawaited(app.openCare(session, show, title: channel));
     });

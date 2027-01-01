@@ -496,6 +496,9 @@ class Menu {
     return button;
   }
 
+  /// A button with a sign before its words.
+  void option(String icon, String text, Action action) => add(button(text, action), 'glyph $icon');
+
   web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
     add(panel, 'label', label);
     final field = add(panel, 'field', null, 'input') as web.HTMLInputElement;

@@ -31,8 +31,7 @@ extension OutsideMenus on App {
   void _outsideMenu(Session session, BaseItemDto item, Action back) {
     final source = current!;
     final form = _choices(source, nameOutside(item), style: 'of-requests');
-    void option(String icon, String text, Action action) => add(form.button(text, action), 'glyph $icon');
-    option('info', t('open_details'), () => title(session, item, back));
+    form.option('info', t('open_details'), () => title(session, item, back));
     if (item.type == BaseItemKind.person) return;
     void offer(OutsideFacts facts) {
       if (!form.page.active) return;
@@ -42,7 +41,7 @@ extension OutsideMenus on App {
       }
       final asking = _Asking(source, facts);
       for (final offer in asking.offers.ofTitle) {
-        option(_offerIcon(offer.kind), offer.label, () {
+        form.option(_offerIcon(offer.kind), offer.label, () {
           form.page.back();
           asking.take(offer);
         });
