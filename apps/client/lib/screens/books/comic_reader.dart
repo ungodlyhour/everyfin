@@ -121,7 +121,7 @@ class _ComicReaderState extends State<ComicReader> {
   }
 
   ComicView get _view => _books.preferences.comicViewOn(
-    hasTwoPages: _isInHand && (Fold.spineOf(context) != null || PageLook.canHaveColumnsOn(MediaQuery.sizeOf(context))),
+    hasTwoPages: _isInHand && (Fold.spineOf(context) != null || canHaveColumnsOn(MediaQuery.sizeOf(context))),
   );
 
   /// Shows as much together as the screen has room for.

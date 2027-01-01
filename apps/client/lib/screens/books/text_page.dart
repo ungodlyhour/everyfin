@@ -5,6 +5,7 @@ import '../../theme.dart';
 import 'book_image.dart';
 import 'book_picture.dart';
 import 'page_layout.dart';
+import 'page_look.dart';
 
 /// One page of text over the whole screen, with where it is in the book below it.
 class TextPageView extends StatelessWidget {
@@ -38,7 +39,7 @@ class TextPageView extends StatelessWidget {
           for (final piece in page.pieces)
             if (piece case PicturePiece(:final place, :final picture))
               Positioned.fromRect(
-                rect: place,
+                rect: place.rect,
                 child: BookImage(
                   picture: getPicture(picture),
                   paints: page.look.paints,
@@ -84,16 +85,17 @@ class _PagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (final piece in page.pieces) {
       switch (piece) {
-        case LinesPiece(:final place, :final painter, :final above):
+        case LinesPiece(:final place, :final paragraph, :final above):
+          final lines = place.rect;
           canvas
             ..save()
             // Letters that lean may reach past the edge of the column.
-            ..clipRect(Rect.fromLTRB(place.left - _overhang, place.top, place.right + _overhang, place.bottom));
-          painter.paint(canvas, place.topLeft.translate(0, -above));
+            ..clipRect(Rect.fromLTRB(lines.left - _overhang, lines.top, lines.right + _overhang, lines.bottom));
+          paragraph.painter.paint(canvas, lines.topLeft.translate(0, -above));
           canvas.restore();
         case RulePiece(:final place):
           for (final step in [-1, 0, 1]) {
-            canvas.drawCircle(place.center.translate(step * _dotGap, 0), _dot, Paint()..color = color);
+            canvas.drawCircle(place.rect.center.translate(step * _dotGap, 0), _dot, Paint()..color = color);
           }
         case PicturePiece():
           break;

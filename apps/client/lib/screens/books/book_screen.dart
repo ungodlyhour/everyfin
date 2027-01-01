@@ -53,14 +53,19 @@ class _BookScreenState extends State<BookScreen> {
   }
 
   /// The first page belongs to it, so that a book that cannot be shown is found out here.
-  Future<Widget> _load(Session session, {required PageLook look, required bool isInHand}) async {
+  Future<Widget> _load(
+    Session session, {
+    required PageLook look,
+    required TextStyle around,
+    required bool isInHand,
+  }) async {
     final item = await session.library.getItem(widget.itemId);
     final books = session.books;
     final screen = look.screen;
     final reader = switch (await books.open(item)) {
       OpenText(:final epub) => TextReader(
         item: item,
-        reading: await _openText(epub, look, from: widget.isFromStart ? 0 : item.textProgress),
+        reading: await _openText(epub, look, around: around, from: widget.isFromStart ? 0 : item.textProgress),
       ),
       OpenComic(:final comic) => ComicReader(
         item: item,
@@ -68,7 +73,7 @@ class _BookScreenState extends State<BookScreen> {
           comic,
           screen,
           view: books.preferences.comicViewOn(
-            hasTwoPages: isInHand && (look.spine != null || PageLook.canHaveColumnsOn(screen)),
+            hasTwoPages: isInHand && (look.spine != null || canHaveColumnsOn(screen)),
           ),
           isInHand: isInHand,
           from: widget.isFromStart ? 0 : item.page,
@@ -81,8 +86,13 @@ class _BookScreenState extends State<BookScreen> {
     return reader;
   }
 
-  static Future<TextReading<BookPage>> _openText(Epub epub, PageLook look, {required double from}) async {
-    final reading = TextReading(epub, make: pageMaker(epub, look));
+  static Future<TextReading<BookPage>> _openText(
+    Epub epub,
+    PageLook look, {
+    required TextStyle around,
+    required double from,
+  }) async {
+    final reading = TextReading(epub, make: pageMaker(epub, look, around: around));
     await reading.open(epub.placeAt(from));
     return reading;
   }
@@ -110,7 +120,8 @@ class _BookScreenState extends State<BookScreen> {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final look = PageLook.of(context, session.books.preferences);
+    final look = pageLookOf(context, session.books.preferences);
+    final around = DefaultTextStyle.of(context).style;
     final isInHand = Hands.canTouch(context);
     return ColoredBox(
       color: Palette.black,
@@ -118,7 +129,7 @@ class _BookScreenState extends State<BookScreen> {
         fit: StackFit.expand,
         children: [
           LoadView(
-            load: () => _load(session, look: look, isInHand: isInHand),
+            load: () => _load(session, look: look, around: around, isInHand: isInHand),
             onFailure: (context, error, retry) => switch (_explain(error)) {
               null => ErrorPanel.of(error, onRetry: retry),
               final text => FoldPage(child: _Unreadable(text: text)),
