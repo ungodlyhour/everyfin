@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.15.0
+
+Each chapter of a film has its own picture again. Flip quickly through photos and the one you stop at comes first. On the simple home page a paused channel goes on again, subtitles begin in the app's language, and the arrows at the last large button no longer wind the film.
+
 ## 0.14.0
 
 When your phone sets up a new TV or another device, both show the same four-digit number now, and you say whether they match. So you can be sure that your phone talks to your own TV and nothing in between. Both need this version for it.
