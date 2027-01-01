@@ -71,7 +71,7 @@ class _SimpleStage implements SimpleStage {
 
 /// The others who can take over here: choosePerson in the client.
 class _WhoElse extends _Drawer {
-  _WhoElse(this.app, this.session, Page page) : super(page, 'library-options who');
+  _WhoElse(this.app, this.session, Page source) : super(source, 'library-options who');
 
   final App app;
   final Session session;

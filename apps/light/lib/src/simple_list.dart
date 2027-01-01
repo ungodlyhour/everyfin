@@ -227,7 +227,7 @@ class _Sheet {
       }
     }
     if (_rest?.isActive != true) _pictures();
-    if (page.press == list._press) list._light();
+    list._light();
   }
 
   void move(Key key) {

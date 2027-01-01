@@ -93,7 +93,7 @@ class _SimpleStart {
   SimpleBoard get _board => session.board;
 
   /// Not behind a menu or a question.
-  bool get _isInFront => _page.active && _page.press == _press && !session.hidden;
+  bool get _isInFront => _page.active && !session.hidden;
 
   void show() {
     final page = _page = app.open('simple', app.askExit);

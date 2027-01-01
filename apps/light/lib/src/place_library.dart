@@ -71,6 +71,7 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     web.window.requestAnimationFrame(((num _) => app.current == source ? source.whenBrowsing?.call() : null).toJS);
   });
   overlay.onHide = () => source.onHide?.call();
+  overlay.onShow = () => source.onShow?.call();
   overlay.leave = () {
     source.bar?.dispose();
     source.leave();

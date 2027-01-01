@@ -32,22 +32,6 @@ void _askAbout<T>(Page page, Question<T> question, void Function(T) onAnswer) =>
   style: 'of-requests',
 );
 
-extension on Page {
-  /// All keys go to what is in front of the page, also those that are held or turn a list. Returns what gives them back.
-  Action lend(void Function(Key) taker) {
-    final before = (press: press, repeat: repeat, hold: hold, onChannel: onChannel, control: control);
-    press = taker;
-    repeat = hold = onChannel = control = null;
-    return () {
-      press = before.press;
-      repeat = before.repeat;
-      hold = before.hold;
-      onChannel = before.onChannel;
-      control = before.control;
-    };
-  }
-}
-
 /// Holds [page] until the server has answered, so that nothing is asked for twice. Back ends the wait and not the act,
 /// whose message still comes. Null if it did not work or nobody waited for it.
 Future<T?> _hold<T extends Object>(
@@ -91,20 +75,14 @@ Future<bool> _attempt(Page page, Future<void> Function() act, {String? done}) as
     }, done: done) ??
     false;
 
-/// Something to choose at the side of a page, which then has the keys back.
+/// Something to choose at the side of a page.
 class _Drawer extends _Options {
-  _Drawer(super.page, [super.style = 'library-options']);
-
-  late Action _giveBack;
-  bool _isOver = false;
-
-  /// The [chosen] ones have a tick.
-  void ask(String title, List<_Option> options, {Set<int> chosen = const {}, int focus = 0}) {
-    _giveBack = page.lend(press);
-    fill(title, options, chosen: chosen, focus: focus);
+  _Drawer(Page source, [String style = 'library-options']) : super(_overlay(source, 'over'), style) {
+    page.press = press;
   }
 
-  void fill(String title, List<_Option> options, {Set<int> chosen = const {}, int focus = 0}) => show(
+  /// The [chosen] ones have a tick.
+  void ask(String title, List<_Option> options, {Set<int> chosen = const {}, int focus = 0}) => show(
     title,
     [
       for (final (index, option) in options.indexed)
@@ -120,17 +98,12 @@ class _Drawer extends _Options {
   }
 
   @override
-  void closed() {
-    if (_isOver) return;
-    _isOver = true;
-    _giveBack();
-    page.whenBrowsing?.call();
-  }
+  void closed() => page.back();
 }
 
 /// Several can have a tick, so it stays until somebody goes back.
 class _Ticks extends _Drawer {
-  _Ticks(super.page);
+  _Ticks(super.source);
 
   @override
   void press(Key key) => key == Key.ok ? choices[at].choose() : super.press(key);

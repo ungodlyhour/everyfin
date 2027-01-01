@@ -46,7 +46,7 @@ abstract class _CareForm {
   }
 
   void draw() {
-    if (!page.active) return;
+    if (!page.root.isConnected) return;
     final place = _stops.keys.toList().indexOf(at);
     _stops.clear();
     drawAll();
@@ -74,7 +74,6 @@ abstract class _CareForm {
   }
 
   void _light() {
-    if (page.press != _press) return;
     final element = _stops[at]!.element;
     page.select(element);
     final hidden = _sheet.offsetHeight - page.root.clientHeight;
@@ -148,7 +147,7 @@ abstract class _CareForm {
   /// Somebody else may no longer want this helper.
   Future<void> _check() async {
     final here = page;
-    bool isInFront() => here.active && here.press == _press && !session.hidden;
+    bool isInFront() => here.active && !session.hidden;
     if (isInFront() && await visit.isOver() && isInFront()) leave();
   }
 
@@ -157,7 +156,7 @@ abstract class _CareForm {
     final here = page;
     try {
       final answer = await change;
-      if (!here.active || answer == null) return null;
+      if (!here.root.isConnected || answer == null) return null;
       if (answer == CareAnswer.lost) {
         leave();
         return null;
@@ -166,7 +165,7 @@ abstract class _CareForm {
       if (describeCare(answer, visit, title: title) case final words?) say(words);
       return answer;
     } on Exception catch (error) {
-      if (here.active) say(_explain(error));
+      if (here.root.isConnected) say(_explain(error));
       return null;
     }
   }
@@ -277,17 +276,15 @@ class _CareOverview extends _CareForm {
 
   void _helpers() {
     final drawer = _Ticks(page);
-    late void Function(int focus, {bool isNew}) draw;
-    draw = (focus, {isNew = false}) {
+    void draw(int focus) {
       final people = visit.candidates.toList();
-      final fill = isNew ? drawer.ask : drawer.fill;
-      fill(
+      drawer.ask(
         t('care_helpers'),
         [
           for (final (index, person) in people.indexed)
             _option(person.name, () async {
               await ask(visit.toggleHelper(person.id));
-              if (page.active && drawer.open) draw(index);
+              if (drawer.page.active) draw(index);
             }),
         ],
         chosen: {
@@ -296,8 +293,9 @@ class _CareOverview extends _CareForm {
         },
         focus: focus,
       );
-    };
-    draw(0, isNew: true);
+    }
+
+    draw(0);
   }
 }
 

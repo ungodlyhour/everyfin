@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { handsOn } from './hands.mjs';
-import { decides } from './requests_walk.mjs';
+import { decides, row } from './requests_walk.mjs';
 import { SeerrServer } from './seerr_server.mjs';
 import { serveSimple } from './simple_server.mjs';
 
@@ -21,9 +21,12 @@ const counts = `{ const running = new Set;
   window.countTimers = () => running.size;
 }`;
 
-/** The app of Alex, who decides about requests. */
+/** The app of Alex, who decides about requests and looks after the home pages of others. */
 async function walk(what, steps, seerr = new SeerrServer({ permissions: decides })) {
   const it = await serveSimple(process.env.LIGHT_BUILD, { on: false, features: seerr.about().features, reply: request => seerr.reply(request) });
+  const [me, ...others] = it.server.people;
+  it.care.looksAfter = true;
+  for (const other of others) it.helpers[other.Id] = [me.Id];
   const page = await openBrowser(process.env.BROWSER, it.server.origin, { early: counts + exits + it.signIn(['Alex', 'Sam']) });
   const hands = handsOn(page);
   const { all, down, press, rest, run, see, text, up, wait } = hands;
@@ -163,5 +166,58 @@ await Promise.all([
       await change(true, '.six-place.selected');
       assert.equal(await count(), usual);
     }
+  }),
+
+  walk('The list of people to look after stays over Home, and gives the highlight back', async app => {
+    const { changeHome, choose, gone, isLit, lit, openMenu, press, see, wait } = app;
+    const open = async () => {
+      await openMenu();
+      await choose("Put on somebody's home page");
+      await isLit('Sam');
+    };
+    const [card] = await lit();
+    await open();
+    await changeHome('on');
+    assert.deepEqual(await lit(), ['Sam']);
+    await press('Escape');
+    await gone('.drawer');
+    await wait(async () => (await lit())[0] === card);
+    await open();
+    await changeHome('off');
+    await press('Down', 'Enter');
+    await see('.care .care-place.selected');
+  }),
+
+  walk('The list of people to look after has the digits to itself', async app => {
+    const { choose, gone, goTo, isLit, lit, openMenu, press, rest, text, wait } = app;
+    await press('Up', 'Left', 'Down');
+    await wait(row('Suggestions for you'));
+    await press(...Array(7).fill('Right'));
+    await goTo('Suggestions for you');
+    const [card] = await lit();
+    await openMenu();
+    await choose("Put on somebody's home page");
+    await isLit('Sam');
+    const field = await text('.search .field');
+    await press(5);
+    await rest(300);
+    assert.equal(await text('.search .field'), field);
+    assert.deepEqual(await lit(), ['Sam']);
+    await press('Escape');
+    await gone('.drawer');
+    await wait(async () => (await lit())[0] === card);
+  }),
+
+  walk('The settings have the highlight back from the list of people to look after', async app => {
+    const { gone, isLit, press, see, text } = app;
+    await press('Up', ...Array(14).fill('Right'), 'Enter');
+    await see('.setting-name.selected');
+    await press('Down', 'Enter');
+    for (let i = 0; i < 12 && !(await text('.setting.selected')).startsWith('People I look after'); i++) await press('Down');
+    await press('Enter');
+    await isLit('Sam');
+    await press('Escape');
+    await gone('.drawer');
+    await isLit('People I look after');
   }),
 ]);
