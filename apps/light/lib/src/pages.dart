@@ -147,8 +147,31 @@ String problem(Object error) => switch (error) {
   SeerrUnreachable() => t('requests_away'),
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
-  RequestRejected(statusCode: 403) => t('error_not_allowed'),
+  // It may also be what stands in front of the server that says so.
+  RequestRejected(statusCode: 403) => t('error_server_forbids'),
+  PlaybackNotAllowed() => t('player_error_not_allowed'),
+  TimeIsOver() => t('time_over_note'),
   _ => t('error_unexpected'),
+};
+
+/// Why the server did not do something: explainFailure in the client.
+String _explain(Object error) => switch (error) {
+  RequestRejected(statusCode: 423, said: {'state': 'try_again'}) => t('try_again'),
+  RequestRejected(statusCode: 401 || 403) => t('error_not_allowed'),
+  ChangedMeanwhile() => t('error_changed'),
+  _ => problem(error),
+};
+
+/// Why there is nothing to begin with. The server refuses everything outside the hours that somebody may use it.
+String _explainStart(Object error) =>
+    error is RequestRejected && error.statusCode == 403 ? t('error_refused') : problem(error);
+
+/// What keeps the player from playing. [otherwise] is for what it gives no reason for.
+String _explainPlayer(PlaybackProblem? problem, {required String otherwise}) => switch (problem) {
+  PlaybackProblem.notAllowed => t('player_error_not_allowed'),
+  PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
+  PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
+  _ => otherwise,
 };
 
 class App {
@@ -354,6 +377,7 @@ class App {
     Future<T> Function() ask,
     void Function(T) show,
     Action back, {
+    String Function(Object) describe = problem,
     void Function(Page page, Object error)? onFailure,
   }) async {
     final page = open('loading', back);
@@ -363,8 +387,8 @@ class App {
       page.whenInFront(() => show(answer));
     } on Object catch (error) {
       page.whenInFront(() {
-        final failed = menu('failure', problem(error), back)
-          ..button(t('try_again'), () => load(ask, show, back, onFailure: onFailure));
+        final failed = menu('failure', describe(error), back)
+          ..button(t('try_again'), () => load(ask, show, back, describe: describe, onFailure: onFailure));
         failed.panel.insertBefore(add(failed.panel, 'glyph error type-error'), failed.panel.firstChild);
         onFailure?.call(failed.page, error);
       });

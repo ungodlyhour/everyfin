@@ -38,7 +38,7 @@ Future<T?> _hold<T extends Object>(
   Page page,
   Future<T> Function() act, {
   String? done,
-  String Function(Exception) describe = problem,
+  String Function(Exception) describe = _explain,
 }) {
   final app = page.app;
   final session = app.session;
@@ -68,11 +68,21 @@ Future<T?> _hold<T extends Object>(
 }
 
 /// The same for what has no answer. Returns whether it worked and somebody waited for it.
-Future<bool> _attempt(Page page, Future<void> Function() act, {String? done}) async =>
-    await _hold(page, () async {
-      await act();
-      return true;
-    }, done: done) ??
+Future<bool> _attempt(
+  Page page,
+  Future<void> Function() act, {
+  String? done,
+  String Function(Exception) describe = _explain,
+}) async =>
+    await _hold(
+      page,
+      () async {
+        await act();
+        return true;
+      },
+      done: done,
+      describe: describe,
+    ) ??
     false;
 
 /// Something to choose at the side of a page.

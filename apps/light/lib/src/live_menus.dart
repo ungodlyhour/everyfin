@@ -19,7 +19,7 @@ class _LiveOptions extends _Options {
     try {
       await work();
     } on Exception catch (error) {
-      done = problem(error);
+      done = _explain(error);
     } finally {
       submitting = false;
     }

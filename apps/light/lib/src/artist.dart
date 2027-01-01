@@ -196,6 +196,7 @@ class _ArtistPlace {
       await session.library.setFavorite(artist.id!, isFavorite: isFavorite);
     } on ApiException catch (error) {
       app.platform.log.error('Could not mark the artist', error);
+      if (app.session == session) app.toasts.show(_explain(error));
       if (_isFavorite != isFavorite) return;
       _isFavorite = !isFavorite;
       _drawHeart();

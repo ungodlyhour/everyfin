@@ -210,7 +210,7 @@ class _LargeFailure {
   /// Another attempt has failed as well. The highlight stays on the same button.
   void draw(Exception about) {
     final app = _page.app;
-    final reason = _describe(about);
+    final reason = _explainStart(about);
     _write(_words, reason);
     buttons.draw([
       _large(t('try_again'), _retry),
@@ -226,8 +226,4 @@ class _LargeFailure {
         ),
     ]);
   }
-
-  /// The server refuses everything outside the hours that somebody may use it.
-  static String _describe(Exception failure) =>
-      failure is RequestRejected && failure.statusCode == 403 ? t('error_refused') : problem(failure);
 }

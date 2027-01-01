@@ -126,7 +126,7 @@ extension DetailsPage on App {
       }
 
       void mark(Future<UserItemDataDto> Function() work) {
-        load(work, (_) => title(session, item, back, next: next), show);
+        unawaited(_attempt(page, work).then((worked) => worked ? title(session, item, back, next: next) : null));
       }
 
       final canPlay = target != null && target.canPlay && session.profile.canPlayMedia;
@@ -158,10 +158,15 @@ extension DetailsPage on App {
         }
         if (item.isHolder) {
           button('shuffle', t('shuffle'), () {
-            load(() => Lineups(client: session.client, library: session.library).shuffled(item), (lineup) {
-              if (lineup.items.isEmpty) return show();
-              watchAll(session, lineup, watched, shuffle: true);
-            }, show);
+            load(
+              () => Lineups(client: session.client, library: session.library).shuffled(item),
+              (lineup) {
+                if (lineup.items.isEmpty) return show();
+                watchAll(session, lineup, watched, shuffle: true);
+              },
+              show,
+              describe: _explain,
+            );
           });
         }
       }

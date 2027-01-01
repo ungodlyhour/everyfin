@@ -170,18 +170,14 @@ class _Watch {
     if (player.hasFailed) {
       final device = session.platform.playing.player;
       reason.textContent = switch (queue.failure) {
-        PlaybackNotAllowed() => t('player_error_not_allowed'),
-        TimeIsOver() => t('time_over_note'),
         final Exception error => problem(error),
-        _ => switch (state.problem) {
-          PlaybackProblem.notAllowed => t('player_error_not_allowed'),
-          PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
-          PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
-          PlaybackProblem.unplayable when device is AvPlayer && device.frozeAtStart(_item ?? '') => t('cast_refused', {
-            'name': queue.item?.name ?? t('video'),
-          }),
-          _ => _unplayable,
-        },
+        _ => _explainPlayer(
+          state.problem,
+          otherwise:
+              state.problem == PlaybackProblem.unplayable && device is AvPlayer && device.frozeAtStart(_item ?? '')
+              ? t('cast_refused', {'name': queue.item?.name ?? t('video')})
+              : _unplayable,
+        ),
       };
       action.textContent = t('try_again');
     } else if (_next) {

@@ -67,7 +67,7 @@ class _LiveDial {
       }
     } else {
       choice.textContent = state.failure != null
-          ? t('error_server_unreachable')
+          ? problem(state.failure!)
           : state.isUnknown
           ? t('channel_number_unknown')
           : '…';

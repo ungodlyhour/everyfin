@@ -121,7 +121,12 @@ extension PlaylistPage on App {
             lifted = null;
             return draw(renew: true);
           }
-          load(() => lists.move(id, itemId: entry.id!, from: from, to: to), (_) => resume(), resume);
+          load(
+            () => lists.move(id, itemId: entry.id!, from: from, to: to),
+            (_) => resume(),
+            resume,
+            describe: _explain,
+          );
         }
 
         page.hold = () {
@@ -154,7 +159,7 @@ extension PlaylistPage on App {
                 } finally {
                   page.saving = false;
                 }
-              }),
+              }, describe: _explain),
             );
           }
           form.button(t('more'), () {

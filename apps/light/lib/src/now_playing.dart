@@ -125,7 +125,7 @@ class NowPlaying {
       on: song.isFavorite,
     );
     icon(_SongButton.more, 'more', t('more'));
-    _write(sound, player.hasFailed ? t('music_error_unplayable') : playingSound(session.playback.state.value));
+    _write(sound, player.hasFailed ? _explainMusic(session) : playingSound(session.playback.state.value));
     time();
     if (queue) {
       _drawQueue(state);

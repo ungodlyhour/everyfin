@@ -622,8 +622,9 @@ async function checkArtist() {
   const asked = new Promise(resolve => onHeart = resolve);
   await press('Enter');
   await see('.actions .selected:not(.on) .favoriteBorder');
-  (await asked)(500);
+  (await asked)(403);
   await see('.actions .selected.on .favorite');
+  await says('.recording-notice', "Your account isn't allowed to do that");
   console.log('Passed an artist with songs, albums, videos and the heart');
 }
 

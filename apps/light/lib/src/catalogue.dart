@@ -160,14 +160,19 @@ extension Catalogue on App {
       final strip = music ??= MusicStrip(this, session);
       return unawaited(strip.playWhole(item));
     }
-    load(() => session.details.load(item), (details) {
-      final target = item.isHolder ? details.nextUp : details.version;
-      if (target == null) return title(session, item, back);
-      watch(session, target, () {
-        session.watched();
-        back();
-      }, position: restart ? Duration.zero : null);
-    }, back);
+    load(
+      () => session.details.load(item),
+      (details) {
+        final target = item.isHolder ? details.nextUp : details.version;
+        if (target == null) return title(session, item, back);
+        watch(session, target, () {
+          session.watched();
+          back();
+        }, position: restart ? Duration.zero : null);
+      },
+      back,
+      describe: item.isHolder ? _explain : problem,
+    );
   }
 
   /// Nothing leads to the page that is about [pageId], where that is the one below.
@@ -206,7 +211,7 @@ extension Catalogue on App {
         () => form.submit(() async {
           await work();
           if (form.page.active) back();
-        }),
+        }, describe: _explain),
       );
     }
 

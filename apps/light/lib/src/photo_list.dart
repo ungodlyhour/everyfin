@@ -60,7 +60,7 @@ class _PhotoList {
 
   late Page _page;
   late _Options _menu;
-  late web.HTMLElement _area, _note, _track, _count;
+  late web.HTMLElement _area, _note, _track;
   late List<({web.HTMLElement button, Action run})> _tools;
   final _tiles = Window<_PhotoTile>();
   Timer? _rest;
@@ -79,7 +79,6 @@ class _PhotoList {
     final bar = add(page.root, 'tools');
     if (tabs == null) add(bar, 'type-title', parent.name);
     _tools = _addTools(add(bar, 'tool-buttons'));
-    _count = add(bar, 'count type-small');
     _area = add(page.root, 'photo-grid');
     _track = add(_area, 'track');
     _note = add(_area, 'empty type-heading');
@@ -299,7 +298,7 @@ class _PhotoList {
         show();
       }, shuffle: false);
     } on Exception catch (error) {
-      if (page.active) _count.textContent = problem(error);
+      if (page.active) _notice(page, _explain(error));
     } finally {
       _isGathering = false;
     }

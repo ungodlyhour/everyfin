@@ -1,5 +1,12 @@
 part of 'pages.dart';
 
+/// Why the music stopped: describeMusicFailure in the client.
+String _explainMusic(Session session) => switch (session.player.state.value.failure) {
+  final failure? && (PlaybackNotAllowed() || ServerUnreachable()) => problem(failure),
+  null => _explainPlayer(session.playback.state.value.problem, otherwise: t('music_error_unplayable')),
+  _ => t('music_error_unplayable'),
+};
+
 class MusicStrip {
   MusicStrip(this.app, this.session) : page = app.current! {
     _stops = [
@@ -92,7 +99,7 @@ class MusicStrip {
     bar.classList.add('glyph');
     bar.classList.toggle('pause', state == PlaybackPhase.paused);
     bar.classList.toggle('music', state != PlaybackPhase.paused);
-    final label = session.player.hasFailed ? t('music_error_unplayable') : '${item.name}    ·    ${item.artistLine}';
+    final label = session.player.hasFailed ? _explainMusic(session) : '${item.name}    ·    ${item.artistLine}';
     if (bar.textContent != label) bar.textContent = label;
     bar.style.display = _playing == null ? '' : 'none';
     if (app.saver.idle.isHeldBack) rest.touch(now);

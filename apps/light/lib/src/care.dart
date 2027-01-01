@@ -36,7 +36,7 @@ extension Caring on App {
 
   Future<void> tellHelpers(Session session) async {
     final page = current!;
-    final helpers = await _hold(page, session.care.helpers, describe: _explain);
+    final helpers = await _hold(page, session.care.helpers);
     if (helpers == null) return;
     _ask(page, t('care_my_helpers'), detail: helpers.join('\n'), answers: [(t('ok'), () {})]);
   }

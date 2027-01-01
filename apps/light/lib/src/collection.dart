@@ -20,6 +20,8 @@ extension CollectionPage on App {
       final commands = <Action>[];
       final around = known ?? _DetailOutside(this, session, collection);
       void resume([int? at]) => this.collection(session, collection, back, index: at, known: around);
+      void change(Future<void> Function() work) =>
+          unawaited(_attempt(page, work).then((worked) => worked ? resume() : null));
       void button(String icon, String label, Action action) {
         final button = add(actions, 'button $icon');
         add(button, 'glyph $icon');
@@ -37,21 +39,13 @@ extension CollectionPage on App {
         button(
           collection.isPlayed ? 'watched' : 'check',
           t('watched'),
-          () => load(
-            () => session.library.setPlayed(collection.id!, isPlayed: !collection.isPlayed),
-            (_) => resume(),
-            resume,
-          ),
+          () => change(() => session.library.setPlayed(collection.id!, isPlayed: !collection.isPlayed)),
         );
       }
       button(
         collection.isFavorite ? 'favorite' : 'favoriteBorder',
         t('favorite'),
-        () => load(
-          () => session.library.setFavorite(collection.id!, isFavorite: !collection.isFavorite),
-          (_) => resume(),
-          resume,
-        ),
+        () => change(() => session.library.setFavorite(collection.id!, isFavorite: !collection.isFavorite)),
       );
       button('more', t('more'), () => itemMenu(session, collection, resume));
       if (list != null && !contents.isEmpty) {
@@ -239,6 +233,7 @@ extension CollectionPage on App {
         }, shuffle: shuffle);
       },
       back,
+      describe: _explain,
     );
   }
 }

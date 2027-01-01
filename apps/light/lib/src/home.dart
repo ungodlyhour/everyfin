@@ -155,12 +155,17 @@ extension HomePage on App {
       show();
     }
 
-    load(session.loadHome, (shelves) {
-      present(shelves);
-      // Give the rows and their covers the first connections. The person's
-      // last choices are already here while we check for newer ones.
-      unawaited(session.syncSettings());
-    }, () => people(askExit));
+    load(
+      session.loadHome,
+      (shelves) {
+        present(shelves);
+        // Give the rows and their covers the first connections. The person's
+        // last choices are already here while we check for newer ones.
+        unawaited(session.syncSettings());
+      },
+      () => people(askExit),
+      describe: _explainStart,
+    );
   }
 }
 

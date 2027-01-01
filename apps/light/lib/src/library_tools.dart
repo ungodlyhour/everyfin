@@ -79,7 +79,11 @@ extension _LibraryTools on _LibraryList {
     );
   }
 
-  Future<void> gather<T>(Future<T> Function() ask, void Function(T) ready) async {
+  Future<void> gather<T>(
+    Future<T> Function() ask,
+    void Function(T) ready, {
+    String Function(Object) describe = problem,
+  }) async {
     if (gathering) return;
     gathering = true;
     final here = page;
@@ -88,7 +92,7 @@ extension _LibraryTools on _LibraryList {
       final result = await ask();
       if (here.active && !session.hidden && here.focus == focus) ready(result);
     } on Exception catch (error) {
-      if (here.active) count.textContent = problem(error);
+      if (here.active) count.textContent = describe(error);
     } finally {
       gathering = false;
     }
@@ -96,7 +100,7 @@ extension _LibraryTools on _LibraryList {
 
   void pick() => gather(() => session.library.getSurprise(query), (item) {
     if (item != null) app.title(session, item, show);
-  });
+  }, describe: _explain);
 
   void play(bool shuffle) {
     final playable = query.playable!;

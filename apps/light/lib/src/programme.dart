@@ -260,9 +260,11 @@ extension ProgrammePages on App {
 
     refresh = () {
       late BaseItemDto item;
-      _save(page, () async {
-        item = await tv.getProgramme(id);
-      }, () => draw(item));
+      _attempt(
+        page,
+        () async => item = await tv.getProgramme(id),
+        describe: (error) => error is RequestRejected ? t('programme_gone') : problem(error),
+      ).then((worked) => worked ? draw(item) : null);
     };
     page.press = (key) {
       if (key == Key.back) dismiss();

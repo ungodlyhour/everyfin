@@ -409,7 +409,7 @@ class _Everything extends _LargeList {
       () => form.submit(() async {
         await session.library.setFavorite(channel.id!, isFavorite: !channel.isFavorite);
         if (form.page.active) show();
-      }),
+      }, describe: _explain),
     );
     if (!session.care.canPut(channel)) return;
     form.option('home', t('care_more'), () {

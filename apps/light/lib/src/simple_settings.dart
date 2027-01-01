@@ -27,11 +27,3 @@ Future<void> _turn(_Settings settings) async {
     if (settings.app.session == session) _notice(settings.app.current!, _explain(error));
   }
 }
-
-/// Why the server did not do something: explainFailure in the client.
-String _explain(Exception error) => switch (error) {
-  RequestRejected(statusCode: 423, said: {'state': 'try_again'}) => t('try_again'),
-  RequestRejected(statusCode: 401) => t('error_not_allowed'),
-  ChangedMeanwhile() => t('error_changed'),
-  _ => problem(error),
-};

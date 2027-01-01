@@ -209,13 +209,11 @@ class _LiveStrip {
 
   String _failure() {
     final error = player.state.value.failure;
-    if (error is ApiException) return problem(error);
-    return switch (playback.state.value.problem) {
-      PlaybackProblem.notAllowed => t('player_error_not_allowed'),
-      PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
-      PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
-      _ => hasPlayed ? t('live_stopped') : t('player_error_channel'),
-    };
+    if (error != null) return problem(error);
+    return _explainPlayer(
+      playback.state.value.problem,
+      otherwise: hasPlayed ? t('live_stopped') : t('player_error_channel'),
+    );
   }
 
   void draw() {

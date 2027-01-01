@@ -309,7 +309,7 @@ class _LibraryList with _Narrowing {
               waitForRest();
               visit();
             } on Exception catch (error) {
-              if (here.active && turn == request) note.textContent = problem(error);
+              if (here.active && turn == request) note.textContent = _explain(error);
             }
             return;
         }
