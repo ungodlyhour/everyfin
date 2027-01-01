@@ -305,7 +305,10 @@ extension on Titles {
 }
 
 extension SimpleLists on App {
-  void everything(Session session, Action back) => _Everything(this, session, back).open();
+  void everything(Session session, Action back) {
+    followOutside(session);
+    _Everything(this, session, back).open();
+  }
 
   Future<void> tryStart(Session session, BaseItemDto item, Action back) async {
     try {

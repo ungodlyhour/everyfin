@@ -8,7 +8,7 @@ extension DiscoverPlace on App {
     _hearArrivals(session);
   }
 
-  /// The six places say nothing of it. There it begins with the search, which ends with what the library lacks.
+  /// The six places say nothing of it. There it begins with everything else, which has pages that do.
   void followOutside(Session session) {
     final outside = session.outside;
     outside.start(() {

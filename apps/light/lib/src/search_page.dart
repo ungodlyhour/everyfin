@@ -2,7 +2,6 @@ part of 'pages.dart';
 
 extension Find on App {
   void searchPage(Session session, Action back, {BaseItemDto? view}) {
-    followOutside(session);
     final prefs = session.preferences;
     var typed = '';
     var scope = view;
