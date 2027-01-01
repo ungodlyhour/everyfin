@@ -9,6 +9,8 @@ extension OutsideLoads on App {
       back,
       onFailure: (page, error) {
         page.root.classList.add('outside');
+        _closeLost();
+        if (!page.active) return;
         if (error is! ServerUnreachable && !_isUnknown(error)) return;
         var last = error;
         var isAsking = false;

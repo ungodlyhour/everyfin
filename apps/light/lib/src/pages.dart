@@ -330,6 +330,8 @@ class App {
     music?.attach(page);
     _showNews();
     arrivals?.check();
+    // Requests can have been taken from somebody while another page was in front of this one, or this was on its way.
+    if (root.classList.contains('outside')) scheduleMicrotask(_closeLost);
     return page;
   }
 

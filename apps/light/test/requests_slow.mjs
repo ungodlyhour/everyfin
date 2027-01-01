@@ -39,6 +39,21 @@ async function openIn({ press, read, rest, run, see }, library) {
   await see('.hero .button.selected');
 }
 
+/** The app goes out of sight and comes back, which has it ask what the server offers. */
+const look = ({ run }) => run(`for (const hidden of [true, false]) {
+  Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+}`);
+
+/** Whoever runs the server takes it from this person, and the app hears of that. */
+async function take(app, seerr) {
+  seerr.isTaken = true;
+  const before = app.server.requests.length;
+  await look(app);
+  await app.wait(() => app.server.requests.slice(before).includes('/everyfin/api/about'));
+  await app.rest(500);
+}
+
 /** Goes down to the row that begins so. */
 async function goTo({ press, read, reads, rest }, name) {
   for (let i = 0; i < 9 && !(await read('.row.active .row-title') || '').startsWith(name); i++) {
@@ -221,6 +236,44 @@ await Promise.all([
     await see('.navigation');
     assert.doesNotMatch(await read('.navigation'), /Discover/);
   }, { early: hurry, seerr: someOfSeries() }),
+
+  walk('Nobody comes back to a list that was taken from them', asks, async (app, seerr) => {
+    const { press, read, reads, see } = app;
+    await openDiscover(app);
+    await goTo(app, 'Your requests');
+    for (let i = 0; i < 9 && !(await read('.selected')).startsWith('Show all'); i++) await press('Right');
+    await press('Enter');
+    await see('.request-line.selected');
+    for (let i = 0; i < 9 && !(await read('.request-line.selected')).includes('Charge'); i++) await press('Down');
+    await press('Enter');
+    await see('.detail:not(.outside) .hero .button.selected');
+    await take(app, seerr);
+    await press('Escape');
+    await see('.home:not(.outside) .card.selected');
+    await reads('.navigation .current', 'Home');
+  }),
+
+  walk('What was still on its way when it was taken does not open', asks, async (app, seerr) => {
+    const { press, read, reads, rest, run, see, wait } = app;
+    for (const isRefused of [true, false]) {
+      seerr.isTaken = false;
+      await openDiscover(app);
+      await goTo(app, 'Trending');
+      await reads('.card.selected', 'Low Tide');
+      const asking = seerr.hold(/^GET movie\/101$/);
+      await press('Enter');
+      await wait(() => asking.count);
+      await take(app, seerr);
+      seerr.isTaken = isRefused;
+      asking.letGo();
+      await see('.home:not(.outside) .card.selected');
+      await rest(500);
+      assert.ok(await run("!document.querySelector('.failure')"));
+      assert.doesNotMatch(await read('.navigation'), /Discover/);
+      seerr.isTaken = false;
+      await look(app);
+    }
+  }),
 
   walk('A page asks nothing behind a question or the screensaver', asks, async (app, seerr) => {
     const { press, reads, rest, run, see, wait } = app;

@@ -28,6 +28,10 @@ extension DiscoverPlace on App {
     arrivals = null;
   }
 
+  void _closeLost() {
+    if (session?.outside case final outside? when !outside.isOn) _closeOutside(outside);
+  }
+
   /// What is open of it goes with it, and so do the menus and questions about it on pages of ours. As long as there is a
   /// place for Discover, that says what is wrong.
   void _closeOutside(Outside outside) {
