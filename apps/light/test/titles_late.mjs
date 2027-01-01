@@ -18,7 +18,60 @@ async function watch({ press, see, text, wait }, it) {
 /** Where each row begins, from the top down. */
 const tops = `Array.from(document.querySelectorAll('.detail .row'), row => parseInt(row.style.top)).sort((a, b) => a - b)`;
 
+/** What somebody did on another device, and what comes of it on the page of [name] that is asked for anew below a menu. Each
+ * [sign] stands for one title that is marked. */
+const elsewhere = (name, { lead, mark, path, sign }) =>
+  walk(`The page of ${name} is as it is on the server, also when that comes below a menu`, name, async ({ asked, down, menu, press, rest, run, see, up, wait }, it) => {
+    const count = `document.querySelectorAll(${JSON.stringify(sign)}).length`;
+    await lead(press, see);
+    const first = await run(count);
+    await it.mark(path);
+    const lists = /^\/(Items|Shows\/.*\/Episodes)$/;
+    const before = asked(lists);
+    const release = it.keepBack(lists);
+    await menu(mark);
+    await wait(() => asked(lists) > before);
+    await down('Enter');
+    await see('.item-menu .selected');
+    await up('Enter');
+    release();
+    await rest(300);
+    await press('Escape');
+    await wait(`${count} === ${first + 2}`);
+  });
+
 await Promise.all([
+  elsewhere('Series 2', { lead: (_, see) => see('.season .entry.selected'), mark: 'Mark as watched', path: '/UserPlayedItems/second-3', sign: '.entry .watched' }),
+  elsewhere('Animals with Plans', {
+    async lead(press, see) {
+      await see('.detail .play.selected');
+      await press('Down');
+      await see('.collection .card.selected');
+      await press('Right');
+    },
+    mark: 'Mark as watched', path: '/UserPlayedItems/Wing It!', sign: '.collection .watched',
+  }),
+  elsewhere('Peer Gynt', {
+    async lead(press, see) {
+      await see('.album .button.selected');
+      await press('Right', 'Right', 'Right', 'Right', 'Right');
+      await see('.song-line.selected');
+    },
+    mark: 'Add to favourites', path: "/UserFavoriteItems/Anitra's Dance", sign: '.song-line .favorite',
+  }),
+
+  walk('A page that comes while a menu is over the fins opens once that is gone', 'The Lamp', async ({ press, rest, see }, it) => {
+    await see('.loading .corner');
+    await press('Up');
+    await see('.loading .corner.selected');
+    await press('Enter');
+    await see('.who .selected');
+    it.release();
+    await rest(300);
+    await press('Escape');
+    await see('.detail .play');
+  }, { late: /^\/Items\/rich$/ }),
+
   walk('An episode marked as watched hands the button of its series on, also after it was watched here', 'Caminandes', async (app, it) => {
     const { goes, lit, menu, reads, rest, see } = app;
     await reads('.detail .play.selected', 'S1 E2');

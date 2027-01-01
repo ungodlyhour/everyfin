@@ -299,7 +299,6 @@ class _AlbumPlace {
     final revision = session.library.revision.value;
     try {
       final found = await session.music.getAlbum(_album.id!);
-      if (!page.active) return;
       page.whenInFront(() {
         _revision = revision;
         _adopt(found);

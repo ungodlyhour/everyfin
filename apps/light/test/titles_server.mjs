@@ -80,6 +80,12 @@ export async function serveTitles(folder) {
   return Object.assign(state, {
     server,
     show: (...names) => { state.shown = names; },
+    /** Does what another device of the same person asks for at this [path], which can end in the name of a title. */
+    mark(path) {
+      const [, act, title] = path.split('/');
+      const id = named(title)?.Id ?? title;
+      return fetch(`${server.origin}/${act}/${id}`, { method: 'POST', headers: { Authorization: `MediaBrowser Token="${viewer.token}"` } });
+    },
     /** Keeps back every answer from here on that [pattern] is about, until what this returns is called. */
     keepBack(pattern) {
       let release;

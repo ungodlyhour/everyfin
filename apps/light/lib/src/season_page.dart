@@ -170,7 +170,6 @@ class _SeasonPlace {
     final revision = session.library.revision.value;
     try {
       final found = await session.details.loadSeason(season);
-      if (!page.active) return;
       page.whenInFront(() {
         _found = found;
         _revision = revision;

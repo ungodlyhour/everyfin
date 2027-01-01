@@ -114,7 +114,6 @@ class _CollectionPlace {
     final revision = session.library.revision.value;
     try {
       final found = await _findCollection(session, _item.id!);
-      if (!page.active) return;
       page.whenInFront(() {
         _found = found;
         _revision = revision;

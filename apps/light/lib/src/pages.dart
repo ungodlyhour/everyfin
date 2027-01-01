@@ -505,10 +505,11 @@ class Page {
   bool saving = false;
   Action? hold, enterContent, whenBrowsing;
 
-  /// Does [work], which opens another page in place of this one, as soon as nothing is in front of it.
+  /// Does [work], which opens another page in place of this one, as soon as nothing is in front of it. Nobody needs that
+  /// any more once somebody has left.
   void whenInFront(Action work) {
     if (app.current == this) return work();
-    if (!active) return;
+    if (!root.isConnected) return;
     whenBrowsing = () {
       whenBrowsing = null;
       work();
