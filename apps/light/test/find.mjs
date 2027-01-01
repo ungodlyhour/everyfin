@@ -618,6 +618,10 @@ async function play() {
     if (switchPerson) await see('.people .face:nth-child(2).selected');
     else await press('ok', ...repeat(8, 'down'));
     await press('ok');
+    if (!switchPerson) {
+      await see('.question .selected');
+      await press('ok');
+    }
     await wait('state === "NONE"');
     assert.equal(await run('!!document.querySelector(".loading")'), true);
     assert.equal(await run('!!document.querySelector(".music-strip")'), false);

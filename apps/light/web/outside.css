@@ -35,6 +35,9 @@
 .story-tagline, .story-life, .story-label { color: var(--textMuted); }
 .story-overview, .story-life { white-space: pre-line; }
 .story-fact { display: flex; }
+.story-format { display: flex; }
+.format-name { flex: none; width: var(--formatName); }
+.format-words { color: var(--textMuted); white-space: pre-wrap; }
 .story-fact + .story-fact { margin-top: var(--storyLine); }
 .story-label { flex: none; width: var(--storyLabel); }
 .season-window { background: var(--surface); border-radius: var(--questionRadius); }

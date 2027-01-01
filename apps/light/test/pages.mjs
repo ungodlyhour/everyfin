@@ -366,13 +366,16 @@ try {
   await press('Enter');
   await see('.approval');
   await press(...'123456');
-  await see('.notice .selected');
+  await see('.question .selected');
   assert.match(await run('document.body.innerText'), /signing in as Alex/);
   await press('Enter');
   await see('.setting.selected');
   assert.match(await selected(), /Sign in another device/, 'Whoever comes back is where they were');
   await press(...Array(8).fill('Down'));
   assert.equal(await selected(), 'Sign out');
+  await press('Enter');
+  await see('.question .selected');
+  assert.equal(await run("document.querySelector('.question-title').textContent"), 'Sign out Alex?');
   await press('Enter');
   await see('.people');
   await press('Enter');

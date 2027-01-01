@@ -1031,6 +1031,7 @@ def light(data):
     data["palette"]["faintKey"] = sizes["faint"]
     data["styles"]["alphabet"]["letterSpacing"] = float(re.search(r"height: 1\.2, letterSpacing: ([\d.]+)", keyboard)[1])
     sizes["pictureFins"] = measurement(CLIENT, "screens/player_screen", r"Center\(child: Spinner\(size: (\d+)\)\)", "fins over a picture")
+    sizes["formatName"] = measurement(CLIENT, "screens/settings/device_formats", r"SizedBox\(width: (\d+), child: name\)", "name of a format")
     sizes["unnotedSign"] = measurement(CLIENT, "screens/unnoted", r"static const size = (\d+)\.0;", "sign for what is not noted")
     sizes["cornerGap"] = measurement(CLIENT, "screens/screen_corner", r"static const _gap = (\d+)\.0;", "space between the signs in the corner")
     sizes["caretGap"] = measurement(CLIENT, "components/text_input", r"only\(left: 2, right: (\d+)\), color: Palette.accent", "space beside the caret")

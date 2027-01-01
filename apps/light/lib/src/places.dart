@@ -131,6 +131,7 @@ class _Bar {
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),
       places.session.isUnnoted.listen((_) => note()),
+      page.app.accounts.all.listen((_) => _showFace()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
@@ -147,6 +148,7 @@ class _Bar {
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
+  ({web.HTMLElement root, String? tag})? _face;
   bool focused = false;
 
   void insert(int i) {
@@ -156,7 +158,7 @@ class _Bar {
     buttons.insert(i, button);
     if (i == 0) {
       button.classList.add('symbol');
-      avatar(button, places.session, places.session.account);
+      _showFace();
     } else if (i == 1 || i >= places.tabs.length - 2) {
       button.classList.add('symbol');
       final icon = i == 1
@@ -174,6 +176,13 @@ class _Bar {
       button.setAttribute('data-library', view?.collectionType?.value ?? '');
     }
     if (i == places.current && places.current == places.at) button.classList.add('current');
+  }
+
+  void _showFace() {
+    final tag = places.session.person.imageTag;
+    if (buttons.isEmpty || _face?.tag == tag && _face != null) return;
+    _face?.root.remove();
+    _face = (root: avatar(buttons.first, places.session, places.session.account), tag: tag);
   }
 
   void rearrange() {
@@ -271,11 +280,12 @@ web.HTMLElement _corner(Page page, Session session) {
   return corner;
 }
 
-void avatar(web.Element parent, Session session, Account person) {
-  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(person.userName.runes.take(1)));
-  if (person.imageTag case final tag?) {
-    _portrait(session.platform, face, session.client, person.userId, tag);
-  }
+/// The [person] with the name and the face that they have by now.
+web.HTMLElement avatar(web.Element parent, Session session, Account person) {
+  final now = session.platform.accounts.find(person.id) ?? person;
+  final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(now.userName.runes.take(1)));
+  if (now.imageTag case final tag?) _portrait(session.platform, face, session.client, now.userId, tag);
+  return face;
 }
 
 void _portrait(LightPlatform platform, web.Element face, JellyfinClient client, String user, String tag) =>

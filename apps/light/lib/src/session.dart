@@ -23,6 +23,9 @@ class Session {
 
   final LightPlatform platform;
   final Account account;
+
+  /// The same with the name and the picture that they have by now.
+  Account get person => platform.accounts.find(account.id) ?? account;
   final SignInCheck _signIn;
   JellyfinClient get client => _signIn.client;
   List<BaseItemDto> views = [];
@@ -179,15 +182,35 @@ class Session {
     _hadVideo = hasVideo;
   }
 
+  /// Whoever is no longer known there cannot ask for anything either, so a question is enough to find that out.
+  late final notices = ServerNotices(events: events, profile: profile, onDeleted: () => unawaited(profile.reload()));
   void Function()? _stopHearing;
 
   /// Keeps a line open to the server while somebody sees the app, and with it what other devices change.
   void hear() {
     if (_ending != null || _stopHearing != null) return;
     _news.start();
-    _stopHearing = isHidden.listen((isHidden) => isHidden ? unawaited(events.close()) : events.open());
+    notices.start();
+    final stop = isHidden.listen((isHidden) => isHidden ? unawaited(events.close()) : events.open());
+    _stopHearing = () {
+      stop();
+      _news.stop();
+      notices.stop();
+    };
     if (!hidden) events.open();
   }
+
+  /// Keeps the name and the picture as they are on the server.
+  void followPerson() => profile.user.listen((user) {
+    final known = person;
+    if (user == null || known.userName == user.name && known.imageTag == user.primaryImageTag) return;
+    unawaited(
+      platform.accounts.update(
+        account,
+        (known) => known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag),
+      ),
+    );
+  });
 
   late final liveTv = LiveTv(
     client: client,
@@ -396,7 +419,6 @@ class Session {
   Future<void> _close() async {
     _stopViews?.call();
     _stopHearing?.call();
-    _news.stop();
     follower.stop();
     board.close();
     debugInformation.close();

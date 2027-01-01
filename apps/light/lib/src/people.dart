@@ -222,17 +222,19 @@ extension People on App {
     });
   }
 
-  void _tell(String message, Action back) {
-    menu('notice', message, back).button(t('back'), back);
+  /// Goes [back] with a few words over what is there.
+  void _tell(String message, Action back, {String? detail}) {
+    back();
+    _inform(current!, message, detail: detail);
   }
 
   void _approve(Session active, Action back) {
     load(active.own.canApproveDevices, (enabled) {
-      if (!enabled) return _tell(t('approve_off'), back);
+      if (!enabled) return _tell(t('approve_off'), back, detail: t('approve_off_detail'));
       void enter() => _digits(t('approve_help'), back, (code) {
         load(() => active.own.approveDevice(code), (answer) {
           if (answer != CodeAnswer.approved) return _tell(t('approve_unknown'), enter);
-          _tell(t('approved_detail', {'name': active.account.userName}), back);
+          _tell(t('approved'), back, detail: t('approved_detail', {'name': active.person.userName}));
         }, back);
       }, secret: false);
       enter();

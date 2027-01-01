@@ -29,7 +29,10 @@ extension FindServer on App {
           detail: t('server_silent_detail', {...names, 'device': t('device_on_tv')}),
           answers: [
             (t('try_again'), () => findServer(session, back)),
-            (t('server_change_address'), () => _askWhere(session, back)),
+            (
+              t('server_change_address'),
+              () => _askWhere(session, back, onFound: (server) => unawaited(_moveTo(server, back))),
+            ),
             (t('cancel'), () {}),
           ],
         );
@@ -58,19 +61,20 @@ extension FindServer on App {
     if (page == current) back();
   }
 
-  void _askWhere(Session session, Action back) {
+  /// Asks for an address of the server of this person until it answers there.
+  void _askWhere(Session session, Action back, {String? initial, required void Function(ServerInfo server) onFound}) {
     final account = session.account;
     final form = menu('address', t('server_address'), back);
     final field = form.input(
       t('server_address'),
-      value: '${accounts.addressesOf(account.serverId)!.address}',
+      value: initial ?? '${accounts.addressesOf(account.serverId)!.address}',
       hint: t('server_address_hint'),
     );
     form.button(t('connect'), () async {
       late final ServerInfo server;
       if (!await form.submit(() async => server = await platform.connector.connect(field.value))) return;
       if (!form.page.active) return;
-      if (server.id == account.serverId) return unawaited(_moveTo(server, back));
+      if (server.id == account.serverId) return onFound(server);
       form.message.textContent = t('server_not_this_one', {'server': account.serverName, 'other': server.name});
     });
   }

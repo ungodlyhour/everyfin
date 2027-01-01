@@ -2,10 +2,9 @@ part of 'pages.dart';
 
 extension Stories on App {
   /// The whole story of an [item], and everything else the server knows about it.
-  void about(BaseItemDto item, Action back) {
-    final page = open(item.isOutside ? 'story outside' : 'story', back);
-    final text = add(page.root, 'story-text');
-    add(text, 'type-title', item.name);
+  void about(BaseItemDto item, Action back) => _story(item.name ?? '', back, style: item.isOutside ? 'outside' : '', (
+    text,
+  ) {
     if (item.type == BaseItemKind.person) {
       final life = describeLife(item, platform.clock.now());
       if (life.isNotEmpty) add(text, 'story-life type-body', life.join('\n'));
@@ -22,6 +21,15 @@ extension Stories on App {
         add(line, 'story-value', value);
       }
     }
+  });
+
+  /// More text than fits on the screen, moved with Up and Down: ReadingPage in the client.
+  void _story(String title, Action back, void Function(web.HTMLElement text) write, {String style = ''}) {
+    final page = open('story $style', back);
+    _corner(page, session!);
+    final text = add(page.root, 'story-text');
+    add(text, 'type-title', title);
+    write(text);
     var top = 0;
     page.press = (key) {
       if (key == Key.back) return back();

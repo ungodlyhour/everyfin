@@ -29,6 +29,10 @@ extension Accounts on App {
       accounts.leave(Absence.idle);
       final next = session = Session(platform, account, begin);
       next.followLibraries(() => places?.rearrange());
+      next.followPerson();
+      next.notices.all.listen((notice) {
+        if (next == session) toasts.show(describeNotice(notice), subject: 'server ${notice.name}');
+      });
       next.updateReading();
       next.debugInformation.until.listen((end) {
         if (next != session) return;

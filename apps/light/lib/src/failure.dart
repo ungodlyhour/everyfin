@@ -86,11 +86,10 @@ extension Failures on App {
     final sent = await _hold(page, () async => (file: await session!.report()));
     if (sent == null || !page.active) return;
     final file = sent.file;
-    _ask(
+    _inform(
       page,
       file == null ? t('report_refused') : t('report_sent'),
       detail: file == null ? t('report_refused_detail') : t('report_sent_detail', {'file': file}),
-      answers: [(t('ok'), () {})],
     );
   }
 }
