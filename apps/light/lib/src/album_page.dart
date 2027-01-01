@@ -15,6 +15,7 @@ extension AlbumPages on App {
       },
       (place) => place.show(),
       back,
+      meanwhile: _AlbumPlace(this, session, AlbumPage(album: card, tracks: const []), back).wait,
     );
   }
 }
@@ -70,19 +71,37 @@ class _AlbumPlace {
       if (row.items.isNotEmpty) row,
   ];
 
-  void show() {
-    _found = _after(session.library.change);
+  /// What the card of the album knows, while its songs are on their way.
+  Page wait() {
+    final hero = _begin();
+    _addAbout(hero, [?_album.productionYear?.toString()]);
+    waiting(add(hero, 'album-songs'));
+    _standAlone(_page!, hero, _height);
+    return _page!;
+  }
+
+  web.HTMLElement _begin() {
     final page = _page = app.open('detail album', back);
     if (_album.poster case final art?) {
-      (add(page.root, 'glow', null, 'img') as web.HTMLImageElement).src = art
-          .uri(session.client, width: size('glowWidth'), blur: size('glowBlur'))
-          .toString();
+      final uri = art.uri(session.client, width: size('glowWidth'), blur: size('glowBlur'));
+      page.root.appendChild(
+        _carried.claim(uri) ?? (web.HTMLImageElement()..src = '$uri')
+          ..className = 'glow',
+      );
     }
     _face = _corner(page, session);
-    final hero = add(page.root, 'hero')
+    return add(page.root, 'hero')
       ..style.top = '-${_height}px'
       ..style.height = '${_height}px';
-    final buttons = _addSide(add(hero, 'album-side'));
+  }
+
+  void show() {
+    _found = _after(session.library.change);
+    final hero = _begin();
+    final page = _page!;
+    final side = _addAbout(hero, _facts);
+    _addSound(side);
+    final buttons = _addButtons(add(side, 'actions'));
     final list = add(hero, 'album-songs');
     _track = add(list, 'track');
     if (_tracks.isEmpty) add(list, 'split-empty type-heading', t('library_empty'));
@@ -120,12 +139,17 @@ class _AlbumPlace {
     if (_revision != session.library.revision.value) unawaited(_renew());
   }
 
-  List<web.HTMLElement> _addSide(web.Element side) {
+  web.HTMLElement _addAbout(web.Element hero, List<String> facts) {
+    final side = add(hero, 'album-side');
     final cover = size('albumSize');
     _addCover(side, session, _album.poster, 'album', width: cover, height: cover);
     add(side, 'name type-title', _album.name);
     add(side, 'album-artist type-heading', _album.artistLine);
-    add(side, 'album-facts type-small', _facts.join('   '));
+    add(side, 'album-facts type-small', facts.join('   '));
+    return side;
+  }
+
+  void _addSound(web.Element side) {
     final badges = session.preferences.hasFileBadges.value
         ? describeSongs([
             for (final track in _tracks)
@@ -133,7 +157,6 @@ class _AlbumPlace {
           ])
         : const <FileBadge>[];
     if (badges.isNotEmpty) _addBadges(side, badges);
-    return _addButtons(add(side, 'actions'));
   }
 
   List<String> get _facts {

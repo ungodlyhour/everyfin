@@ -1,8 +1,51 @@
 part of 'pages.dart';
 
 extension Artists on App {
-  void artist(Session session, BaseItemDto card, Action back) =>
-      load(() => session.music.getArtist(card.id!), (found) => _ArtistPlace(this, session, found, back).show(), back);
+  void artist(Session session, BaseItemDto card, Action back) {
+    late _ArtistHead head;
+    load(
+      () => session.music.getArtist(card.id!, onArtist: (artist) => head.describe(artist)),
+      (found) => _ArtistPlace(this, session, found, back).show(),
+      back,
+      meanwhile: () {
+        final page = open('detail artist', back);
+        final backdrop = Backdrop(page, session)..show(card.backdrop);
+        page.leave = backdrop.dispose;
+        _corner(page, session);
+        final hero = add(page.root, 'hero');
+        head = _ArtistHead(hero, session, card);
+        _standAlone(page, hero, size('artistHeight'));
+        waiting(page.root);
+        return page;
+      },
+    );
+  }
+}
+
+/// Who it is. Their photo has its place from the start. How far up the name is depends on what else there is to say, which
+/// no card knows, so that waits for the artist.
+class _ArtistHead {
+  _ArtistHead(web.Element hero, Session session, BaseItemDto artist) {
+    final about = add(hero, 'artist-about');
+    final photo = add(about, 'cover');
+    if (artist.poster case final art?) {
+      final side = pixels(size('artistPhoto'));
+      picture(photo, art, session, side, side);
+    } else {
+      add(photo, 'glyph person');
+    }
+    _words = add(about, 'artist-words');
+  }
+
+  late final web.HTMLElement _words;
+
+  void describe(BaseItemDto artist) {
+    final overview = plainText(artist.overview ?? '');
+    _words.classList.toggle('storied', overview.isNotEmpty);
+    add(_words, 'heading', artist.name);
+    if (artist.genres.isNotEmpty) add(_words, 'genres type-small', artist.genres.take(3).join(', '));
+    if (overview.isNotEmpty) add(_words, 'overview', overview);
+  }
 }
 
 /// Somebody who makes music: what is known about them and what to do with all of it, then the songs heard most, the
@@ -46,7 +89,7 @@ class _ArtistPlace {
     final backdrop = Backdrop(page, session)..show(artist.backdrop);
     final corner = _corner(page, session);
     final hero = add(page.root, 'hero');
-    _addAbout(hero);
+    _ArtistHead(hero, session, artist).describe(artist);
     final (buttons, commands) = _addButtons(add(hero, 'actions'));
 
     final rows = _newRows();
@@ -137,22 +180,6 @@ class _ArtistPlace {
     } on ApiException catch (error) {
       app.platform.log.debug('Could not renew the page of an artist: $error');
     }
-  }
-
-  void _addAbout(web.Element hero) {
-    final about = add(hero, 'artist-about');
-    final photo = add(about, 'cover');
-    if (artist.poster case final art?) {
-      final side = pixels(size('artistPhoto'));
-      picture(photo, art, session, side, side);
-    } else {
-      add(photo, 'glyph person');
-    }
-    final overview = plainText(artist.overview ?? '');
-    final words = add(about, overview.isEmpty ? 'artist-words' : 'artist-words storied');
-    add(words, 'heading', artist.name);
-    if (artist.genres.isNotEmpty) add(words, 'genres type-small', artist.genres.take(3).join(', '));
-    if (overview.isNotEmpty) add(words, 'overview', overview);
   }
 
   (List<web.HTMLElement>, List<Action>) _addButtons(web.Element actions) {

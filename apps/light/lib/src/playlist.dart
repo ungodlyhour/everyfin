@@ -16,19 +16,10 @@ extension PlaylistPage on App {
         final (item, access) = answer;
         final page = open(item.isHeard ? 'playlist heard' : 'playlist', back);
         final total = entries.total ?? 0;
-        final split = _Split(
-          page,
-          session,
-          art: item.poster,
-          icon: 'playlist',
-          shape: 'splitSquare',
-          kicker: t('playlist'),
-          title: item.name,
-          facts: [
-            plural('items', total),
-            if (item.runtime case final duration? when duration > Duration.zero) formatRuntime(duration),
-          ].join(' · '),
-        );
+        final split = _splitPlaylist(page, session, item, [
+          plural('items', total),
+          if (item.runtime case final duration? when duration > Duration.zero) formatRuntime(duration),
+        ]);
         final buttons = split.options;
         final musicList = item.isHeard;
         final height = size(musicList ? 'songCover' : 'entryHeight');
@@ -202,6 +193,22 @@ extension PlaylistPage on App {
         draw();
       },
       back,
+      meanwhile: () {
+        final page = open('playlist', back);
+        _splitPlaylist(page, session, card).wait();
+        return page;
+      },
     );
   }
 }
+
+_Split _splitPlaylist(Page page, Session session, BaseItemDto list, [List<String> facts = const []]) => _Split(
+  page,
+  session,
+  art: list.poster,
+  icon: 'playlist',
+  shape: 'splitSquare',
+  kicker: t('playlist'),
+  title: list.name,
+  facts: facts.join(' · '),
+);

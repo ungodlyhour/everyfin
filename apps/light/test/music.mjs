@@ -139,12 +139,12 @@ async function checkGenre() {
   let letGo;
   slow = Object.assign(/^\/Items$/, { end: new Promise(done => { letGo = done; }) });
   await press('Down', 'Enter');
-  await see('.loading .fins');
+  await see('.album .fins');
   await press('Up');
   await see('.music-strip.selected');
   slow = null;
   letGo();
-  await gone('.loading');
+  await gone('.album .fins');
   await rest(300);
   await see('.music-strip.selected');
   await press('Down');
