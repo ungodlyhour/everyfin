@@ -24,9 +24,10 @@ _Json _title(String id) => {'Id': id, 'Name': 'The $id', 'Type': 'Movie'};
 
 /// A server with something in every row, and what one device keeps of that.
 class _Context {
-  _Context({this.sections = const ['resume', 'livetv', 'nextup', 'latestmedia']});
+  _Context({this.sections = const ['resume', 'livetv', 'nextup', 'latestmedia'], this.askAfter = keptRowsHope});
 
   final List<String> sections;
+  final Duration askAfter;
   final files = MemoryFiles();
   final timers = HeldTimers();
   final logger = MemoryLogger();
@@ -114,6 +115,7 @@ class _Context {
       background: testBackground,
       isKnown: () => isKnown,
       logger: logger,
+      askAfter: askAfter,
     );
     home = Home(
       client: client,
@@ -265,6 +267,25 @@ void main() {
     expect(ctx.shown!['continueWatching'], isNotNull);
     expect(ctx.files.reads, isEmpty);
     expect(ctx.asked, isEmpty);
+  });
+
+  test('are asked about before the rows where those would be in the way, and come no sooner', () async {
+    final ctx = _Context(askAfter: Duration.zero);
+    await ctx.open(isLong: true);
+    ctx
+      ..holdRows()
+      ..held['/UserViews'] = Completer();
+
+    await ctx.start();
+    await ctx.timers.elapse(Duration.zero);
+    expect(ctx.asked, hasLength(1));
+    expect(ctx.server.to('/Shows/NextUp'), isEmpty);
+
+    ctx.release('/UserViews');
+    await pumpEventQueue();
+    expect(ctx.shown, isEmpty);
+    await ctx.losePatience();
+    expect(ctx.shown, all);
   });
 
   test('fill the rows that still have no answer after that second, and leave the others', () async {

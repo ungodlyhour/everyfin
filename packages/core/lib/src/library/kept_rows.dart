@@ -31,7 +31,9 @@ class KeptRows {
     required Background background,
     required bool Function() isKnown,
     required Logger logger,
-  }) : _client = client,
+    Duration askAfter = keptRowsHope,
+  }) : _askAfter = askAfter,
+       _client = client,
        _files = files,
        _file = fileOf(accountId),
        _profile = profile,
@@ -39,6 +41,8 @@ class KeptRows {
        _isKnown = isKnown,
        _logger = logger;
 
+  /// How long it hopes that the server needs none of this, out of [keptRowsPatience].
+  final Duration _askAfter;
   final JellyfinClient _client;
   final SpareFiles _files;
   final String _file;
@@ -69,15 +73,15 @@ class KeptRows {
 
   static String fileOf(String accountId) => 'home-${accountId.replaceAll('/', '-')}';
 
-  /// For a server that takes long, so it has them only after [keptRowsPatience]. It gets them ready half of that before,
-  /// and only if they are still [isNeeded] then. Null when they are not, or when there are none that may be shown.
+  /// For a server that takes long, so it has them only after [keptRowsPatience]. It gets them ready before that, and only
+  /// if they are still [isNeeded] then. Null when they are not, or when there are none that may be shown.
   Future<RowsBefore?> recall({required bool Function() isNeeded}) async {
-    await _wait(keptRowsPatience ~/ 2);
+    await _wait(_askAfter);
     if (!isNeeded()) {
       return null;
     }
 
-    final patience = _wait(keptRowsPatience ~/ 2);
+    final patience = _wait(keptRowsPatience - _askAfter);
     final before = await _recall();
     await patience;
     return before;

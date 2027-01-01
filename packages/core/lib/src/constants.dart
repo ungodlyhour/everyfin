@@ -138,6 +138,9 @@ const keptRowsDelay = Duration(seconds: 5);
 /// and rows that change as soon as somebody sees them help nobody.
 const keptRowsPatience = Duration(seconds: 1);
 
+/// After how much of that it gets them ready. Most starts are over by then, and need nothing of it.
+const keptRowsHope = Duration(milliseconds: 500);
+
 /// When a new day starts. An evening that goes on past midnight is still the same one.
 const dayStart = Duration(hours: 4);
 const pageSize = 60;
