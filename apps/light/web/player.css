@@ -24,6 +24,7 @@
 .offer { position: absolute; right: var(--gutter); bottom: var(--gutter); }
 .has-bar .offer { bottom: var(--transport); }
 .live-tv.has-bar .offer { bottom: calc(var(--transport) + var(--liveExtra)); }
+.listening .offer { top: var(--songTop); bottom: auto; }
 .has-card .captions { bottom: calc(var(--gutter) + var(--offerCard)); }
 .has-bar.has-card .captions { bottom: calc(var(--transport) + var(--offerCard)); }
 .offer-card { display: flex; align-items: center; width: var(--offerWidth); padding: var(--offerInset); border-radius: var(--radius); background: var(--surface); }

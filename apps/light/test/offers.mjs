@@ -112,10 +112,11 @@ await walk('The intro and the next episode are offered as in the model', async a
 
 /** Chooses this time in More, and lets it go by but for the last of it. */
 async function sleepSoon(app) {
-  const { choose, press, rest, run, see } = app;
+  const { choose, find, press, rest, run, see } = app;
   await see('.drawer .selected');
-  await choose('Sleep timer');
-  await press('Down', 'Enter');
+  await find('Down', 'Sleep timer');
+  await press('Enter');
+  await choose('30 minutes');
   await run(`skip(${29 * 60000 + 10000})`);
   await rest(700);
 }
@@ -205,6 +206,49 @@ await walk('The last minute of the sleep timer is a card over a film and over a 
   await wait("tv.state === 'none'");
   await gone('.live-strip');
 }, episodes());
+
+await walk('The sleep timer asks on the page of a song, and only says so anywhere else', async app => {
+  const { gone, goToPlace, isLit, press, run, see, shot, text, wait } = app;
+  const openMore = async () => {
+    for (let i = 0; i < 9 && !await run("!!document.querySelector('.listening .more.selected')"); i++) await press('Right');
+    await press('Enter');
+    await see('.drawer .selected');
+  };
+  await goToPlace('Music');
+  await see('.library .card.selected');
+  await press('Enter');
+  await see('.detail .play.selected');
+  await press('Enter');
+  await see('.listening .playPause.selected');
+  await wait('!!document.querySelector("audio, video") || tv.state === "playing"');
+  await openMore();
+  await sleepSoon(app);
+  await press('Escape');
+  await see('.listening .offer .glyph.sleep');
+  await isLit('10 more minutes');
+  await shot('song-sleep');
+  await press('Down');
+  await see('.song-timeline.selected');
+  await press('Up');
+  await isLit('10 more minutes');
+  await press('Right', 'Enter');
+  await gone(OFFER);
+  await see('.listening .controls .selected');
+
+  await openMore();
+  await sleepSoon(app);
+  await press('Escape');
+  await isLit('10 more minutes');
+  await press('Enter');
+  await gone(OFFER);
+  await press('Escape');
+  await gone('.listening');
+  await run('skip(600000)');
+  await see('.recording-notice .glyph.sleep');
+  assert.match(await text('.recording-notice'), /^Sleep timer\s+Stops in/);
+  await shot('song-sleep-elsewhere');
+  await see('.detail .play.selected');
+}, { early: clock, onTv: true });
 
 await walk('What the TV cannot play is said with what may help', async app => {
   const { all, isLit, press, see, shot } = app;

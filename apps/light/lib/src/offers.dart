@@ -3,11 +3,14 @@ part of 'pages.dart';
 /// What the player offers at the right of the picture: to pass over the intro and the like, to start the next episode, or to
 /// stay awake. OfferView in the client. The page says when there is room for it and when it has the remote.
 class _Offers {
-  _Offers(this.page, this.session, {required this.onAge}) : _root = add(page.root, 'offer')..concealed = true;
+  _Offers(this.page, this.session, {required this.onAge, web.Element? over, void Function(web.HTMLElement?)? light})
+    : _light = light,
+      _root = add(over ?? page.root, 'offer')..concealed = true;
 
   final Page page;
   final Session session;
   final web.HTMLElement _root;
+  final void Function(web.HTMLElement?)? _light;
 
   /// Hears when one to skip has been there for a while. From then on it comes with the controls.
   final Action onAge;
@@ -85,7 +88,10 @@ class _Offers {
     final words = add(card, 'offer-words');
     _line = add(words, 'type-small');
     _title = add(words, 'offer-title type-label');
-    _answers = _Answers(page, words, [accept, (label: t('hide'), icon: null, choose: _player.dismissOffer)]);
+    _answers = _Answers(page, words, [
+      accept,
+      (label: t('hide'), icon: null, choose: _player.dismissOffer),
+    ], light: _light);
     return frame;
   }
 

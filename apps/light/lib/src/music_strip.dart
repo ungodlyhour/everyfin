@@ -17,6 +17,7 @@ class MusicStrip {
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
       session.listening.isFetching.listen((_) => changed()),
+      session.player.offer.listen(_onOffer),
     ];
   }
 
@@ -37,6 +38,7 @@ class MusicStrip {
   /// The request that the last song came with.
   int? _asked;
   bool _selected = false;
+  bool _isWarned = false;
 
   /// Whether it has the keys. What is opened from it is in front of it.
   bool get selected => _selected && app.current == page;
@@ -65,6 +67,21 @@ class MusicStrip {
     if (song != null) _asked = player.asked.value;
     if (song != null || !isSameList || !player.hasVideo || _isAtVideo) return changed();
     app._screen(session, app.startAgain).start((_) async => true);
+  }
+
+  /// The page of the song asks about the sleep timer itself. Anywhere else it is only said, once.
+  void _onOffer(Offer? offer) {
+    final isWarning = offer is SleepOffer;
+    if (isWarning && !_isWarned && visible && (_playing == null || !selected)) {
+      app.toasts.show(
+        describeSleepLeft(offer.secondsLeft),
+        title: t('sleep_timer'),
+        icon: 'sleep',
+        subject: 'sleep',
+        time: 'offerTimeout',
+      );
+    }
+    _isWarned = isWarning;
   }
 
   void attach(Page next) {
