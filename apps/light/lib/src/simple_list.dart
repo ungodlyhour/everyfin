@@ -324,9 +324,6 @@ class _Everything extends _LargeList {
   List<SimpleLibrary> _kinds = [];
   SimpleLibrary? _kind;
 
-  /// Books wait for a page of their own.
-  static bool _canShow(SimpleLibrary kind) => kind != SimpleLibrary.books;
-
   static String _iconOf(SimpleLibrary kind) => switch (kind) {
     SimpleLibrary.films || SimpleLibrary.videos || SimpleLibrary.musicVideos => 'movie',
     SimpleLibrary.series => 'series',
@@ -362,7 +359,7 @@ class _Everything extends _LargeList {
 
   Future<void> _find() async {
     try {
-      final kinds = (await session.simple.otherLibraries()).where(_canShow).toList();
+      final kinds = await session.simple.otherLibraries();
       isWaiting = false;
       failure = null;
       _kinds = kinds;

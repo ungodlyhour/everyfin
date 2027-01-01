@@ -195,7 +195,7 @@ extension Catalogue on App {
       final strip = music ??= MusicStrip(this, session);
       return unawaited(strip.playWhole(item));
     }
-    if (item.isBook) return hear(session, item, back, from: restart ? Duration.zero : null);
+    if (item.isBook) return unawaited(hear(session, item, back, from: restart ? Duration.zero : null));
     load(
       () => session.details.load(item),
       (details) {

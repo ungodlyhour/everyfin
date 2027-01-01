@@ -20,19 +20,11 @@ extension SimpleHomePage on App {
     if (session case final active?) first(active);
   }
 
-  /// There is no page to read on.
-  bool canOpenPlace(SimplePlace place) => place.action != SimpleAction.book;
-
   /// Starts what a place holds, and says why if that did not work. Returns whether it did.
   Future<bool> startPlace(Session session, SimplePlace place, Action back) async {
     if (place.action != SimpleAction.photos) return startTitle(session, place.start!, back, from: place.position);
     photosIn(session, place.start!, back);
     return true;
-  }
-
-  bool _refuse() {
-    _notice(current!, t('cast_impossible', {'name': appName}));
-    return false;
   }
 
   /// Starts exactly the item that was shown: startTitle in the client.
@@ -41,7 +33,10 @@ extension SimpleHomePage on App {
       photosIn(session, item, back);
       return true;
     }
-    if (item.type == BaseItemKind.book) return _refuse();
+    if (item.type == BaseItemKind.book) {
+      read(session, item, back);
+      return true;
+    }
     if (!session.profile.canPlayMedia) {
       _notice(current!, t('error_not_allowed'));
       return false;
@@ -58,6 +53,7 @@ extension SimpleHomePage on App {
       watch(session, item, back, position: session.player.getResumePoint(item, position));
       return true;
     }
+    if (item.isBook) return hear(session, item, back);
     if (!item.canPlay) return false;
     return _startAll(session, Lineups(client: session.client, library: session.library).of(item), back);
   }

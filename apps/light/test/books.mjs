@@ -245,7 +245,7 @@ await walk('a book that is read from right to left', async ({ find, press, words
 
 const shown = `(one => one && !one.hidden ? one.innerText : '')(document.querySelector('.comic-number'))`;
 /** What is drawn of the pages, from left to right: how far across the screen each begins and how wide it is, in percent. */
-const leaves = `[...document.querySelectorAll('.comic-slot > .book-picture')].map(one => one.getBoundingClientRect()).sort((a, b) => a.left - b.left).map(({ left, width, height }) => [left, width, height * innerWidth / innerHeight].map(size => Math.round(100 * size / innerWidth)))`;
+const leaves = `[...document.querySelectorAll('.comic-slot > .book-picture')].map(one => one.getBoundingClientRect()).sort((a, b) => a.left - b.left).map(({ left, width, height }) => [left, width, height * innerWidth / innerHeight].map(size => Math.round(100 * size / innerWidth + 0.01)))`;
 
 await walk('a comic', async ({ find, press, leaf, run, text, all, says, wait, see, hold, up, down, repeat, rest, books }) => {
   await find('Moon Patrol 2');

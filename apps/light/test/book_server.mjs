@@ -97,6 +97,15 @@ export const comic = () => zip(Object.fromEntries(Array.from({ length: 12 }, (_,
 /** Three long pages, so far from each other in the file that each has to be asked for. */
 export const strip = () => zip(Object.fromEntries([0, 1, 2].flatMap(i => [[`page ${i + 1}.png`, png(300, 1800, tones[i], { bar: 0.5 })], [`between ${i + 1}`, randomBytes(2 ** 20)]])));
 
+/** The part of a [file] that was asked for. */
+export function sendPart(file, { headers, response }) {
+  const [, from, to] = headers.range.match(/bytes=(\d+)-(\d+)/).map(Number);
+  const part = file.subarray(from, to + 1);
+  response.writeHead(206, { 'Content-Type': 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range',
+    'Content-Range': `bytes ${from}-${from + part.length - 1}/${file.length}` });
+  response.end(part);
+}
+
 /** A library of books, and what the server has to do with them. [files] are in the place of those made here. */
 export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
   const said = { ParentId: libraryId, ProductionYear: 1907, DateCreated: new Date(Date.UTC(2026, 3, 1)).toISOString() };
@@ -133,16 +142,15 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
     asked: [], said: [],
     /** How far somebody is in a book, by its ID. */
     places: {},
-    /** Set to refuse the files, or to have them wait for a promise. */
-    refusal: null, held: null,
-    /** Whether the answers say which part of a file they are. */
-    isSilent: false,
+    /** Set to refuse the files. */
+    refusal: null,
     answer(data) {
-      const { method, path, headers, body, server } = data;
+      const { method, path, body, server } = data;
       if (!isPrepared) prepare(server);
       isPrepared = true;
       if (method === 'GET' && path.endsWith('/File')) {
-        void sendFile(fileOf(path.split('/')[2]), headers, data);
+        state.asked.push(data.headers.range);
+        state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data);
         return true;
       }
       const id = body?.ItemId ?? (path.startsWith('/UserItems/') && path.endsWith('/UserData') && path.split('/')[2]);
@@ -160,16 +168,6 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
   };
   function prepare(server) {
     for (const [id, ticks] of Object.entries(state.places)) server.library.change(server.library.items.get(id), server.people[0], { PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString() });
-  }
-  async function sendFile(file, { range }, { send, response }) {
-    const [, from, to] = range.match(/bytes=(\d+)-(\d+)/).map(Number);
-    state.asked.push([from, to]);
-    await state.held;
-    if (state.refusal) return send(state.refusal);
-    const part = file.subarray(from, to + 1);
-    response.writeHead(206, { 'Content-Type': 'application/octet-stream', 'Access-Control-Allow-Origin': '*', 'Content-Range': `bytes ${from}-${from + part.length - 1}/${file.length}`,
-      ...(!state.isSilent && { 'Access-Control-Expose-Headers': 'Content-Range' }) });
-    response.end(part);
   }
   return state;
 }

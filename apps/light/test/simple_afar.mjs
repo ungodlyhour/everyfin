@@ -1,6 +1,7 @@
 // What a helper starts on the TV of somebody with the simple home page, over whatever is on, and music there.
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
+import { novel, sendPart } from './book_server.mjs';
 import { serveSimple } from './simple_server.mjs';
 import { handsOn } from './hands.mjs';
 import { television } from './watch_tv.mjs';
@@ -10,7 +11,9 @@ const REQUEST = '0'.repeat(31) + '1';
 /** While it is held, the server does not say yet what there is to start. */
 let held = null;
 const it = await serveSimple(process.env.LIGHT_BUILD, {
-  reply({ path, json }) {
+  reply(data) {
+    const { path, json } = data;
+    if (path === '/Items/book/File') return sendPart(novel(), data), true;
     if (path === '/Playlists/mixed/Items') return json({ Items: mixed, TotalRecordCount: mixed.length }), true;
     if (!held || !path.startsWith('/everyfin/api/simple/1/start/')) return false;
     const title = path.split('/').pop();
@@ -32,7 +35,8 @@ function addTitles() {
   mixed = [titles('Charge'), song, titles('Coffee Run')];
   items.set('mixed', { Id: 'mixed', Name: 'A bit of everything', SortName: 'mixed', Type: 'Playlist', MediaType: 'Unknown', IsFolder: true, ChildCount: 3 });
   items.set('folder', { ...items.get('album'), Id: 'folder', Name: 'Holidays', SortName: 'holidays', Type: 'Folder' });
-  items.set('book', { Id: 'book', Name: 'A Long Walk', SortName: 'a long walk', Type: 'Book', MediaType: 'Book' });
+  items.set('aloud', { Id: 'aloud', Name: 'Read Aloud', SortName: 'read aloud', Type: 'AudioBook', MediaType: 'Audio', RunTimeTicks: song.RunTimeTicks, Source: { ...song.Source, Id: 'aloud' } });
+  items.set('book', { Id: 'book', Name: 'A Long Walk', SortName: 'a long walk', Type: 'Book', MediaType: 'Book', Path: '/books/A Long Walk.epub', RunTimeTicks: 10000000 });
 }
 
 const names = () => all('.six-name');
@@ -94,16 +98,30 @@ async function checkPictures() {
   await see('.six .selected');
 }
 
-/** There is no page to read on, so nothing has to make room for a book. */
+/** A book takes the place of a film. */
 async function checkBook() {
   await press(1);
   await state('playing');
   const before = await opens();
   ask({ Id: 'book' });
-  await says("Everyfin can't do that");
-  await see('.simple-watch');
-  assert.deepEqual([await run('tv.state'), await opens()], ['playing', before], 'The film goes on');
+  await see('.book-sheet');
+  await gone('.simple-watch');
+  assert.ok((await text('.book-sheet')).startsWith('Chapter 1'));
+  assert.deepEqual([await run('tv.state'), await opens()], ['none', before], 'The film is over');
   await press('Escape');
+  await see('.six .selected');
+}
+
+/** One that is read aloud has the page of what plays, also as the first sound that is not of a film. */
+async function checkAudiobook() {
+  await press(1);
+  await state('playing');
+  ask({ Id: 'aloud' });
+  await see('.listening');
+  await gone('.simple-watch');
+  assert.equal(await text('.record .heading'), 'Read Aloud');
+  await press('MediaStop');
+  await gone('.listening');
   await see('.six .selected');
 }
 
@@ -207,6 +225,8 @@ try {
   addTitles();
   await checkStop();
   await checkPictures();
+  await checkBook();
+  await checkAudiobook();
   await checkAlbum();
   await checkCorner();
   await checkMixed();

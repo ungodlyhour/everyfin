@@ -7,12 +7,19 @@ extension BookPages on App {
   void readFromStart(Session session, BaseItemDto item, Action back) =>
       _BookPage(this, session, item, back, isFromStart: true).open();
 
-  /// Plays a file of an audiobook [from] a place in it, or else from where somebody was. The files after it follow.
-  void hear(Session session, BaseItemDto item, Action back, {Duration? from}) {
+  /// Plays a file of an audiobook [from] a place in it, or else from where somebody was. The files after it follow. Returns
+  /// whether it plays.
+  Future<bool> hear(Session session, BaseItemDto item, Action back, {Duration? from}) async {
     Future<bool> play(QueuePlayer player) =>
         player.play(item, from: from ?? player.getResumePoint(item, item.resumePosition));
-    if (session.isDirected) return othersFor(session).play(back, play);
-    unawaited(stripFor(session)._openAfter(play(session.player)));
+    if (session.isDirected) {
+      othersFor(session).play(back, play);
+      return true;
+    }
+    final strip = stripFor(session);
+    final start = play(session.player);
+    strip.open();
+    return start;
   }
 }
 

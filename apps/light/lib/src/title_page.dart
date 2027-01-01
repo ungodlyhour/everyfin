@@ -315,7 +315,7 @@ class _TitlePage {
 
   /// Another episode is another file.
   void _play(BaseItemDto target, Duration position) => target.isBook
-      ? app.hear(session, target, show, from: position)
+      ? unawaited(app.hear(session, target, show, from: position))
       : app.watch(
           session,
           target,

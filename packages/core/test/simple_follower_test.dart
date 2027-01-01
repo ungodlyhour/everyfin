@@ -19,7 +19,6 @@ class _Stage implements SimpleStage {
   final pages = <bool>[];
   final opened = <SimplePlace>[];
   int renewals = 0;
-  bool hasPages = true;
   bool isDisposed = false;
 
   @override
@@ -34,9 +33,6 @@ class _Stage implements SimpleStage {
 
   @override
   void renew() => renewals++;
-
-  @override
-  bool canOpen(SimplePlace place) => hasPages;
 
   @override
   Future<void> open(SimplePlace place) async => opened.add(place);
@@ -141,24 +137,21 @@ void main() {
     ctx.line.drop();
   });
 
-  test('pictures take the place of a film only where there is a page for them', () async {
-    for (final hasPages in [true, false]) {
-      final ctx = _Context();
-      await ctx.start();
-      final stage = ctx.stage!..hasPages = hasPages;
-      final player = ctx.playing.sut;
-      await player.play(BaseItemDto(newItem('e1')));
-      ctx.server.answers['GET /Items'] = {
-        'Items': [
-          {'Id': later, 'Name': 'Holidays', 'Type': 'PhotoAlbum'},
-        ],
-      };
-      await ctx.say('simple-ready');
-      expect(stage.opened.single.action, SimpleAction.photos);
-      expect(player.isIdle, hasPages);
-      ctx.sut.stop();
-      ctx.line.drop();
-    }
+  test('pictures take the place of a film', () async {
+    final ctx = _Context();
+    await ctx.start();
+    final player = ctx.playing.sut;
+    await player.play(BaseItemDto(newItem('e1')));
+    ctx.server.answers['GET /Items'] = {
+      'Items': [
+        {'Id': later, 'Name': 'Holidays', 'Type': 'PhotoAlbum'},
+      ],
+    };
+    await ctx.say('simple-ready');
+    expect(ctx.stage!.opened.single.action, SimpleAction.photos);
+    expect(player.isIdle, isTrue);
+    ctx.sut.stop();
+    ctx.line.drop();
   });
 
   test('a request is over once the person hides the app, asks for something else or leaves', () async {

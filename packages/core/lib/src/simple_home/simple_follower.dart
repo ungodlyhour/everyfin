@@ -25,9 +25,6 @@ abstract interface class SimpleStage {
   /// Somebody has changed what is on the six places.
   void renew();
 
-  /// Whether there is a page for what this place holds. Without one [open] only says so.
-  bool canOpen(SimplePlace place);
-
   /// Starts it as a press on a place would, over whatever is on.
   Future<void> open(SimplePlace place);
 
@@ -155,7 +152,7 @@ class SimpleFollower {
       if (!isWanted() || place.action == SimpleAction.everythingElse) return;
       final needsPlayer = place.action != SimpleAction.photos && place.action != SimpleAction.book;
       if (needsPlayer && !_profile.canPlayMedia) return;
-      if (!needsPlayer && stage!.canOpen(place)) {
+      if (!needsPlayer) {
         // A reader or viewer has no queue to replace even a pending playlist.
         final stopped = player.stop();
         asked = player.asked.value;

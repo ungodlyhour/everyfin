@@ -46,9 +46,6 @@ class SimpleScreen implements SimpleStage {
   void renew() => _session.board.renew();
 
   @override
-  bool canOpen(SimplePlace place) => true;
-
-  @override
   Future<void> open(SimplePlace place) async {
     final context = _navigator()?.overlay?.context;
     if (context == null) return;
