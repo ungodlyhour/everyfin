@@ -182,21 +182,24 @@ class _LiveStrip {
   void more() {
     final session = live.session;
     bool canChoose() => player.canSelectTracks && playback.state.value.item?.id == channel.id;
-    _Choice tracks(String label, _Menu menu) => (
+    _Choice tracks(String label, MediaStreamType type) => (
       name: label,
       on: false,
       choose: () {
-        if (!canChoose()) return;
-        final choices = _trackChoices(session, menu);
-        if (choices.isNotEmpty) live.options.show(label, choices, onBack: more);
+        if (canChoose()) live.options.showTracks(session, type, onBack: more);
       },
     );
     final visible = session.preferences.isInfoShown;
     live.options.show(t('more'), [
       if (canChoose()) ...[
-        if (playback.state.value.audioStreams.isNotEmpty) tracks(t('audio'), _Menu.audio),
-        if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), _Menu.subtitles),
-        if (session.platform.playing.capabilities.pictureShapes.length > 1) tracks(t('picture_size'), _Menu.shape),
+        if (playback.state.value.audioStreams.isNotEmpty) tracks(t('audio'), MediaStreamType.audio),
+        if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), MediaStreamType.subtitle),
+        if (session.platform.playing.capabilities.pictureShapes.length > 1)
+          (
+            name: t('picture_size'),
+            on: false,
+            choose: () => live.options.show(t('picture_size'), _pictureShapes(session), onBack: more),
+          ),
       ],
       (name: t('play_on'), on: false, choose: () => unawaited(_sendOn())),
       (

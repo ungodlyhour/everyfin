@@ -218,8 +218,8 @@ class _PlayingOptions extends _Options {
       if (capabilities.pictureShapes.length > 1)
         _option(
           t('picture_size'),
-          () => show(t('picture_size'), _trackChoices(session, _Menu.shape)),
-          detail: _trackChoices(session, _Menu.shape).where((s) => s.on).firstOrNull?.name,
+          () => show(t('picture_size'), _pictureShapes(session)),
+          detail: _pictureShapes(session).where((shape) => shape.on).firstOrNull?.name,
           icon: 'aspectRatio',
         ),
       _option(

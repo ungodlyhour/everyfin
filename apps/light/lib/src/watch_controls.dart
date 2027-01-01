@@ -1,6 +1,6 @@
 part of 'pages.dart';
 
-enum _Menu { live, audio, subtitles, shape, chapters, previous, next, heart, more }
+enum _Menu { live, audio, subtitles, chapters, previous, next, heart, more }
 
 /// What stands over a film, and has the keys while somebody chooses something there.
 abstract interface class _WatchBar {
@@ -252,8 +252,10 @@ class _Controls implements _WatchBar {
         case _Menu.live:
           closeMenu();
           unawaited(session.player.catchUp());
-        case _Menu.audio || _Menu.subtitles || _Menu.shape:
-          panel.show(_buttons[menu]!.title, _trackChoices(session, menu));
+        case _Menu.audio:
+          panel.showTracks(session, MediaStreamType.audio);
+        case _Menu.subtitles:
+          panel.showTracks(session, MediaStreamType.subtitle);
         case _Menu.chapters:
           panel.chapters();
         case _Menu.previous:
@@ -286,36 +288,53 @@ extension on web.HTMLElement {
   set concealed(bool value) => hidden = value.toJS;
 }
 
-List<_Choice> _trackChoices(Session session, _Menu menu) {
-  final playback = session.playback;
-  final player = session.player;
-  final state = playback.state.value;
-  if (menu == _Menu.shape) {
-    return [
-      for (final shape in session.platform.playing.capabilities.pictureShapes)
+List<_Choice> _pictureShapes(Session session) => [
+  for (final shape in session.platform.playing.capabilities.pictureShapes)
+    (
+      name: switch (shape) {
+        PictureShape.fit => t('picture_fit'),
+        PictureShape.stretch => t('picture_stretch'),
+        PictureShape.zoom => t('picture_zoom'),
+      },
+      on: session.platform.device.pictureShape.value == shape,
+      choose: () => session.player.setPictureShape(shape),
+    ),
+];
+
+extension on _Options {
+  /// Audio or subtitles of what plays. Those that this person understands come first, as on the page of a title.
+  void showTracks(Session session, MediaStreamType type, {Action? onBack}) {
+    final QueuePlayer(:playback) = session.player;
+    final state = playback.state.value;
+    final isAudio = type == MediaStreamType.audio;
+    final tracks = isAudio ? state.audioStreams : state.subtitleStreams;
+    final current = isAudio ? state.audioIndex : state.subtitleIndex;
+    void select(int? index) =>
+        unawaited(isAudio ? session.player.selectAudio(index!) : session.player.selectSubtitle(index));
+
+    final canDrawIn =
+        !isAudio && playback.canDrawInSubtitles && session.profile.policy?.enableVideoPlaybackTranscoding != false;
+    final lines = [
+      if (!isAudio) (name: t('off'), detail: null, on: current == null, choose: () => select(null)),
+      for (final (:index, :label, :detail) in listTracks(
+        tracks,
+        languages: trackLanguages(session.profile, session.preferences, tracks, selected: current),
+        isConverted: playback.isConverted,
+      ))
+        (name: label, detail: detail, on: current == index, choose: () => select(index)),
+      if (canDrawIn)
         (
-          name: switch (shape) {
-            PictureShape.fit => t('picture_fit'),
-            PictureShape.stretch => t('picture_stretch'),
-            PictureShape.zoom => t('picture_zoom'),
-          },
-          on: session.platform.device.pictureShape.value == shape,
-          choose: () => player.setPictureShape(shape),
+          name: t('draw_in_subtitles'),
+          detail: t('draw_in_subtitles_detail'),
+          on: false,
+          choose: () => unawaited(playback.drawInSubtitles()),
         ),
     ];
+    show(
+      isAudio ? t('audio') : t('subtitles'),
+      [for (final (:name, detail: _, :on, :choose) in lines) (name: name, on: on, choose: choose)],
+      detail: (index) => lines[index].detail,
+      onBack: onBack,
+    );
   }
-  final audio = menu == _Menu.audio;
-  final tracks = audio ? state.audioStreams : state.subtitleStreams;
-  final current = audio ? state.audioIndex : state.subtitleIndex;
-  return [
-    if (!audio) (name: t('off'), on: current == null, choose: () => player.selectSubtitle(null)),
-    for (final MapEntry(key: index, value: name) in nameTracks(tracks).entries)
-      (
-        name: describeTrack(name),
-        on: current == index,
-        choose: () => audio ? player.selectAudio(index) : player.selectSubtitle(index),
-      ),
-    if (!audio && playback.canDrawInSubtitles && session.profile.policy?.enableVideoPlaybackTranscoding != false)
-      (name: t('draw_in_subtitles'), on: false, choose: playback.drawInSubtitles),
-  ];
 }
