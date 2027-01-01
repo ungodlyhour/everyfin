@@ -33,6 +33,7 @@ export 'src/books/text_reading.dart';
 export 'src/books/zip_archive.dart';
 export 'src/constants.dart';
 export 'src/display_zoom.dart';
+export 'src/follow_highlight.dart';
 export 'src/names/heard_names.dart';
 export 'src/names/name_index.dart';
 export 'src/names/number_keys.dart';

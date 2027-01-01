@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/remote.dart';
 import '../screens/screen_corner.dart';
 import 'button_row.dart';
-import 'highlight.dart';
 import 'room.dart';
 import 'whole_view.dart';
 

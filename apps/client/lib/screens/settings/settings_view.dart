@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../components/desk_field.dart';
 import '../../components/edges.dart';
 import '../../components/ended_by_back.dart';
-import '../../components/highlight.dart';
 import '../../components/keyboard_room.dart';
 import '../../components/kept_page.dart';
 import '../../components/observe.dart';

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../icons.dart';
@@ -11,7 +12,6 @@ import 'avatar.dart';
 import 'detail_text.dart';
 import 'edges.dart';
 import 'flag_switch.dart';
-import 'highlight.dart';
 import 'highlight_scroll.dart';
 import 'outside_gate.dart';
 import 'panel.dart';
