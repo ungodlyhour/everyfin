@@ -249,7 +249,6 @@ async function find() {
   await press(...repeat(5, 'down'));
   assert.match(await text(), /^Years/);
   await press('ok');
-  await see('.drawer .fins');
   await wait("/^\\d{4}$/.test((document.querySelector('.selected') || {}).textContent)");
   await press('ok', 'back');
   await wait(() => server.queries.some(q => q.get('years') && q.get('filters') === 'IsUnplayed'));
@@ -547,7 +546,7 @@ async function play() {
   console.log('Video ends music and refreshes the season, series and Home in place');
 
   await bar('Alex');
-  await press('right', 'ok');
+  await press(...repeat(6, 'down'), 'up', 'ok');
   await see('.address');
   await press('ok', 'ok');
   await see('.sign-in');
@@ -565,8 +564,8 @@ async function play() {
   console.log('Coming back after ten minutes asks again in the middle of a page');
 
   await bar('Alex');
-  await see('.person-actions');
-  await press('up', 'ok', 'down');
+  await see('.who .selected');
+  await press(...repeat(6, 'down'), 'ok', 'down');
   await see('.people .lock.selected');
   const pin = ['1', '2', '3', '4'];
   await press('ok', ...pin, '4', '4', '4', '4');
@@ -587,14 +586,14 @@ async function play() {
   await press('right', 'ok');
   await see('.home .card.selected');
   await bar('Sam');
-  await press('left', 'ok', '9', '9', '9', '9');
+  await press('ok', '9', '9', '9', '9');
   await see('.pin .wrong');
   assert.ok(!await run('document.querySelector(".home") !== null'));
   await press(...pin);
   await see('.home .card.selected');
   assert.equal(await text('.bar .button'), 'Alex');
   await bar('Alex');
-  await press('up', 'ok');
+  await press(...repeat(6, 'down'), 'ok');
   await see('.people .locked.selected');
   await press('down', 'right', 'right', 'ok', '1', '2', '3', '5');
   await see('.pin .wrong');
@@ -616,7 +615,7 @@ async function play() {
     let release;
     server.holdStop = new Promise(resolve => { release = resolve; });
     await bar(switchPerson ? 'Alex' : 'Settings');
-    if (switchPerson) await see('.people .face:nth-child(2).selected');
+    if (switchPerson) await see('.who .selected');
     else await press('ok', ...repeat(8, 'down'));
     await press('ok');
     if (!switchPerson) {

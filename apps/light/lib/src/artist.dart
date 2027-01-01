@@ -124,10 +124,7 @@ class _ArtistPlace {
       final found = await session.music.getArtist(artist.id!);
       void change() {
         // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-        if (!page.active ||
-            app.music?.isBusy == true ||
-            page.bar?.focused == true ||
-            page.root.querySelector('.side') != null) {
+        if (app.current != page || app.music?.isBusy == true || page.bar?.focused == true) {
           page.whenBrowsing = change;
           return;
         }

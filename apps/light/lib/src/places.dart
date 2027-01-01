@@ -69,6 +69,13 @@ class Places {
     tabs[place].open(returnHome);
   }
 
+  /// Opens the place once more, with the remote on the face. That has led to another page in between.
+  void returnToFace() {
+    preview = true;
+    at = 0;
+    tabs[current].open(returnHome);
+  }
+
   void returnHome() {
     preview = false;
     _mounted?.focused = false;
@@ -135,9 +142,9 @@ class _Bar {
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
-    focused = places.preview;
     note();
     tick();
+    focused = places.preview;
     if (focused) _select();
   }
 
@@ -175,7 +182,7 @@ class _Bar {
       final view = places.session.views.where((v) => v.id == place.id).firstOrNull;
       button.setAttribute('data-library', view?.collectionType?.value ?? '');
     }
-    if (i == places.current && places.current == places.at) button.classList.add('current');
+    if (i == places.current) button.classList.add('current');
   }
 
   void _showFace() {
@@ -255,7 +262,7 @@ class _Bar {
         places.returnHome();
       }
     } else if (key == Key.ok && places.at == 0) {
-      page.app.people(places.returnHome, over: page);
+      page.app.offerPeople(page, places.returnToFace);
     } else if (key == Key.down || key == Key.ok) {
       places.down = key == Key.down;
       _show(preview: false);
@@ -272,16 +279,11 @@ class _Bar {
   }
 }
 
-/// Who is here, in the corner of a page without the bar, and whether nothing is noted of what they watch.
-web.HTMLElement _corner(Page page, Session session) {
-  final corner = add(page.root, 'corner');
-  if (session.isUnnoted.value) add(corner, 'unnoted glyph visibilityOff');
-  avatar(corner, session, session.account);
-  return corner;
-}
-
-/// The [person] with the name and the face that they have by now.
+/// The [person] with the name and the face that they have by now. In a corner a sign says whether nothing is noted.
 web.HTMLElement avatar(web.Element parent, Session session, Account person) {
+  if (parent.classList.contains('corner')) {
+    add(parent, 'unnoted glyph visibilityOff').concealed = !session.isUnnoted.value;
+  }
   final now = session.platform.accounts.find(person.id) ?? person;
   final face = add(parent, 'avatar')..setAttribute('data-initial', String.fromCharCodes(now.userName.runes.take(1)));
   if (now.imageTag case final tag?) _portrait(session.platform, face, session.client, now.userId, tag);

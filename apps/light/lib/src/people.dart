@@ -13,56 +13,50 @@ extension People on App {
     unawaited(begin());
   }
 
-  void people(Action back, {Page? over, String? initial}) {
-    if (over == null && accounts.active.value?.pin != null) return lock();
-    if (over == null && accounts.all.value.isEmpty) return address(askExit);
-    final page = over == null ? open('people', back) : _overlay(over, 'people side');
-    // Somebody can get here from the bar before the page below it has anything to show.
-    if (over?.bar != null) page.behind = over;
+  /// Offers somebody else and what is about whoever is watching, over [page]: openPersonMenu in the client.
+  void offerPeople(Page page, Action back) {
+    final session = this.session!;
+    _WhoElse(this, session, page).offer(
+      back,
+      more: [
+        if (session.canGoUnnoted)
+          _option(
+            t('unnoted'),
+            () => _switchUnnoted(session, page),
+            detail: session.isUnnoted.value ? t('on') : t('off'),
+            icon: 'visibilityOff',
+          ),
+      ],
+    );
+  }
+
+  /// Says what that means, too.
+  void _switchUnnoted(Session session, Page page) {
+    final isUnnoted = session.player.isUnnoted.value = !session.isUnnoted.value;
+    page.corner.update();
+    toasts.show(
+      isUnnoted ? t('unnoted_on') : t('unnoted_off'),
+      title: isUnnoted ? t('unnoted') : null,
+      icon: isUnnoted ? 'visibilityOff' : 'visibility',
+      subject: 'unnoted',
+    );
+  }
+
+  void people(Action back, {String? initial}) {
+    if (accounts.active.value?.pin != null) return lock();
+    if (accounts.all.value.isEmpty) return address(askExit);
+    final page = open('people', back);
     final root = page.root;
     final all = accounts.all.value;
     final multiple = all.map((account) => account.serverId).toSet().length > 1;
     final tools = <web.HTMLElement>[];
     final actions = <Action>[];
-    void tool(web.HTMLElement element, Action action) {
-      tools.add(element);
-      actions.add(action);
-    }
-
-    if (over != null) {
-      final active = session!;
-      final head = add(root, 'person-head type-title', active.account.userName);
-      tool(add(head, 'button glyph settings'), () => settings(active, back));
-      final rows = add(root, 'person-actions');
-      void row(String icon, String title, String detail, Action action) {
-        final button = add(rows, 'button person-action');
-        add(button, 'glyph $icon');
-        add(button, 'option-label', title);
-        add(button, 'option-detail type-small', detail);
-        tool(button, action);
-      }
-
-      row('devices', t('sign_in_tv'), t('sign_in_tv_detail'), () => _approve(active, back));
-      if (active.canGoUnnoted) {
-        final flag = active.player.isUnnoted;
-        String detail() => flag.value ? t('on') : t('off');
-        row('visibilityOff', t('unnoted'), detail(), () {
-          if (!active.canGoUnnoted) return;
-          flag.value = !flag.value;
-          page.focus!.querySelector('.option-detail')!.textContent = detail();
-        });
-      }
-      final foot = add(root, 'person-foot type-heading', t('people_title'));
-      tool(add(foot, 'button', t('manage')), () => people(back));
-    } else {
-      add(root, 'heading', t('people_title'));
-    }
+    add(root, 'heading', t('people_title'));
     final line = add(root, 'faces');
     if (multiple || all.any((person) => person.isSignedOut)) line.classList.add('details');
     final faces = <web.HTMLElement>[];
     for (final person in all) {
       final face = add(line, person.pin == null ? 'face' : 'face locked');
-      if (over != null && person.id == accounts.active.value?.id) face.classList.add('present');
       faces.add(face);
       final portrait = add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
       final route = accounts.addressesOf(person.serverId);
@@ -75,23 +69,17 @@ extension People on App {
     final extra = add(line, 'face');
     faces.add(extra);
     add(extra, 'portrait glyph add');
-    add(extra, 'name', over == null ? t('add_person') : t('add'));
-    final first = over == null
-        ? all.indexWhere((p) => p.id == (initial ?? accounts.last?.id))
-        : all.indexWhere((p) => p.id != accounts.active.value?.id);
+    add(extra, 'name', t('add_person'));
+    final first = all.indexWhere((p) => p.id == (initial ?? accounts.last?.id));
     final remote = Remote([faces.length], column: first < 0 ? 0 : first);
-    final width = over == null ? widthOf('canvas') - size('gutter') * 2 : size('panel') - 2 * size('tick');
-    final count = size('faceCount');
-    final step = over == null ? size('faceSlot') : (width / (faces.length > count ? count - 0.5 : count)).floor();
-    if (over != null) line.style.setProperty('--slot', '${step}px');
-    final below = over == null ? add(root, 'face-actions') : null;
+    final width = widthOf('canvas') - size('gutter') * 2;
+    final below = add(root, 'face-actions');
     Account? person() => all.elementAtOrNull(remote.column);
     void again() => people(back, initial: person()?.id);
     void select() {
       page.select(faces[remote.column]);
-      final strip = Strip(count: faces.length, step: step, extent: width, focus: remote.column);
+      final strip = Strip(count: faces.length, step: size('faceSlot'), extent: width, focus: remote.column);
       line.style.transform = 'translateX(-${strip.offset}px)';
-      if (below == null) return;
       tools.clear();
       actions.clear();
       below.textContent = '';
@@ -101,7 +89,8 @@ extension People on App {
         final button = add(below, 'button $icon');
         add(button, 'glyph $icon');
         add(button, 'word', label);
-        tool(button, action);
+        tools.add(button);
+        actions.add(action);
       }
 
       button(
@@ -120,26 +109,18 @@ extension People on App {
       final index = tools.indexWhere((button) => button == page.focus);
       if (index >= 0) {
         if (key == Key.ok) return actions[index]();
-        if (over == null && key == Key.up || over != null && key == Key.down && index == tools.length - 1)
-          return select();
-        final previous = over == null ? Key.left : Key.up;
-        final next = over == null ? Key.right : Key.down;
-        if (key == previous && index > 0) page.select(tools[index - 1]);
-        if (key == next && index < tools.length - 1) page.select(tools[index + 1]);
+        if (key == Key.up) return select();
+        if (key == Key.left && index > 0) page.select(tools[index - 1]);
+        if (key == Key.right && index < tools.length - 1) page.select(tools[index + 1]);
         return;
       }
-      if (key == Key.up) {
-        if (over == null) return page.upToMusic();
-        return page.select(tools.last);
-      }
-      if (key == Key.down && below != null && tools.isNotEmpty) return page.select(tools.first);
+      if (key == Key.up) return page.upToMusic();
+      if (key == Key.down && tools.isNotEmpty) return page.select(tools.first);
       if (remote.move(key)) return select();
       if (key != Key.ok) return;
       final account = person();
       if (account == null) {
         address(again, all.isEmpty ? '' : accounts.addressesOf(all.first.serverId)!.address.toString());
-      } else if (over != null && account.id == accounts.active.value?.id) {
-        page.back();
       } else {
         _switchTo(account, again);
       }

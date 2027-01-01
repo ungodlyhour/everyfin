@@ -127,9 +127,9 @@ async function checkFailure() {
   await press('Enter');
   await see('.large-failure .selected');
   await press('Right', 'Right', 'Enter');
-  await see('.people.side');
+  await see('.who .selected');
   await press('Escape');
-  await gone('.people');
+  await gone('.who');
   await see('.large-failure .selected');
   // The page looks by itself on coming back, and would have the places before anybody presses.
   await rest(500);

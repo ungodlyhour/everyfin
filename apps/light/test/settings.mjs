@@ -44,7 +44,7 @@ const say = (MessageType, Data = {}) => it.lines.forEach(line => line.say({ Mess
 const names = () => all('.setting .option-label');
 
 async function reach(name) {
-  await press(...Array(24).fill('Up'));
+  for (let i = 0; i < 24 && !await run("document.querySelector('.setting').matches('.selected')"); i++) await press('Up');
   for (let i = 0; i < 24 && !(await lit()).startsWith(name); i++) await press('Down');
   assert.ok((await lit()).startsWith(name), `${name} and not ${await lit()}`);
 }
@@ -147,6 +147,38 @@ async function checkPlace() {
   console.log('A server can have two addresses, and says what it does');
 }
 
+/** Up from the first line leads on to what is above it, also where there is only something to read. */
+async function checkAbove() {
+  await open('Home');
+  await press('Up');
+  await see('.navigation .selected[data-settings]');
+  await press('Down');
+  await see('.setting-name.selected');
+  await open('Home');
+  await reach('Rows');
+  await press('Enter');
+  await see('.alone .setting.selected');
+  const first = await lit();
+  await press('Up');
+  await see('.alone .corner.selected');
+  await press('Down');
+  assert.equal(await lit(), first);
+  await press('Escape');
+  await isLit('Rows');
+
+  await open('About Everyfin');
+  await reach('Privacy');
+  await press('Enter');
+  await see('.alone .about-text');
+  await press('Up');
+  await see('.alone .corner.selected');
+  await press('Enter');
+  await see('.who .selected');
+  await press('Escape', 'Escape', 'Escape');
+  await isLit('Privacy');
+  console.log('Up from a page of the settings leads to the places or to the face');
+}
+
 async function checkPlayback() {
   await open('Playback');
   await wait(async () => /Preferred audio language\s*German/.test(await text('.setting-pane')));
@@ -199,6 +231,7 @@ try {
   await see('.setting-name.selected');
   await checkOwn();
   await checkPlace();
+  await checkAbove();
   await checkPlayback();
   await checkNotices();
   assert.deepEqual(page.problems, []);

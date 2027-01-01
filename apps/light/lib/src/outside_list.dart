@@ -11,6 +11,7 @@ extension OutsideLists on App {
     int index = 0,
   }) {
     final page = open('outside outside-list library', back);
+    if (page.bar == null) _corner(page, session);
     add(page.root, 'list-name type-title', title);
     final window = add(page.root, 'grid');
     final track = add(window, 'track');

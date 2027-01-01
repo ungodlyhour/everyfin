@@ -645,7 +645,7 @@ The simple home page has pages of its own over the same classes as the client. `
 
 A page that could not be loaded is a `_Failure`, as `ErrorPanel` is in the client. `App.load` gives it what helps besides another attempt, and it asks again by itself while somebody sees it. A list with nothing in it has `_offer` in its middle, with a button for what OK does, or `_sign` when it failed. `MissedPictures` keeps what brings a picture that failed, whether an image element asks for it or `Outside` does. It tries the first of them until the server answers, and then the others. One that the server does not have is left out.
 
-The panel with the people is a page of its own, because the one below it may still be loading and would take its keys back once it is done. `Page.behind` lets that one go on without any keys. What would take its place on the screen waits in `Page.whenInFront` until the panel is gone.
+The menu with the people, `_WhoElse`, is a page of its own like every menu. From the bar the page below it may still be loading and would take its keys back once it is done. `Page.behind` lets that one go on without any keys. What would take its place on the screen waits in `Page.whenInFront` until the menu is gone. Where there is no bar, `Page.upToMusic` ends at the face in the corner. `_CornerStop` has the keys there, and remembers what the page would have highlighted meanwhile.
 
 As in the client, `problem` says why something could not be loaded and `_explain` why something was not done. The same refusal reads differently in the two, because what stands in front of a server can also refuse a page. `_explainStart` is for Home.
 

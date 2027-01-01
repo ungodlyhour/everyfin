@@ -97,7 +97,7 @@ html, body {
 .clock { color: var(--textMuted); margin-left: var(--buttonPad); }
 .unnoted { color: var(--textMuted); margin-left: var(--buttonPad); font-size: var(--unnotedSign); }
 .unnoted[hidden], .corner[hidden] { display: none; }
-.corner .unnoted { margin: 0 calc(var(--cornerGap) + (var(--cornerFace) - var(--avatar)) / 2) 0 0; }
+.corner .unnoted { margin: 0 var(--cornerGap) 0 0; }
 .backdrop, .backdrop::after { position: absolute; top: 0; right: 0; }
 .backdrop { width: var(--backdrop-w); height: var(--backdrop-h); }
 .backdrop::after {
@@ -148,7 +148,9 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .spotlight .heading { position: relative; bottom: calc(var(--overlap) / 2); }
 .spotlight .overview { position: relative; top: var(--overlap); }
 .detail .viewport { top: 0; }
-.corner { position: absolute; display: flex; align-items: center; right: calc(var(--gutter) - var(--cornerInset) + (var(--cornerFace) - var(--avatar)) / 2); top: calc(var(--cornerTop) + (var(--corner) - var(--avatar)) / 2); }
+.corner { position: absolute; z-index: 1; top: var(--cornerTop); right: calc(var(--gutter) - var(--cornerInset)); height: var(--corner); display: flex; align-items: center; }
+.corner .avatar { margin: 0 calc((var(--cornerFace) - var(--avatar)) / 2); }
+.corner.selected::before { content: ''; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: var(--cornerFace); border-radius: var(--radius); background: var(--focus); }
 .hero {
   position: absolute;
   top: calc(0px - var(--detailHeight) - var(--buttonsHeight) - var(--detailSpace));
@@ -213,8 +215,8 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .faces { justify-content: center; max-width: 100%; height: calc(var(--face) + var(--faceWords)); }
 .portrait.glyph { font-size: var(--addSize); line-height: var(--face); color: var(--textMuted); }
-.people:not(.side) { overflow: hidden; }
-.people:not(.side) .faces { margin-right: var(--faceGap); }
+.people { overflow: hidden; }
+.people .faces { margin-right: var(--faceGap); }
 .side {
   z-index: 5; position: absolute; top: 0; right: 0; width: var(--panel); background: var(--surface);
   padding: var(--navHeight) var(--tick) var(--tick); overflow: hidden; box-shadow: 0 0 var(--titleTop) var(--ground);
@@ -225,21 +227,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .item-menu .heading { font-size: var(--title-fontSize); margin: 0 var(--buttonPad) var(--count); }
 .item-menu .button { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; margin-top: var(--smallGap); }
 .item-menu .message { position: static; }
-.person-head, .person-foot { display: flex; width: 100%; align-items: center; justify-content: space-between; padding-left: var(--cardGap); }
-.person-head { margin-bottom: var(--buttonPad); }
-.person-foot { border-top: var(--overlap) solid var(--surfaceRaised); padding-top: var(--smallGap); }
 .side .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
-.side .faces {
-  width: 100%; height: calc(var(--smallFace) + 2 * var(--faceRing) + var(--faceSpace) + var(--faceName));
-  justify-content: flex-start; margin-top: var(--lineInset); padding-top: var(--faceRing);
-}
-.side .faces.details { height: calc(var(--smallFace) + 2 * var(--faceRing) + var(--faceSpace) + 2 * var(--faceName)); }
-.side .face { width: var(--slot); }
-.side .portrait { width: var(--smallFace); height: var(--smallFace); margin-bottom: calc(var(--faceRing) + var(--faceSpace)); font-size: var(--sign); line-height: var(--smallFace); }
-.side .portrait.add { font-size: var(--faceAdd); color: var(--text); }
-.side .face.present .portrait { box-shadow: 0 0 0 var(--border) var(--surface), 0 0 0 var(--faceRing) var(--accent); }
-.side .face.present.selected .portrait { box-shadow: 0 0 0 var(--border) var(--focus), 0 0 0 var(--faceRing) var(--accent); }
-.side .name, .side .label { font-size: var(--small-fontSize); }
 .login-list .brand, .sign-in .brand, .address .brand, .quick .brand, .settings .brand { display: none; }
 .login-list .panel, .sign-in .panel, .address .panel, .quick .panel {
   top: var(--signInTop); left: var(--signInLeft); transform: none; width: calc((var(--canvas-w) - var(--signInLeft))/2);
@@ -549,14 +537,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .saver, .saver-content { position: absolute; top: 0; right: 0; left: 0; bottom: 0; background: var(--black); z-index: 6; }
 .saver .moving { color: var(--text); }
 
-.person-actions { width: 100%; flex: 1; }
-.person-action { position: relative; display: flex; flex-direction: column; justify-content: center; height: calc(var(--optionHeight) - var(--smallGap)); margin: var(--overlap) 0; padding: 0 var(--optionInset); }
-.person-action:not(.selected) { background: var(--clear); color: var(--text); }
-.person-action .option-detail { color: var(--textMuted); }
-.person-action.selected .option-detail { color: var(--surfaceRaised); }
-.person-action .glyph { position: absolute; left: var(--optionInset); margin-left: var(--smallGap); }
-.person-action .glyph ~ div { margin-left: var(--navHeight); }
-.people .face:not(.selected):not(.present) { color: var(--textMuted); }
+.people .face:not(.selected) { color: var(--textMuted); }
 .people .face .name .glyph { font-size: var(--pinLock); margin-left: var(--badgeGap); }
 .face-actions { display: flex; align-items: center; height: var(--personActions); margin-top: var(--actionsGap); }
 .face-actions .button { display: flex; align-items: center; margin: 0 calc(var(--buttonGap)/2); }

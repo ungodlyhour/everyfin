@@ -180,7 +180,8 @@ extension PlaylistPage on App {
           if (side) {
             if (key == Key.ok) return buttons[action].invoke();
             if (key == Key.right && total > 0) side = false;
-            if (key == Key.up && action > 0) action--;
+            if (key == Key.up && action == 0) return page.upToMusic();
+            if (key == Key.up) action--;
             if (key == Key.down && action < buttons.length - 1) action++;
           } else {
             if (key == Key.ok) {
@@ -191,6 +192,7 @@ extension PlaylistPage on App {
               return;
             }
             if (key == Key.left && lifted == null) side = true;
+            if (key == Key.up && index == 0 && lifted == null) return page.upToMusic();
             if (key == Key.up && index > 0) index--;
             if (key == Key.down && index < total - 1) index++;
             unawaited(entries.visit(index));

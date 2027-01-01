@@ -167,10 +167,10 @@ async function atTV(test, { origin } = server) {
     await press('Up');
     await wait("!!document.querySelector('.bar .selected')");
     await press('Left', 'Left', 'Left', 'Enter');
-    await see('.people.side');
-    for (let i = 0; i < 6 && !(await run("document.querySelector('.selected').textContent")).includes('Manage'); i++) await press('Up');
+    await see('.who .selected');
+    for (let i = 0; i < 6 && !(await run("document.querySelector('.selected').textContent")).includes('Manage'); i++) await press('Down');
     await press('Enter');
-    await see('.people:not(.side)');
+    await see('.people');
     await press('Right', 'Enter');
   };
   try {

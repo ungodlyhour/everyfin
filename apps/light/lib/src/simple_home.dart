@@ -216,7 +216,7 @@ class _LargeFailure {
       _large(t('try_again'), _retry),
       if (about case ServerUnreachable() || RequestRejected(isUnauthorized: true))
         _large(t('server_find'), () => app.findServer(_session, app.startAgain), icon: 'search'),
-      _large(t('switch_person'), () => app.people(app.startAgain, over: _page), icon: 'switchPerson'),
+      _large(t('switch_person'), () => app.offerPeople(_page, app.startAgain), icon: 'switchPerson'),
       if (reason == t('error_unexpected')) _large(t('report_send'), () => unawaited(app._report(_page))),
     ]);
   }

@@ -102,6 +102,7 @@ class _Schedule {
 
   void press(Key key, Action resume) {
     if (key == Key.ok) return open(resume);
+    if (key == Key.up && index == 0) return page.upToMusic();
     if (key == Key.up || key == Key.down) _move(key == Key.up ? -1 : 1);
   }
 }
@@ -117,6 +118,7 @@ extension SchedulePages on App {
       },
       (total) {
         final page = open('coming-list', back);
+        _corner(page, session);
         add(page.root, 'list-name type-title', name);
         if (total == 0) {
           add(page.root, 'empty', t('programmes_empty'));
@@ -216,6 +218,7 @@ extension SchedulePages on App {
         } else if (tv.canRecord) {
           if (key == Key.ok) return choices[at].press();
           if (key == Key.right && schedule != null) onList = true;
+          if (key == Key.up && at == 0) return page.upToMusic();
           if (key == Key.up || key == Key.down) at = (at + (key == Key.up ? -1 : 1)).clamp(0, choices.length - 1);
         }
         draw();

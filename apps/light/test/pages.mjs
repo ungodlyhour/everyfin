@@ -189,8 +189,8 @@ try {
   await press('Escape', 'Escape');
   assert.match(await selected(), /Caminandes/);
   await press('Up', 'Up', 'Up', 'Up', 'Up', 'Left', 'Left', 'Enter');
-  await see('.people');
-  await press('Right', 'Enter');
+  await see('.who .selected');
+  await press(...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
   await press('Enter', 'Enter');
   await see('.sign-in');
@@ -382,7 +382,7 @@ try {
   await see('.home');
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
-  await press('Up', 'Left', 'Left', 'Enter', 'Enter');
+  await press('Up', 'Left', 'Left', 'Enter', 'Escape');
   await see('.bar .button.selected');
   assert.equal(await selected(), 'Sam', 'The panel leads back to the face');
   await see('.home .row + .row .card img');
@@ -396,7 +396,7 @@ try {
   assert.ok(await run("document.querySelector('.card.selected').getBoundingClientRect().right <= innerWidth"));
   assert.deepEqual(page.problems, []);
   assert.deepEqual(server.reports, []);
-  await press('Up', 'Up', 'Left', 'Left', 'Enter', 'Up', 'Enter');
+  await press('Up', 'Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Enter');
   await see('.people .face-actions');
   await press('Down', 'Right', 'Enter');
   await see('.remove-person .selected');

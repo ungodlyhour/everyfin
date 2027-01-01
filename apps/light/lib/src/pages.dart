@@ -49,6 +49,7 @@ part 'care_page.dart';
 part 'care_pick.dart';
 part 'catalogue.dart';
 part 'collection.dart';
+part 'corner.dart';
 part 'details.dart';
 part 'details_outside.dart';
 part 'discover.dart';
@@ -120,6 +121,7 @@ part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
 part 'while_seen.dart';
+part 'who_else.dart';
 
 typedef Action = void Function();
 
@@ -201,6 +203,9 @@ class App {
   _Arrivals? arrivals;
 
   bool away = false;
+
+  /// Whether the key that is at work comes again because somebody holds it down.
+  bool isKeyHeld = false;
   int absences = 0;
   bool noticePress() {
     if (away) return true;
@@ -262,6 +267,7 @@ class App {
           if (keys.press(name, repeat: event.repeat)) return event.preventDefault();
         }
         if (noticePress()) return event.preventDefault();
+        isKeyHeld = event.repeat;
         final page = current;
         if (page == null) return;
         if (key == null) {
@@ -280,7 +286,7 @@ class App {
           return;
         }
         if (music?.press(key, repeat: event.repeat) ?? false) return;
-        if (page.handleBar(key)) return;
+        if (page.handleBar(key) || page.corner.press(key)) return;
         if (key == Key.back && page.bar != null && page.isBegun?.call() != true) return page.bar!.enter();
         if (key == Key.ok &&
             page.hold != null &&
@@ -351,7 +357,8 @@ class App {
   }
 
   /// Whether the highlight is above the page, or on the song below it.
-  bool get _isOnBar => (current?.bar?.focused ?? false) || music?.selected == true;
+  bool get _isOnBar =>
+      (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
   Page open(String name, Action back) {
     current?.cancelHold();
@@ -400,6 +407,7 @@ class App {
     _Again every = _onceThere,
   }) async {
     final page = open('loading', back);
+    _cornerOnWay(page);
     waiting(page.root);
     void again() => load(ask, show, back, describe: describe, steps: steps, onFailure: onFailure, every: every);
     try {
@@ -453,9 +461,12 @@ class Page {
   void Function(String)? onDigit;
   _Bar? bar;
   bool handleBar(Key key) => bar?.press(key) ?? false;
+  late final corner = _CornerStop(this);
   void upToMusic() {
     if (bar != null && !bar!.focused) return bar!.enter();
-    app.music?.select();
+    // Whoever holds the key to get to the top of a list wants to stop there.
+    if (app.isKeyHeld) return;
+    app.music?.visible == true ? app.music!.select() : corner.enter();
   }
 
   bool saving = false;
@@ -503,7 +514,7 @@ class Page {
       return;
     }
     if (app.music case final strip? when strip.selected) return strip.remember(next);
-    highlight(next);
+    corner.isSelected ? corner.remember(next) : highlight(next);
   }
 
   web.HTMLElement? _covered;

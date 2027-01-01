@@ -87,9 +87,10 @@ class _SettingSheet {
   }
 
   void press(Key key) {
+    if (key == Key.up && at == 0) return page.upToMusic();
     if (key == Key.up || key == Key.down) {
       final next = at + (key == Key.up ? -1 : 1);
-      if (next < 0 || next >= _rows.length) return;
+      if (next >= _rows.length) return;
       at = next;
       _light();
     } else if (key == Key.ok && !isEmpty) {
@@ -186,6 +187,12 @@ class _Settings {
       sheet = _SettingSheet(page, session, pane, groups, head: head, still: still, at: row ?? 0);
     }
 
+    void toNames() {
+      row = null;
+      sheet.leave();
+      light();
+    }
+
     void enter() {
       if (place != subject) open();
       if (sheet.isEmpty) return;
@@ -215,18 +222,15 @@ class _Settings {
       if (sheet.panel.open) return sheet.panel.press(key);
       if (page.handleBar(key)) return;
       if (row != null) {
-        if (key == Key.back || key == Key.left) {
-          row = null;
-          sheet.leave();
-          return light();
+        if (key == Key.back || key == Key.left) return toNames();
+        if (key == Key.up && sheet.at == 0 && page.bar != null) {
+          toNames();
+          return page.upToMusic();
         }
         // Whatever it leads to comes back to this row.
         if (key == Key.ok) row = sheet.at;
         sheet.press(key);
-        if (sheet.isEmpty) {
-          row = null;
-          light();
-        }
+        if (sheet.isEmpty) toNames();
         return;
       }
       if (key == Key.back) return back();
@@ -681,6 +685,7 @@ class _Settings {
     var offset = 0;
     page.press = (key) {
       if (key == Key.back) return previous();
+      if (key == Key.up && offset == 0) return page.upToMusic();
       if (key != Key.up && key != Key.down) return;
       final most = max(0, sheet.offsetHeight - window.clientHeight);
       offset = (offset + (key == Key.up ? -1 : 1) * window.clientHeight ~/ 2).clamp(0, most);

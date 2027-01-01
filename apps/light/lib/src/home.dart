@@ -14,7 +14,7 @@ extension HomePage on App {
     steps: (error) => [
       if (error case ServerUnreachable() || RequestRejected(isUnauthorized: true))
         (label: t('server_find'), icon: 'search', choose: () => findServer(session, startAgain)),
-      (label: t('switch_person'), icon: 'switchPerson', choose: () => people(startAgain, over: current)),
+      (label: t('switch_person'), icon: 'switchPerson', choose: () => offerPeople(current!, startAgain)),
     ],
   );
 }
@@ -54,7 +54,7 @@ class _Home {
     /// Another device of this person can have changed the size and the typeface. Both come at once.
     var isDue = false;
     void again() {
-      if (!page.active || _app.music?.selected == true || page.root.querySelector('.side') != null) {
+      if (_app.current != page || _app.music?.selected == true) {
         page.whenBrowsing = again;
         return;
       }

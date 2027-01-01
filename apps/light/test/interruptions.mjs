@@ -27,7 +27,7 @@ export async function checkSwitch(controls) {
   await press('Escape', 'Escape', 'Escape');
   await see('.home .card.selected');
   server.approved = true;
-  await press('Up', 'Left', 'Left', 'Enter', 'Right', 'Enter');
+  await press('Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Up', 'Enter');
   await see('.address');
   await press('Enter', 'Enter');
   await see('.sign-in');
@@ -39,7 +39,7 @@ export async function checkSwitch(controls) {
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   release();
   await wait(() => server.saved?.clock_shown?.[0] === 'off');
-  await press('Up', 'Left', 'Left', 'Enter', 'Up', 'Enter', 'Left');
+  await press('Up', 'Left', 'Left', 'Enter', ...Array(5).fill('Down'), 'Enter', 'Left');
   await see('.people .face.selected');
   assert.match(await text('.face.selected'), /Alex/);
   await press('Down', 'Right', 'Enter');
@@ -86,7 +86,7 @@ export async function checkRows({run, press, see, server, wait, advance}) {
   for (const panel of [true, false]) {
     if (panel) await press('Up', 'Left', 'Left', 'Enter');
     else await press('Escape', 'Escape');
-    const where = panel ? '.people.side .selected' : '.question .selected';
+    const where = panel ? '.who .selected' : '.question .selected';
     await see(where);
     const value = panel ? 'on' : 'off';
     server.followed = { merged_next_up: [value, panel ? 1 : 2] };

@@ -11,6 +11,7 @@ Duration? _onceThere(Object error) => error is ServerUnreachable ? retryDelay : 
 /// Why a page could not be loaded, with buttons beside each other for what helps: ErrorPanel in the client.
 class _Failure {
   _Failure(App app, Action back, this._describe, List<_Step> steps) : page = app.open('failure', back) {
+    _cornerOnWay(page);
     final panel = add(page.root, 'panel');
     add(panel, 'glyph error');
     _words = add(panel, 'heading');
@@ -60,7 +61,7 @@ class _Failure {
       try {
         final answer = await ask();
         // Whatever is over the page keeps it as it is. The next answer comes soon.
-        if (page.active && app.music?.selected != true && page.root.querySelector('.side') == null) {
+        if (app.current == page && app.music?.selected != true) {
           app._show(page, () => show(answer));
         }
       } on Exception catch (error) {
@@ -75,10 +76,13 @@ class _Failure {
 }
 
 extension Failures on App {
-  /// Puts another page in the place of [page]. Whoever is on the places above it stays there.
+  /// Puts another page in the place of [page]. Whoever is on the places above it, on the face or on the song stays there.
   void _show(Page page, Action show) {
     if (page.bar case final bar?) places!.preview = bar.focused;
+    final (wasOnFace, wasOnSong) = (page.corner.isSelected, music?.selected == true);
     show();
+    if (wasOnFace) current!.corner.enter();
+    if (wasOnSong && !music!.selected) music!.select();
   }
 
   /// What was written down for whoever runs the server, sent from [page].

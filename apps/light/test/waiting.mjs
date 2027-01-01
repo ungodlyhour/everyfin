@@ -69,9 +69,9 @@ async function checkStart() {
   const edges = await run("Array.from(document.querySelectorAll('.failure .button'), one => one.getBoundingClientRect()).map(({ top, left }) => [top, left])");
   assert.ok(edges.every(([top]) => top === edges[0][0]) && edges[0][1] < edges[1][1], 'beside each other');
   await press('Right', 'Right', 'Right', 'Enter');
-  await see('.people.side .selected');
+  await see('.who .selected');
   await press('Escape');
-  await gone('.people.side');
+  await gone('.who');
   assert.equal(await lit(), 'Switch person');
   refused = null;
   await see('.home .card.selected');
@@ -155,13 +155,13 @@ async function checkLate() {
   assert.equal(await run("getComputedStyle(document.querySelector('.library .empty .fins')).visibility"), 'visible');
   await goTo('Alex');
   await press('Enter');
-  await see('.people.side .selected');
+  await see('.who .selected');
   await letGo();
   await see('.library .grid .card .caption');
   await see('.library .grid .card img');
-  assert.ok(await run("!!document.querySelector('.people.side .selected') && document.querySelectorAll('.selected').length === 1"), 'They are drawn under the panel');
+  assert.ok(await run("!!document.querySelector('.who .selected') && document.querySelectorAll('.selected').length === 1"), 'They are drawn under the panel');
   await press('Escape');
-  await gone('.people.side');
+  await gone('.who');
 
   // So does what somebody watches elsewhere.
   const card = "Array.from(document.querySelectorAll('.library .card')).find(card => !card.querySelector('.watched') && card.querySelector('.caption'))";
@@ -194,6 +194,22 @@ async function checkLate() {
   assert.ok(await run("document.querySelector('.navigation .selected').textContent === 'Music'"));
   await press('Escape');
   await see('.home .card.selected');
+
+  // The same goes for the face above a page that is still to come.
+  late = /^GET \/Items\/[0-9a-f]{32}(\?|$)/;
+  await press('Enter');
+  await see('.loading .fins');
+  await press('Up');
+  await see('.loading .corner.selected');
+  await letGo();
+  await see('.detail .actions .button');
+  await see('.detail .corner.selected');
+  await press('Enter');
+  await see('.who .selected');
+  await press('Escape', 'Down');
+  await see('.detail .actions .selected');
+  await press('Escape');
+  await see('.home .card.selected');
   console.log('Fins stand where something is late, and it takes nothing from whoever has gone on');
 }
 
@@ -209,13 +225,16 @@ async function checkFace() {
   assert.equal(await run("document.querySelector('.navigation .unnoted').offsetWidth"), 0);
   await goTo('Alex');
   await press('Enter');
-  await see('.people.side .selected');
-  for (let i = 0; i < 12 && !(await lit()).startsWith("Don't note what I watch"); i++) await press('Up');
+  await see('.who .selected');
+  for (let i = 0; i < 12 && !(await lit()).startsWith("Don't note what I watch"); i++) await press('Down');
   await press('Enter');
   await wait("document.querySelector('.navigation .unnoted').offsetWidth > 0");
+  assert.match(await text('.recording-notice'), /^Don't note what I watch\s+Your server keeps nothing/);
+  await press('Enter');
+  await see('.who .selected');
+  for (let i = 0; i < 12 && !(await lit()).startsWith("Don't note what I watch"); i++) await press('Down');
   await press('Enter');
   await wait("document.querySelector('.navigation .unnoted').offsetWidth === 0");
-  await press('Escape');
   console.log('A face comes later, and a sign beside the clock says that nothing is noted');
 }
 

@@ -1,8 +1,4 @@
 /* Looking after the home page of somebody else. */
-.care .corner, .large-list .corner {
-  position: absolute; z-index: 1; right: calc(var(--gutter) - var(--cornerInset)); top: var(--cornerTop); width: var(--cornerPerson); height: var(--corner);
-  display: flex; align-items: center; justify-content: center;
-}
 .care { height: 100%; overflow: hidden; }
 .care-sheet { position: relative; min-height: 100%; display: flex; align-items: center; padding: var(--titleTop) var(--gutter) var(--stepFoot); }
 .care-row { flex: 1; min-width: 0; display: flex; align-items: center; }

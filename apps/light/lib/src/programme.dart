@@ -253,6 +253,7 @@ extension ProgrammePages on App {
       page.press = (key) {
         if (key == Key.back) return dismiss();
         if (key == Key.ok) return buttons[at].press();
+        if (key == Key.up) return page.upToMusic();
         if (key == Key.left || key == Key.right) {
           at += key == Key.left ? -1 : 1;
           focus();
