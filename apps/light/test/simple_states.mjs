@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serveSimple } from './simple_server.mjs';
-import { handsOn } from './hands.mjs';
+import { clock, handsOn } from './hands.mjs';
 
 const REQUEST = '0123456789abcdef0123456789abcdef';
 const PIN = [1, 2, 3, 4];
@@ -19,34 +19,6 @@ const it = await serveSimple(process.env.LIGHT_BUILD, {
 let answer;
 it.hold = new Promise(done => { answer = done; });
 
-/** Whatever takes minutes waits until [skip] says that they are over. While the TV is asleep nothing happens. */
-const clock = `(() => {
-  let ahead = 0;
-  const long = new Map(), now = performance.now.bind(performance), date = Date.now, set = setTimeout, clear = clearTimeout;
-  const again = setInterval, end = clearInterval;
-  performance.now = () => now() + ahead;
-  Date.now = () => date() + ahead;
-  window.setTimeout = (work, time, ...more) => {
-    const timer = set(work, time, ...more);
-    if (time >= 60000) long.set(timer, { work, at: performance.now() + time });
-    return timer;
-  };
-  window.clearTimeout = timer => { long.delete(timer); clear(timer); };
-  window.setInterval = (work, time, ...more) => {
-    const timer = again(work, time, ...more);
-    if (time >= 60000) long.set(timer, { work, at: performance.now() + time, every: time });
-    return timer;
-  };
-  window.clearInterval = timer => { long.delete(timer); end(timer); };
-  window.sleep = time => { ahead += time; };
-  window.skip = time => {
-    ahead += time;
-    for (const [timer, one] of [...long]) if (one.at <= performance.now() && long.has(timer)) {
-      one.every ? one.at = performance.now() + one.every : clearTimeout(timer);
-      one.work();
-    }
-  };
-})();`;
 const early = clock + it.signIn(['Alex', 'Sam'], {}, { pins: { Sam: PIN.join('') }, device: { screensaver: 'clock', screensaver_minutes: '5' } });
 const page = await openBrowser(process.env.BROWSER, it.server.origin, { early });
 const { see, gone, press, run, wait, text, all, rest } = handsOn(page);

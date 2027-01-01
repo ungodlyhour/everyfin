@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:core/web.dart';
-import 'package:core/words.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart';
 import 'package:web/web.dart' as web;

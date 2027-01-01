@@ -112,8 +112,14 @@ class _Bar {
     }
 
     tick();
-    _stop = places.session.preferences.hasClock.listen((_) => tick());
-    _minute = Timer.periodic(const Duration(minutes: 1), (_) => tick());
+    final minute = EveryMinute(page.app.platform.clock, tick);
+    _stops = [
+      minute.stop,
+      reading.listen((_) => tick()),
+      places.session.preferences.hasClock.listen((_) => tick()),
+      // A TV that sleeps keeps its timers waiting.
+      places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
+    ];
     focused = places.preview;
     if (focused) _select();
   }
@@ -122,8 +128,7 @@ class _Bar {
   final Page page;
   final buttons = <web.HTMLElement>[];
   late final web.HTMLElement track;
-  late final Action _stop;
-  late final Timer _minute;
+  late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
   bool focused = false;
@@ -171,8 +176,9 @@ class _Bar {
 
   void dispose() {
     places._mounted = null;
-    _stop();
-    _minute.cancel();
+    for (final stop in _stops) {
+      stop();
+    }
     _change?.cancel();
   }
 

@@ -1,6 +1,35 @@
 const keys = { PageUp: 33, PageDown: 34, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40, MediaPlayPause: 179, MediaStop: 178, MediaTrackNext: 176, MediaTrackPrevious: 177 };
 for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 
+/** Whatever takes minutes waits until [skip] says that they are over. While the TV is asleep nothing happens. */
+export const clock = `(() => {
+  let ahead = 0;
+  const long = new Map(), now = performance.now.bind(performance), date = Date.now, set = setTimeout, clear = clearTimeout;
+  const again = setInterval, end = clearInterval;
+  performance.now = () => now() + ahead;
+  Date.now = () => date() + ahead;
+  window.setTimeout = (work, time, ...more) => {
+    const timer = set(work, time, ...more);
+    if (time >= 60000) long.set(timer, { work, at: performance.now() + time });
+    return timer;
+  };
+  window.clearTimeout = timer => { long.delete(timer); clear(timer); };
+  window.setInterval = (work, time, ...more) => {
+    const timer = again(work, time, ...more);
+    if (time >= 60000) long.set(timer, { work, at: performance.now() + time, every: time });
+    return timer;
+  };
+  window.clearInterval = timer => { long.delete(timer); end(timer); };
+  window.sleep = time => { ahead += time; };
+  window.skip = time => {
+    ahead += time;
+    for (const [timer, one] of [...long]) if (one.at <= performance.now() && long.has(timer)) {
+      one.every ? one.at = performance.now() + one.every : clearTimeout(timer);
+      one.work();
+    }
+  };
+})();`;
+
 /** A remote for the [page] of a browser, and eyes for what is on it. */
 export function handsOn(page) {
   const run = code => page.run(code);

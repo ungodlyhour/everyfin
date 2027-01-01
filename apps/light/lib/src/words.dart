@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:core/words.dart';
 
 export 'package:core/format.dart';
-export 'package:core/words.dart' show t, plural, formatNumber;
+export 'package:core/words.dart' show t, plural, formatNumber, reading;
 
 const version = String.fromEnvironment('VERSION');
 const appName = 'Everyfin';
