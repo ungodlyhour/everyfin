@@ -107,6 +107,7 @@ class _LivePage {
         _press(key);
       }
       ..control = _control
+      ..controlBelow = _steer
       ..lit = (() => listing == null ? null : guide.channels.value[cursor.place.value.row])
       ..onChannel = _step
       ..onDigit = (digit) {
@@ -193,12 +194,16 @@ class _LivePage {
   }
 
   void _control(ControlRequest request) {
-    if (request case ControlPress(button: ControlButton.stop)) return stop();
-    if (dial.open || options.open) return;
+    if (!request.isPlay || listing?.isOnRows != true || dial.open || options.open) return _steer(request);
+    final channel = guide.channels.value[cursor.place.value.row];
+    if (channel != null) tune(channel, playKey: true);
+  }
+
+  /// What the keys do with the channel that is on, whatever lies over it.
+  void _steer(ControlRequest request) {
     switch (request) {
-      case _ when request.isPlay && listing?.isOnRows == true:
-        final channel = guide.channels.value[cursor.place.value.row];
-        if (channel != null) tune(channel, playKey: true);
+      case ControlPress(button: ControlButton.stop):
+        stop();
       case ControlPress(button: ControlButton.play):
         if (strip != null) session.player.unpause();
       case ControlPress(button: ControlButton.pause):
@@ -297,7 +302,8 @@ class _LivePage {
     // any channel key still waiting for the remote to fall quiet.
     if (hidden) unawaited(session.playback.suspend());
     unawaited(session.stop());
-    if (fromCard && !hidden) return page.back();
+    // Somebody can be on another page, which the channel was on below.
+    if (fromCard && !hidden) return page.whenInFront(page.back);
     browse(guideMode: listing == null || listing!.narrow ? wasGuide : listing!.guideMode);
     page.root.classList.remove('tuned');
     listing!.goTo(playing.channel);

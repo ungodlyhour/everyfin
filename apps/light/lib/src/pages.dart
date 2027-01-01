@@ -268,6 +268,8 @@ class App {
         strip.control(request);
       } else if (!isCalledOff && (_others?.answer(request) ?? false)) {
         return;
+      } else if (current case Page(control: null, :final controlBelow)) {
+        controlBelow?.call(request);
       } else if (!request.isPlay || !_isOnBar) {
         current?.control?.call(request);
       }
@@ -482,6 +484,9 @@ class Page {
   /// Whether Back ends something on the page first. Otherwise it leads to the places above it, where there are any.
   bool Function()? isBegun;
   void Function(ControlRequest)? control;
+
+  /// The same while something lies over this page that has no use for them, which is for what plays here.
+  void Function(ControlRequest)? controlBelow;
 
   /// Whether [control] is for all keys for playing, also while another device plays.
   bool hasOwnKeys = false;

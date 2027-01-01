@@ -146,3 +146,53 @@ await walk('A channel goes on below the options of a series, a description and t
     return false;
   },
 });
+
+await walk('The keys for playing are for the channel, whatever lies over it', async app => {
+  const { choose, find, gone, openMenu, press, run, see, wait } = app;
+  const isOn = state => wait(`tv.state === '${state}'`);
+  const show = await tuneIn(app);
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await press('MediaPlayPause');
+  await isOn('paused');
+  await press('MediaPlayPause');
+  await isOn('playing');
+  await choose("What's coming up");
+  await see('.channel-page .planned');
+  await press('MediaPlayPause');
+  await isOn('paused');
+  await press('MediaPlayPause');
+  await isOn('playing');
+  await press('Right');
+  await see('.planned.selected');
+  await press('Down', 'Enter');
+  await see('.programme .hero .selected');
+  await press('MediaPlayPause');
+  await isOn('paused');
+  await press('MediaStop');
+  await isOn('none');
+  await see('.programme .hero .selected');
+  await press('Escape', 'Escape');
+  await gone('.channel-page');
+  await see('.live-list .selected');
+  assert.ok(await run('!document.querySelector(".live-tv.tuned")'));
+
+  // Where it began on a card, that is what comes after the page.
+  await press('Escape', 'Escape');
+  await see('.home .card.selected');
+  await app.goTo('On now');
+  await find('Right', show.now);
+  await press('Enter');
+  await isOn('playing');
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await choose("What's coming up");
+  await see('.channel-page .planned');
+  await press('MediaStop');
+  await isOn('none');
+  await see('.channel-page .selected');
+  await press('Escape');
+  await see('.home .card.selected');
+}, { onTv: true });

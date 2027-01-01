@@ -93,13 +93,16 @@ class _LiveStrip {
 
   void pause() {
     unawaited(player.pause());
-    show(select: LiveButton.pause);
+    _showPause();
   }
 
   void toggle() {
     unawaited(player.togglePause());
-    show(select: LiveButton.pause);
+    _showPause();
   }
+
+  /// A list beside it gives the highlight back to where it came from.
+  void _showPause() => show(select: live.options.open ? button : LiveButton.pause);
 
   Future<void> wind(Duration by) async {
     if (!playback.isOpen || channel.id != playback.state.value.item?.id) return;

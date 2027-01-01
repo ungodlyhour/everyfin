@@ -69,6 +69,7 @@ Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
       ((num _) => app.current == source && !(app.music?.selected ?? false) ? source.whenBrowsing?.call() : null).toJS,
     );
   });
+  overlay.controlBelow = source.controlBelow;
   overlay.onHide = () => source.onHide?.call();
   overlay.onShow = () => source.onShow?.call();
   overlay.leave = () {
