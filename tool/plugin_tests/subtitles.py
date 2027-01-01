@@ -355,7 +355,8 @@ def check(jellyfin):
     loading.join()
     report("Playing/Stopped", third)
     slow.unlink()
-    until(lambda: state().startswith("Ready: 7 titles"), "what had to wait for them is ready, too")
+    # Which episode that is, and whether they still want the one that they passed over, is up to each Jellyfin.
+    until(lambda: not progress()["waiting"], "what had to wait for them is ready, too")
 
     beside_subtitle_extract(jellyfin, ids, there, until, expect, readings, ask, turn, state)
 
