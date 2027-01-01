@@ -26,7 +26,7 @@ html, body {
   transform: translate(-50%, -50%);
 }
 
-.brand, .actions, .bar, .faces, .help, .navigation { display: flex; align-items: center; }
+.brand, .actions, .bar, .places-track, .faces, .help, .navigation { display: flex; align-items: center; }
 .fins { width: var(--fins); height: var(--fins); background: var(--finsPicture) no-repeat; animation: due var(--finsDelay) step-end; }
 @keyframes due { from { visibility: hidden; } }
 .brand { position: absolute; left: var(--gutter); top: var(--barTop); font-size: var(--title-fontSize); font-weight: var(--title-fontWeight); }
@@ -79,8 +79,9 @@ html, body {
   right: var(--gutter);
   top: var(--barTop);
 }
-.places { overflow: hidden; flex: 1; }
-.navigation .bar { position: relative; width: max-content; transition: transform var(--scrollDuration) ease-out; }
+.navigation .bar { flex: 1; min-width: 0; }
+.places { overflow: hidden; margin-left: var(--smallGap); }
+.places-track { position: relative; width: max-content; transition: transform var(--scrollDuration) ease-out; }
 .navigation .button { flex: none; background: var(--clear); color: var(--textMuted); }
 .navigation .button + .button { margin-left: var(--smallGap); }
 .navigation .button.current { color: var(--text); }

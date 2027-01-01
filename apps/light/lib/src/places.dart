@@ -92,7 +92,9 @@ class Places {
     if (current >= place) current++;
     if (at >= place) at++;
     tabs.insert(place, live);
-    _mounted?.insert(place);
+    _mounted
+      ?..insert(place)
+      .._reveal();
   }
 
   _Bar mount(Page page) => _mounted = _Bar(this, page);
@@ -101,17 +103,21 @@ class Places {
 class _Bar {
   _Bar(this.places, this.page) {
     final line = add(page.root, 'navigation');
-    final clip = add(line, 'places');
-    track = add(clip, 'bar');
-    for (var i = 0; i < places.tabs.length; i++) {
+    _bar = add(line, 'bar');
+    insert(0);
+    _clip = add(_bar, 'places');
+    _track = add(_clip, 'places-track');
+    for (var i = 1; i < places.tabs.length; i++) {
       insert(i);
     }
     final clock = add(line, 'clock type-label');
+
+    /// Another time can be wider, which leaves another room for the places.
     void tick() {
       clock.textContent = places.session.preferences.hasClock.value ? formatTime(page.app.platform.clock.now()) : '';
+      _reveal();
     }
 
-    tick();
     final minute = EveryMinute(page.app.platform.clock, tick);
     _stops = [
       minute.stop,
@@ -121,23 +127,23 @@ class _Bar {
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
     focused = places.preview;
+    tick();
     if (focused) _select();
   }
 
   final Places places;
   final Page page;
   final buttons = <web.HTMLElement>[];
-  late final web.HTMLElement track;
+  late final web.HTMLElement _bar, _clip, _track;
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
   bool focused = false;
-  int offset = 0;
 
   void insert(int i) {
     final place = places.tabs[i];
-    final button = add(track, 'button', place.name);
-    if (i < buttons.length) track.insertBefore(button, buttons[i]);
+    final button = add(i == 0 ? _bar : _track, 'button', place.name);
+    if (i < buttons.length) _track.insertBefore(button, buttons[i]);
     buttons.insert(i, button);
     if (i == 0) {
       button.classList.add('symbol');
@@ -169,8 +175,7 @@ class _Bar {
     for (var i = Places.home + 1; i < places.tabs.length - 2; i++) {
       insert(i);
     }
-    offset = 0;
-    _position(buttons[places.at]);
+    _reveal();
     if (focused && page.bar == this) page.highlight(buttons[places.at]);
   }
 
@@ -190,18 +195,18 @@ class _Bar {
   }
 
   void _select() {
-    final button = buttons[places.at];
-    page.highlight(button);
-    _position(button);
+    page.highlight(buttons[places.at]);
+    _reveal();
   }
 
-  void _position(web.HTMLElement button) {
-    final width = track.parentElement!.clientWidth;
-    final left = button.offsetLeft;
-    final right = left + button.offsetWidth;
-    if (left < offset) offset = left;
-    if (right > offset + width) offset = right - width;
-    track.style.transform = 'translateX(-${offset}px)';
+  /// Where there is no room for all places, the one somebody is on stands in the middle, or else the one that is open.
+  /// The face before them stays where it is, and they stay while somebody is on that: ButtonRow in the client.
+  void _reveal() {
+    if (focused && places.at == 0) return;
+    final button = buttons[focused ? places.at : places.current];
+    final middle = button.offsetLeft + (button.offsetWidth - _clip.clientWidth) / 2;
+    final offset = middle.clamp(0, max(0, _track.offsetWidth - _clip.clientWidth)).round();
+    _track.style.transform = 'translateX(-${offset}px)';
   }
 
   void _show({required bool preview}) {
@@ -209,6 +214,7 @@ class _Bar {
     if (at == 0 || at == places.current) {
       if (!preview && under != null) {
         focused = places.preview = false;
+        _reveal();
         page.select(under);
         if (!places.down) page.enterContent?.call();
         if (page.root.classList.contains('home')) under?.classList.add('enlarged');
