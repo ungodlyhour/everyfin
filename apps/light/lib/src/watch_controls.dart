@@ -237,7 +237,6 @@ class _Controls implements _WatchBar {
   void press(Key key, {required bool repeat}) {
     final menu = _menu!;
     if (panel.open) {
-      if (panel.adjusting && (key == Key.left || key == Key.right)) return panel.shift(key, repeat);
       panel.press(key);
       if (!panel.open && key == Key.ok) closeMenu();
       return;
@@ -265,7 +264,7 @@ class _Controls implements _WatchBar {
         case _Menu.heart:
           if (playback.state.value.item case final item?) unawaited(_favorite(item));
         case _Menu.more:
-          panel.videoMore();
+          panel.more();
       }
       if (panel.open) page.root.classList.add('has-list');
     }

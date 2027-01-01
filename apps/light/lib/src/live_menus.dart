@@ -1,9 +1,20 @@
 part of 'pages.dart';
 
 /// A side panel leaves the guide and the playing channel in place.
-class _LiveOptions extends _Options {
-  _LiveOptions(this.live) : super(live.page, 'library-options live-options');
+class _LiveOptions extends _PlayingOptions {
+  _LiveOptions(this.live) : super(live.page, live.session, live.page.root, () {}, style: 'live-options');
   final _LivePage live;
+
+  @override
+  void highlight(web.HTMLElement row) => page.select(row);
+
+  /// Where another device has the channel, there is nothing more to see of it here.
+  @override
+  Future<void> sendOn() async {
+    final strip = live.strip;
+    await super.sendOn();
+    if (session.isDirected && strip != null && live.strip == strip) live.stop();
+  }
 
   void favorite(BaseItemDto item, {required bool isWanted}) => unawaited(_setFavorite(item, isWanted));
 

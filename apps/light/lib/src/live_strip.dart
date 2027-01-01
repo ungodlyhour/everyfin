@@ -20,8 +20,11 @@ class _LiveStrip {
     actions = add(root, 'live-buttons');
     updates = [
       watch.channel.listen((item) {
-        if (item != null && item.id != channel.id) _change(item);
+        // The time to sleep has come, or somebody has ended it from elsewhere.
+        if (item == null) return live.stop();
+        if (item.id != channel.id) _change(item);
       }),
+      player.offer.listen((_) => _showOffer()),
       player.state.listen((_) => draw()),
       playback.state.listen((_) => draw()),
     ];
@@ -38,6 +41,7 @@ class _LiveStrip {
   Playback get playback => player.playback;
   late final web.HTMLElement root, icon, station, clock, title, progress, next, message, actions;
   late final _fins = _waitingPicture(live.page);
+  late final _prompt = add(live.page.root, 'button offer')..concealed = true;
   late final web.HTMLElement timeline, stateIcon, start, end, marker;
   Record? layout;
   late final List<Action> updates;
@@ -88,7 +92,20 @@ class _LiveStrip {
     button = null;
     _fins.concealed = true;
     root.style.display = 'none';
+    _showOffer();
     if (live.listing == null && !live.dial.open) live.page.select(null);
+  }
+
+  /// Whether to stay awake. It has OK and Back as long as nobody is on the buttons or in a list.
+  void _showOffer() {
+    final offer = player.offer.value;
+    if (offer is SleepOffer) {
+      _write(_prompt, t('sleep_ends', {'time': formatClock(Duration(seconds: offer.secondsLeft))}));
+    }
+    _prompt.concealed =
+        offer is! SleepOffer || button != null || live.listing != null || live.options.open || live.dial.open;
+    _prompt.classList.toggle('selected', !_prompt.concealed);
+    live.page.root.classList.toggle('has-bar', visible);
   }
 
   void pause() {
@@ -120,6 +137,9 @@ class _LiveStrip {
   }
 
   void press(Key key) {
+    if (!_prompt.concealed && (key == Key.ok || key == Key.back)) {
+      return key == Key.ok ? unawaited(player.acceptOffer()) : player.dismissOffer();
+    }
     switch (key) {
       case Key.back:
         if (button != null && !player.hasFailed) return hide();
@@ -183,43 +203,16 @@ class _LiveStrip {
   late final info = _Information(live.page.root, live.session);
 
   void more() {
-    final session = live.session;
-    bool canChoose() => player.canSelectTracks && playback.state.value.item?.id == channel.id;
-    _Choice tracks(String label, MediaStreamType type) => (
-      name: label,
-      on: false,
-      choose: () {
-        if (canChoose()) live.options.showTracks(session, type, onBack: more);
-      },
-    );
-    final visible = session.preferences.isInfoShown;
-    live.options.show(t('more'), [
-      if (canChoose()) ...[
-        if (playback.state.value.audioStreams.isNotEmpty) tracks(t('audio'), MediaStreamType.audio),
-        if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), MediaStreamType.subtitle),
-        if (session.platform.playing.capabilities.pictureShapes.length > 1)
-          (
-            name: t('picture_size'),
-            on: false,
-            choose: () => live.options.show(t('picture_size'), _pictureShapes(session), onBack: more),
-          ),
+    bool isHere() => player.canSelectTracks && playback.state.value.item?.id == channel.id;
+    _Option tracks(String name, MediaStreamType type, String icon) =>
+        _option(name, () => isHere() ? live.options.showTracks(live.session, type) : null, icon: icon);
+    final PlaybackState(:audioStreams, :subtitleStreams) = playback.state.value;
+    live.options.more(
+      first: [
+        if (isHere() && audioStreams.isNotEmpty) tracks(t('audio'), MediaStreamType.audio, 'audio'),
+        if (isHere() && subtitleStreams.isNotEmpty) tracks(t('subtitles'), MediaStreamType.subtitle, 'subtitles'),
       ],
-      (name: t('play_on'), on: false, choose: () => unawaited(_sendOn())),
-      (
-        name: t('playback_info'),
-        on: visible.value,
-        choose: () {
-          visible.value = !visible.value;
-          info.update();
-        },
-      ),
-    ]);
-  }
-
-  /// Where another device has the channel, there is nothing more to see of it here.
-  Future<void> _sendOn() async {
-    await live.page.app.othersFor(live.session).open();
-    if (live.session.isDirected && live.strip == this) live.stop();
+    );
   }
 
   String _failure() {
@@ -232,6 +225,7 @@ class _LiveStrip {
   }
 
   void draw() {
+    _showOffer();
     if (live.strip != this || live.listing?.narrow == false || live.dial.open) return;
     if (live.options.open) {
       if (!player.hasFailed) return;
@@ -343,6 +337,8 @@ class _LiveStrip {
     tick.cancel();
     info.hide();
     _fins.remove();
+    _prompt.remove();
+    live.page.root.classList.remove('has-bar');
     root.remove();
   }
 }

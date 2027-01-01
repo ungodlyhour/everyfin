@@ -1,5 +1,6 @@
 // A channel that is on, and everything that lies over it or over the pages of Live TV.
 import assert from 'node:assert/strict';
+import { clock } from './hands.mjs';
 import { ordinary, walk } from './menus_walk.mjs';
 
 let release;
@@ -196,3 +197,53 @@ await walk('The keys for playing are for the channel, whatever lies over it', as
   await press('Escape');
   await see('.home .card.selected');
 }, { onTv: true });
+
+await walk('A channel has the same menu as a film, and goes to sleep in time', async app => {
+  const { choices, choose, find, gone, press, run, see, shot, text, wait } = app;
+  const openMore = async () => {
+    if (!await run('!!document.querySelector(".live-buttons .live-more.selected")')) {
+      await press('Enter', 'Down');
+      await find('Right', 'More');
+    }
+    await press('Enter');
+    await see('.drawer .selected');
+  };
+  const detail = async name => {
+    await openMore();
+    await find('Down', name);
+    const words = await text('.drawer .selected .option-detail');
+    await press('Escape');
+    await see('.live-buttons .live-more.selected');
+    return words;
+  };
+  const hasNoOffer = '!document.querySelector(".offer:not([hidden])")';
+  await tuneIn(app);
+  await openMore();
+  const all = await choices();
+  assert.deepEqual(all.slice(all.indexOf('Quality')), ['Quality', 'Picture size', 'Subtitle timing and style', 'Sleep timer',
+    'Play on another device', 'Switch person', "Don't note what I watch", 'How it is played', 'Playback information']);
+  await shot('more-channel');
+  await choose("Don't note what I watch");
+  assert.equal(await detail("Don't note what I watch"), 'On');
+
+  await openMore();
+  await choose('Sleep timer');
+  await choose('30 minutes');
+  assert.match(await detail('Sleep timer'), /^Stops in 30m/);
+  await press('Escape');
+  await run('sleep(29.5 * 60000)');
+  await see('.offer.selected:not([hidden])');
+  assert.match(await text('.offer'), /^Stops in 0:\d\d$/);
+  await shot('sleep-channel');
+  await press('Enter');
+  await wait(hasNoOffer);
+  await run('sleep(10 * 60000)');
+  await see('.offer.selected:not([hidden])');
+  await press('Escape');
+  await wait(hasNoOffer);
+  assert.equal(await run('tv.state'), 'playing', 'Back is for the question and not for the channel');
+  await run('sleep(40000)');
+  await wait('tv.state === "none"');
+  await gone('.live-tv.tuned');
+  await see('.guide .live-cell.selected');
+}, { onTv: true, early: clock });

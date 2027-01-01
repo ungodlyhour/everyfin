@@ -57,7 +57,8 @@ void _tuckChosen(Iterable<web.HTMLElement> rows) {
 /// Nested panels keep the position that opened each one. A change of title
 /// cancels the entire stack, including any choice about the old file.
 class _PlayingOptions extends _Options {
-  _PlayingOptions(Page page, this.session, this.parent, this.done) : super(page, 'library-options');
+  _PlayingOptions(Page page, this.session, this.parent, this.done, {String style = ''})
+    : super(page, 'library-options $style');
 
   @override
   final web.HTMLElement parent;
@@ -146,7 +147,8 @@ class _PlayingOptions extends _Options {
     ], detail: (i) => formatClock(chapters[i].start));
   }
 
-  void videoMore() {
+  /// Everything else about the video or the channel that plays. What is not beside this menu comes [first].
+  void more({List<_Option> first = const []}) {
     final state = playback.state.value;
     final queue = player.queue.state.value;
     final versions = state.item?.mediaSources.where((v) => v.id != null).toList() ?? [];
@@ -164,6 +166,7 @@ class _PlayingOptions extends _Options {
       _ => t('off'),
     };
     menu(t('more'), [
+      ...first,
       if (state.item case final item? when item.overview?.isNotEmpty == true)
         _option(t('about_title'), () => story(item), icon: 'info'),
       if (!state.isLive && queue.entries.length > 1)
@@ -224,7 +227,7 @@ class _PlayingOptions extends _Options {
         ),
       _option(
         t('subtitle_look'),
-        () => subtitles(timing: true),
+        () => subtitles(timing: playback.canShiftSubtitles),
         detail: shift == Duration.zero ? null : describeSubtitleOffset(shift),
         icon: 'subtitles',
       ),
@@ -242,7 +245,7 @@ class _PlayingOptions extends _Options {
           icon: 'repeat',
         ),
       sleep,
-      _option(t('play_on'), () => unawaited(page.app.othersFor(session).open()), icon: 'cast'),
+      _option(t('play_on'), () => unawaited(sendOn()), icon: 'cast'),
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
       if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)
@@ -262,8 +265,10 @@ class _PlayingOptions extends _Options {
     ]);
   }
 
+  Future<void> sendOn() => page.app.othersFor(session).open();
+
   void story(BaseItemDto item) {
-    show(t('about_title'), [(name: item.overview!, on: false, choose: () => videoMore())]);
+    show(t('about_title'), [(name: item.overview!, on: false, choose: more)]);
     root!.classList.add('story');
   }
 
@@ -301,8 +306,11 @@ class _PlayingOptions extends _Options {
     setting(t('subtitle_position'), person.subtitleHeight, subtitleHeightChoices, describeSubtitleHeight),
   ];
 
-  void shift(Key key, bool repeated) {
-    final step = repeated ? heldSubtitleStep : subtitleStep;
+  @override
+  void press(Key key) => adjusting && (key == Key.left || key == Key.right) ? _shift(key) : super.press(key);
+
+  void _shift(Key key) {
+    final step = page.app.isKeyHeld ? heldSubtitleStep : subtitleStep;
     playback.setSubtitleOffset(playback.subtitleOffset.value + (key == Key.left ? step : -step));
     _offset!.textContent = describeSubtitleOffset(playback.subtitleOffset.value);
   }
