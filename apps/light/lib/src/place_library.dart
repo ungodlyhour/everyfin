@@ -66,7 +66,9 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     source.highlight(focus);
     if (source.root.classList.contains('live-tv')) source.onShow?.call();
     if (source.root.classList.contains('home')) focus?.classList.add('enlarged');
-    source.whenBrowsing?.call();
+    // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
+    // anew waits for that as well.
+    web.window.requestAnimationFrame(((num _) => app.current == source ? source.whenBrowsing?.call() : null).toJS);
   });
   overlay.onHide = () => source.onHide?.call();
   overlay.leave = () {
