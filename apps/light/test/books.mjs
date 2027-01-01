@@ -45,13 +45,17 @@ async function walk(what, steps, { places = {}, chosen = {}, files = {}, server 
       await app.down(name);
       for (let i = 0; i < times; i++) await app.repeat(name);
     },
-    /** From Home to the page of a book in the library. */
-    async find(name) {
+    /** From Home to the library. */
+    async enter() {
       await see('.navigation');
       for (let i = 0; i < 8 && !await run(`!!document.querySelector('.navigation .selected')`); i++) await press('Up'), await rest(60);
       for (let i = 0; i < 12 && !(await text('.navigation .selected') ?? '').includes('Books'); i++) await press('Right'), await rest(60);
       await wait(`document.body.innerText.includes('Torn')`);
       for (let i = 0; i < 6 && !await run(`!!document.querySelector('.card.selected')`); i++) await press('Down'), await rest(100);
+    },
+    /** From Home to the page of a book in the library. */
+    async find(name) {
+      await app.enter();
       await app.pick(name);
     },
     /** Another one in the same list. */
@@ -478,6 +482,19 @@ await walk('an audiobook that is stopped and played again', async ({ find, press
   await wait(() => it.server.requests.filter(one => one === '/Sessions/Playing').length === 2);
   assert.ok(Math.abs(it.server.start / 1e7 - left) < 1, it.server.start);
 }, { places: { [fileId(1)]: 150000000 } });
+
+await walk('the authors of a library', async ({ enter, press, see, says, all, text, run }) => {
+  await enter();
+  await press('Up', 'Up');
+  await see('.sub-bar .selected');
+  const tabs = await all('.sub-bar .button');
+  await press(...Array(tabs.indexOf('Authors') - tabs.indexOf(await text('.sub-bar .current'))).fill('Right'), 'Enter');
+  await says('Author 12');
+  const cards = await run(`[...document.querySelectorAll('.grid .card')].map(one => [one.getBoundingClientRect().top, one.querySelector('.frame').offsetWidth, one.querySelector('.frame').offsetHeight])`);
+  assert.equal(cards.filter(([top]) => top === cards[0][0]).length, 8);
+  const [, width, height] = cards[0];
+  assert.ok(height > width && height < width * 1.4, `${width} by ${height} is upright, and not as high as a book`);
+});
 
 await walk('books and audiobooks on the other pages', async ({ press, down, up, all, run, see, wait, gone, rest }) => {
   const isIn = (row, title) => wait(`document.querySelector('.row.active .row-title')?.innerText === '${row}' && document.querySelector('.card.selected .caption')?.innerText === '${title}'`);

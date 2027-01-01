@@ -12,6 +12,7 @@ class Titles {
     this.seasons = false,
     this.songs = false,
     this.numbered = false,
+    this.people = false,
     this.caption,
     this.credits,
     this.shared,
@@ -132,10 +133,13 @@ class Titles {
 
   /// Its cards are low, and have a number in the place of a picture.
   final bool numbered;
+
+  /// Its cards are upright and smaller than a poster, as those of a cast are.
+  final bool people;
   final Captioner? caption;
   final List<Credit>? credits;
   final List<Shared>? shared;
-  String get shape => credits != null
+  String get shape => credits != null || people
       ? 'portrait'
       : square
       ? 'square'

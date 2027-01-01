@@ -78,12 +78,12 @@ class _LibraryList with _Narrowing {
   void startWith(String? letter) => change(query.copyWith(startsWith: () => letter));
 
   bool get square => !wide && (shape == 'square' || query.kinds.singleOrNull == BaseItemKind.playlist);
-  Titles get format => Titles('', [], wide: wide, square: square);
+  Titles get format => Titles('', [], wide: wide, square: square, people: !wide && section == LibrarySection.authors);
 
   /// The one that the remote was on last.
   String? tool;
   LibraryGrid layout() =>
-      LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: square || wide || !titles ? 3 : 2);
+      LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: titles && format.shape == 'poster' ? 2 : 3);
 
   void open() {
     list = session.library.list(query);

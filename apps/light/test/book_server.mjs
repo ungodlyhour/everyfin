@@ -107,6 +107,8 @@ export function sendPart(file, { headers, response }, { isQuiet = false } = {}) 
   response.end(part);
 }
 
+const writers = Array.from({ length: 12 }, (_, i) => ({ Id: hex('d', 200 + i), Name: 'Author ' + (i + 1), Type: 'Person' }));
+
 /** A library of books, and what the server has to do with them. [files] are in the place of those made here. */
 export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
   const said = { ParentId: libraryId, ProductionYear: 1907, DateCreated: new Date(Date.UTC(2026, 3, 1)).toISOString() };
@@ -158,6 +160,10 @@ export function bookLibrary(recorded, { files = {}, facts = {} } = {}) {
         const give = () => state.refusal ? data.send(state.refusal) : sendPart(fileOf(path.split('/')[2]), data, state);
         const hold = state.holdOn();
         hold ? hold.then(give) : give();
+        return true;
+      }
+      if (path === '/Persons' && data.search.includes('personTypes=Author')) {
+        data.json({ Items: writers, TotalRecordCount: writers.length, StartIndex: 0 });
         return true;
       }
       const id = body?.ItemId ?? (path.startsWith('/UserItems/') && path.endsWith('/UserData') && path.split('/')[2]);
