@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:client/components/face.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/spinner.dart';
-import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';

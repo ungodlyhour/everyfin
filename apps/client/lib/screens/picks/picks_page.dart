@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/pick_words.dart';
 import 'package:core/time_words.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,8 +24,6 @@ import '../../components/section_column.dart';
 import '../../components/spinner.dart';
 import '../../components/step_page.dart';
 import '../../components/toasts.dart';
-import '../../constants.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -35,7 +34,6 @@ import '../open_item.dart';
 import '../pin_screen.dart';
 import 'pick_deck.dart';
 import 'pick_people.dart';
-import 'pick_words.dart';
 
 /// Whether there is anybody here to choose something with, and a server that can help with it.
 bool offersPicks(Session session) =>
@@ -227,26 +225,13 @@ class _PicksPageState extends State<PicksPage> {
       title: t('picks_length'),
       selected: (longest,),
       options: [
-        for (final length in [null, ...kind == PickKind.film ? _filmLengths : _episodeLengths])
-          Option(value: (length,), label: _describeLongest(length)),
+        for (final length in [null, ...pickLengths[kind]!]) Option(value: (length,), label: describeLongest(length)),
       ],
     );
     if (chosen != null && mounted) {
       _round.choose(longest: () => chosen.value.$1);
     }
   }
-
-  static const _filmLengths = [
-    Duration(minutes: 60),
-    Duration(minutes: 90),
-    Duration(minutes: 105),
-    Duration(minutes: 120),
-    Duration(minutes: 150),
-  ];
-  static const _episodeLengths = [Duration(minutes: 30), Duration(minutes: 45), Duration(minutes: 60)];
-
-  static String _describeLongest(Duration? longest) =>
-      longest == null ? t('picks_any_length') : t('picks_up_to', {'time': formatLength(longest)});
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -383,7 +368,15 @@ class _PicksPageState extends State<PicksPage> {
   List<String> get _notes => [
     ?describeLeast(_round.time.value),
     if (_state.phase == PickPhase.ready && _state.picks.isNotEmpty)
-      describeCounting(context, kind: _round.wish.value.kind),
+      describeCounting(
+        _round.wish.value.kind,
+        host: _session.account,
+        isUnnoted: _session.player.isUnnoted.value,
+        device: switch (_session.devices.current.value) {
+          final RemotePlayer other when _picks.isElsewhere => other.name,
+          _ => null,
+        },
+      ),
   ];
 
   /// Room for one of them is kept, so that nothing moves when it comes.
@@ -442,7 +435,7 @@ class _PicksPageState extends State<PicksPage> {
               ),
               RowAction(
                 id: 'length',
-                label: _describeLongest(longest),
+                label: describeLongest(longest),
                 icon: AppIcons.schedule,
                 isNameKept: true,
                 onSelect: () => unawaited(_chooseLength()),
@@ -544,12 +537,9 @@ class _PicksPageState extends State<PicksPage> {
   /// What stands there while there is nothing to choose from.
   List<Section> _buildInstead({required double height}) {
     final PickState(:phase, :failure) = _state;
-    final (title, text) = switch (phase) {
-      PickPhase.alone => (t('picks_tick'), t('picks_tick_about')),
-      PickPhase.failed => (describeError(failure!), null),
-      _ when _round.time.value?.isOver ?? false => (t('picks_none_today'), null),
-      _ => (t((_round.wish.value.longest ?? _round.time.value) == null ? 'picks_none' : 'picks_none_short'), null),
-    };
+    final (:title, about: text) = failure == null
+        ? describeNoPicks(phase: phase, wish: _round.wish.value, least: _round.time.value)
+        : (title: describeError(failure), about: null);
     final words = Padding(
       padding: Room.marginsOf(context),
       child: Align(

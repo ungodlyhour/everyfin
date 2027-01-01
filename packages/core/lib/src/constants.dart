@@ -1464,5 +1464,8 @@ const timeNoticeDuration = Duration(seconds: 10);
 /// How many titles are proposed at once to people who look for something together.
 const handfulOfPicks = 5;
 
+/// How often the server hears that people still look for something together. A round ends there after half an hour.
+const picksKeepInterval = Duration(minutes: 10);
+
 /// How long someone may take over one page of a book or another long text, or for typing a code on their phone.
 const readingLimit = Duration(minutes: 10);

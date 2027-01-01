@@ -257,6 +257,3 @@ const restStep = Duration(seconds: 30);
 /// Lyrics follow the song again when nobody has moved through them for this long.
 const lyricsReturnDelay = Duration(seconds: 8);
 const lyricsScrollDuration = Duration(milliseconds: 450);
-
-/// How often the server hears that people still look for something together. A round ends there after half an hour.
-const picksKeepInterval = Duration(minutes: 10);
