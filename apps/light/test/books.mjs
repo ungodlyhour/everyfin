@@ -441,3 +441,49 @@ await walk('an audiobook that is stopped and played again', async ({ find, press
   await wait(() => it.server.requests.filter(one => one === '/Sessions/Playing').length === 2);
   assert.ok(Math.abs(it.server.start / 1e7 - left) < 1, it.server.start);
 }, { places: { [fileId(1)]: 150000000 } });
+
+await walk('books and audiobooks on the other pages', async ({ press, down, up, all, run, see, wait, gone, rest }) => {
+  const isIn = (row, title) => wait(`document.querySelector('.row.active .row-title')?.innerText === '${row}' && document.querySelector('.card.selected .caption')?.innerText === '${title}'`);
+  const openMenu = async () => {
+    await down('Enter');
+    await see('.library-options .selected');
+    await up('Enter');
+    return all('.library-options .option-label');
+  };
+  const goTo = async (key, place) => {
+    const reach = async (key, what) => { for (let i = 0; i < 14 && !await run(`!!document.querySelector('.navigation .selected${what}')`); i++) await press(key), await rest(100); };
+    await reach('Up', '');
+    await reach(key, ` .${place}`);
+    await press('Enter');
+  };
+  const titles = () => run(`[...document.querySelectorAll('.row')].map(row => row.querySelector('.row-title').innerText + ': ' + [...row.querySelectorAll('.caption')].map(one => one.innerText).join(', '))`);
+
+  await isIn('Continue reading', 'The Lamp');
+  assert.deepEqual(await openMenu(), ['Continue reading', 'Read from the beginning', 'Details', 'Mark as finished', 'Add to favourites', 'Add to a collection']);
+  await press('Down', 'Down', 'Down', 'Down', 'Enter');
+  await gone('.library-options');
+  await see('.card.selected');
+  await wait(async () => (await titles()).length > 1);
+  await press('Down');
+  await isIn('Continue listening', 'Winter 1');
+  assert.deepEqual((await openMenu()).slice(0, 5), ['Resume', 'Play from the start', 'Details', 'Mark as finished', 'Add to favourites']);
+  await press('Escape');
+  await gone('.library-options');
+
+  await goTo('Right', 'favorite');
+  await wait(async () => (await titles()).join().includes('Books'));
+  await see('.card.selected');
+  for (let i = 0; i < 5; i++) await press('Down');
+  await isIn('Books', 'The Lamp');
+
+  await goTo('Left', 'search');
+  await see('.search .selected');
+  // The letters are in rows of six.
+  let [column, line] = [0, 0];
+  for (const letter of 'win') {
+    const at = letter.charCodeAt(0) - 97, [across, along] = [at % 6 - column, Math.floor(at / 6) - line];
+    await press(...Array(Math.abs(along)).fill(along < 0 ? 'Up' : 'Down'), ...Array(Math.abs(across)).fill(across < 0 ? 'Left' : 'Right'), 'Enter');
+    [column, line] = [at % 6, Math.floor(at / 6)];
+  }
+  await wait(async () => (await titles()).join().includes('Audiobooks: Winter 1, Winter 2, Winter 3'));
+}, { places: { [novelId]: 3000000, [fileId(1)]: 150000000 } });
