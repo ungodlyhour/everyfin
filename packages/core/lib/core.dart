@@ -121,6 +121,7 @@ export 'src/music/media_tree.dart';
 export 'src/music/media_videos.dart';
 export 'src/music/music.dart';
 export 'src/music/music_facts.dart';
+export 'src/music/music_list_settings.dart';
 export 'src/music/music_player.dart';
 export 'src/music/music_query.dart';
 export 'src/plain_text.dart';

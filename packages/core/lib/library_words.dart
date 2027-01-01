@@ -89,6 +89,17 @@ String describeKind(BaseItemKind kind) => switch (kind) {
 
 String describeSort(ItemSort sort) => t('sort_${keyOf(sort)}');
 
+/// The names of the [musicTabs].
+Map<String, String> describeMusicTabs() => {
+  'suggestions': t('suggestions'),
+  'albums': t('albums'),
+  'albumartists': t('album_artists'),
+  'artists': t('artists'),
+  'playlists': t('playlists'),
+  'songs': t('songs'),
+  'genres': t('genres'),
+};
+
 /// Orders that music shares with films have the same names there, unless films call them watched.
 String describeMusicSort(MusicSort sort) => switch (sort) {
   MusicSort.albumArtist => t('album_artist'),
