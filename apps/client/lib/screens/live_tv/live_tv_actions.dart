@@ -61,9 +61,9 @@ void selectProgramme(BuildContext context, Programme programme) {
   }
 }
 
-/// Tells about something that is or will be recorded. What was set by hand is no programme, and has nothing but options.
+/// Tells about something that is or will be recorded.
 void openPlanned(BuildContext context, Programme programme) {
-  if (programme.id == programme.timerId) {
+  if (programme.isSetByHand) {
     if (SessionScope.of(context).liveTv.canRecord) {
       unawaited(showRecordingOptions(context, programme.timerId!));
     }
@@ -74,9 +74,8 @@ void openPlanned(BuildContext context, Programme programme) {
   }
 }
 
-void showPlannedMenu(BuildContext context, Programme programme) => programme.id == programme.timerId
-    ? openPlanned(context, programme)
-    : unawaited(showProgrammeMenu(context, programme));
+void showPlannedMenu(BuildContext context, Programme programme) =>
+    programme.isSetByHand ? openPlanned(context, programme) : unawaited(showProgrammeMenu(context, programme));
 
 bool _isByFinger(BuildContext context) => Hands.of(context)?.hasFinger ?? false;
 

@@ -96,9 +96,6 @@ class _PlaylistViewState extends State<_PlaylistView> with FollowsDownloads {
   static const _wide = Size(142, 80);
   static const _square = Size.square(64);
 
-  /// In a list longer than this, moving something to one of its ends by hand takes too many presses.
-  static const _short = 10;
-
   final _actionsNode = FocusNode();
   final _rowsNode = FocusNode();
   int _index = 0;
@@ -291,9 +288,9 @@ class _PlaylistViewState extends State<_PlaylistView> with FollowsDownloads {
             ItemAction(label: t('play_from_here'), icon: AppIcons.playlist, onSelect: () => _playFrom(index)),
           if (widget.access.canEdit) ...[
             if (_total > 1) ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => _lift(entry)),
-            if (_total > _short && index > 0)
+            if (_total > shortPlaylist && index > 0)
               ItemAction(label: t('move_to_top'), icon: AppIcons.moveToTop, onSelect: () => _send(entry, to: 0)),
-            if (_total > _short && index < _total - 1)
+            if (_total > shortPlaylist && index < _total - 1)
               ItemAction(
                 label: t('move_to_end'),
                 icon: AppIcons.moveToEnd,
