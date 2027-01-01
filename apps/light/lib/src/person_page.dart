@@ -52,8 +52,7 @@ class _PersonPage {
   void show() {
     final page = app.open(person.isOutside ? 'detail outside' : 'detail', back);
     final backdrop = Backdrop(page, session);
-    final face = add(page.root, 'corner');
-    avatar(face, session, session.account);
+    final face = _corner(page, session);
     final hero = add(page.root, 'hero');
     _describe(hero);
     final line = add(hero, 'actions');

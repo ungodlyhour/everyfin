@@ -97,7 +97,7 @@ class _SearchPage {
   void show() {
     final page = _page = _app.open('search', _back);
     if (page.bar == null) page.root.classList.add('alone');
-    if (_view != null) avatar(add(page.root, 'corner'), _session, _session.account);
+    if (_view != null) _corner(page, _session);
     _keys.open(page);
     final stops = [
       _session.names.revision.listen((_) => _onNames()),

@@ -111,7 +111,13 @@ class _Bar {
     for (var i = 1; i < places.tabs.length; i++) {
       insert(i);
     }
+    final unnoted = add(line, 'unnoted glyph visibilityOff');
     final clock = add(line, 'clock type-label');
+
+    void note() {
+      unnoted.concealed = !places.session.isUnnoted.value;
+      _reveal();
+    }
 
     /// Another time can be wider, which leaves another room for the places.
     void tick() {
@@ -124,10 +130,12 @@ class _Bar {
       minute.stop,
       reading.listen((_) => tick()),
       places.session.preferences.hasClock.listen((_) => tick()),
+      places.session.isUnnoted.listen((_) => note()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
     focused = places.preview;
+    note();
     tick();
     if (focused) _select();
   }
@@ -253,6 +261,14 @@ class _Bar {
     }
     return true;
   }
+}
+
+/// Who is here, in the corner of a page without the bar, and whether nothing is noted of what they watch.
+web.HTMLElement _corner(Page page, Session session) {
+  final corner = add(page.root, 'corner');
+  if (session.isUnnoted.value) add(corner, 'unnoted glyph visibilityOff');
+  avatar(corner, session, session.account);
+  return corner;
 }
 
 void avatar(web.Element parent, Session session, Account person) {

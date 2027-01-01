@@ -95,6 +95,9 @@ html, body {
 .avatar { background: var(--people-0); width: var(--avatar); height: var(--avatar); text-align: center; color: var(--focus); font: var(--label-fontWeight) var(--label-fontSize)/var(--avatar) var(--typeface), sans-serif; }
 .glyph { display: inline-block; vertical-align: middle; font: var(--icon)/1 Icons; }
 .clock { color: var(--textMuted); margin-left: var(--buttonPad); }
+.unnoted { color: var(--textMuted); margin-left: var(--buttonPad); font-size: var(--unnotedSign); }
+.unnoted[hidden], .corner[hidden] { display: none; }
+.corner .unnoted { margin: 0 calc(var(--cornerGap) + (var(--cornerFace) - var(--avatar)) / 2) 0 0; }
 .backdrop, .backdrop::after { position: absolute; top: 0; right: 0; }
 .backdrop { width: var(--backdrop-w); height: var(--backdrop-h); }
 .backdrop::after {
@@ -145,7 +148,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .spotlight .heading { position: relative; bottom: calc(var(--overlap) / 2); }
 .spotlight .overview { position: relative; top: var(--overlap); }
 .detail .viewport { top: 0; }
-.corner { position: absolute; right: calc(var(--gutter) - var(--cornerInset) + (var(--cornerFace) - var(--avatar)) / 2); top: calc(var(--cornerTop) + (var(--corner) - var(--avatar)) / 2); }
+.corner { position: absolute; display: flex; align-items: center; right: calc(var(--gutter) - var(--cornerInset) + (var(--cornerFace) - var(--avatar)) / 2); top: calc(var(--cornerTop) + (var(--corner) - var(--avatar)) / 2); }
 .hero {
   position: absolute;
   top: calc(0px - var(--detailHeight) - var(--buttonsHeight) - var(--detailSpace));

@@ -37,8 +37,7 @@ class _Stand {
   Page open(Artwork? behind) {
     page = app.open('detail stands $style outside', back);
     _backdrop = Backdrop(page, session)..show(behind);
-    _face = add(page.root, 'corner');
-    avatar(_face, session, session.account);
+    _face = _corner(page, session);
     _hero = add(page.root, 'hero');
     _copy = add(_hero, 'copy');
     note = add(_hero, 'stand-note');

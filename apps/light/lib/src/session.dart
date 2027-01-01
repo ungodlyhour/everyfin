@@ -308,7 +308,10 @@ class Session {
     person: preferences,
     logger: _journal,
     now: platform.clock.steadyNow,
-  );
+  )..isUnnoted.listen((value) => isUnnoted.value = value);
+
+  /// Whether nothing is noted of what somebody watches. Nobody needs a player to know.
+  final isUnnoted = Observable(false);
 
   late final playback = Playback(
     initialSubtitle: (source) =>
