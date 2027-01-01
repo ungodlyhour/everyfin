@@ -6,8 +6,11 @@ import { handsOn } from './hands.mjs';
 import { television } from './watch_tv.mjs';
 
 const REQUEST = '0'.repeat(31) + '1';
+/** How often the server still has nothing of a recording that has only just begun. */
+let notYet = 0;
 const it = await serveSimple(process.env.LIGHT_BUILD, {
   reply({ path, search, body, method, headers, json, server }) {
+    if (notYet && path === '/LiveTv/Recordings' && /isInProgress=true/i.test(search)) return notYet--, json({ Items: [], TotalRecordCount: 0 }), true;
     // A channel shows whichever film is on at this hour, and some of those have subtitles.
     if (path === `/Items/${it.titles('Northlight').Id}/PlaybackInfo`) {
       server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: found }) => json({ ...found,
@@ -273,7 +276,9 @@ async function checkProgramme() {
   await see('.question .selected');
   assert.deepEqual(await all('.question .button'), ['Live', 'From the start']);
   const recording = it.answers.recordings.made.map(one => it.answers.recordings.describe(one)).find(one => one.Name === name);
+  notYet = 2;
   await press('Right', 'Enter');
+  await says('The recording is only just starting…');
   await wait(`tv.opens.slice(-1)[0].includes('${recording.Id}')`);
   await see('.simple-watch');
   await press('Escape');

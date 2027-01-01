@@ -40,19 +40,22 @@ extension ProgrammePages on App {
     final tv = session.liveTv;
     final page = current!;
     final before = absences;
-    bool wanted() => page.active && !away && absences == before;
+    bool isHere() => !away && absences == before;
     BaseItemDto? recording;
     _save(
       page,
       () async {
+        // It lies over the page for as long as somebody waits.
+        final wait = current!;
+        bool isWanted() => wait.active && isHere();
         recording = await tv.findRunningRecording(show);
-        if (recording == null && wanted()) {
+        if (recording == null && isWanted()) {
           _notice(page, t('recording_starting'));
-          recording = await tv.waitForRecording(show, isWanted: wanted);
+          recording = await tv.waitForRecording(show, isWanted: isWanted);
         }
       },
       () {
-        if (!wanted()) return;
+        if (!isHere()) return;
         if (recording != null) return watchRecording(session, recording!, back);
         live();
         _notice(current!, t('recording_no_start'));
