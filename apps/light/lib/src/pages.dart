@@ -68,6 +68,7 @@ part 'instead.dart';
 part 'channel_page.dart';
 part 'item_files.dart';
 part 'item_lists.dart';
+part 'latest.dart';
 part 'item_menu.dart';
 part 'library_page.dart';
 part 'library_sections.dart';
@@ -571,8 +572,15 @@ class Page {
 
   /// Does [work], which opens another page in place of this one, as soon as nothing is in front of it. Nobody needs that
   /// any more once somebody has left.
-  void whenInFront(Action work) {
-    if (app.current == this) return work();
+  void whenInFront(Action work) => app.current == this ? work() : _later(work);
+
+  /// The same for what makes this page anew while somebody is on it. It waits as well for whoever chooses something at the
+  /// side of it, or is with the song that plays.
+  void whenFree(Action work) => app.current == this && isBegun?.call() != true && app.music?.isBusy != true
+      ? work()
+      : _later(() => whenFree(work));
+
+  void _later(Action work) {
     if (!root.isConnected) return;
     whenBrowsing = () {
       whenBrowsing = null;

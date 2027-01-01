@@ -212,6 +212,7 @@ class _PhotoList {
     if (_menu.open) {
       _menu.press(key);
       if (_page.active && !_menu.open) _draw();
+      if (!_menu.open) _page.whenBrowsing?.call();
       return;
     }
     if (key == Key.back) return back();

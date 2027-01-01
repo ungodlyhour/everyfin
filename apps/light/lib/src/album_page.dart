@@ -4,18 +4,20 @@ extension AlbumPages on App {
   /// It opens with its songs, and what is further down comes once it is there.
   void album(Session session, BaseItemDto card, Action back) {
     _AlbumPlace? place;
+    _AlbumPlace placeOf(AlbumPage found) =>
+        _AlbumPlace(this, session, _Latest(session, found, () => session.music.getAlbum(card.id!)), back);
     load(
       () {
         final songs = Completer<_AlbumPlace>();
         session.music
-            .getAlbum(card.id!, onTracks: (found) => songs.complete(place = _AlbumPlace(this, session, found, back)))
+            .getAlbum(card.id!, onTracks: (found) => songs.complete(place = placeOf(found)))
             .then((found) => place!.take(found))
             .onError<Exception>(songs.completeError);
         return songs.future;
       },
       (place) => place.show(),
       back,
-      meanwhile: _AlbumPlace(this, session, AlbumPage(album: card, tracks: const []), back).wait,
+      meanwhile: placeOf(AlbumPage(album: card, tracks: const [])).wait,
     );
   }
 }
@@ -23,13 +25,12 @@ extension AlbumPages on App {
 /// An album: its cover and what to do with it on one side, its songs on the other, related music below. AlbumScreen in the
 /// client.
 class _AlbumPlace {
-  _AlbumPlace(this.app, this.session, this._found, this.back);
+  _AlbumPlace(this.app, this.session, this._latest, this.back);
 
   final App app;
   final Session session;
   final Action back;
-  AlbumPage _found;
-  late int _revision = session.library.revision.value;
+  final _Latest<AlbumPage> _latest;
   Page? _page;
   late web.HTMLElement _face, _track;
   Cards? _cards;
@@ -43,23 +44,19 @@ class _AlbumPlace {
   /// The side the remote was on last, to come back to from below.
   bool _isAmongSongs = false;
 
+  AlbumPage get _found => _latest.found;
   BaseItemDto get _album => _found.album;
   List<BaseItemDto> get _tracks => _found.tracks;
-  late Map<int, int> _discs = mapDiscs(_tracks);
+  Map<int, int> _discs = const {};
 
   /// The last song has to be in sight on a low page as well.
   int get _height => min(size('albumHeight'), heightOf('canvas'));
   MusicStrip get _strip => app.music ??= MusicStrip(app, session);
 
-  void _adopt(AlbumPage found) {
-    _found = found;
-    _discs = mapDiscs(found.tracks);
-    _index = _index.clamp(0, max(0, _tracks.length - 1));
-  }
-
+  /// What is further down than the songs.
   void take(AlbumPage found) {
-    _adopt(found);
-    if (_cards case final cards? when _page!.active && cards.rows.isEmpty) cards.append(_rows());
+    _latest.found = found;
+    if (_cards case final cards? when _page!.root.isConnected && cards.rows.isEmpty) cards.append(_rows());
   }
 
   List<Titles> _rows() => [
@@ -96,7 +93,9 @@ class _AlbumPlace {
   }
 
   void show() {
-    _found = _after(session.library.change);
+    _latest.found = _mark(_found, session.library.change);
+    _discs = mapDiscs(_tracks);
+    _index = _index.clamp(0, max(0, _tracks.length - 1));
     final hero = _begin();
     final page = _page!;
     final side = _addAbout(hero, _facts);
@@ -120,7 +119,19 @@ class _AlbumPlace {
       ..onTitle = ((item) => app.title(session, item, show))
       ..onAction = () => _commands[remote.column]();
     cards.track.appendChild(hero);
-    final stop = session.listening.song.listen((_) => _showPlaying());
+    final stops = [
+      session.listening.song.listen((_) => _showPlaying()),
+      _latest.follow(
+        page,
+        mark: _mark,
+        say: (found) => [
+          _visible(found.album),
+          for (final items in [found.tracks, found.moreFromArtist, found.videos, found.similar])
+            items.map(_visible).toList(),
+        ],
+        show: show,
+      ),
+    ];
     page
       ..press = _press
       ..repeat = ((key) => _press(key, isRepeat: true))
@@ -130,13 +141,14 @@ class _AlbumPlace {
         cards.remote.row > 0 ? app.playCard(session, cards.selected, show) : _playFrom(_isAmongSongs ? _index : 0);
       }
       ..leave = () {
-        stop();
+        for (final stop in stops) {
+          stop();
+        }
         _songs.clear((song) => song.remove());
         cards.dispose();
       };
     cards.draw();
     _draw();
-    if (_revision != session.library.revision.value) unawaited(_renew());
   }
 
   web.HTMLElement _addAbout(web.Element hero, List<String> facts) {
@@ -200,17 +212,16 @@ class _AlbumPlace {
   }
 
   void _toggleFavorite() =>
-      unawaited(_alter(_page!, () => session.library.setFavorite(_album.id!, isFavorite: !_album.isFavorite), show));
+      unawaited(_attempt(_page!, () => session.library.setFavorite(_album.id!, isFavorite: !_album.isFavorite)));
 
-  /// What somebody has just marked is seen before the server has said the rest anew.
-  AlbumPage _after(LibraryChange change) {
+  static AlbumPage _mark(AlbumPage found, LibraryChange change) {
     List<BaseItemDto> all(List<BaseItemDto> items) => [...items.map(change.applyTo)];
     return AlbumPage(
-      album: change.applyTo(_album),
-      tracks: all(_tracks),
-      moreFromArtist: all(_found.moreFromArtist),
-      similar: all(_found.similar),
-      videos: all(_found.videos),
+      album: change.applyTo(found.album),
+      tracks: all(found.tracks),
+      moreFromArtist: all(found.moreFromArtist),
+      similar: all(found.similar),
+      videos: all(found.videos),
     );
   }
 
@@ -314,21 +325,5 @@ class _AlbumPlace {
     final cards = _cards!;
     if (cards.remote.row > 0) return app.itemMenu(session, cards.selected, show);
     if (_isAmongSongs) app.itemMenu(session, _tracks[_index], show, pageId: _album.id);
-  }
-
-  /// What somebody marked or heard elsewhere. The page stays as it is until that has come.
-  Future<void> _renew() async {
-    final page = _page!;
-    final revision = session.library.revision.value;
-    try {
-      final found = await session.music.getAlbum(_album.id!);
-      page.whenInFront(() {
-        _revision = revision;
-        _adopt(found);
-        show();
-      });
-    } on Exception catch (error) {
-      session.platform.log.debug('Could not renew the page of an album: $error');
-    }
   }
 }

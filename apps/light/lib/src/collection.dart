@@ -3,7 +3,12 @@ part of 'pages.dart';
 extension CollectionPage on App {
   void collection(Session session, BaseItemDto card, Action back) {
     final place = _CollectionPlace(this, session, back);
-    load(() => _findCollection(session, card.id!), place.arrive, back, meanwhile: () => place.wait(card));
+    load(
+      () => _Latest.load(session, () => _findCollection(session, card.id!)),
+      place.arrive,
+      back,
+      meanwhile: () => place.wait(card),
+    );
   }
 
   void playList(
@@ -63,9 +68,8 @@ class _CollectionPlace {
   final App app;
   final Session session;
   final Action back;
-  late _Collected _found;
+  late _Latest<_Collected> _latest;
   late final _around = _DetailOutside(app, session, _item);
-  late int _revision = session.library.revision.value;
   final _stops = Stops<web.HTMLElement>();
   late _HeadedPage _about;
 
@@ -74,8 +78,8 @@ class _CollectionPlace {
   String? _stop;
   LibraryGrid? _grid;
 
-  BaseItemDto get _item => _found.item;
-  CollectionContents get _contents => _found.contents;
+  BaseItemDto get _item => _latest.found.item;
+  CollectionContents get _contents => _latest.found.contents;
   Page get _page => _about.page;
   bool get _canPlay => !_contents.isEmpty && session.profile.canPlayMedia;
 
@@ -85,15 +89,15 @@ class _CollectionPlace {
     return _page;
   }
 
-  void arrive(_Collected found) {
-    _found = found;
+  void arrive(_Latest<_Collected> latest) {
+    _latest = latest;
     if (!_page.active) return show();
     _page.isOnWay = false;
     _fillIn();
   }
 
   void show() {
-    _found = (item: session.library.change.applyTo(_item), contents: _contents);
+    _latest.found = _mark(_latest.found, session.library.change);
     _begin(_behind);
     _fillIn();
   }
@@ -103,6 +107,24 @@ class _CollectionPlace {
     _about = _HeadedPage(page, session, behind, stops: _stops);
     page.leave = _about.dispose;
   }
+
+  /// Nothing shows here what the server says of an entry, but its card.
+  static _Collected _mark(_Collected found, LibraryChange change) => (
+    item: change.applyTo(found.item),
+    contents: CollectionContents(
+      list: found.contents.list,
+      groups: [
+        for (final group in found.contents.groups)
+          CollectionGroup(kind: group.kind, items: [...group.items.map(change.applyTo)]),
+      ],
+    ),
+  );
+
+  static List<Object?> _say(_Collected found) => [
+    _visible(found.item),
+    for (final group in found.contents.groups) group.items.map(_visible).toList(),
+    if (found.contents.list case final list?) _visibleIn(list),
+  ];
 
   Artwork? get _behind {
     final first = _contents.list?[0] ?? _contents.groups.firstOrNull?.items.firstOrNull;
@@ -117,7 +139,11 @@ class _CollectionPlace {
     _drawHead();
     _stop ??= _about.stops.nameAt(_about.first);
     list == null || _contents.isEmpty ? _showRows() : _showGrid(list);
-    if (_revision != session.library.revision.value) unawaited(_renew());
+    final (stop, leave) = (_latest.follow(_page, mark: _mark, say: _say, show: show), _page.leave);
+    _page.leave = () {
+      stop();
+      leave();
+    };
   }
 
   void _drawHead() {
@@ -126,8 +152,8 @@ class _CollectionPlace {
       _about.button('play', t('play'), _play);
       _about.button('shuffle', t('shuffle'), () => app.playList(session, _item, show, shuffle: true));
     }
-    if (!_contents.isEmpty && _item.canMarkPlayed) _about.watched(_item, _mark);
-    _about.favorite(_item, _mark);
+    if (!_contents.isEmpty && _item.canMarkPlayed) _about.watched(_item, _change);
+    _about.favorite(_item, _change);
     if (app.hasItemMenu(session, _item)) {
       _about.button('more', t('more'), () => app.itemMenu(session, _item, show, pageId: _item.id));
     }
@@ -135,23 +161,7 @@ class _CollectionPlace {
 
   void _play() => app.playList(session, _item, show);
 
-  void _mark(Future<UserItemDataDto> Function() work) => unawaited(_alter(_page, work, show));
-
-  /// What somebody did elsewhere. The page stays as it is until that has come.
-  Future<void> _renew() async {
-    final page = _page;
-    final revision = session.library.revision.value;
-    try {
-      final found = await _findCollection(session, _item.id!);
-      page.whenInFront(() {
-        _found = found;
-        _revision = revision;
-        show();
-      });
-    } on Exception catch (error) {
-      session.platform.log.debug('Could not renew the page of a collection: $error');
-    }
-  }
+  void _change(Future<void> Function() work) => unawaited(_attempt(_page, work));
 
   void _openMenu(BaseItemDto entry) => app.itemMenu(
     session,
@@ -163,8 +173,7 @@ class _CollectionPlace {
     ],
   );
 
-  void _remove(BaseItemDto entry) =>
-      unawaited(_alter(_page, () => session.collections.remove(_item.id!, [entry.id!]), () => unawaited(_renew())));
+  void _remove(BaseItemDto entry) => _change(() => session.collections.remove(_item.id!, [entry.id!]));
 
   static Titles _titles(String name, List<BaseItemDto> items, BaseItemKind? kind) => Titles(
     name,
@@ -178,7 +187,7 @@ class _CollectionPlace {
       for (final group in _contents.groups)
         _titles(group.kind == null ? t('other') : describeKind(group.kind!), group.items, group.kind),
       ?_around.missingRow,
-    ]..mark(session.library.change);
+    ];
     final remote = Remote([1, for (final row in rows) row.items.length], row: min(_remote.row, rows.length));
     for (var row = 1; row < min(remote.lengths.length, _remote.lengths.length); row++) {
       remote.remember(row, _remote.at(row));

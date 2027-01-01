@@ -297,6 +297,7 @@ class _LibraryList with _Narrowing {
       if (drawer.open) {
         drawer.press(key);
         if (here.active && !drawer.open) draw();
+        if (!drawer.open) here.whenBrowsing?.call();
         return;
       }
       if (key == Key.back) return back();

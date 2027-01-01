@@ -1,3 +1,4 @@
+import { linesOf } from './lines.mjs';
 import { serve } from './server.mjs';
 
 const minutes = count => count * 60 * 10000000;
@@ -30,6 +31,7 @@ export async function serveTitles(folder) {
       for (let number = 4; number <= 16; number++)
         copy('Llamigos', { Id: 'second-' + number, Name: 'Night ' + number, SeasonId: 'second', SeasonName: 'Series 2', ParentId: 'second', ParentIndexNumber: 2, IndexNumber: number });
       for (const song of recorded.items.filter(item => item.AlbumId === named('Peer Gynt').Id)) song.ParentIndexNumber = song.IndexNumber > 2 ? 2 : 1;
+      recorded.items.push({ Id: 'person-mara', Name: 'Mara', Type: 'Person', ImageTags: {}, BackdropImageTags: [] });
       recorded.items.push({ ...named('Animals with Plans'), Id: 'hollow', Name: 'Hollow', Holds: [], ChildCount: 0, Genres: [], GenreItems: [], Studios: [], ProductionYear: undefined, PremiereDate: undefined });
       recorded.items.push({ ...named('Short Films for Tonight'), Id: 'nothing', Name: 'Later', Holds: [], ChildCount: 0 });
       recorded.views = recorded.views.filter(view => view.CollectionType === 'movies' || view.CollectionType === 'livetv');
@@ -90,15 +92,17 @@ export async function serveTitles(folder) {
     },
   });
   const viewer = server.people[0];
+  const lines = linesOf(server.http);
   const account = { serverId: 'x', serverName: 'Home', userId: viewer.Id, userName: viewer.Name, token: viewer.token, baseUrl: server.origin };
   return Object.assign(state, {
     server,
     show: (...names) => { state.shown = names; },
     /** Does what another device of the same person asks for at this [path], which can end in the name of a title. */
-    mark(path) {
+    async mark(path) {
       const [, act, title] = path.split('/');
       const id = named(title)?.Id ?? title;
-      return fetch(`${server.origin}/${act}/${id}`, { method: 'POST', headers: { Authorization: `MediaBrowser Token="${viewer.token}"` } });
+      await fetch(`${server.origin}/${act}/${id}`, { method: 'POST', headers: { Authorization: `MediaBrowser Token="${viewer.token}"` } });
+      for (const line of lines) line.say({ MessageType: 'UserDataChanged', Data: { UserId: viewer.Id, UserDataList: [{ ItemId: id, Key: id }] } });
     },
     /** Keeps back every answer from here on that [pattern] is about, until what this returns is called. */
     keepBack(pattern) {

@@ -653,17 +653,16 @@ async function checkArtist() {
   assert.equal(await count('.song-line.playing'), 1);
   assert.equal(await text(song), 'The Death of Åse');
 
-  // The heart answers at once, and goes back when the server does not take it.
+  // The heart stays as it is when the server does not take it.
   await press('Up', 'Up', 'Right', 'Right', 'Right', 'Right');
   await see('.actions .selected .favoriteBorder');
   await press('Enter');
-  await see('.actions .selected.on .favorite');
+  await see('.actions .selected .favorite');
   await wait(() => server.requests.some(path => path.startsWith('/UserFavoriteItems/') && library.items.get(path.split('/')[2])?.Name === 'Edvard Grieg'));
   const asked = new Promise(resolve => onHeart = resolve);
   await press('Enter');
-  await see('.actions .selected:not(.on) .favoriteBorder');
   (await asked)(403);
-  await see('.actions .selected.on .favorite');
+  await see('.actions .selected .favorite');
   await says('.recording-notice', "Your account isn't allowed to do that");
   console.log('Passed an artist with songs, albums, videos and the heart');
 }
@@ -705,7 +704,10 @@ async function checkSongs() {
   const links = [];
   for (let name; (name = await text('.item-menu .selected')) !== links[links.length - 1]; await press('Down')) links.push(name);
   assert.ok(links.includes('Go to the album') && !links.includes('Go to Edvard Grieg'), 'These are the songs of that artist: ' + links);
-  await press('Escape', 'Enter');
+  for (let i = 0; i < links.length && await text('.item-menu .selected') !== 'Add to favourites'; i++) await press('Up');
+  await press('Enter');
+  await see('.song-line.selected .song-heart .favorite');
+  await press('Enter');
   await says('.listening .record .heading', 'In the Hall of the Mountain King');
   await press('Escape');
 

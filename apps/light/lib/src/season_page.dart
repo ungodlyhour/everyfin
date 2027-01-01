@@ -4,8 +4,8 @@ typedef _Season = ({BaseItemDto season, List<BaseItemDto> episodes});
 
 extension SeasonPage on App {
   void season(Session session, BaseItemDto card, Action back) => load(
-    () => session.details.loadSeason(card),
-    (found) => _SeasonPlace(this, session, found, back).show(),
+    () => _Latest.load(session, () => session.details.loadSeason(card)),
+    (latest) => _SeasonPlace(this, session, latest, back).show(),
     back,
     meanwhile: () {
       final page = open('season', back);
@@ -17,14 +17,13 @@ extension SeasonPage on App {
 
 /// All episodes of one season with what they are about, starting at the one to watch: SeasonScreen in the client.
 class _SeasonPlace {
-  _SeasonPlace(this.app, this.session, this._found, this.back);
+  _SeasonPlace(this.app, this.session, this._latest, this.back);
 
   final App app;
   final Session session;
   final Action back;
-  _Season _found;
+  final _Latest<_Season> _latest;
   late final _around = _DetailOutside(app, session, season);
-  late int _revision = session.library.revision.value;
   late LastPlayed? _before = session.played;
   late _Split _split;
   late Page _page;
@@ -45,15 +44,14 @@ class _SeasonPlace {
     facts: [?season.productionYear?.toString(), ...facts].join(' · '),
   );
 
-  BaseItemDto get season => _found.season;
+  BaseItemDto get season => _latest.found.season;
   int get _step => heightOf('episode') + size('listExtra');
 
   /// With those that are on their way where they belong.
-  List<BaseItemDto> get _all => _around.withThoseComing(_found.episodes, season.indexNumber);
+  List<BaseItemDto> get _all => _around.withThoseComing(_latest.found.episodes, season.indexNumber);
 
   void show() {
-    final change = session.library.change;
-    _found = (season: change.applyTo(season), episodes: [..._found.episodes.map(change.applyTo)]);
+    _latest.found = _mark(_latest.found, session.library.change);
     _take(_all);
     if (session.played != _before) {
       _before = session.played;
@@ -66,6 +64,12 @@ class _SeasonPlace {
     _addOptions();
     _option = min(_option, _split.options.length - 1);
     if (_episodes.isEmpty) _split.tell(t('library_empty'));
+    final stop = _latest.follow(
+      page,
+      mark: _mark,
+      say: (found) => [_visible(found.season), ...found.episodes.map(_visible)],
+      show: show,
+    );
     page
       ..press = _press
       ..hold = (() => _openMenu(_episodes[_index]))
@@ -73,6 +77,7 @@ class _SeasonPlace {
         if (request.isPlay) app.playCard(session, _isBeside ? _episodes[_index] : season, show);
       }
       ..leave = () {
+        stop();
         _around.close();
         _rows.clear((row) => row.remove());
       };
@@ -80,8 +85,10 @@ class _SeasonPlace {
     _around
       ..follow(page, isDown: () => false, onChange: _tell, onRefresh: _tell)
       ..ready();
-    if (_revision != session.library.revision.value) unawaited(_renew());
   }
+
+  static _Season _mark(_Season found, LibraryChange change) =>
+      (season: change.applyTo(found.season), episodes: [...found.episodes.map(change.applyTo)]);
 
   void _addOptions() {
     if (session.profile.canPlayMedia && _episodes.any((episode) => episode.canPlay)) {
@@ -92,7 +99,7 @@ class _SeasonPlace {
     _split.option(
       season.isPlayed ? 'watched' : 'check',
       season.isPlayed ? t('mark_unwatched') : t('mark_watched'),
-      () => unawaited(_alter(_page, () => session.library.setPlayed(season.id!, isPlayed: !season.isPlayed), show)),
+      () => unawaited(_attempt(_page, () => session.library.setPlayed(season.id!, isPlayed: !season.isPlayed))),
     );
     if (season.overview?.isNotEmpty ?? false) _split.option('info', t('about_more'), () => app.about(season, show));
     _split.option(
@@ -172,20 +179,4 @@ class _SeasonPlace {
 
   void _openMenu(BaseItemDto episode) =>
       episode.isComing ? _around.tellComing(episode) : app.itemMenu(session, episode, show);
-
-  /// What somebody did elsewhere. The page stays as it is until that has come.
-  Future<void> _renew() async {
-    final page = _page;
-    final revision = session.library.revision.value;
-    try {
-      final found = await session.details.loadSeason(season);
-      page.whenInFront(() {
-        _found = found;
-        _revision = revision;
-        show();
-      });
-    } on Exception catch (error) {
-      session.platform.log.debug('Could not renew the page of a season: $error');
-    }
-  }
 }

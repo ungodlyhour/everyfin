@@ -4,8 +4,12 @@ extension Artists on App {
   void artist(Session session, BaseItemDto card, Action back) {
     late _ArtistHead head;
     load(
-      () => session.music.getArtist(card.id!, onArtist: (artist) => head.describe(artist)),
-      (found) => _ArtistPlace(this, session, found, back).show(),
+      () async {
+        final since = session.library.revision.value;
+        final found = await session.music.getArtist(card.id!, onArtist: (artist) => head.describe(artist));
+        return _Latest(session, found, () => session.music.getArtist(card.id!), since: since);
+      },
+      (latest) => _ArtistPlace(this, session, latest, back).show(),
       back,
       meanwhile: () {
         final page = open('detail artist', back);
@@ -51,20 +55,18 @@ class _ArtistHead {
 /// Somebody who makes music: what is known about them and what to do with all of it, then the songs heard most, the
 /// albums, the videos and others like them.
 class _ArtistPlace {
-  _ArtistPlace(this.app, this.session, this._found, this.back);
+  _ArtistPlace(this.app, this.session, this._latest, this.back);
 
   final App app;
   final Session session;
   final Action back;
-  ArtistPage _found;
-  late int _revision = session.library.revision.value;
+  final _Latest<ArtistPage> _latest;
   Cards? _cards;
-  late web.HTMLElement _heart;
-  late bool _isFavorite = artist.isFavorite;
 
   /// Where the highlight is, by the name of the row. Null above the rows.
   String? _row;
 
+  ArtistPage get _found => _latest.found;
   BaseItemDto get artist => _found.artist;
 
   List<Titles> _newRows() => [
@@ -85,12 +87,13 @@ class _ArtistPlace {
   ];
 
   void show() {
+    _latest.found = _mark(_found, session.library.change);
     final page = app.open('detail artist', back);
     final backdrop = Backdrop(page, session)..show(artist.backdrop);
     final corner = _corner(page, session);
     final hero = add(page.root, 'hero');
     _ArtistHead(hero, session, artist).describe(artist);
-    final (buttons, commands) = _addButtons(add(hero, 'actions'));
+    final (buttons, commands) = _addButtons(page, add(hero, 'actions'));
 
     final rows = _newRows();
     final cards = _cards = Cards(
@@ -125,15 +128,40 @@ class _ArtistPlace {
           cards.isAmongSongs ? _playFrom(cards.remote.column) : app.playCard(session, cards.selected, show);
         }
       };
-    final stop = session.listening.song.listen((_) => cards.showPlaying());
+    final stops = [
+      session.listening.song.listen((_) => cards.showPlaying()),
+      _latest.follow(
+        page,
+        mark: _mark,
+        say: (found) => [
+          _visible(found.artist),
+          for (final items in [found.songs, found.albums, found.appearsOn, found.videos, found.similar])
+            items.map(_visible).toList(),
+        ],
+        show: show,
+      ),
+    ];
     page.leave = () {
-      stop();
+      for (final stop in stops) {
+        stop();
+      }
       cards.dispose();
       backdrop.dispose();
     };
     cards.draw();
     place();
-    if (_revision != session.library.revision.value) unawaited(_renew(page));
+  }
+
+  static ArtistPage _mark(ArtistPage found, LibraryChange change) {
+    List<BaseItemDto> all(List<BaseItemDto> items) => [...items.map(change.applyTo)];
+    return ArtistPage(
+      artist: change.applyTo(found.artist),
+      songs: all(found.songs),
+      albums: all(found.albums),
+      appearsOn: all(found.appearsOn),
+      videos: all(found.videos),
+      similar: all(found.similar),
+    );
   }
 
   /// The highlight stays on what it was on, also when that has another place now.
@@ -159,30 +187,7 @@ class _ArtistPlace {
     return remote;
   }
 
-  /// What somebody marked or heard elsewhere changes what is here. The page stays as it is until that has come.
-  Future<void> _renew(Page page) async {
-    final revision = session.library.revision.value;
-    try {
-      final found = await session.music.getArtist(artist.id!);
-      void change() {
-        // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-        if (app.current != page || app.music?.isBusy == true || page.bar?.focused == true) {
-          page.whenBrowsing = change;
-          return;
-        }
-        _found = found;
-        _revision = revision;
-        _isFavorite = artist.isFavorite;
-        show();
-      }
-
-      change();
-    } on ApiException catch (error) {
-      app.platform.log.debug('Could not renew the page of an artist: $error');
-    }
-  }
-
-  (List<web.HTMLElement>, List<Action>) _addButtons(web.Element actions) {
+  (List<web.HTMLElement>, List<Action>) _addButtons(Page page, web.Element actions) {
     final buttons = <web.HTMLElement>[];
     final commands = <Action>[];
     web.HTMLElement button(String icon, String label, Action run, [String style = 'button']) {
@@ -202,31 +207,16 @@ class _ArtistPlace {
       }
       button('queue', t('all_songs'), () => app.songsOf(session, artist, show));
     }
-    _heart = button('favoriteBorder', t('favorite'), _toggleFavorite, 'button symbol');
+    button(
+      artist.isFavorite ? 'favorite' : 'favoriteBorder',
+      t('favorite'),
+      () => unawaited(_attempt(page, () => session.library.setFavorite(artist.id!, isFavorite: !artist.isFavorite))),
+      'button symbol',
+    );
     if (app.hasItemMenu(session, artist)) {
       button('more', t('more'), () => app.itemMenu(session, artist, show, pageId: artist.id), 'button symbol');
     }
-    _drawHeart();
     return (buttons, commands);
-  }
-
-  void _drawHeart() {
-    _heart.classList.toggle('on', _isFavorite);
-    _heart.firstElementChild!.className = 'glyph ${_isFavorite ? 'favorite' : 'favoriteBorder'}';
-  }
-
-  Future<void> _toggleFavorite() async {
-    final isFavorite = _isFavorite = !_isFavorite;
-    _drawHeart();
-    try {
-      await session.library.setFavorite(artist.id!, isFavorite: isFavorite);
-    } on ApiException catch (error) {
-      app.platform.log.error('Could not mark the artist', error);
-      if (app.session == session) app.toasts.show(_explain(error));
-      if (_isFavorite != isFavorite) return;
-      _isFavorite = !isFavorite;
-      _drawHeart();
-    }
   }
 
   MusicStrip get _strip => app.music ??= MusicStrip(app, session);

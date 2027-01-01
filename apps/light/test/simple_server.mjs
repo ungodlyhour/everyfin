@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { linesOf } from './lines.mjs';
 import { serve } from './server.mjs';
 
 const API = '/everyfin/api/simple/1/';
@@ -8,7 +8,6 @@ const RUN_TIMES = [10, 4, 3, 12, 4, 11, 4, 5, 3, 15, 30, 10, 8, 5];
 
 /** The sample library on a server with our plugin, which keeps the six places of whoever is asked for. */
 export async function serveSimple(folder, { port = 0, on = true, features, policy, reply } = {}) {
-  const lines = new Set();
   const asked = [];
   const pages = new Map();
   const state = { on, isOffered: true, care: { on: true, administrator: false, looksAfter: false, hasHelpers: false }, asked, pages, helpers: {} };
@@ -117,20 +116,7 @@ export async function serveSimple(folder, { port = 0, on = true, features, polic
     },
   });
 
-  server.http.on('upgrade', (request, socket) => {
-    const accept = createHash('sha1').update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
-    const line = { say(message) {
-      const text = Buffer.from(JSON.stringify(message));
-      const head = text.length < 126 ? Buffer.from([0x81, text.length]) : Buffer.from([0x81, 126, text.length >> 8, text.length & 255]);
-      socket.write(Buffer.concat([head, text]));
-    } };
-    lines.add(line);
-    // Whatever the app says, it is only that it is still there.
-    socket.on('data', () => line.say({ MessageType: 'KeepAlive' }));
-    socket.on('error', () => {});
-    socket.on('close', () => lines.delete(line));
-  });
+  const lines = linesOf(server.http);
   const { people } = server;
   const accountOf = person => serverId + '/' + person.Id;
   return Object.assign(state, {

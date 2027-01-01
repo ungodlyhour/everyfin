@@ -60,10 +60,10 @@ await Promise.all([
     mark: 'Add to favourites', path: "/UserFavoriteItems/Anitra's Dance", sign: '.song-line .favorite',
   }),
 
-  walk('A page that comes while a menu is over the fins opens once that is gone', 'The Lamp', async ({ press, rest, see }, it) => {
-    await see('.loading .corner');
+  walk('A page that is filled in while a menu is over it has its buttons once that is gone', 'The Lamp', async ({ press, rest, see }, it) => {
+    await see('.detail .corner');
     await press('Up');
-    await see('.loading .corner.selected');
+    await see('.detail .corner.selected');
     await press('Enter');
     await see('.who .selected');
     it.release();

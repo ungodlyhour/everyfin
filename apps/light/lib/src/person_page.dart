@@ -2,35 +2,46 @@ part of 'pages.dart';
 
 extension PersonPages on App {
   /// Someone of a film or series, or who is in nothing of ours, and what they are in here and elsewhere.
-  void personPage(Session session, BaseItemDto card, Action back, {_PersonPage? before}) {
+  void personPage(Session session, BaseItemDto card, Action back) {
     if (card.isOutside) {
       final requests = session.outside.requests;
       return loadOutside(() => requests.getPerson(card), (person) {
         person.isOutside
-            ? _PersonPage(this, session, person, const [], back).show()
+            ? _PersonPage(this, session, _nothingOf(session, person), back).show()
             : personPage(session, person, back);
       }, back);
     }
 
-    unawaited(
-      load(
-        () => (session.library.getItem(card.id!), session.people.getWork(card.id!)).wait,
-        (answer) {
-          final (person, work) = answer;
-          final page = _PersonPage(this, session, person, work, back);
-          if (before != null) page.keepPlaces(before);
-          page.show();
-        },
-        back,
-        meanwhile: _PersonPage(this, session, card, const [], back).wait,
-      ),
+    load(
+      () => _Latest.load(session, () => _findPerson(session, card.id!)),
+      (latest) => _PersonPage(this, session, latest, back).show(),
+      back,
+      meanwhile: _PersonPage(this, session, _nothingOf(session, card), back).wait,
     );
   }
 }
 
+typedef _Known = ({BaseItemDto person, List<Work> work});
+
+Future<_Known> _findPerson(Session session, String id) async {
+  final (person, work) = await (session.library.getItem(id), session.people.getWork(id)).wait;
+  return (person: person, work: work);
+}
+
+/// Only who it is.
+_Latest<_Known> _nothingOf(Session session, BaseItemDto person) {
+  final _Known known = (person: person, work: const []);
+  return _Latest(session, known, () async => known);
+}
+
 class _PersonPage {
-  _PersonPage(this.app, this.session, this.person, List<Work> work, this.back) {
-    for (final part in work) {
+  _PersonPage(this.app, this.session, this._latest, this.back);
+
+  void _arrange() {
+    final before = [..._rows];
+    _rows.clear();
+    _work.clear();
+    for (final part in _latest.found.work) {
       final items = part.items.where((item) => app.platform.canOpen(item) || canListen(item)).toList();
       if (items.isEmpty) continue;
       final hasMore = part.total > part.items.length;
@@ -43,25 +54,22 @@ class _PersonPage {
       );
       _rows.add(row);
       _work[row] = part;
-      _remote.append(row.items.length);
     }
+    if (_around.missingRow case final row?) _rows.add(row);
+    _remote = _keepPlaces(_remote, before, _rows, buttons: _remote.lengths[0]);
   }
 
   final App app;
   final Session session;
-  final BaseItemDto person;
+  final _Latest<_Known> _latest;
   final Action back;
   final _rows = <Titles>[];
   final _work = <Titles, Work>{};
-  late final _revision = session.library.revision.value;
   Remote _remote = Remote([1]);
   late final _around = _DetailOutside(app, session, person);
 
-  /// The same page as it was [before] something on it changed.
-  void keepPlaces(_PersonPage before) =>
-      _remote = _keepPlaces(before._remote, before._rows, _rows, buttons: before._remote.lengths[0]);
+  BaseItemDto get person => _latest.found.person;
 
-  /// Only who it is.
   Page wait() {
     final page = app.open('detail', back);
     _corner(page, session);
@@ -72,9 +80,8 @@ class _PersonPage {
   }
 
   void show() {
-    if (_revision != session.library.revision.value && !person.isOutside) {
-      return app.personPage(session, person, back, before: this);
-    }
+    _latest.found = _mark(_latest.found, session.library.change);
+    _arrange();
     final page = app.open(person.isOutside ? 'detail outside' : 'detail', back);
     final backdrop = Backdrop(page, session);
     final face = _corner(page, session);
@@ -116,7 +123,17 @@ class _PersonPage {
         if (cards.selected.id != null) app.playCard(session, cards.selected, show);
       }
     };
+    final stop = _latest.follow(
+      page,
+      mark: _mark,
+      say: (known) => [
+        _visible(known.person),
+        for (final work in known.work) ...[work.total, ...work.items.map(_visible)],
+      ],
+      show: show,
+    );
     page.leave = () {
+      stop();
       _around.close();
       cards.dispose();
       backdrop.dispose();
@@ -137,6 +154,14 @@ class _PersonPage {
       ..ready();
     update();
   }
+
+  static _Known _mark(_Known known, LibraryChange change) => (
+    person: change.applyTo(known.person),
+    work: [
+      for (final Work(:query, :items, :total) in known.work)
+        Work(query: query, items: [...items.map(change.applyTo)], total: total),
+    ],
+  );
 
   void _describe(web.Element hero) {
     final copy = add(hero, 'copy person-copy');
@@ -169,12 +194,8 @@ class _PersonPage {
       (icon: 'more', label: t('more'), choose: () => app.itemMenu(session, person, show, pageId: person.id)),
   ];
 
-  void _favorite(Page page) => unawaited(
-    _attempt(
-      page,
-      () => session.library.setFavorite(person.id!, isFavorite: !person.isFavorite),
-    ).then((worked) => worked ? app.personPage(session, person, back) : null),
-  );
+  void _favorite(Page page) =>
+      unawaited(_attempt(page, () => session.library.setFavorite(person.id!, isFavorite: !person.isFavorite)));
 
   void _open(BaseItemDto item) {
     if (item.id != null) return app.title(session, item, show);

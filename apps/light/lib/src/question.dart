@@ -103,17 +103,15 @@ Future<bool> _attempt(
 
 /// The same for what makes [page] another one. It is made anew however long that took, unless somebody has gone on.
 Future<void> _alter(Page page, Future<void> Function() act, Action renew, {String? done}) async {
-  var hasWorked = false;
-  void finish() {
-    if (hasWorked && page.active) renew();
-  }
+  var isWaitedFor = true;
+  void finish() => page.whenFree(() => page.app._show(page, renew));
 
-  await _attempt(page, () async {
+  final hasWorked = await _attempt(page, () async {
     await act();
-    hasWorked = true;
-    finish();
+    if (!isWaitedFor) finish();
   }, done: done);
-  finish();
+  isWaitedFor = false;
+  if (hasWorked) finish();
 }
 
 /// Something to choose at the side of a page.

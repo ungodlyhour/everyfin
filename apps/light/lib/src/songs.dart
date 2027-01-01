@@ -301,6 +301,7 @@ class _SongList with _Narrowing, _MusicOrder {
     if (menu.open) {
       menu.press(key);
       if (page.active && !menu.open) _draw();
+      if (!menu.open) page.whenBrowsing?.call();
       return;
     }
     if (key == Key.back) return back();

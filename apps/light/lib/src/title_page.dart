@@ -100,9 +100,14 @@ class _TitlePage {
     _showRows(_remote);
     final minutes = EveryMinute(session.platform.clock, () => _head.tellTime());
     _around.open(page, () => _about.cards);
+    final stop = session.library.revision.listen((_) {
+      if (_apply(session.library.change)) _redraw();
+      unawaited(_renew());
+    });
     page
       ..control = _control
       ..leave = () {
+        stop();
         _change?.cancel();
         _retry?.cancel();
         _retryEpisodes?.cancel();
@@ -287,12 +292,18 @@ class _TitlePage {
   /// What the server has just said about the title counts from here on, and not what somebody asked for before.
   void _take(ItemDetails details) {
     _turn++;
+    final isSame = _unsaid == null && isSameJson(_say(_details), _say(details));
     _tracks.follow(before: _details.source, after: details.source);
     _details = details;
     _unsaid = null;
-    _redraw();
+    if (!isSame) _redraw();
     unawaited(_loadRows());
   }
+
+  static List<Object?> _say(ItemDetails details) => [
+    for (final item in [details.item, details.version, details.nextUp, details.following])
+      if (item != null) _visible(item) else null,
+  ];
 
   void _goOn(BaseItemDto target, Duration position) => _play(target, session.player.getResumePoint(target, position));
 
@@ -327,22 +338,24 @@ class _TitlePage {
     lineup.items.isEmpty ? app.toasts.show(t('nothing_to_play')) : play(lineup);
   }
 
-  Future<void> _mark(Future<UserItemDataDto> Function() work) async {
-    final page = _page;
-    if (!await _attempt(page, work) || !page.active) return;
-    _apply(session.library.change);
-    _redraw();
-    unawaited(_renew());
-  }
+  void _mark(Future<UserItemDataDto> Function() work) => unawaited(_attempt(_page, work));
 
-  /// What the server has said about a mark is there before the rest has been loaded again.
-  void _apply(LibraryChange change) {
-    List<BaseItemDto>? all(List<BaseItemDto>? items) => items == null ? null : [...items.map(change.applyTo)];
+  /// What the server has said about a mark is there before the rest has been loaded again. Returns whether that is about
+  /// anything here.
+  bool _apply(LibraryChange change) {
+    var isAny = false;
+    List<BaseItemDto>? all(List<BaseItemDto>? items) => items?.map((item) {
+      final marked = change.applyTo(item);
+      isAny = isAny || !identical(marked, item);
+      return marked;
+    }).toList();
     final before = _details;
     _details = before.after(change);
-    if (!identical(_details, before)) _unsaid = null;
     _seasons = all(_seasons);
     _episodes = all(_episodes);
+    if (identical(_details, before)) return isAny;
+    _unsaid = null;
+    return true;
   }
 
   /// Says everything above the rows anew. The highlight stays where it is.
