@@ -57,8 +57,6 @@ lightTrial('watch', async ({ press, until, memory }) => {
     await until('Back', () => !find('.options .selected'));
     return result;
   } finally {
-    for (let i = 0; i < 5 && has('.watch'); i++) await until('Back', () => true);
-    if (has('.watch') || has('.loading')) await until(null, () => has('.detail'));
-    if (has('.detail')) await until('Back', () => has('.home .card.selected'));
+    await lightHome(until);
   }
 });

@@ -25,7 +25,7 @@ export function liveServer(library, server) {
     const current = show.start <= Date.now() && Date.now() < show.end;
     return { ...item, ...(current && state.recorded !== show.id ? state.running : server.recordings.noteOf(show.id)) };
   };
-  const state = { held: [], opens: [], returned: [], batches: [], reject: false, hold: false, channels: library.channels };
+  const state = { held: [], opens: [], returned: [], batches: [], reject: false, hold: false, channels: library.channels, film: '/live/colour.webm?VideoCodec=vp8' };
   state.readOnly = () => {
     library.policy.IsAdministrator = false;
     library.policy.EnableLiveTvManagement = false;
@@ -83,7 +83,7 @@ export function liveServer(library, server) {
     const reply = () => json({ PlaySessionId: id, MediaSources: [{
       Id: channel.Id, Name: channel.Name, Protocol: 'Http', Container: 'webm',
       IsInfiniteStream: true, RequiresClosing: true, LiveStreamId: id,
-      SupportsTranscoding: true, TranscodingUrl: '/live/colour.webm?VideoCodec=vp8&PlaySessionId=' + id,
+      SupportsTranscoding: true, TranscodingUrl: state.film + '&PlaySessionId=' + id,
       MediaStreams: [{ Type: 'Video', Index: 0, Codec: 'vp8', Width: 64, Height: 36 }],
     }] });
     if (state.hold) state.reply = reply;

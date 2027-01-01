@@ -660,7 +660,7 @@ As in the client, `problem` says why something could not be loaded and `_explain
 
 `tool/build_light.sh` uses Dart and esbuild to make the folder and the unsigned `Everyfin.wgt` in `apps/light/build`. The first target is Tizen 5.5. With `MEASURE` set to a receiver's address, it makes `EveryfinTrial.wgt` separately. Five seconds after the first cover, the trial measures 100 presses on Home. It sends timings, frame counts, available memory readings, errors and TV model and software to the receiver. The ordinary build leaves that code out.
 
-The trials in `apps/light/measure` share the same keys and frame clock. On a film they time the first movement after OK. With subtitles on they time the bar, ten jumps, opening the list of subtitles and ten moves in it. A jump has two times, one for seeing the mark and one for reaching it. Three rounds of 60 held arrow presses measure the guide before opening a channel. The other trials open a title, move through a library, search and play music.
+The trials in `apps/light/measure` share the same keys and frame clock. On a film they time the first movement after OK. With subtitles on they time the bar, ten jumps, opening the list of subtitles and ten moves in it. A jump has two times, one for seeing the mark and one for reaching it. Three rounds of 60 held arrow presses measure the guide before opening a channel. The other trials open a title, move through a library, search and play music. Each of them begins and ends at Home, so one that stops halfway leaves the next where it should be. `test/measure.mjs` goes through all of them once at five times the pace (`lightHurry`), so a page that changes cannot leave them behind unnoticed.
 
 ### What a Samsung TV says about itself
 

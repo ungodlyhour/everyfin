@@ -1,6 +1,5 @@
-// Run like pages.mjs. With WATCH_MEASURE set, use a trial build and its own hands.
+// Run like pages.mjs.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 import { television, watchAnswers, watchLibrary } from './watch_tv.mjs';
@@ -8,21 +7,19 @@ import { checkSwitch, checkRows, checkOrder } from './interruptions.mjs';
 import { checkPlaylist } from './places.mjs';
 import { recordingFixture, checkRecording } from './recording.mjs';
 
-const measuring = !!process.env.WATCH_MEASURE;
-
 const requests = [];
 const answer = watchAnswers(requests);
 const until = new Date(Date.now() + 86400000).toISOString();
 let recording;
 let account;
-const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
+const server = await serve(process.env.LIGHT_BUILD, 0, {
   prepare(recorded) {
     watchLibrary(recorded);
-    if (!measuring) recording = recordingFixture(recorded);
+    recording = recordingFixture(recorded);
     account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
   },
   reply(data) {
-    if (!measuring && data.path === '/everyfin/api/about') {
+    if (data.path === '/everyfin/api/about') {
       data.json({ plugin: '1', features: { debug: { v: [1], on: requests.length > 0, until, remainingMs: 86400000, period: 'one' } } });
       return true;
     }
@@ -30,11 +27,11 @@ const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
       data.json({ state: 'ok' });
       return true;
     }
-    return recording?.(data) || answer(data);
+    return recording(data) || answer(data);
   },
 });
 const page = await openBrowser(process.env.BROWSER, server.origin, {
-  early: '(' + television + ')(' + measuring + ',' + JSON.stringify(account) + ')',
+  early: '(' + television + ')(false,' + JSON.stringify(account) + ')',
   more: ['--disable-dev-shm-usage', '--enable-precise-memory-info', '--disable-background-networking'],
 });
 const run = page.run;
@@ -390,7 +387,6 @@ async function checkEpisodes() {
 
 try {
   await see('.address input.selected');
-  if (measuring) await page.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await type(server.origin);
   await press('Enter', 'Enter');
   await see('.sign-in .button.selected');
@@ -400,45 +396,18 @@ try {
   await type('films');
   await press('Enter', 'Enter');
   await see('.home .card.selected');
-  if (measuring) {
-    const samples = [];
-    const end = Date.now() + 220000;
-    while (!server.reports.some(r => r.step === 'end') && Date.now() < end) {
-      if (process.env.WATCH_MEMORY && server.reports.length) {
-        const stat = readFileSync('/sys/fs/cgroup/memory.stat', 'utf8');
-        const used = name => Number(new RegExp('^' + name + ' (\\d+)', 'm').exec(stat)[1]);
-        samples.push({ at: await run('performance.now()'), bytes: used('anon') + used('shmem') });
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    const report = server.reports.find(r => r.step === 'watch');
-    assert.ok(report && !report.stopped, JSON.stringify(report));
-    assert.deepEqual(report.errors, []);
-    assert.equal(report.words, true);
-    assert.equal(report.arrows.hits, 10);
-    assert.equal(report.jumps.length, 10);
-    assert.ok(report.jumps.every(jump => jump.ms > 0));
-    assert.equal(await run('tv.times.length'), 11); // Resume and ten separate jumps.
-    assert.equal(server.requests.filter(p => p.includes('/Trickplay/')).length, 1);
-    if (samples.length) {
-      const before = samples.filter(s => s.at <= report.film.at).at(-1);
-      const peak = Math.max(...samples.filter(s => s.at > report.film.at && s.at <= report.withControls.at).map(s => s.bytes));
-      console.log(JSON.stringify({ before, peak, extraMiB: (peak - before.bytes) / 1048576 }));
-    }
-  } else {
-    await checkHome();
-    const controls = {run, press, see, text, server, wait, advance};
-    await checkRows(controls);
-    await checkOrder(controls);
-    await checkFilm();
-    await checkClose();
-    await checkEpisodes();
-    await press('Escape', 'Escape');
-    await see('.home .card.selected');
-    await checkPlaylist({ run, press, wait, see, advance, text, keyEvent, server });
-    await checkRecording({ run, press, wait, see, advance, text, server, keyEvent, shot });
-    await checkSwitch(controls);
-  }
+  await checkHome();
+  const controls = {run, press, see, text, server, wait, advance};
+  await checkRows(controls);
+  await checkOrder(controls);
+  await checkFilm();
+  await checkClose();
+  await checkEpisodes();
+  await press('Escape', 'Escape');
+  await see('.home .card.selected');
+  await checkPlaylist({ run, press, wait, see, advance, text, keyEvent, server });
+  await checkRecording({ run, press, wait, see, advance, text, server, keyEvent, shot });
+  await checkSwitch(controls);
   assert.deepEqual(page.problems, []);
 } catch (error) {
   console.error(await run('document.body.innerText.slice(0,650)'), await run('[tv.state,tv.time,tv.times,tv.invalid,tv.opens.length]'), page.problems, page.logged.slice(-4), server.requests.slice(-8));

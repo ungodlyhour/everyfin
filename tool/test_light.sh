@@ -5,6 +5,7 @@ source "$(dirname "$0")/env.sh"
 cd "$root"
 if [ -z "${LIGHT_BUILD:-}" ]; then
   MEASURE= tool/build_light.sh
+  MEASURE=/report tool/build_light.sh
   "${DART:-$dart}" apps/light/test/remote_test.dart
   export LIGHT_BUILD=apps/light/build/Everyfin
 fi
@@ -12,7 +13,7 @@ export BROWSER=${BROWSER:-$(command -v google-chrome chromium chromium-browser |
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
 # Each has a browser and a server of its own.
 running=()
-for test in pages find watch_pages entry simple simple_states simple_watch simple_afar simple_requests care over later lost photos requests requests_slow bar refusals titles titles_late menus devices waiting settings music; do
+for test in pages find watch_pages entry simple simple_states simple_watch simple_afar simple_requests care over later lost photos requests requests_slow bar refusals titles titles_late menus devices waiting settings music measure; do
   node $line "apps/light/test/$test.mjs" &
   running+=($!)
 done

@@ -6,7 +6,9 @@
   const presses = window.results = [];
   const frames = window.frameTimes = [];
   const errors = [];
-  const sleep = ms => new Promise(done => setTimeout(done, ms));
+  // Whoever only wants to know whether the walks still find their way has no need to wait as long.
+  const hurry = window.lightHurry || 1;
+  const sleep = ms => new Promise(done => setTimeout(done, ms / hurry));
   const frame = () => new Promise(requestAnimationFrame);
   const painted = async () => { await frame(); await frame(); };
   const first = name => { if (!(name in marks)) marks[name] = now(); };
@@ -105,7 +107,7 @@
     const before = memory();
     counting = true;
     requestAnimationFrame(count);
-    for (let i = 0; i < 100; i++) await move(pattern[i % pattern.length]);
+    for (let i = 0; i < 100 / hurry; i++) await move(pattern[i % pattern.length]);
     counting = false;
     await sleep(600);
     const report = window.summary = {
