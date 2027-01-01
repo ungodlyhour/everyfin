@@ -219,14 +219,7 @@ class _Watch {
     _dismiss?.cancel();
     _offered = offer != null;
     prompt.textContent = switch (offer) {
-      SkipOffer(:final segment) => switch (segment.type) {
-        MediaSegmentType.intro => t('skip_intro'),
-        MediaSegmentType.recap => t('skip_recap'),
-        MediaSegmentType.outro => t('skip_credits'),
-        MediaSegmentType.preview => t('skip_preview'),
-        MediaSegmentType.commercial => t('skip_commercial'),
-        _ => t('skip'),
-      },
+      SkipOffer(:final segment) => describeSkip(segment.type),
       NextOffer(:final item, :final secondsLeft) => _following(item, secondsLeft),
       SleepOffer(:final secondsLeft) => t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
       null => '',

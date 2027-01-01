@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -12,7 +13,6 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
-import 'offer_view.dart';
 
 /// An arrow that goes round how many seconds one gets back or on.
 class SkipSign extends StatelessWidget {

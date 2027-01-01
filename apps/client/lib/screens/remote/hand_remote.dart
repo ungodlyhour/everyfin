@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -22,7 +23,6 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/hand_buttons.dart';
-import '../player/offer_view.dart';
 import 'control_timeline.dart';
 import 'hand_pad.dart';
 import 'remote_clock.dart';
