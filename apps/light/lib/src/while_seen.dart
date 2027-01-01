@@ -37,6 +37,7 @@ class _WhileSeen {
   }
 
   void _notice() {
+    if (!_page.root.isConnected) return stop();
     final isSeen = _page.isSeen;
     if (isSeen != _wasSeen) {
       _wasSeen = isSeen;

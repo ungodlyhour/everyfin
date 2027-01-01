@@ -17,6 +17,7 @@ class _Options {
   late int at;
   Action? back;
   late int room;
+  Action _giveUp = () {};
   String? Function(int)? detail;
   _Option Function(int)? look;
 
@@ -40,6 +41,34 @@ class _Options {
 
   /// Until the server has said what there is to choose from.
   void wait(String title, {Action? onBack}) => _await(add(begin(title, onBack: onBack), 'empty'));
+
+  /// Asks for what [fill] needs, which can take a while. Without the server it goes on asking, like a page.
+  Future<void> load<T>(String title, Future<T> Function() find, void Function(T found) fill, {Action? onBack}) async {
+    wait(title, onBack: onBack);
+    bool Function() isStill(web.HTMLElement? panel) =>
+        () => page.active && root == panel;
+    void failed(Object error) {
+      fail(title, error, () => load(title, find, fill, onBack: onBack), onBack: onBack);
+      final isFree = isStill(root);
+      _giveUp = _askAgain(
+        page,
+        error,
+        _onceThere,
+        find,
+        isFree: isFree,
+        say: (error) => isFree() ? failed(error) : null,
+        show: fill,
+      );
+    }
+
+    final isWanted = isStill(root);
+    try {
+      final found = await find();
+      if (isWanted()) fill(found);
+    } on Exception catch (error) {
+      if (isWanted()) failed(error);
+    }
+  }
 
   /// Instead of choices that the server did not give.
   void fail(String title, Object failure, Action again, {Action? onBack}) {
@@ -78,6 +107,8 @@ class _Options {
   }
 
   void clear() {
+    _giveUp();
+    _giveUp = () {};
     root?.remove();
     root = null;
     choices = [];

@@ -36,7 +36,7 @@ mixin _Narrowing {
     );
   }
 
-  Future<void> groupMenu(FilterGroup group, int index) async {
+  void groupMenu(FilterGroup group, int index) {
     final title = describeGroup(group);
     final before = choices;
     var chosen = before;
@@ -45,23 +45,7 @@ mixin _Narrowing {
       filter(index);
     }
 
-    final List<FilterOption> options;
-    if (group.isFromServer) {
-      menu.wait(title, onBack: done);
-      final waiting = menu.root;
-      try {
-        options = await filters.get(group);
-      } on Exception catch (error) {
-        if (page.active && menu.root == waiting) {
-          menu.fail(title, error, () => groupMenu(group, index), onBack: done);
-        }
-        return;
-      }
-      if (!page.active || menu.root != waiting) return;
-    } else {
-      options = [for (final choice in FilterChoice.of(group)) (value: choice.name, label: describeChoice(choice))];
-    }
-    void showGroup(int at) {
+    void showGroup(List<FilterOption> options, [int at = 0]) {
       menu.show(
         title,
         [
@@ -71,7 +55,7 @@ mixin _Narrowing {
               on: chosen[group].contains(option.value),
               choose: () {
                 chosen = chosen.toggle(group, option.value);
-                showGroup(i);
+                showGroup(options, i);
               },
             ),
           if (options.isEmpty) (name: t('filter_nothing'), on: false, choose: done),
@@ -81,6 +65,10 @@ mixin _Narrowing {
       );
     }
 
-    showGroup(0);
+    if (group.isFromServer) {
+      unawaited(menu.load(title, () => filters.get(group), showGroup, onBack: done));
+    } else {
+      showGroup([for (final choice in FilterChoice.of(group)) (value: choice.name, label: describeChoice(choice))]);
+    }
   }
 }

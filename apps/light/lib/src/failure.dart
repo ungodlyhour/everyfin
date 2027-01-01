@@ -51,28 +51,48 @@ class _Failure {
   /// Asks again by itself as long as [every] says so, and shows the answer once nothing is over the page.
   void follow<T>(Object error, _Again every, Future<T> Function() ask, void Function(T) show) {
     say(error);
-    if (every(error) == null) return;
     final app = page.app;
-    var last = error;
-    var isAsking = false;
-    Future<void> again() async {
-      if (isAsking || every(last) == null) return;
-      isAsking = true;
-      try {
-        final answer = await ask();
-        // Whatever is over the page keeps it as it is. The next answer comes soon.
-        if (app.current == page && app.music?.selected != true) {
-          app._show(page, () => show(answer));
-        }
-      } on Exception catch (error) {
-        say(last = error);
-      } finally {
-        isAsking = false;
-      }
-    }
-
-    page.leave = _WhileSeen(page, every: () => every(last) ?? retryDelay, onTurn: () => unawaited(again())).stop;
+    page.leave = _askAgain(
+      page,
+      error,
+      every,
+      ask,
+      say: say,
+      // Whatever is over the page keeps it as it is. The next answer comes soon.
+      isFree: () => app.current == page && app.music?.selected != true,
+      show: (answer) => app._show(page, () => show(answer)),
+    );
   }
+}
+
+/// Goes on asking for what failed with [error] as long as [every] says so and somebody sees [page], until what this
+/// returns is called. An answer counts when the place for it [isFree].
+Action _askAgain<T>(
+  Page page,
+  Object error,
+  _Again every,
+  Future<T> Function() ask, {
+  required void Function(Object error) say,
+  required bool Function() isFree,
+  required void Function(T answer) show,
+}) {
+  if (every(error) == null) return () {};
+  var last = error;
+  var isAsking = false;
+  Future<void> again() async {
+    if (isAsking || every(last) == null) return;
+    isAsking = true;
+    try {
+      final answer = await ask();
+      if (isFree()) show(answer);
+    } on Exception catch (error) {
+      say(last = error);
+    } finally {
+      isAsking = false;
+    }
+  }
+
+  return _WhileSeen(page, every: () => every(last) ?? retryDelay, onTurn: () => unawaited(again())).stop;
 }
 
 extension Failures on App {
