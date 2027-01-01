@@ -103,13 +103,11 @@ extension on _RemoteControls {
   );
 
   void _enter(Page over, String title, String detail, Future<void> Function(String text) done) {
-    final form = Menu(_overlay(over, 'credentials typing covering'), title);
-    add(form.panel, 'typing-help type-body', detail);
-    final field = form.input('');
-    form.button(t('done'), () {
-      form.page.back();
-      unawaited(done(field.value));
-    });
+    final form = _overlay(over, 'credentials typing covering');
+    _typeOn(form, title, (text) {
+      form.back();
+      unawaited(done(text));
+    }, detail: detail);
   }
 }
 

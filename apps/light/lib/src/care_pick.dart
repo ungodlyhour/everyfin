@@ -38,11 +38,16 @@ extension CarePicking on App {
   }
 
   /// One line of text, for which the TV has its keyboard.
-  void typeWords(String title, Action back, void Function(String text) done, {String initial = ''}) {
-    final form = menu('credentials', title, back);
-    final field = form.input('', value: initial);
-    form.button(t('done'), () => done(field.value));
-  }
+  void typeWords(String title, Action back, void Function(String text) done, {String initial = ''}) =>
+      _typeOn(open('credentials', back), title, done, initial: initial);
+}
+
+/// A field to type in, and a button for when that is [done].
+void _typeOn(Page page, String title, void Function(String text) done, {String? detail, String initial = ''}) {
+  final form = Menu(page, title);
+  if (detail != null) add(form.panel, 'typing-help type-body', detail);
+  final field = form.input('', value: initial);
+  form.button(t('done'), () => done(field.value));
 }
 
 /// Titles to choose one of, in the usual size.

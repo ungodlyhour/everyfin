@@ -9,7 +9,7 @@ extension PlayingMenus on NowPlaying {
   PlayQueue get _queue => player.queue;
   List<QueueEntry> get _entries => _queue.state.value.entries;
 
-  /// Whoever goes on from here comes back to this, over the page that was there before the one below it.
+  /// Whoever goes on to another page comes back to this, over the page that was there before the one below it.
   Action get _back {
     final leave = _app._beyond(page);
     return () {
@@ -17,6 +17,9 @@ extension PlayingMenus on NowPlaying {
       strip.open();
     };
   }
+
+  /// What plays can have ended meanwhile, and this with it.
+  void _renew() => strip._playing?.update();
 
   void openMenu() {
     final item = strip.song!;
@@ -26,6 +29,7 @@ extension PlayingMenus on NowPlaying {
       item,
       _back,
       pageId: item.id,
+      onChange: _renew,
       onGone: strip.dismiss,
       special: [
         if (item.isSong) (icon: 'mix', label: t('instant_mix'), choose: () => unawaited(strip.playMix(item))),
@@ -57,10 +61,11 @@ extension PlayingMenus on NowPlaying {
 
   void _save() {
     final songs = [for (final entry in _entries) entry.item.id!];
-    _app._askForName(
+    _askForName(
+      page,
       t('playlist_name'),
-      _back,
       (name) => session.playlists.create(name, itemIds: songs),
+      _renew,
       describeDone: (name) => t('added_to', {'name': name}),
     );
   }
@@ -74,6 +79,7 @@ extension PlayingMenus on NowPlaying {
       item,
       _back,
       pageId: item.id,
+      onChange: _renew,
       onGone: update,
       special: [
         if (!isCurrent) ...[

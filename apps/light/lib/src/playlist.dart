@@ -66,9 +66,10 @@ extension PlaylistPage on App {
           button('shuffle', t('shuffle'), () => playList(session, item, resume, shuffle: true));
         }
         void rename() => _askForName(
+          page,
           t('playlist_name'),
-          resume,
           (name) => name == item.name ? Future.value() : lists.rename(id, name),
+          resume,
           initial: item.name ?? '',
         );
         List<MenuChoice> special() => [

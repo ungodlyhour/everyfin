@@ -7,7 +7,7 @@ extension _ItemFiles on _ItemActions {
     final version = findOwnVersion(item);
     return [
       if (item.mediaSources.isNotEmpty)
-        _option(t('media_info'), () => app.mediaInfo(session, item, back), icon: 'info'),
+        _option(t('media_info'), () => app.mediaInfo(session, item, page), icon: 'info'),
       if (version != null && canManageSubtitles && item.canFindSubtitles)
         _option(t('search_subtitles'), () => _chooseLanguage(version), icon: 'subtitles'),
       if (version != null && isAdministrator && version.subtitleFiles.isNotEmpty)
@@ -121,7 +121,7 @@ extension _ItemFiles on _ItemActions {
         _alter(
           page,
           () => session.editor.delete(item.id!),
-          onGone ?? (_isOwnPage ? page.back : back),
+          onGone ?? (_isOwnPage ? page.back : renew),
           done: t('deleted', {'name': name}),
         ),
       ),
@@ -139,7 +139,7 @@ extension _ItemFiles on _ItemActions {
 
 extension MediaInfo on App {
   /// What is in the files of an item, for when it matters which codec or bitrate they have.
-  void mediaInfo(Session session, BaseItemDto item, Action back) => _read('story', back, (text) {
+  void mediaInfo(Session session, BaseItemDto item, Page over) => _readOn(_above(over, 'story'), (text) {
     add(text, 'type-title', item.name);
     for (final (:title, :facts) in describeMedia(item, hasPath: session.profile.isAdministrator)) {
       final part = add(text, 'story-part');

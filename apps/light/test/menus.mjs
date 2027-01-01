@@ -230,6 +230,7 @@ await walk('A playlist gets another name, shows who can see it, and changes what
   await choose('Rename');
   await see('.credentials input');
   assert.equal(await run("document.querySelector('.credentials input').value"), 'Short Films for Tonight');
+  await shot('playlist-name');
   await type('!');
   await press('Enter', 'Enter');
   await wait(async () => (await text('.split-info .name')) === 'Short Films for Tonight!');
@@ -482,7 +483,7 @@ await walk('What is suggested in the search is as it stands once somebody has ch
 }, { policy: admin, reply: deleting });
 
 await walk('A song that plays, and the ones that follow it, have a menu of their own', async app => {
-  const { all, choices, choose, down, find, goToPlace, it, press, rest, run, see, shot, text, toast, type, up, wait } = app;
+  const { all, choices, choose, down, gone, goToPlace, it, press, see, shot, text, toast, type, up, wait } = app;
   const queue = () => all('.song-queue .type-label');
   await goToPlace('Playlists');
   await see('.grid .card.selected');
@@ -502,9 +503,16 @@ await walk('A song that plays, and the ones that follow it, have a menu of their
   await type('Night');
   await press('Enter', 'Enter');
   await toast('Added to Night');
-  await see('.listening .controls .selected');
+  await see('.listening .controls .selected.more');
   assert.deepEqual(holds(it, 'Night'), holds(it, 'Quiet Evening'));
-  await press(...Array(3).fill('Left'), 'Enter');
+  await press('Enter');
+  await see('.drawer .selected');
+  await choose('About the file');
+  await see('.story-text');
+  await shot('playing-file');
+  await press('Up', 'Escape');
+  await see('.listening .controls .selected.more');
+  await press(...Array(7).fill('Left'), 'Enter');
   await wait(async () => (await queue()).length > 2);
   const before = await queue();
   await press('Up', 'Up', 'Down');
@@ -545,10 +553,13 @@ await walk('A song that plays, and the ones that follow it, have a menu of their
   await wait(async () => (await queue()).length === before.length - 1);
   await press('Enter');
   await wait(async () => (await text('.listening .heading')) === before[2]);
+  await press('Escape');
+  await gone('.listening');
+  await see('.playlist .entry.selected');
 });
 
 await walk('Play in the menu of a song plays that song, and Instant mix goes on from it', async app => {
-  const { all, choices, choose, goToPlace, openMenu, press, see, text, wait } = app;
+  const { all, choices, choose, gone, goToPlace, openMenu, press, see, text, type, wait } = app;
   const isPlaying = name => wait(async () => (await text('.listening .heading')) === name);
   await goToPlace('Music');
   await see('.suggestions .card.selected');
@@ -576,6 +587,16 @@ await walk('Play in the menu of a song plays that song, and Instant mix goes on 
   await see('.listening .controls .selected');
   await press(...Array(3).fill('Left'), 'Enter');
   await wait(async () => (await all('.song-queue .type-label')).length > 1);
+  await press(...Array(7).fill('Right'), 'Enter');
+  await see('.drawer .selected');
+  await choose('Save the queue as a playlist');
+  await see('.credentials input');
+  await type('Night');
+  await press('Enter', 'MediaStop');
+  await gone('.listening');
+  await press('Enter');
+  await app.toast('Added to Night');
+  await see('.suggestions .card.selected');
 });
 
 const COMMANDS = ['MoveUp', 'MoveDown', 'MoveLeft', 'MoveRight', 'Select', 'Back', 'SendString', 'DisplayMessage', 'GoHome', 'SetVolume',

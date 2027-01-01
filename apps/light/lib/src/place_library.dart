@@ -48,10 +48,13 @@ class _Sections {
   }
 }
 
+/// A page that covers [source], and also the song that plays over that. It stays when the song is over.
+Page _above(Page source, String name) => _overlay(source, '$name covering', on: source.app.screen);
+
 /// A page over [source], which has neither keys nor the highlight until this is gone.
-Page _overlay(Page source, String name, {Action? onClose}) {
+Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final app = source.app;
-  final root = add(app.music?._playing?.root ?? source.root, name);
+  final root = add(on ?? app.music?._playing?.root ?? source.root, name);
   source.cover();
   final overlay = app.current = Page(app, root, () {
     onClose?.call();

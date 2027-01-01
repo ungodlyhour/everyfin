@@ -52,13 +52,14 @@ extension on List<Titles> {
 
 extension ItemMenus on App {
   /// The menu for holding OK on [item], or for More on the page about it, which has [pageId] then. Nothing leads to where
-  /// somebody is already. [back] shows the page anew, also after something has changed.
+  /// somebody is already. [back] shows the page anew, also after something has changed, unless [onChange] is for that.
   /// [onGone] is for when the server has nothing left of it.
   void itemMenu(
     Session session,
     BaseItemDto item,
     Action back, {
     String? pageId,
+    Action? onChange,
     Action? onGone,
     List<MenuChoice> special = const [],
   }) {
@@ -66,7 +67,7 @@ extension ItemMenus on App {
     if (broadcastMenu(session, item, back)) return;
     final page = current!;
     List<_Option> list(BaseItemDto item) =>
-        _ItemActions(page, session, item, back, pageId: pageId, onGone: onGone).all(special);
+        _ItemActions(page, session, item, back, pageId: pageId, onChange: onChange, onGone: onGone).all(special);
     final menu = _ActionMenu(page, item.name ?? '')..offer(list(item));
     // Some of it, such as whether it may be deleted, a card does not know.
     if (item.id != pageId) unawaited(menu.complete(() async => list(await session.library.getItem(item.id!))));
@@ -87,12 +88,13 @@ extension ItemMenus on App {
 
 /// What can be done with an item wherever it is shown, in the order and the words of the client: itemActions there.
 class _ItemActions {
-  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId, this.onGone});
+  _ItemActions(this.page, this.session, this.item, this.back, {this.pageId, Action? onChange, this.onGone})
+    : renew = onChange ?? back;
 
   final Page page;
   final Session session;
   final BaseItemDto item;
-  final Action back;
+  final Action back, renew;
   final String? pageId;
   final Action? onGone;
   App get app => page.app;
@@ -154,7 +156,7 @@ class _ItemActions {
 
   void _open() => item.type == BaseItemKind.photo ? app.photoInfo(session, item) : app.title(session, item, back);
 
-  void _change(Future<void> Function() work, {String? done}) => unawaited(_alter(page, work, back, done: done));
+  void _change(Future<void> Function() work, {String? done}) => unawaited(_alter(page, work, renew, done: done));
 
   /// The way to whatever it is part of.
   List<_Option> get _links {

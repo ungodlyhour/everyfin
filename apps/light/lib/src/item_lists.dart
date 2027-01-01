@@ -38,7 +38,7 @@ extension _ItemLists on _ItemActions {
     await _alter(page, () async {
       final taken = await session.continuing.takeOut(item, isWanted: isHere, forget: forget);
       if (taken != null && taken.isKept && isHere()) app.toasts.show(t('removed_from_continue'));
-    }, back);
+    }, renew);
   }
 
   void _addToPlaylist() {
@@ -77,7 +77,7 @@ extension _ItemLists on _ItemActions {
     String describeDone(String name) => t('added_to', {'name': name});
 
     void name() =>
-        app._askForName(nameTitle, back, (name) => create(name, itemIds: [item.id!]), describeDone: describeDone);
+        _askForName(page, nameTitle, (name) => create(name, itemIds: [item.id!]), renew, describeDone: describeDone);
 
     final isNew = _option(newLabel, name, icon: 'add');
     final menu = _ActionMenu(page, title)..offer([isNew]);
@@ -104,22 +104,20 @@ extension _ItemLists on _ItemActions {
   }
 }
 
-extension on App {
-  /// Asks what a list is to be called, and then does [work]. Nothing comes of a list without a name.
-  void _askForName(
-    String title,
-    Action back,
-    Future<void> Function(String name) work, {
-    String initial = '',
-    String Function(String name)? describeDone,
-  }) => typeWords(title, back, (text) {
+/// Asks what a list is to be called, over [page], and then does [work], after which [renew] makes that anew. Nothing comes
+/// of a list without a name.
+void _askForName(
+  Page page,
+  String title,
+  Future<void> Function(String name) work,
+  Action renew, {
+  String initial = '',
+  String Function(String name)? describeDone,
+}) {
+  final form = _above(page, 'credentials');
+  _typeOn(form, title, (text) {
+    form.back();
     final name = text.trim();
-    if (name.isEmpty) return back();
-    final form = current!;
-    unawaited(
-      _attempt(form, () => work(name), done: describeDone?.call(name)).then((_) {
-        if (form.active) back();
-      }),
-    );
+    if (name.isNotEmpty) unawaited(_alter(page, () => work(name), renew, done: describeDone?.call(name)));
   }, initial: initial);
 }

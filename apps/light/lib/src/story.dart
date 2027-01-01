@@ -25,14 +25,15 @@ extension Stories on App {
   }
 
   /// Nothing but text that the remote moves up and down.
-  void _read(String name, Action back, void Function(web.Element text) fill) {
-    final page = open(name, back);
+  void _read(String name, Action back, void Function(web.Element text) fill) => _readOn(open(name, back), fill);
+
+  void _readOn(Page page, void Function(web.Element text) fill) {
     avatar(add(page.root, 'corner'), session!, session!.account);
     final text = add(page.root, 'story-text');
     fill(text);
     var top = 0;
     page.press = (key) {
-      if (key == Key.back) return back();
+      if (key == Key.back) return page.back();
       if (key == Key.up && top == 0) return page.upToMusic();
       final step = switch (key) {
         Key.up => -size('storyStep'),

@@ -441,7 +441,8 @@ class Page {
   bool handleBar(Key key) => bar?.press(key) ?? false;
   void upToMusic() {
     if (bar != null && !bar!.focused) return bar!.enter();
-    app.music?.select();
+    // It belongs to the page below, if this lies over one.
+    if (app.music case final strip? when strip.page == this) strip.select();
   }
 
   bool saving = false;
