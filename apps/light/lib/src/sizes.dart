@@ -17,7 +17,8 @@ const resized = [
   'serverSide',
   'entryCode',
   'pairNumber',
-  'splitCover',
+  'splitSquare',
+  'splitPoster',
   'playingCover',
   'songSide',
   'songBeside',
@@ -51,8 +52,10 @@ Sizes sizesAt(Sizes usual, int percent) {
   final code = min(number('entryCode'), (wide - columns - serverSide - number('entryInset')) ~/ 2);
   final side = cover('songSide', wide ~/ 3);
   final shelf = height('poster') + number('shelfTitle') + number('labelHeight') + number('belowShelf');
-  final square = height('square');
   final rowsTop = min(number('rowsTop'), low - shelf);
+
+  /// The picture of what a list belongs to.
+  Sizes split(String name) => scaled(name, max(number('splitLeast') / 100, 1 - taken / 2 / height(name)));
   int lines({num above = 0}) =>
       min(number('summaryLines'), (rowsTop - usual['topBar'] - usual['aboveSummary'] - above) ~/ usual['summaryLine']);
   return {
@@ -72,7 +75,8 @@ Sizes sizesAt(Sizes usual, int percent) {
     'serverSide': serverSide,
     'entryCode': code,
     'pairNumber': number('pairNumber') * code ~/ number('entryCode'),
-    'splitCover': max(square * number('splitLeast') ~/ 100, square - taken ~/ 2),
+    'splitSquare': split('square'),
+    'splitPoster': split('poster'),
     'playingCover': cover('playingCover', max(wide ~/ 4, room - number('playingGap') - number('playingWidth'))),
     'songSide': side,
     'songBeside': max(min(number('songBeside'), wide * number('songShare') ~/ 100), side),

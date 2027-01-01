@@ -35,6 +35,7 @@ class _OutsideTitle {
   late final _Stand _stand = _Stand(app, session, back, style: 'standing')
     ..onTitle = _open
     ..onHold = _openMenu
+    ..onStory = (() => app.about(_title.item, show))
     ..onMove = () {
       if (_missing == null && (_stand.remote.row > 0 || _stand.rows.isEmpty)) unawaited(_look());
     };

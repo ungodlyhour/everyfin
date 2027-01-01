@@ -27,7 +27,8 @@ class _RequestPage {
 
   late final _Stand _stand = _Stand(app, session, back, style: 'wish')
     ..onTitle = ((_) => _openTitle())
-    ..onHold = ((_) => _openTitle());
+    ..onHold = ((_) => _openTitle())
+    ..onStory = (() => app.about(_visit.item, show));
 
   void show() {
     final page = _stand.open(_visit.item.backdrop ?? _visit.item.wide);

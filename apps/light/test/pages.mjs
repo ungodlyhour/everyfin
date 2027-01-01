@@ -172,13 +172,13 @@ try {
   assert.match(await selected(), /Caminandes/);
   await press('Enter');
   await see('.detail .play.selected');
-  await see('.detail .season');
+  await see('.detail .seasons .button');
   assert.match(await selected(), /S1 E2/);
   await shot('series');
   await press('Down', 'Enter');
-  await see('.detail .card.selected');
+  await see('.season .entry.selected');
   assert.match(await selected(), /Gran Dillama/);
-  await press('Right');
+  await press('Down');
   const episode = await selected();
   await press('Enter');
   await see('.detail .play.selected');

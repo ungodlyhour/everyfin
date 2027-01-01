@@ -1,0 +1,77 @@
+/* What is above the rows of a page about one thing: DetailsHeading in the client. */
+.titled { padding-bottom: var(--headFoot); }
+.titled > * { margin-top: 0; }
+.copy-lines { display: flex; flex-direction: column; }
+.copy-lines > * { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copy-lines > * + * { margin-top: var(--headLines); }
+.copy-lines > .heading {
+  max-width: calc(var(--canvas-w) * var(--wordsShare) - var(--gutter)); max-height: none;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal;
+}
+.copy-lines > .long { font-size: var(--longTitle-fontSize); }
+.copy-lines > .logo { display: block; bottom: 0; overflow: visible; }
+.copy-lines > .file { bottom: 0; }
+.copy-facts { height: var(--factHeight); }
+.copy-lines > .credits { height: var(--factHeight); white-space: pre; }
+/* Type sits lower in the client where a line is higher than its letters, and higher where it is not. */
+.copy-lines > .tagline, .copy-facts, .story-stop .overview { position: relative; top: var(--overlap); bottom: auto; }
+.copy-facts .star { position: relative; bottom: var(--border); }
+.copy-lines > .heading:not(.logo) { position: relative; top: calc(0px - var(--overlap) / 2); }
+.story-place { display: flex; align-items: flex-start; margin: 0 calc(0px - var(--storyInset)); }
+.titled > .story-place { margin-top: var(--storyAbove); }
+.story-stop { padding: var(--storySpace) var(--storyInset); border-radius: var(--radius); }
+.story-stop.selected { background: var(--surfaceRaised); }
+.detail .story-stop .overview { height: auto; margin: 0; }
+.overview.none { color: var(--textMuted); }
+
+/* Without a ground until the highlight is on them. Their words begin where everything else does. */
+.hero > .choices { margin: calc(var(--buttonsHeight) - var(--navHeight)) 0 0 calc(0px - var(--buttonPad)); }
+.hero > .choices:empty { margin: 0; }
+.choices > .button { margin-right: var(--quietGap); }
+.hero > .choices .button:not(.selected), .seasons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
+.seasons .button.current:not(.selected) { color: var(--text); }
+.seasons .track { margin: calc((var(--seasonsHeight) - var(--navHeight)) / 2) 0 0 calc(0px - var(--buttonPad)); }
+.seasons .strip .button { margin-right: var(--quietGap); }
+.seasons .button { padding-top: var(--overlap); padding-bottom: 0; }
+.seasons .button .glyph { margin-right: var(--buttonIconGap); }
+
+/* The place of a card that is on its way: EmptyCard in the client. */
+.frame:empty { background: var(--surface); }
+.card > .note { position: relative; top: calc(var(--overlap) / 2); }
+.tag { position: absolute; z-index: 1; left: var(--tagInset); top: var(--tagInset); padding: var(--tagPad) var(--tagInset); border-radius: var(--tagRadius); background: var(--scrim); }
+
+/* A long list with what it belongs to beside it: SplitPage in the client. */
+.split-info {
+  position: absolute; left: calc(var(--gutter) - var(--optionInset)); top: var(--titleTop); bottom: 0;
+  width: calc(var(--albumSide) + var(--optionInset)); display: flex; flex-direction: column;
+}
+.split-info > * { flex: none; margin-left: var(--optionInset); }
+.split-info > .cover { margin-bottom: var(--splitPicture); }
+.cover > .lacking { font-size: var(--missing-fontSize); color: var(--textMuted); }
+.split-info > .label { margin-top: 0; margin-bottom: 0; }
+.split-info > .name {
+  font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) var(--typeface), sans-serif; white-space: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.split-info > .facts { margin-top: var(--splitFacts); }
+.split-info > .entry-actions { flex: 1; min-height: 0; margin: var(--splitActions) 0 0; overflow: hidden; }
+.split-choices { display: flex; flex-direction: column; transition: transform var(--scrollDuration) ease-out; }
+.entry-actions .button { flex: none; display: flex; align-items: center; margin: var(--overlap) 0; height: calc(var(--optionHeight) - 2 * var(--overlap)); padding: 0 var(--optionInset); }
+.entry-actions .button:not(.selected) { background: var(--clear); }
+.entry-actions .button .glyph { flex: none; margin-right: var(--optionGap); font-size: var(--optionIcon); }
+.entries { position: absolute; left: calc(var(--gutter) + var(--albumSide) + var(--splitLeft)); right: var(--gutter); top: var(--cornerSpace); bottom: 0; overflow: hidden; }
+.entries > .track { top: var(--titleTop); max-width: var(--widestRow); }
+.split-empty { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; }
+.entry { width: 100%; display: flex; align-items: center; padding: var(--rowInset); border: var(--border) solid var(--clear); border-radius: var(--radius); }
+.entry.selected { border-color: var(--focus); background: var(--surfaceRaised); }
+.entry.lifted { border-color: var(--accent); }
+.entry > .cover { flex: none; margin-right: var(--rowSpace); border-radius: var(--rowRadius); }
+.heard .entry > .cover > .lacking { font-size: var(--missingSmall-fontSize); }
+.entry-text { flex: 1; min-width: 0; }
+.entry-text, .entry > .length, .entry-actions .option-words { position: relative; top: calc(var(--overlap) / 2); }
+.entry-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-text > * + * { margin-top: var(--rowLine); }
+.entry-text > .name { font-size: var(--label-fontSize); font-weight: var(--label-fontWeight); }
+.entry-story { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.entry > .length { flex: none; margin-left: var(--rowSpace); }
+.entry.waiting { height: calc(var(--songCover) + var(--listExtra) - var(--pictureGap)); background: var(--surface); }

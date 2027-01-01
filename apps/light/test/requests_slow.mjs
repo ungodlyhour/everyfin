@@ -190,7 +190,7 @@ await Promise.all([
     await press('Escape');
     await wait(row('Season 2, on its way'));
     await reads('.row.active .row-title', 'Episodes');
-    await reads('.card.season:last-child', '3 more seasons');
+    await reads('.seasons .button:last-child', '3 more seasons');
   }, { seerr: someOfSeries() }),
 
   walk('What a collection lacks comes also after somebody has come back to it', asks, async (app, seerr) => {
@@ -224,19 +224,19 @@ await Promise.all([
     const { press, read, reads, rest, see, wait, run } = app;
     await reads('.navigation', 'Discover');
     await openIn(app, 'Series');
-    await reads('.card.season:last-child', '3 more seasons');
+    await reads('.seasons .button:last-child', '3 more seasons');
     await goTo(app, 'Season 2, on its way');
     await wait(row('Not in your library'));
-    for (let i = 0; i < 5 && await run("!document.querySelector('.card.season.selected')"); i++) await press('Up');
+    for (let i = 0; i < 5 && await run("!document.querySelector('.seasons .button.selected')"); i++) await press('Up');
     await press('Right');
-    await reads('.card.season.selected', '3 more seasons');
+    await reads('.seasons .button.selected', '3 more seasons');
     await press('Enter');
     await reads('.asking', 'Which seasons?');
     seerr.isTaken = true;
     await wait("!document.querySelector('.asking')");
     await wait(`!${row('Not in your library')} && !${row('on its way')}`);
-    await reads('.card.season.selected', 'Series 1');
-    assert.equal(await run("document.querySelectorAll('.card.season').length"), 1);
+    await reads('.seasons .button.selected', 'Series 1');
+    assert.equal(await run("document.querySelectorAll('.seasons .button').length"), 1);
     await press('Escape');
     await see('.navigation');
     assert.doesNotMatch(await read('.navigation'), /Discover/);
@@ -319,7 +319,7 @@ await Promise.all([
     await openIn(app, 'Series');
     await wait(row('Episodes'));
     seerr.held[0].letGo();
-    await reads('.card.season:last-child', '3 more seasons');
+    await reads('.seasons .button:last-child', '3 more seasons');
     await goTo(app, 'Season 2, on its way');
   }, { seerr: unknownAtFirst(someOfSeries()) }),
 
@@ -415,7 +415,7 @@ await Promise.all([
     await openIn(app, 'Collections');
     await wait(row('Not in your library'));
     const words = '.track > .row-title';
-    assert.equal(await read(words), 'Nothing in it yet');
+    assert.equal(await read(words), 'Nothing in it yet. Hold OK on a film to add it');
     const first = await edges(words);
     assert.ok(first.bottom <= (await edges('.row .row-title')).top);
     await press('Down');

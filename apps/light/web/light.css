@@ -123,8 +123,9 @@ html, body {
 .art { position: absolute; width: 100%; height: 100%; left: 0; top: 0; object-fit: cover; }
 .frame { height: var(--frameHeight); transition: transform var(--focusDuration) ease-out; }
 .card.selected .frame { box-shadow: 0 0 0 var(--border) var(--focus); transform: scale(var(--zoom)); }
-.badge { position: absolute; z-index: 1; right: var(--lineInset); top: var(--lineInset); border-radius: 50%; background: var(--surface); color: var(--text); text-align: center; min-width: var(--count); line-height: var(--count); }
-.badge.watched { color: var(--accent); font-size: var(--tick); }
+.badge { position: absolute; z-index: 1; right: var(--lineInset); top: var(--lineInset); border-radius: calc(var(--count) / 2); background: var(--scrim); color: var(--text); text-align: center; min-width: var(--count); padding: 0 var(--countInset); line-height: var(--count); }
+.badge.watched { min-width: 0; padding: 0; line-height: 1; color: var(--accent); font-size: var(--tick); }
+.badge.new { background: var(--accent); color: var(--onFocus); }
 .progress { position: absolute; z-index: 1; left: var(--lineInset); right: var(--lineInset); bottom: var(--lineInset); height: var(--barHeight); background: var(--ahead); border-radius: var(--barHeight); }
 .done { background: var(--accent); height: 100%; border-radius: inherit; }
 .caption, .note, .row-title, .following, .name, .label, .button, .eyebrow, .second, .spotlight .heading {
@@ -165,11 +166,10 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .grid .caption { top: var(--overlap); }
 .card.selected .caption { color: var(--text); }
 .copy .overview { height: calc(var(--body-height) * var(--body-fontSize) * 3 + var(--lineInset) + var(--overlap)); -webkit-line-clamp: 3; margin-top: var(--buttonGap); }
-.copy .tagline ~ .overview { -webkit-line-clamp: 2; }
 .file { display: flex; height: var(--badgeHeight); overflow: hidden; }
 .file > div {
   background: var(--surface); padding: 0 var(--lineInset); margin-right: var(--badgeGap); border-radius: var(--badgeGap);
-  white-space: nowrap; font: var(--label-fontWeight) var(--small-fontSize)/var(--badgeHeight) var(--typeface), sans-serif;
+  white-space: nowrap; font: var(--label-fontWeight) var(--small-fontSize)/calc(var(--badgeHeight) + var(--overlap)) var(--typeface), sans-serif;
 }
 .file .special { background: var(--behindCinemaSound); color: var(--cinemaSound); }
 .file .colours { background: var(--behindHdr); color: var(--hdr); }
@@ -177,8 +177,6 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .actions .button { flex: none; margin-right: var(--buttonGap); }
 .button .glyph { margin-right: var(--buttonIconGap); }
 .symbol .glyph { margin: 0; }
-.card.season { padding: var(--gap) var(--buttonPad); margin-left: calc(0px - var(--buttonPad)); border-radius: var(--radius); font: var(--label-fontWeight) var(--label-fontSize)/var(--label-height) var(--typeface), sans-serif; }
-.card.season.selected { background: var(--focus); color: var(--onFocus); }
 .placeholder.person { font-size: var(--sign); }
 .shared { position: absolute; z-index: 1; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: var(--sharedPad); background: linear-gradient(var(--sharedTop),var(--sharedBottom)); }
 .avatar::before { content: attr(data-initial); }
@@ -191,7 +189,6 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .home .viewport { contain: strict; }
 .home .track, .home .frame { transition: none; }
 
-.card.season { top: calc((var(--seasonsHeight) - var(--navHeight))/2); }
 .spotlight { transform: translateZ(0); }
 .home .track { will-change: transform; }
 .home .card { contain: layout; }

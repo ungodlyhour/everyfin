@@ -35,6 +35,10 @@ class _DetailOutside {
   List<BaseItemDto> _seasons = const [], _episodes = const [];
   int? _season;
 
+  /// The season on show among those, and the episode to watch.
+  int? _current;
+  String? _next;
+
   /// Follows it for as long as [page] is there. [cards] has its rows.
   void open(Page page, Cards Function() cards) => follow(
     page,
@@ -168,25 +172,45 @@ class _DetailOutside {
   /// The highlight among those, where they are below a grid and not in a row of the page.
   int? column;
 
-  /// The rows of ours have changed.
-  void showSeasons(List<BaseItemDto> seasons) => _seasons = seasons;
+  /// The row of [seasons] of ours, where the one at [current] is on show. Null without any, unless more can be had.
+  Titles? showSeasons(List<BaseItemDto> seasons, {required int current}) {
+    _seasons = seasons;
+    _current = current;
+    return _seasonRow;
+  }
 
   /// The row for [episodes] of ours, with those that are on their way where they belong. Null without any.
-  Titles? showEpisodes(List<BaseItemDto> episodes, int? season) {
+  Titles? showEpisodes(List<BaseItemDto> episodes, int? season, {int current = 0}) {
     _episodes = episodes;
     _season = season;
+    _next = current < episodes.length ? episodes[current].id : null;
     return _episodeRow();
   }
 
+  /// [episodes] of ours with those that are on their way where they belong.
+  List<BaseItemDto> withThoseComing(List<BaseItemDto> episodes, int? season) =>
+      withComing(episodes, _coming, season: season);
+
+  Download? comingOf(BaseItemDto episode) => _coming?.ofEpisode(episode.parentIndexNumber, episode.indexNumber);
+
+  void tellComing(BaseItemDto episode) => _tellComing(_app, episode, _coming);
+
   Titles? _episodeRow() {
-    final all = withComing(_episodes, _coming, season: _season);
+    final all = withThoseComing(_episodes, _season);
     if (all.isEmpty) return null;
-    return Titles(t('episodes'), all, wide: true, episodes: true, dress: _dress);
+    return Titles(
+      t('episodes'),
+      all,
+      wide: true,
+      episodes: true,
+      dress: _dress,
+      start: max(0, all.indexWhere((episode) => episode.id == _next)),
+    );
   }
 
   Dress? _dress(BaseItemDto episode) {
     if (!episode.isComing) return null;
-    final own = _coming?.ofEpisode(episode.parentIndexNumber, episode.indexNumber);
+    final own = comingOf(episode);
     return (
       caption: captionEpisode(episode, _session.platform.clock.now(), coming: own),
       sign: own == null ? null : TitleSign.onItsWay,
@@ -223,7 +247,9 @@ class _DetailOutside {
       '',
       [..._seasons, if (more != null) BaseItemDto.of(name: more.$1.label)],
       seasons: true,
-      icons: more == null ? null : [for (final _ in _seasons) null, sign],
+      current: _current,
+      start: _current == null ? 0 : max(0, _current!),
+      icons: [for (final season in _seasons) season.isPlayed ? 'check' : null, if (more != null) sign],
     );
   }
 
@@ -234,7 +260,7 @@ class _DetailOutside {
       return true;
     }
     if (!row.coming && !entry.isComing) return false;
-    _tellComing(_app, entry, _coming);
+    tellComing(entry);
     return true;
   }
 
@@ -247,7 +273,8 @@ class _DetailOutside {
     }
 
     int place(bool Function(Titles row) isIt) => cards.rows.indexWhere(isIt);
-    if (_item.type == BaseItemKind.series) put(place((row) => row.seasons), _seasonRow, before: 0);
+    if (_item.type == BaseItemKind.series || _seasons.isNotEmpty)
+      put(place((row) => row.seasons), _seasonRow, before: 0);
     final seasons = place((row) => row.seasons);
     if (_season != null) put(place((row) => row.episodes), _episodeRow(), before: seasons + 1);
 

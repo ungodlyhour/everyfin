@@ -29,7 +29,6 @@ void main() {
     'entryCode': 230,
     'entryInset': 28,
     'pairNumber': 76,
-    'splitCover': 176,
     'splitLeast': 50,
     'playingCover': 430,
     'playingWidth': 560,
@@ -48,7 +47,14 @@ void main() {
     expect(sizes['canvas'], {'w': 1024, 'h': 576});
     expect(sizes['rowsTop'], 249, reason: 'the first row of Home still fits');
     expect([sizes['summaryLines'], sizes['summaryBelow']], [1, 0], reason: 'with what there is room for above it');
-    expect([sizes['albumSize'], sizes['splitCover'], sizes['keyHeight']], [228, 104, 42]);
+    expect([sizes['albumSize'], sizes['keyHeight']], [228, 42]);
+    expect(
+      [sizes['splitSquare'], sizes['splitPoster']],
+      [
+        {'w': 104, 'h': 104},
+        {'w': 98, 'h': 147},
+      ],
+    );
     expect(
       [sizes['playingCover'], sizes['songSide'], sizes['songBeside'], sizes['songTimeline']],
       [286, 206, 350, 912],
@@ -66,7 +72,8 @@ void main() {
     expect(sizes['backdrop'], {'w': 1200, 'h': 675});
     expect(sizes['growth'], 1.25, reason: 'subtitles go with the film');
     expect([sizes['summaryLines'], sizes['summaryBelow']], [2, 2]);
-    expect([sizes['rowsTop'], sizes['albumSize'], sizes['splitCover'], sizes['keyHeight']], [340, 300, 176, 52]);
+    expect([sizes['rowsTop'], sizes['albumSize'], sizes['keyHeight']], [340, 300, 52]);
+    expect(sizes['splitPoster'], sizes['poster'], reason: 'there is room for all of it');
     expect([sizes['entryCode'], sizes['pairNumber']], [230, 76]);
     expect([sizes['playingCover'], sizes['songSide'], sizes['songTimeline']], [610, 530, 1040]);
   });

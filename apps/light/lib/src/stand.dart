@@ -16,6 +16,9 @@ class _Stand {
 
   late void Function(BaseItemDto) onTitle, onHold;
 
+  /// Opens the rest of what it is about.
+  late Action onStory;
+
   /// Hears whenever the highlight has moved.
   Action? onMove;
 
@@ -27,10 +30,10 @@ class _Stand {
 
   List<Titles> rows = const [];
   Remote remote = Remote([1]);
-  List<_StandAction> _actions = const [];
+  final _stops = Stops<web.HTMLElement>();
 
-  /// On the button that had the highlight, to find it again when others come before it.
-  String? _label;
+  /// What had the highlight above the rows, to find it again when something else comes before it.
+  String? _stop;
 
   BaseItemDto get selected => _cards!.selected;
 
@@ -40,7 +43,7 @@ class _Stand {
     _face = add(page.root, 'corner');
     avatar(_face, session, session.account);
     _hero = add(page.root, 'hero');
-    _copy = add(_hero, 'copy');
+    _copy = add(_hero, 'copy titled');
     note = add(_hero, 'stand-note');
     _line = add(_hero, 'actions');
     return page;
@@ -48,29 +51,33 @@ class _Stand {
 
   void draw(BaseItemDto item, List<_StandAction> actions, List<Titles> latest) {
     _cards?.dispose();
-    remote = _keepPlaces(remote, rows, latest, buttons: actions.length);
-    rows = latest;
-    _actions = actions;
-    final same = actions.indexWhere((action) => action.label == _label);
-    remote.remember(0, same < 0 ? max(0, actions.indexWhere((action) => action.isMain)) : same);
+    _stops.clear();
     _copy.textContent = '';
-    _heading(_copy, session, item, item, null);
+    if (_TitleHead(_copy, session, item).story case final story?) {
+      _stops
+        ..line()
+        ..add('story', story, onStory);
+    }
+    _stops.line();
     _line.textContent = '';
-    final buttons = <web.HTMLElement>[];
     for (final action in actions) {
       final button = add(_line, 'button');
       add(button, 'glyph ${action.icon}');
       button.appendChild(web.Text(action.label));
-      buttons.add(button);
+      _stops.add(action.label, button, action.choose);
     }
+    remote = _keepPlaces(remote, rows, latest, buttons: _stops.elements.length);
+    rows = latest;
+    final main = actions.firstWhere((action) => action.isMain, orElse: () => actions.first);
+    remote.remember(0, _stops.find(_stop) ?? _stops.find(main.label)!);
     final head = size('detailHeight') + size('${style}Height') + size('buttonsHeight') + size('detailSpace');
-    final cards = _cards = Cards(page, session, remote, rows, buttons, bind: false, head: head)
-      ..onAction = (() => _actions[remote.column].choose())
+    final cards = _cards = Cards(page, session, remote, rows, _stops.elements, bind: false, head: head)
+      ..onAction = (() => _stops.choose(remote.column))
       ..onTitle = onTitle
       ..onHold = onHold;
     cards.track.appendChild(_hero);
     page.press = (key) {
-      cards.press(key);
+      _pressAbove(_stops, cards, key);
       if (page.active) _update();
     };
     page.hold = () => onHold(selected);
@@ -80,7 +87,7 @@ class _Stand {
 
   void _update() {
     _face.concealed = remote.row != 0;
-    if (remote.row == 0) _label = _actions[remote.column].label;
+    if (remote.row == 0) _stop = _stops.nameAt(remote.column);
     onMove?.call();
   }
 

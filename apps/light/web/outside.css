@@ -69,7 +69,7 @@
 .tabbed .request-lines { top: calc(var(--topBar) + var(--navHeight) + var(--cardGap) + var(--border)); }
 .tabbed .sub-bar .button + .button { margin-left: var(--smallGap); }
 .request-line { left: 0; height: calc(var(--requestRow) - var(--requestApart)); }
-.request-line .cover { width: var(--requestPicture-w); height: var(--requestPicture-h); }
+.request-line .cover { width: var(--requestPicture-w); height: var(--requestPicture-h); margin: 0; }
 .request-line .entry-text { flex: 5 1 0; margin: 0 var(--requestGap); }
 .request-line .entry-text .type-small, .request-state .type-small { margin-top: var(--requestSpace); }
 .request-line .type-label, .request-line .entry-text .type-small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -888,6 +888,21 @@ PHOTOS = [(name, "../screens/photos/" + file, pattern) for file, found in {
 }.items() for name, pattern in found]
 
 
+# The pages about one thing.
+TITLES = [(name, "../" + file, pattern) for file, found in {
+    "screens/details/details_heading": (
+        ("storyAbove", r"const SizedBox\(height: (\d+)\),\s+// Below a name"),
+        ("headFoot", r"inset: Story.inset\).copyWith\(bottom: (\d+)\)"),
+        ("headLines", r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),\s+children: \[for"),
+    ),
+    "components/item_card": (
+        ("tagRadius", r"class _Tag [\s\S]*?Sizes.radius / (\d+)"),
+        ("countInset", r"class _Count [\s\S]*?horizontal: (\d+)"),
+    ),
+    "components/shelf_row": (("placeholders", r"_placeholders = (\d+);"),),
+}.items() for name, pattern in found]
+
+
 def light(data):
     """The DOM and the window of cards use the same logical pixels."""
     sizes = data["sizes"]
@@ -1025,12 +1040,13 @@ def light(data):
         ("waitWidth", "../screens/music/song_list", r"width: (\d+),\s*height: \d+,\s*decoration"),
         ("waitHeight", "../screens/music/song_list", r"width: \d+,\s*height: (\d+),\s*decoration"),
         *PHOTOS,
+        *TITLES,
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
     sizes["songSignless"] = round(min(0.55 * sizes["songPicture"], data["styles"]["missingSmall"]["fontSize"]))
     levels = [level for _, level in display_levels()]
     sizes.update(growth=1, requestWidth=round((sizes["canvas"]["w"] - sizes["signInLeft"]) / 2),
-                 splitCover=round(sizes["square"]["h"]), songShare=10 * sizes["songShare"], splitLeast=10 * sizes["splitLeast"],
+                 splitSquare=sizes["square"], splitPoster=sizes["poster"], songShare=10 * sizes["songShare"], splitLeast=10 * sizes["splitLeast"],
                  leastZoom=levels[0], mostZoom=levels[-1])
     line = {name: style["fontSize"] * style["height"] for name, style in data["styles"].items()}
     # What stands above the summary of a title over the rows, without and with a second line.
@@ -1039,6 +1055,10 @@ def light(data):
                  aboveSummary=sizes["headGap"] + measurement(CLIENT, "components/shelves_with_heading", r"_headingSpace = (\d+)", "space below the heading")
                  + math.ceil(line["display"]) + sizes["gap"] + line["fact"] + sizes["overviewSpace"])
     sizes["summaryBelow"] = sizes["summaryLines"]
+    # In tenths, because a page counts how many fit.
+    sizes["bodyLine"] = round(10 * line["body"])
+    sizes["tagRadius"] = round(sizes["radius"] / sizes["tagRadius"])
+    data["palette"]["wordsShare"] = float(re.search(r"_wordsShare = ([\d.]+);", (CLIENT / "components/backdrop.dart").read_text())[1])
     tv = CLIENT / "screens/live_tv"
     for name, file, pattern in (
         ("guideLogo", "guide_view", r"size: const Size\((\d+), (\d+)\)"),

@@ -54,7 +54,8 @@ extension SimpleHomePage on App {
       return (music ??= MusicStrip(this, session)).playWhole(item);
     }
     if (item.isVideo) {
-      watch(session, item, back, position: from ?? (item.isPlayed ? Duration.zero : item.resumePosition));
+      final position = from ?? (item.isPlayed ? Duration.zero : item.resumePosition);
+      watch(session, item, back, position: session.player.getResumePoint(item, position));
       return true;
     }
     if (!item.canPlay) return false;

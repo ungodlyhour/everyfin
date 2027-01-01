@@ -76,12 +76,13 @@ Titles _outsideTitles(Session session, Shelf shelf) {
 
 /// A row of buttons, each as wide as its name.
 class _ButtonLine implements _Row {
-  _ButtonLine(web.Element parent, Titles titles, int top, this.extent) : root = add(parent, 'row') {
+  _ButtonLine(web.Element parent, Titles titles, int top, this.extent, {String style = ''})
+    : root = add(parent, 'row $style') {
     root.style.top = '${top}px';
-    add(root, 'row-title type-heading', titles.name);
+    _addRowTitle(root, titles);
     track = add(root, 'track strip');
     for (final (index, item) in titles.items.indexed) {
-      final button = add(track, 'button');
+      final button = add(track, index == titles.current ? 'button current' : 'button');
       if (titles.icons?[index] case final icon?) add(button, 'glyph $icon');
       button.appendChild(web.Text(item.name ?? ''));
       buttons.add(button);

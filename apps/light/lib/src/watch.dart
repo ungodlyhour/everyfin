@@ -1,11 +1,18 @@
 part of 'pages.dart';
 
 extension Watch on App {
-  void watch(Session session, BaseItemDto target, Action back, {Duration? position}) {
-    _screen(
-      session,
-      back,
-    ).start((player) => player.play(target, from: player.getResumePoint(target, position ?? target.resumePosition)));
+  /// Starts exactly at the [position], and otherwise where somebody goes on.
+  void watch(
+    Session session,
+    BaseItemDto target,
+    Action back, {
+    Duration? position,
+    TrackChoice tracks = const TrackChoice(),
+  }) {
+    _screen(session, back).start(
+      (player) =>
+          player.play(target, from: position ?? player.getResumePoint(target, target.resumePosition), tracks: tracks),
+    );
   }
 
   void watchAll(Session session, Lineup lineup, Action back, {required bool shuffle}) {

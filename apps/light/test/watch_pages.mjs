@@ -328,10 +328,10 @@ async function checkClose() {
 
 async function checkEpisodes() {
   await press('Escape', 'Down', 'Down', 'Down', 'Down', 'Enter');
-  await see('.detail .season');
+  await see('.detail .seasons .button');
   assert.match(await text('.detail .play.selected'), /S1 E2/);
   await press('Down', 'Enter');
-  await see('.detail .card.selected');
+  await see('.season .entry.selected');
   assert.match(await text('.card.selected'), /Gran Dillama/);
   await press('Enter');
   await see('.detail .play.selected');
@@ -373,17 +373,17 @@ async function checkEpisodes() {
   await run('tv.move(24000)');
   await advance(500);
   await press('Escape');
-  await see('.detail .following.selected');
-  assert.match(await text('.following.selected'), /Resume/);
+  await see('.detail .next.selected');
+  assert.match(await text('.next.selected'), /Resume/);
   await press('MediaPlay');
   await wait("tv.state === 'playing'");
   await press('Up');
   assert.match(await text('.watch-title'), /Llamigos/);
   assert.equal(await run('tv.time'), 21000, 'resume the following episode with one step back');
   await press('Escape');
-  await see('.detail .following.selected');
+  await see('.detail .next.selected');
   await press('Escape');
-  await see('.detail .card.selected');
+  await see('.season .entry.selected');
   assert.match(await text('.card.selected'), /Llamigos/);
   console.log('Passed next episode and remembered subtitles with different stream numbers');
 }

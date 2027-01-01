@@ -134,7 +134,7 @@ async function find() {
   await press('up', 'up', 'right', 'ok');
   await includes('.grid .card.selected', 'Film collection');
   await press('ok');
-  await includes('.collection-head .heading', 'Film collection');
+  await includes('.detail .heading', 'Film collection');
   await press('back');
   await includes('.grid .card.selected', 'Film collection');
   await press('up', 'up', 'right', 'ok');
@@ -494,7 +494,7 @@ async function play() {
 
   await press(...repeat(5, 'down'), 'ok');
   await includes('.detail .play', 'S1 E2');
-  await see('.detail .season');
+  await see('.detail .seasons .button');
   await press('down', 'ok');
   await includes('.card.selected', 'Gran Dillama');
   await press('ok');
@@ -516,11 +516,11 @@ async function play() {
   await see('.detail .play');
   assert.ok(server.stop >= 162000000, String(server.stop));
   await press('back');
-  await includes('.card.selected', 'Gran Dillama');
-  assert.ok(server.requests.filter(path => path.endsWith('/Episodes')).length > episodesBefore);
+  await includes('.entry.selected', 'Llamigos');
+  await wait(() => server.requests.filter(path => path.endsWith('/Episodes')).length > episodesBefore);
   await press('back');
   await includes('.detail .play', 'S1 E3');
-  await see('.detail .card.selected');
+  await see('.detail .seasons .selected');
   await press('back');
   await includes('.home .card.selected', 'Caminandes');
   assert.ok(server.requests.filter(path => path === '/UserItems/Resume').length > homeBefore);
@@ -760,7 +760,7 @@ async function resized() {
   await press(...repeat(tabs.indexOf('Collections') - tabs.indexOf(await text('.sub-bar .current')), 'right'), 'ok');
   await includes('.grid .card.selected', 'Film collection');
   await press('right', 'ok');
-  await includes('.collection-head .heading', 'Long collection');
+  await includes('.detail .heading', 'Long collection');
   await press('down');
   await covered('.collection');
   await press('down', 'down');

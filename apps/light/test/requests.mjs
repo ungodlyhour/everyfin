@@ -59,6 +59,12 @@ await Promise.all([
     await see('.standing-text');
     await reads('.stand-note', 'Not in your library.');
     await reads('.hero .button.selected', 'Request');
+    await press('Up', 'Enter');
+    await reads('.story.outside .type-title', 'Low Tide');
+    await press('Escape');
+    await see('.hero .story-stop.selected');
+    await press('Down');
+    await reads('.hero .button.selected', 'Request');
     assert.ok(!seerr.asked.some(path => path === 'movie/101/recommendations'), 'Nobody looks further before somebody goes down');
     await press('Enter');
     await reads('.recording-notice', 'approve');
@@ -115,6 +121,10 @@ await Promise.all([
     await press('Enter');
     await reads('.stand-note', 'Ben would like Seasons 4–5.');
     await reads('.stand-note', '21 episodes');
+    await press('Up', 'Enter');
+    await reads('.story.outside .type-title', 'Harbour Lights');
+    await press('Escape', 'Down');
+    await reads('.hero .button.selected', 'Approve');
     await reads('.hero .button.selected', 'Approve');
     await press('Down');
     await reads('.strip .selected', 'Season 4 · 10 episodes');
@@ -354,12 +364,12 @@ await Promise.all([
       await rest(300);
     }
     await press('Enter');
-    await reads('.card.season:last-child', '3 more seasons');
+    await reads('.seasons .button:last-child', '3 more seasons');
     await wait(`${row('Episodes')}.textContent.includes('S1 E9 · On its way')`);
     await press('Down');
     await wait(`${row('Season 2, on its way')}?.querySelector('.number')?.textContent === '1'`);
     await press('Right');
-    await reads('.card.season.selected', '3 more seasons');
+    await reads('.seasons .button.selected', '3 more seasons');
     await press('Down');
     await reads('.row.active .row-title', 'Episodes');
     await press('Right', 'Right', 'Right', 'Enter');
@@ -375,7 +385,7 @@ await Promise.all([
     await reads('.season-list', 'In your library');
     await press('Down', 'Down', 'Down', 'Enter', 'Right', 'Enter');
     await reads('.recording-notice', 'approve');
-    await reads('.card.season.selected', '2 more seasons');
+    await reads('.seasons .button.selected', '2 more seasons');
     assert.ok(await run("!document.querySelector('.asking')"));
   }, {
     early: hurry,

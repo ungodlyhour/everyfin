@@ -22,7 +22,14 @@ class Titles {
     this.waiting = false,
     this.note,
     this.coming = false,
+    this.start = 0,
+    this.current,
+    this.picture,
   });
+
+  /// Everyone who worked on something.
+  Titles.credits(String name, List<Credit> credits)
+    : this(name, [for (final credit in credits) credit.item], credits: credits);
 
   factory Titles.fromShelf(
     Session session,
@@ -104,6 +111,15 @@ class Titles {
 
   /// Its cards are episodes that are on their way.
   final bool coming;
+
+  /// Where the highlight is at first.
+  final int start;
+
+  /// Of the buttons the one that is in force.
+  final int? current;
+
+  /// Instead of the picture that an item has of itself.
+  final Artwork? Function(BaseItemDto item)? picture;
   String? get id => shelf?.id;
   final int? showAll;
   final bool square;
@@ -127,19 +143,33 @@ class Titles {
       name == other.name &&
       note == other.note &&
       items.length == other.items.length &&
-      items.indexed.every(
-        (at) => at.$2 == other.items[at.$1] || at.$2.id == null && at.$2.name == other.items[at.$1].name,
-      ) &&
+      current == other.current &&
+      items.indexed.every((at) => _isAlike(at.$2, other.items[at.$1])) &&
       (icons ?? const []).join() == (other.icons ?? const []).join();
   int get width => widthOf(shape);
   int get height => heightOf(shape);
   int get extent => switch (this) {
-    Titles(strip: true) => size('stripHeight'),
+    Titles(strip: true, wide: false) => size('stripHeight'),
     Titles(seasons: true) => size('seasonsHeight'),
     Titles(songs: true) => size('shelfTitle') + items.length * size('songRow') + size('artistEnd'),
     _ => height + size('shelfTitle') + size('labelHeight') + size('belowShelf'),
   };
 }
+
+/// Whether nothing on the card of [item] would be different for the [other] one.
+bool _isAlike(BaseItemDto item, BaseItemDto other) =>
+    item == other ||
+    item.id == other.id &&
+        item.name == other.name &&
+        item.isPlayed == other.isPlayed &&
+        item.isFavorite == other.isFavorite &&
+        item.unplayedCount == other.unplayedCount &&
+        item.childCount == other.childCount &&
+        item.progress == other.progress &&
+        item.isMissing == other.isMissing &&
+        item.isRecordingNow == other.isRecordingNow &&
+        (item.timerId, item.seriesTimerId) == (other.timerId, other.seriesTimerId) &&
+        (item.poster, item.wide) == (other.poster, other.wide);
 
 /// Something in a menu that only the page it is on knows of.
 typedef MenuChoice = ({String icon, String label, Action choose});
@@ -222,7 +252,7 @@ extension Catalogue on App {
         () => session.library.setPlayed(item.id!, isPlayed: !item.isPlayed),
       );
     }
-    if (item.canFavorite) {
+    if (item.canFavorite && item.id != pageId) {
       mark(
         item.isFavorite ? 'favorite' : 'favoriteBorder',
         item.isFavorite ? t('favorite_remove') : t('favorite_add'),
@@ -362,7 +392,9 @@ class Cards {
     for (final row in more) {
       tops.add(rows.isEmpty ? above : tops.last + rows.last.extent);
       rows.add(row);
-      remote.append(row.items.length);
+      remote
+        ..append(row.items.length)
+        ..remember(rows.length, row.start);
     }
     if (first < rows.length && (first == 0 || tops[first] < _bottom)) {
       _top = null;
@@ -373,18 +405,20 @@ class Cards {
   _Row _newRow(int i) {
     onNear?.call(rows[i]);
     return switch (rows[i]) {
+      Titles(seasons: true) => _ButtonLine(track, rows[i], tops[i], width, style: 'seasons'),
       Titles(strip: true) => _ButtonLine(track, rows[i], tops[i], width),
       Titles(songs: true) => _SongRows(session, track, rows[i], tops[i], width),
       _ => _Line(session, track, rows[i], tops[i], width),
     };
   }
 
-  /// Puts [row] in the place of another one as high. The highlight stays on its title, or comes to what took its place.
-  void replace(int index, Titles row) {
+  /// Puts [row] in the place of another one as high. The highlight stays on its title, or comes to what took its place,
+  /// unless it is to be [at] another one.
+  void replace(int index, Titles row, {int? at}) {
     final id = rows[index].items[remote.at(index + 1)].id;
-    final column = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    final same = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
     rows[index] = row;
-    remote.change(index + 1, row.items.length, column < 0 ? remote.at(index + 1) : column);
+    remote.change(index + 1, row.items.length, at ?? (same < 0 ? remote.at(index + 1) : same));
     if (!_rows.has(index)) return;
     if (!_rows[index].take(row)) _rows.renew(index, _newRow, (line) => line.remove());
     _rows[index].scroll(remote.at(index + 1));
@@ -398,7 +432,9 @@ class Cards {
   /// Puts [row] before the one at [index]. The highlight stays on its title.
   void insert(int index, Titles row) {
     rows.insert(index, row);
-    remote.insert(index + 1, row.items.length);
+    remote
+      ..insert(index + 1, row.items.length)
+      ..remember(index + 1, row.start);
     _rearrange(index);
   }
 
@@ -502,10 +538,7 @@ abstract interface class _Row {
 class _Line implements _Row {
   _Line(this.session, web.Element parent, this.titles, this.top, this.extent) : root = add(parent, 'row') {
     root.style.top = '${top}px';
-    if (!titles.seasons) {
-      final title = add(root, 'row-title type-heading', titles.name);
-      if (titles.note case final note?) add(title, 'row-note type-small', '   $note', 'span');
-    }
+    _addRowTitle(root, titles);
     track = add(root, 'track');
   }
 
@@ -533,14 +566,14 @@ class _Line implements _Row {
     for (var i = 0; i < now.length; i++) {
       if (!cards.has(i)) continue;
       cards[i].titles = latest;
-      if (now[i] != before[i]) cards.renew(i, _newCard, (card) => card.remove());
+      if (!_isAlike(now[i], before[i])) cards.renew(i, _newCard, (card) => card.remove());
     }
     return true;
   }
 
   _Card _newCard(int i) => _Card(session, track, titles, titles.items[i], i, _step);
 
-  int get _step => titles.seasons ? size('navWidth') + size('gap') : titles.width + size('cardGap');
+  int get _step => titles.width + size('cardGap');
 
   final web.HTMLElement root;
   Titles titles;
@@ -570,8 +603,8 @@ class _Line implements _Row {
   @override
   void load(int focus) {
     if (_strip == null) scroll(focus);
-    final strip = _strip!;
-    for (var i = strip.first; i < strip.end; i++) {
+    // In the margin is the end of the one before the first.
+    for (var i = max(0, _strip!.first - 1); i < _strip!.end; i++) {
       cards[i].load(session);
     }
   }
@@ -587,12 +620,6 @@ class _Card {
   _Card(Session session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
     : root = add(parent, 'card') {
     root.style.left = '${step * (columns == null ? index : index % columns)}px';
-    if (titles.seasons) {
-      root.classList.add('season');
-      if (titles.icons?[index] case final icon?) add(root, 'glyph $icon');
-      root.appendChild(web.Text(item.name ?? ''));
-      return;
-    }
     root.style.width = '${titles.width}px';
     root.style.setProperty('--frameHeight', '${titles.height}px');
     frame = add(root, 'frame');
@@ -630,41 +657,15 @@ class _Card {
     final caption = now != null
         ? captionOnAir(item, now)
         : titles.episodes
-        ? captionInSeries(item)
+        ? captionEpisode(item, session.platform.clock.now())
         : (titles.caption ?? captionAnywhere)(item);
     final isRound = titles.square && item.type == BaseItemKind.musicArtist;
     if (isRound) root.classList.add('round');
-    final label = item.type == BaseItemKind.person
+    _label = item.type == BaseItemKind.person
         ? add(frame, 'placeholder glyph person')
         : add(frame, 'placeholder type-small', isRound ? '' : caption.title);
-    final icon = titles.shelf?.kind == ShelfKind.recordingFolders
-        ? 'folder'
-        : switch (item.type) {
-            BaseItemKind.boxSet => 'collection',
-            BaseItemKind.playlist => 'queue',
-            BaseItemKind.folder => 'folder',
-            BaseItemKind.studio => 'movie',
-            BaseItemKind.photo || BaseItemKind.photoAlbum => 'photo',
-            BaseItemKind.musicArtist => 'person',
-            _ => null,
-          };
-    if (icon != null && item.poster == null) {
-      label.classList.add('missing-cover');
-      add(label, 'glyph $icon');
-    }
-    if (item.timerId != null || item.seriesTimerId != null || item.isRecordingNow) {
-      _planMark(frame, RecordingPlan.single);
-    } else if (titles.latest) {
-      if ((item.childCount ?? 0) > 1) add(frame, 'badge type-count', formatNumber(item.childCount!));
-    } else if (!item.isMusic) {
-      if (item.isPlayed) {
-        add(frame, 'badge glyph watched');
-      } else if (item.unplayedCount > 0) {
-        add(frame, 'badge type-count', formatNumber(item.unplayedCount));
-      }
-    }
-    final progress = now != null ? item.airingProgress(now) : item.progress;
-    if (progress != null) add(add(frame, 'progress'), 'done').style.width = '${progress * 100}%';
+    if (_art == null) _addSign();
+    _addMarks(frame, item, session, isLatest: titles.latest);
     add(root, 'caption type-small', caption.title);
     if (caption.detail != null) add(root, 'note type-detail', caption.detail);
   }
@@ -675,6 +676,9 @@ class _Card {
   final web.HTMLElement root;
   late final web.HTMLElement frame;
   web.HTMLImageElement? _image;
+
+  /// In the place of the picture. Null on a card that says something else there.
+  web.HTMLElement? _label;
   Dress? _dress;
   List<web.HTMLElement> _worn = const [];
 
@@ -705,10 +709,23 @@ class _Card {
     if (dress != _dress) _putOn(dress);
   }
 
+  Artwork? get _art => titles.picture != null
+      ? titles.picture!(item)
+      : titles.wide
+      ? (titles.seriesArt ? item.seriesWide : item.wide)
+      : item.poster ?? item.wide;
+
   void load(Session session) {
-    if (_image != null || titles.seasons || titles.waiting) return;
-    final art = titles.wide ? (titles.seriesArt ? item.seriesWide : item.wide) : item.poster ?? item.wide;
-    if (art != null) _image = picture(frame, art, session, pixels(titles.width), pixels(titles.height));
+    if (_image != null || titles.waiting) return;
+    if (_art case final art?) _image = _pictureOr(frame, session, art, titles.width, titles.height, _addSign);
+  }
+
+  /// Above the name, where there is no picture.
+  void _addSign() {
+    final label = _label;
+    if (label == null || item.type == BaseItemKind.person || label.childElementCount > 0) return;
+    label.classList.add('missing-cover');
+    add(label, 'glyph ${titles.shelf?.kind == ShelfKind.recordingFolders ? 'folder' : _signOf(item)}');
   }
 
   void remove() {

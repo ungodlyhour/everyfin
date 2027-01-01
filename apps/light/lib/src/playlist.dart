@@ -13,35 +13,26 @@ extension PlaylistPage on App {
       },
       (answer) {
         final (item, access) = answer;
-        final page = open('playlist', back);
-        avatar(add(page.root, 'corner'), session, session.account);
-        final info = add(page.root, 'split-info');
-        albumArt(add(info, 'cover'), item, session, pixels(size('splitCover')));
-        add(info, 'label type-small', t('playlist'));
-        add(info, 'name type-title', item.name);
+        final page = open(item.isHeard ? 'playlist heard' : 'playlist', back);
         final total = entries.total ?? 0;
-        add(
-          info,
-          'facts type-small',
-          [
+        final split = _Split(
+          page,
+          session,
+          art: item.poster,
+          icon: 'playlist',
+          shape: 'splitSquare',
+          kicker: t('playlist'),
+          title: item.name,
+          facts: [
             plural('items', total),
             if (item.runtime case final duration? when duration > Duration.zero) formatRuntime(duration),
           ].join(' · '),
         );
-        final panel = add(info, 'entry-actions');
-        final buttons = <({web.HTMLElement button, Action invoke})>[];
-        void button(String icon, String text, Action invoke) {
-          final button = add(panel, 'button');
-          add(button, 'glyph $icon');
-          button.appendChild(web.Text(text));
-          buttons.add((button: button, invoke: invoke));
-        }
-
-        final track = add(add(page.root, 'entries'), 'track');
+        final buttons = split.options;
         final musicList = item.isHeard;
         final height = size(musicList ? 'songCover' : 'entryHeight');
         final width = musicList ? height : size('entryWidth');
-        final step = height + size('rowExtra');
+        final step = height + size('listExtra');
         final rows = Window<web.HTMLElement>();
         var index = total == 0 ? 0 : at.clamp(0, total - 1);
         int? lifted;
@@ -62,11 +53,18 @@ extension PlaylistPage on App {
         }
 
         if (total > 0 && session.profile.canPlayMedia) {
-          button('play', t('play'), () => start(0));
-          button('shuffle', t('shuffle'), () => playList(session, item, resume, shuffle: true));
+          split
+            ..option('play', t('play'), () => start(0))
+            ..option('shuffle', t('shuffle'), () => playList(session, item, resume, shuffle: true));
         }
-        button('more', t('more'), () => itemMenu(session, item, resume));
-        if (total == 0) add(track, 'type-heading', t('nothing_in_it'));
+        void mark(Future<UserItemDataDto> Function() work) =>
+            unawaited(_attempt(page, work).then((worked) => worked && page.active ? resume() : null));
+        split.option(
+          'more',
+          t('more'),
+          () => itemMenu(session, item, resume, pageId: id, special: [_favoriteChoice(session, item, mark)]),
+        );
+        if (total == 0) split.tell(access.canEdit ? t('playlist_empty') : t('nothing_in_it'));
 
         BaseItemDto? entryAt(int i) {
           final from = lifted;
@@ -79,38 +77,37 @@ extension PlaylistPage on App {
 
         web.HTMLElement row(int i) {
           final entry = entryAt(i);
-          final line = add(track, 'card entry');
-          line.style.top = '${i * step}px';
-          final cover = add(line, 'cover');
-          cover.style.width = '${width}px';
-          cover.style.height = '${height}px';
+          final web.HTMLElement line;
           if (entry == null) {
-            add(line, 'type-label', entries.failure != null ? t('try_again') : '…');
-            return line;
+            line = add(split.track, 'card entry waiting');
+            if (entries.failure != null) add(line, 'type-label', t('try_again'));
+          } else {
+            final caption = entry.isSong
+                ? (title: entry.name ?? '', detail: [...entry.artists.take(2), ?entry.album].join(' · '))
+                : captionAnywhere(entry);
+            final moving = lifted != null && index == i;
+            line = split.row(
+              entry,
+              art: musicList ? entry.poster : entry.wide,
+              shape: (width: width, height: height),
+              title: caption.title,
+              detail: moving ? t('move_help') : caption.detail,
+              length: switch (entry.runtime) {
+                final duration? => musicList ? formatClock(duration) : formatRuntime(duration),
+                null => null,
+              },
+            );
+            if (moving) line.classList.add('lifted');
           }
-          final art = musicList ? entry.poster : entry.wide;
-          if (art != null) picture(cover, art, session, pixels(width), pixels(height));
-          if (!musicList && entry.isPlayed) add(cover, 'badge glyph watched');
-          if (entry.progress case final progress?)
-            add(add(cover, 'progress'), 'done').style.width = '${progress * 100}%';
-          final words = add(line, 'entry-text');
-          final caption = captionAnywhere(entry);
-          add(words, 'name type-label', entry.isSong ? entry.name : caption.title);
-          final detail = entry.isSong ? [...entry.artists.take(2), ?entry.album].join(' · ') : caption.detail;
-          final moving = lifted != null && index == i;
-          if (moving) line.classList.add('lifted');
-          add(words, 'note type-small', moving ? t('move_help') : detail);
-          if (entry.runtime case final duration?)
-            add(line, 'length type-small', musicList ? formatClock(duration) : formatRuntime(duration));
-          return line;
+          return line..style.top = '${i * step}px';
         }
 
-        void draw({bool renew = false}) {
+        void draw({bool renew = false, bool moving = false}) {
           if (renew) rows.clear((line) => line.remove());
-          final strip = Strip(count: total, step: step, extent: heightOf('canvas') - size('topBar'), focus: index);
+          final strip = split.scroll(index, count: total, step: step);
           rows.show(strip.kept, row, (line) => line.remove());
-          track.style.transform = 'translateY(-${strip.offset}px)';
-          page.select(side ? buttons[action].button : rows[index]);
+          split.loadCovers(moving: moving);
+          page.select(side ? split.reveal(action) : rows[index]);
         }
 
         void move(int from, int to) {
@@ -195,7 +192,7 @@ extension PlaylistPage on App {
             if (key == Key.down && index < total - 1) index++;
             unawaited(entries.visit(index));
           }
-          draw(renew: lifted != null);
+          draw(renew: lifted != null, moving: true);
         };
         page.control = (request) {
           if (page.saving) return;
