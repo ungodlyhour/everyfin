@@ -34,7 +34,6 @@ class Session {
   }
 
   LastPlayed? played;
-  Future<void>? refreshingHome;
   final isHidden = Observable(false);
   bool get hidden => isHidden.value;
 
@@ -42,10 +41,7 @@ class Session {
     played = player.lastPlayed.value;
     // Nobody sees its rows where the six places are the first page.
     if (usesSimpleHome) return;
-    final refresh = refreshingHome = home.shelves.renew();
-    refresh.whenComplete(() {
-      if (refreshingHome == refresh) refreshingHome = null;
-    });
+    unawaited(home.shelves.renew());
   }
 
   late final _journal = Journal(also: platform.log)
@@ -219,7 +215,7 @@ class Session {
     if (_kept?.readLeft() != null) playback.returnLeft();
   }
 
-  Future<List<Shelf>> loadHome() async {
+  Future<void> loadHome() async {
     returnLeft();
     if (home.shelves.failure != null) {
       await home.shelves.load();
@@ -230,19 +226,22 @@ class Session {
       await home.shelves.answer;
       // The first rows are in order already. Wait for the rest only if
       // nothing here can be opened on this TV.
-      if (home.shelves.visible.value?.any((row) => itemsOnHome(row).isNotEmpty) != true) {
+      if (!home.shelves.all.any((row) => row.items.value?.any((item) => canReach(item)) ?? false)) {
         await home.shelves.ensure();
       }
     }
     if (home.shelves.failure case final Exception error) throw error;
-    return home.shelves.visible.value ?? [];
   }
 
-  Iterable<BaseItemDto> itemsOnHome(Shelf row) => (row.items.value ?? const <BaseItemDto>[]).where(
-    (item) => row.kind == ShelfKind.onNow
-        ? item.channelId != null && profile.canPlayMedia
-        : platform.canOpen(item) || canListen(item),
-  );
+  /// Whether [item] leads somewhere here. There are no books, and not everybody may watch television.
+  bool canReach(BaseItemDto item) {
+    if (item.isOutside) return true;
+    if (isLibrary(item)) return canBrowse(item);
+    final canWatchLive = profile.policy?.enableLiveTvAccess == true && profile.canPlayMedia;
+    if (item.isProgramme) return item.channelId != null && canWatchLive;
+    if (item.isTvChannel) return canWatchLive;
+    return platform.canOpen(item) || canListen(item);
+  }
 
   late final settings = FollowingSettings(
     store: platform.store,

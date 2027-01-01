@@ -295,6 +295,7 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   background: var(--focus); border-radius: 50%;
 }
 .library.shelves .empty, .live-section .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--navHeight) + var(--buttonGap)) / 2); }
+.home .empty { top: calc((var(--canvas-h) + var(--rowsTop)) / 2); }
 .favorites .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--headGap)) / 2); }
 .empty:not(:empty) { padding: var(--buttonPad); }
 .empty {

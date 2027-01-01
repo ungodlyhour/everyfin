@@ -239,7 +239,7 @@ class _SearchPage {
   /// Nobody is asked for what cannot be opened here.
   bool _mayHold(Shelf shelf) =>
       shelf.kind != ShelfKind.itemKind ||
-      shelf.all!.kinds.any((kind) => _canReach(_session, BaseItemDto.of(id: '', type: kind, channelId: '')));
+      shelf.all!.kinds.any((kind) => _session.canReach(BaseItemDto.of(id: '', type: kind, channelId: '')));
 
   Future<void> _searchAgain(String term) async {
     _change(term);

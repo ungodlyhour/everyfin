@@ -1,20 +1,5 @@
 part of 'pages.dart';
 
-bool canBrowse(BaseItemDto view) =>
-    view.id != null &&
-    switch (view.collectionType) {
-      CollectionType.movies ||
-      CollectionType.tvshows ||
-      CollectionType.boxsets ||
-      CollectionType.playlists ||
-      CollectionType.music ||
-      CollectionType.homevideos ||
-      CollectionType.musicvideos ||
-      CollectionType.unknown ||
-      null => true,
-      _ => false,
-    };
-
 extension Libraries on App {
   void libraryPage(
     Session session,

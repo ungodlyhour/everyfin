@@ -1,14 +1,5 @@
 part of 'pages.dart';
 
-/// Whether [item] leads somewhere here. There are no books, and not everybody may watch television.
-bool _canReach(Session session, BaseItemDto item) {
-  if (item.isOutside) return true;
-  final canWatchLive = session.profile.policy?.enableLiveTvAccess == true && session.profile.canPlayMedia;
-  if (item.isProgramme) return item.channelId != null && canWatchLive;
-  if (item.isTvChannel) return canWatchLive;
-  return session.platform.canOpen(item) || canListen(item);
-}
-
 /// The places that [shelf] holds open until it has answered.
 Titles _openPlaces(Session session, Shelf shelf) {
   final row = Titles.fromShelf(session, shelf, const []);
@@ -51,6 +42,9 @@ class _ShelfRows {
   /// What stands above them.
   List<Titles> above = const [];
 
+  /// Hears what the highlight comes to.
+  void Function(BaseItemDto item)? onHighlight;
+
   /// Hears before something of a row is opened. Null is all of the row.
   void Function(BaseItemDto? item)? onOpen;
 
@@ -58,7 +52,10 @@ class _ShelfRows {
   void Function(Titles row, int column)? onButton;
 
   Shelves _shelves = Shelves();
-  Shelves get shelves => _shelves;
+  Observable<List<Shelf>?> get _visible => _shelves.visible;
+
+  /// Whether they follow by themselves what happens in the library.
+  bool get _followsLibrary => false;
   bool _hasAsked = false;
   bool _isAsking = false;
   Object? _failure;
@@ -105,7 +102,7 @@ class _ShelfRows {
     _seen = _latest;
     _visits = _WhileSeen(page, every: () => retryDelay, onTurn: _tryAgain);
     if (_ask != null && !_hasAsked) unawaited(_askNow());
-    if (hasChanged) unawaited(_shelves.renew());
+    if (hasChanged && !_followsLibrary) unawaited(_shelves.renew());
     _update();
   }
 
@@ -137,10 +134,11 @@ class _ShelfRows {
     _stop();
     final stops = [
       _shelves.revision.listen((_) => _later()),
-      session.library.revision.listen((_) {
-        _seen = _latest;
-        unawaited(_shelves.refresh(session.library.change));
-      }),
+      if (!_followsLibrary)
+        session.library.revision.listen((_) {
+          _seen = _latest;
+          unawaited(_shelves.refresh(session.library.change));
+        }),
     ];
     _stop = () {
       for (final stop in stops) {
@@ -197,11 +195,19 @@ class _ShelfRows {
     }
 
     if (items == null) return dress(_openPlaces(session, shelf));
-    final shown = [...items.where((item) => _canReach(session, item))];
-    final isPart = shelf.kind == ShelfKind.genre || shelf.hasMore;
+    final shown = [...items.where((item) => session.canReach(item))];
     if (shown.isEmpty) return null;
-    return dress(Titles.fromShelf(session, shelf, shown, showAll: isPart && shelf.all != null));
+    if (shelf.kind == ShelfKind.libraryButtons) {
+      return Titles(describeShelf(shelf, today: session.platform.clock.now()), shown, shelf: shelf, strip: true);
+    }
+
+    return dress(Titles.fromShelf(session, shelf, shown, showAll: _hasPage(shelf)));
   }
+
+  /// Whether there is a page with all of it. Where there is always more, it says so from the start.
+  static bool _hasPage(Shelf shelf) =>
+      (shelf.kind == ShelfKind.genre || shelf.hasMore) &&
+      (shelf.kind == ShelfKind.recorded || (shelf.all ?? shelf.programmes ?? shelf.subject) != null);
 
   static bool _isSame(Titles one, Titles other) =>
       identical(one.shelf, other.shelf) && one.extent == other.extent && one.strip == other.strip;
@@ -210,7 +216,7 @@ class _ShelfRows {
   void _update() {
     _calm?.cancel();
     if (!_page.root.isConnected) return;
-    final shown = _shelves.visible.value;
+    final shown = _visible.value;
     final rows = [...above, for (final shelf in shown ?? const <Shelf>[]) ?_rowOf(shelf)];
     if (_cards case final cards? when _canStay(rows)) {
       for (final (index, row) in rows.take(_rows.length).indexed) {
@@ -235,7 +241,8 @@ class _ShelfRows {
       rows.length >= _rows.length &&
       _rows.indexed.every((at) => at.$2.strip ? identical(at.$2, rows[at.$1]) : _isSame(at.$2, rows[at.$1]));
 
-  Remote _places(List<Titles> rows) => _keepPlaces(_remote, _rows, rows, buttons: 1)..row = _place(rows);
+  Remote _places(List<Titles> rows) =>
+      _keepPlaces(_remote, _rows, rows, buttons: 1, heirOf: session.played?.heirOf)..row = _place(rows);
 
   int _place(List<Titles> rows) {
     final before = _row;
@@ -246,6 +253,7 @@ class _ShelfRows {
   void _draw() {
     _cards = Cards(_page, session, _remote, _rows, [], bind: false, width: width?.call())
       ..isLit = _isLit
+      ..onHighlight = onHighlight
       ..onNear = ((row) {
         if (row.waiting) unawaited(row.shelf!.ensure());
       })
@@ -295,25 +303,50 @@ class _ShelfRows {
     }
 
     final row = _row;
-    if (_isButton) return onButton!(row, _remote.column);
+    if (_isButton && row.shelf == null) return onButton!(row, _remote.column);
     if (row.waiting) return unawaited(row.shelf!.retry());
     final item = row.items[_remote.column];
-    if (item.id != null) {
-      onOpen?.call(item);
-      return _open(item);
+    if (item.id == null) {
+      onOpen?.call(null);
+      return _openAll(row);
     }
 
-    onOpen?.call(null);
-    _SearchOutside.has(row.shelf!) ? _app.showAllOutside(session, row, resume) : _app.wholeRow(session, row, resume);
+    onOpen?.call(item);
+    final list = row.shelf!.subject;
+    if (item.isSong && list?.type == BaseItemKind.playlist) {
+      return _app.playList(session, list!, resume, index: _remote.column, entry: item);
+    }
+
+    _open(item);
+  }
+
+  void _openAll(Titles row) {
+    final tv = session.liveTv;
+    return switch (row.shelf!) {
+      final shelf when _SearchOutside.has(shelf) => _app.showAllOutside(session, row, resume),
+      Shelf(all: _?) => _app.wholeRow(session, row, resume),
+      Shelf(:final programmes?) => _app.coming(
+        session,
+        row.name,
+        () => tv.listProgrammes(ProgrammeQuery(shelf: programmes)),
+        resume,
+      ),
+      Shelf(kind: ShelfKind.recorded) => _app.coming(session, row.name, tv.listRecordings, resume),
+      Shelf(:final subject) => _open(subject!),
+    };
   }
 
   void _open(BaseItemDto item) {
+    if (isLibrary(item)) return _app.places!.go(item.id!);
     if (!item.isTvChannel) return _app.title(session, item, resume);
     _LivePage(_app.open('live-tv', resume), session, fromCard: true).tune(item);
   }
 
+  /// What can be done with all of a row is what can be done with what it is about.
   void hold() {
-    if (_isLit() && selected != null) _app.itemMenu(session, selected!, resume);
+    if (!_isLit() || !hasRows || _isButton) return;
+    final item = selected ?? _row.shelf?.subject;
+    if (item != null && !_row.waiting && !isLibrary(item)) _app.itemMenu(session, item, resume);
   }
 
   void control(ControlRequest request) {
@@ -322,4 +355,21 @@ class _ShelfRows {
     if (item == null) return;
     item.isTvChannel ? _open(item) : _app.playCard(session, item, resume);
   }
+}
+
+/// The rows of Home. All libraries stand above them, so a row of those comes only where there is nothing else.
+class _HomeRows extends _ShelfRows {
+  _HomeRows(super.session, {required super.resume}) : super(describeEmpty: () => t('library_empty')) {
+    _shelves = session.home.shelves;
+  }
+
+  @override
+  Observable<List<Shelf>?> get _visible => _shelves.besides(hasLibraries: true);
+
+  @override
+  bool get _followsLibrary => true;
+
+  /// The row with what this person asked for stays as long as the highlight is on it.
+  void holdRequests() =>
+      session.home.requests.hold(this, held: _cards != null && hasRows && _row.shelf?.id == Home.requestsId);
 }

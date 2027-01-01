@@ -52,6 +52,7 @@ class Titles {
     final wide =
         shelf.isWatching ||
         switch (shelf.kind) {
+          ShelfKind.libraries ||
           ShelfKind.onNow ||
           ShelfKind.programmes ||
           ShelfKind.recordings ||
@@ -585,7 +586,7 @@ class _Line implements _Row {
 }
 
 class _Card {
-  _Card(Session session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
+  _Card(this.session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
     : root = add(parent, 'card') {
     root.style.left = '${step * (columns == null ? index : index % columns)}px';
     if (titles.seasons) {
@@ -665,7 +666,7 @@ class _Card {
       }
     }
     final progress = now != null ? item.airingProgress(now) : item.progress;
-    if (progress != null) add(add(frame, 'progress'), 'done').style.width = '${progress * 100}%';
+    if (progress != null) _done = add(add(frame, 'progress'), 'done')..style.width = '${progress * 100}%';
     add(root, 'caption type-small', caption.title);
     if (caption.detail != null) add(root, 'note type-detail', caption.detail);
   }
@@ -675,7 +676,9 @@ class _Card {
   final int index;
   final web.HTMLElement root;
   late final web.HTMLElement frame;
+  final Session session;
   web.HTMLImageElement? _image;
+  web.HTMLElement? _done;
   Dress? _dress;
   List<web.HTMLElement> _worn = const [];
 
@@ -701,6 +704,10 @@ class _Card {
   }
 
   void refresh() {
+    if (item.isProgramme || item.isRecordingNow) {
+      final progress = item.airingProgress(session.liveTv.now());
+      if (progress != null) _done?.style.width = '${progress * 100}%';
+    }
     if (_dress == null) return;
     final dress = titles.dress!(item)!;
     if (dress != _dress) _putOn(dress);

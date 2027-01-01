@@ -95,7 +95,13 @@ class _Stand {
 
 /// The remote for the rows in [now] below so many [buttons]. Each that was among those [before] keeps its place, and the
 /// highlight stays on what it was on.
-Remote _keepPlaces(Remote remote, List<Titles> before, List<Titles> now, {required int buttons}) {
+Remote _keepPlaces(
+  Remote remote,
+  List<Titles> before,
+  List<Titles> now, {
+  required int buttons,
+  String? Function(String id)? heirOf,
+}) {
   String nameOf(Titles row) => row.id ?? row.name;
   final next = Remote([buttons, for (final row in now) row.items.length])..remember(0, remote.at(0));
   for (final (index, row) in now.indexed) {
@@ -103,7 +109,8 @@ Remote _keepPlaces(Remote remote, List<Titles> before, List<Titles> now, {requir
     if (old < 0) continue;
     final column = remote.at(old + 1);
     final id = before[old].items[column].id;
-    final same = id == null ? -1 : row.items.indexWhere((item) => item.id == id);
+    final heir = id == null ? null : heirOf?.call(id) ?? id;
+    final same = heir == null ? -1 : row.items.indexWhere((item) => item.id == heir);
     next.remember(index + 1, same < 0 ? column : same);
   }
   if (remote.row == 0 || before.isEmpty) return next;

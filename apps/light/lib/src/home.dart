@@ -1,171 +1,89 @@
 part of 'pages.dart';
 
 extension HomePage on App {
-  void home(Session session) {
-    var rows = <Titles>[];
-    Remote? previous;
-    Iterable<Titles> titles(Iterable<Shelf> shelves) sync* {
-      for (final shelf in shelves) {
-        final items = session.itemsOnHome(shelf).toList();
-        if (items.isEmpty) continue;
-        yield shelf.id == Home.requestsId ? _outsideTitles(session, shelf) : Titles.fromShelf(session, shelf, items);
+  void home(Session session) => load(
+    session.loadHome,
+    (_) {
+      _Home(this, session).start();
+      // Give the rows and their covers the first connections. The person's last choices are already here while we check
+      // for newer ones.
+      unawaited(session.syncSettings());
+    },
+    () => people(askExit),
+    describe: _explainStart,
+  );
+}
+
+/// The page that everything else comes back to. Its rows and the places above them outlive each visit.
+class _Home {
+  _Home(this._app, this._session);
+
+  final App _app;
+  final Session _session;
+  late final Places _places = Places(_app, _session, show);
+  late final _rows = _HomeRows(_session, resume: show);
+
+  void start() {
+    _app.places = _places;
+    _app.offerDiscover(_session, _places);
+    show();
+  }
+
+  void show() {
+    final page = _app.open('home', _app.askExit);
+    final spotlight = _Spotlight(page, _session);
+    _rows.onHighlight = spotlight.follow;
+    page
+      ..press = (key) {
+        if (!_rows.press(key) && key == Key.up) page.upToMusic();
+        if (page.active) _rows.holdRequests();
       }
-    }
+      ..hold = _rows.hold
+      ..control = _rows.control;
+    // What is on now moves on while nobody touches anything.
+    final minutes = Timer.periodic(const Duration(minutes: 1), (_) {
+      _session.home.renew();
+      _rows.refresh();
+    });
 
-    void present(List<Shelf> shelves) {
-      final before = rows;
-      rows = titles(shelves).toList();
-      final remote = Remote([1, for (final row in rows) row.items.length], row: rows.isEmpty ? 0 : 1);
-      if (previous case final old?) {
-        remote.row = old.row.clamp(1, rows.isEmpty ? 1 : rows.length);
-        if (rows.isEmpty) remote.row = 0;
-        for (final (i, row) in rows.indexed) {
-          final j = before.indexWhere((earlier) => earlier.id == row.id);
-          if (j < 0) continue;
-          if (old.row == j + 1) remote.row = i + 1;
-          final column = old.at(j + 1);
-          final id = before[j].items[column].id;
-          final heir = id == null ? null : session.played?.heirOf(id);
-          final found = row.items.indexWhere((item) => item.id == (heir ?? id));
-          remote.remember(i + 1, found < 0 ? column : found);
-        }
-      }
-      previous = remote;
-      final played = session.played;
-      final home = session.home.shelves;
-      var revision = home.revision.value;
-      final shown = [
-        for (final shelf in shelves)
-          if (shelf.id != Home.requestsId) (shelf, shelf.items.value),
-      ];
-      bool stillShown(List<Shelf> visible) {
-        if (visible.length < shown.length) return false;
-        for (final (i, old) in shown.indexed) {
-          if (old != (visible[i], visible[i].items.value)) return false;
-        }
-        return true;
-      }
-
-      late final Places tabs;
-      void show() {
-        final pending = session.refreshingHome;
-        if ((played != session.played || revision != home.revision.value) && pending == null) {
-          return present(home.visible.value ?? []);
-        }
-        final page = open('home', askExit);
-        final spotlight = _Spotlight(page, session);
-        if (rows.isEmpty) {
-          _say(add(page.root, 'empty'), t('library_empty'));
-          page.bar!.enter();
-        }
-        final cards = Cards(page, session, remote, rows, []);
-        cards.onTitle = (item) =>
-            item.id == null ? showAllOutside(session, rows[remote.row - 1], show) : title(session, item, show);
-        cards.onHighlight = spotlight.follow;
-        cards.onHold = (item) => item.id == null ? null : itemMenu(session, item, show);
-        final asked = _HomeRequests(session, page, cards);
-        page.press = (key) {
-          cards.press(key);
-          if (page.active) asked.hold();
-        };
-        if (rows.isNotEmpty) cards.draw();
-        page.control = (request) {
-          if (request.isPlay && page.bar?.focused == false && rows.isNotEmpty && cards.selected.id != null) {
-            playCard(session, cards.selected, show);
-          }
-        };
-        final tick = Timer.periodic(const Duration(minutes: 1), (_) => session.home.renew());
-        Timer? refresh;
-        void replace() {
-          // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
-          if (!page.active ||
-              music?.selected == true ||
-              page.root.querySelector('.side') != null ||
-              rows.isNotEmpty && page.bar!.focused) {
-            page.whenBrowsing = replace;
-            return;
-          }
-          page.whenBrowsing = null;
-          tabs.preview = false;
-          present(home.visible.value ?? []);
-        }
-
-        final stop = home.revision.listen((_) {
-          if (pending != null) return;
-          refresh?.cancel();
-          refresh = Timer(delay('restDelay'), () {
-            final visible = home.visible.value;
-            if (visible == null) return;
-            // Core releases the initial rows in order. They can be added
-            // together, even under a menu, without disturbing the first row.
-            final others = [
-              for (final shelf in visible)
-                if (shelf.id != Home.requestsId) shelf,
-            ];
-            if (rows.isNotEmpty && stillShown(others)) {
-              final more = others.skip(shown.length);
-              cards.append(titles(more));
-              for (final shelf in more) {
-                shown.add((shelf, shelf.items.value));
-              }
-              asked.follow();
-              revision = home.revision.value;
-              return;
-            }
-            replace();
-          });
-        });
-        // Another device of this person can have changed them, which is known only once Home is there. Both come at once.
-        var isDue = false;
-        void look() {
-          if (isDue) return;
-          isDue = true;
-          scheduleMicrotask(() async {
-            await write(session.preferences.typeface.value);
-            isDue = false;
-            replace();
-          });
-        }
-
-        final stopLook = [
-          session.preferences.zoom.listen((_) => look()),
-          session.preferences.typeface.listen((_) => look()),
-        ];
-        page.leave = () {
-          stop();
-          for (final stop in stopLook) {
-            stop();
-          }
-          refresh?.cancel();
-          tick.cancel();
-          asked.close();
-          cards.dispose();
-          spotlight.dispose();
-        };
-        pending?.then((_) => replace());
-        if (tabs._live == null) {
-          offerLive(session, page, tabs.addLive);
-        }
-        if (const String.fromEnvironment('MEASURE') != '') _mark('home');
+    /// Another device of this person can have changed the size and the typeface. Both come at once.
+    var isDue = false;
+    void again() {
+      if (!page.active || _app.music?.selected == true || page.root.querySelector('.side') != null) {
+        page.whenBrowsing = again;
+        return;
       }
 
-      tabs = places = Places(this, session, show);
-      offerDiscover(session, tabs);
-      tabs.preview = current?.bar?.focused ?? false;
+      _places.preview = page.bar!.focused;
       show();
     }
 
-    load(
-      session.loadHome,
-      (shelves) {
-        present(shelves);
-        // Give the rows and their covers the first connections. The person's
-        // last choices are already here while we check for newer ones.
-        unawaited(session.syncSettings());
-      },
-      () => people(askExit),
-      describe: _explainStart,
-    );
+    void look() {
+      if (isDue) return;
+      isDue = true;
+      scheduleMicrotask(() async {
+        await write(_session.preferences.typeface.value);
+        again();
+      });
+    }
+
+    final stops = [
+      minutes.cancel,
+      _session.preferences.zoom.listen((_) => look()),
+      _session.preferences.typeface.listen((_) => look()),
+      _session.outside.requests.revision.listen((_) => _rows.refresh()),
+    ];
+    page.leave = () {
+      for (final stop in stops) {
+        stop();
+      }
+      _rows.close();
+      _rows.holdRequests();
+      spotlight.dispose();
+    };
+    _rows.open(page);
+    if (_places._live == null) _app.offerLive(_session, page, _places.addLive);
+    if (const String.fromEnvironment('MEASURE') != '') _mark('home');
   }
 }
 

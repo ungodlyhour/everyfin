@@ -538,9 +538,10 @@ async function play() {
   await press('back');
   await includes('.home .card.selected', 'Caminandes');
   assert.ok(server.requests.filter(path => path === '/UserItems/Resume').length > homeBefore);
-  await run('window.beforeRefresh = document.querySelector(".home")');
+  await run('window.beforeRefresh = [...document.querySelectorAll(".home, .home .card.selected")]');
   finishHome();
-  await wait('!beforeRefresh.isConnected');
+  for (let i = 0; i < 20; i++) await run('new Promise(requestAnimationFrame)');
+  assert.ok(await run('beforeRefresh.length === 2 && beforeRefresh.every(box => box.isConnected)'), 'Home keeps its cards');
   await includes('.home .card.selected', 'Caminandes');
   console.log('Video ends music and refreshes the season, series and Home in place');
 
