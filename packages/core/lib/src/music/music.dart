@@ -27,9 +27,9 @@ class AlbumPage {
   const AlbumPage({
     required this.album,
     required this.tracks,
-    required this.moreFromArtist,
-    required this.similar,
-    required this.videos,
+    this.moreFromArtist = const [],
+    this.similar = const [],
+    this.videos = const [],
   });
 
   final BaseItemDto album;
@@ -227,8 +227,9 @@ class Music {
     return [...loaded.where((shelf) => shelf.items.isNotEmpty)];
   }
 
-  /// The page is useful without its extras, so only the album and its tracks may fail it.
-  Future<AlbumPage> getAlbum(String id) async {
+  /// The page is useful without its extras, so only the album and its tracks may fail it. [onTracks] gets it as soon as
+  /// those are there, for a page that does not wait for what is further down.
+  Future<AlbumPage> getAlbum(String id, {void Function(AlbumPage page)? onTracks}) async {
     final similar = _optional(_library.getSimilar(id));
     final videos = _optional(
       _getItems(
@@ -241,22 +242,24 @@ class Music {
     // The page says how they were recorded.
     final tracks = _getTracks(id, fields: const [ItemFields.mediaStreams])..ignore();
     final album = await _library.getItem(id);
-    final artist = album.mainArtist;
-    final more = artist == null
-        ? const <BaseItemDto>[]
-        : await _optional(
-            _getItems(
-              kind: BaseItemKind.musicAlbum,
-              albumArtistIds: [artist.id!],
-              excludeItemIds: [id],
-              sortBy: _newestFirst,
-              order: SortOrder.descending,
-            ),
-          );
+    final more = switch (album.mainArtist) {
+      null => Future.value(const <BaseItemDto>[]),
+      final artist => _optional(
+        _getItems(
+          kind: BaseItemKind.musicAlbum,
+          albumArtistIds: [artist.id!],
+          excludeItemIds: [id],
+          sortBy: _newestFirst,
+          order: SortOrder.descending,
+        ),
+      ),
+    };
+    final songs = await tracks;
+    onTracks?.call(AlbumPage(album: album, tracks: songs));
     return AlbumPage(
       album: album,
-      tracks: await tracks,
-      moreFromArtist: more,
+      tracks: songs,
+      moreFromArtist: await more,
       similar: await similar,
       videos: await videos,
     );

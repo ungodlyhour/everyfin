@@ -216,6 +216,22 @@ void main() {
       expect(songs.single.uri.queryParameters['fields'], 'MediaStreams');
     });
 
+    test('tells of its tracks before the rest is there', () async {
+      final (sut, _) = newSut({
+        'GET /Items/al1': _album,
+        'GET /Items/al1/Similar': newPage([_album]),
+        'GET /Items': newPage([_song(1)]),
+      });
+      final early = <AlbumPage>[];
+
+      final page = await sut.getAlbum('al1', onTracks: early.add);
+
+      expect(early.single.album.id, 'al1');
+      expect(early.single.tracks, page.tracks);
+      expect(early.single.similar, isEmpty);
+      expect(page.similar, hasLength(1));
+    });
+
     test('fails without its tracks', () {
       final (sut, _) = newSut({'GET /Items/al1': _album, 'GET /Items': 500, 'GET /Items/al1/Similar': 500});
 
