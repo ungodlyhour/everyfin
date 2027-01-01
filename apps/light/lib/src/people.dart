@@ -9,6 +9,8 @@ const _withoutBar = {..._whoPages, 'picks'};
 /// What stands between two of these.
 const _onTheWay = {'loading', 'failure'};
 
+bool _isAboutPeople(String name) => _withoutBar.contains(name) || _onTheWay.contains(name);
+
 /// A colour of its own for every [name].
 String toneOf(String name) => 'var(--people-${name.codeUnits.fold(0, (sum, unit) => sum + unit) % size('tones')})';
 
@@ -35,12 +37,13 @@ extension People on App {
           _option(
             t('picks'),
             () {
-              if (back == null) _below.add(page);
+              if (back == null) _stay(page, _isAboutPeople);
               pick(session, back ?? () => _comeBack(page));
             },
             detail: t('picks_detail'),
             icon: 'sofa',
           ),
+        ?_watchTogether(session),
         _option(t('play_on'), () => unawaited(othersFor(session).open()), detail: _others?.chosen, icon: 'cast'),
         if (_looksAfterChildren(session))
           _option(t('plugin_limits'), () => _ChildrenPage(page, session), detail: t('children_detail'), icon: 'timer'),

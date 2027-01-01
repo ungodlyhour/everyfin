@@ -1,0 +1,61 @@
+/* What is on, the line, and the buttons below it. */
+.watch-title { display: flex; align-items: flex-end; white-space: nowrap; }
+.watch-names { flex: 1; min-width: 0; margin-bottom: var(--playerTitleGap); }
+.watch-names > * { overflow: hidden; text-overflow: ellipsis; }
+.watch-names > :empty { display: none; }
+.watch-title .ending { margin: 0 0 var(--clockFoot) var(--clockSpace); white-space: pre; font-variant-numeric: tabular-nums; }
+.watch-note { position: absolute; top: 0; left: var(--gutter); right: var(--gutter); height: calc(var(--playerHead) - var(--noteGap)); display: flex; align-items: flex-end; }
+.coming .readout, .coming .options, .coming .ending, .coming .watch-note, .winding .watch-title, .winding .watch-note { visibility: hidden; }
+.readout .state { font-size: var(--liveSign); margin-right: var(--liveSpacing); }
+.readout .place { width: var(--liveStart); white-space: nowrap; }
+.readout .length { width: var(--liveEnd); margin-left: var(--liveSpacing); text-align: right; }
+.readout .rail { margin-left: var(--liveSpacing); height: var(--liveRail); }
+.on-line .readout .rail, .winding .readout .rail { height: var(--liveRailFocus); }
+.transport .rail { background: none; }
+.ground { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: var(--barHeight); background: var(--liveTrack); }
+.ground > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: left; border-radius: 0; }
+.ground .recorded { background: var(--lineThere); }
+.ground .sought { background: var(--accent); opacity: var(--lineSought); }
+
+/* They stand as low in their line as in the client. */
+.watch-names > *, .watch-title .ending, .readout > .place, .readout > .length, .offer-words > .type-small, .offer-title, .between > [class*="type-"], .group-badge > .type-label, .group-words > * { position: relative; top: var(--sink); }
+
+/* What the player offers, and what takes the place of the picture until somebody has answered. */
+.offer { position: absolute; right: var(--gutter); bottom: var(--gutter); }
+.has-bar .offer { bottom: var(--transport); }
+.live-tv.has-bar .offer { bottom: calc(var(--transport) + var(--liveExtra)); }
+.listening .offer { top: var(--songTop); bottom: auto; }
+.has-card .captions { bottom: calc(var(--gutter) + var(--offerCard)); }
+.has-bar.has-card .captions { bottom: calc(var(--transport) + var(--offerCard)); }
+.offer-card { display: flex; align-items: center; width: var(--offerWidth); padding: var(--offerInset); border-radius: var(--radius); background: var(--surface); }
+.offer-picture, .between-picture { position: relative; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--surfaceRaised); }
+.offer-picture { width: var(--offerPicture-w); height: var(--offerPicture-h); margin-right: var(--offerSpace); border-radius: calc(var(--radius) / 2); }
+.offer-picture.square { width: var(--offerPicture-h); }
+.offer-picture .movie { font-size: var(--missing-fontSize); }
+.offer-picture .sleep { font-size: var(--sleep-fontSize); color: var(--accent); }
+.offer-words { flex: 1; min-width: 0; }
+.offer-title { margin-top: var(--offerGap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.offer-words .answers { margin-top: calc(2 * var(--offerGap) + var(--offerFoot)); }
+
+.between { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.between > * + * { margin-top: var(--announcedGap); }
+.between .quiet { color: var(--textMuted); }
+.between-picture { width: var(--announced-w); height: var(--announced-h); border-radius: var(--radius); }
+.between-picture .movie { font-size: var(--cover-fontSize); }
+.between-name { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  /* Letters reach below their line. */
+  padding-bottom: var(--lineInset); margin-bottom: calc(0px - var(--lineInset)); }
+.between > .answers { margin-top: calc(2 * var(--announcedGap) + var(--announcedFoot)); }
+.between.failed > * + * { margin-top: var(--errorGap); }
+.between .error { font-size: var(--errorSign); color: var(--textMuted); }
+
+/* Who watches along. */
+#screen > [hidden], .live-tv .group-badge[hidden] { display: none; }
+.covering.watch, .covering.live-tv.tuned { background: none; }
+.group-badge { position: absolute; left: var(--gutter); top: var(--groupTop); display: flex; align-items: center; max-width: var(--groupWidth); padding: var(--groupSpace) var(--groupInset); border-radius: var(--radius); background: var(--scrim); }
+.group-badge .glyph { flex: none; margin: 0 var(--groupGap) 0 0; font-size: var(--groupSign); color: var(--accent); }
+.group-badge .type-label { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.group-words { flex: none; margin: 0 var(--optionInset) var(--groupFoot); }
+.group-words > * + * { margin-top: var(--groupWords); }
+.group-words .type-heading { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.group-words .type-body { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: pre-line; color: var(--textMuted); }

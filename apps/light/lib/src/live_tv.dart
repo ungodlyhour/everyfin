@@ -50,7 +50,7 @@ extension LiveTvPages on App {
   }
 }
 
-class _LivePage {
+class _LivePage implements _Stage {
   _LivePage(
     this.page,
     this.session, {
@@ -146,7 +146,10 @@ class _LivePage {
 
   final _LivePlaces? sections;
   final bool fromCard;
+  @override
   final Page page;
+  @override
+  bool get isForChannels => true;
   final Session session;
   Guide get guide => session.guide;
   DateTime get now => session.liveTv.now();
@@ -283,9 +286,49 @@ class _LivePage {
     }
     final same = strip?.channel.id == channel.id && !session.player.hasFailed;
     page.root.classList.remove('passed');
-    final playing = strip ??= _LiveStrip(this, channel);
+    final playing = _stand(channel);
     playing.tune(channel);
     if (same && playKey) playing.toggle();
+  }
+
+  _LiveStrip _stand(BaseItemDto channel) {
+    page.app._stage = this;
+    return strip ??= _LiveStrip(this, channel);
+  }
+
+  /// For a channel that is on already.
+  void adopt(BaseItemDto channel) {
+    dismiss();
+    page.root.classList.remove('passed');
+    _stand(channel)._change(channel);
+  }
+
+  @override
+  bool giveWay() {
+    final channel = _close();
+    if (!fromCard) _browseAgain(channel);
+    return !fromCard;
+  }
+
+  /// Returns what was on.
+  BaseItemDto _close() {
+    final playing = strip!;
+    dial.close();
+    options.clear();
+    playing.remove();
+    strip = null;
+    return playing.channel;
+  }
+
+  void _browseAgain(BaseItemDto channel) {
+    browse(guideMode: listing == null || listing!.narrow ? wasGuide : listing!.guideMode);
+    page.root.classList.remove('tuned');
+    listing!.goTo(channel);
+  }
+
+  @override
+  void checkWait() {
+    if (session.player.isIdle && !session.isComingAlong) stop();
   }
 
   void returnToList() {
@@ -294,20 +337,14 @@ class _LivePage {
   }
 
   void stop({bool hidden = false}) {
-    final playing = strip;
-    if (playing == null) return;
-    dial.close();
-    options.clear();
-    playing.remove();
-    strip = null;
+    if (strip == null) return;
+    final channel = _close();
     // Suspend starts the parting report. Clear the queue now too, cancelling
     // any channel key still waiting for the remote to fall quiet.
     if (hidden) unawaited(session.playback.suspend());
     unawaited(session.stop());
     // Somebody can be on another page, which the channel was on below.
     if (fromCard && !hidden) return page.whenInFront(page.back);
-    browse(guideMode: listing == null || listing!.narrow ? wasGuide : listing!.guideMode);
-    page.root.classList.remove('tuned');
-    listing!.goTo(playing.channel);
+    _browseAgain(channel);
   }
 }

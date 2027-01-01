@@ -472,11 +472,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onOffer(Offer? offer) {
-    final isSame = switch ((_lastOffer, offer)) {
-      (NextOffer(item: final old), NextOffer(:final item)) => old.id == item.id,
-      (SleepOffer(), SleepOffer()) => true,
-      (final old, final offer) => old == offer,
-    };
+    final isSame = offer?.isLike(_lastOffer) ?? _lastOffer == null;
     _lastOffer = offer;
     if (!isSame) {
       _renewOffer(isPassing: _isOfferPassing);

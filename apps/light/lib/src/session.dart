@@ -440,8 +440,31 @@ class Session {
   /// Whether nothing is noted of what somebody watches. Nobody needs a player to know.
   final isUnnoted = Observable(false);
 
-  /// Whether everything plays on another device.
-  bool get isDirected => _player?.director != null;
+  /// Whether everything plays on another device. A group decides as well what plays, but here.
+  bool get isDirected => _devices?.current.value != null;
+
+  /// The group that this TV is in. Nobody is asked about any before somebody wants to watch with others.
+  final group = Observable<Group?>(null);
+  SyncPlay get together => _together ??= _beginTogether();
+  SyncPlay? _together;
+  SyncPlay _beginTogether() {
+    events.open();
+    final together = SyncPlay(
+      client: client,
+      events: events,
+      player: player,
+      library: library,
+      profile: profile,
+      settings: GroupSettings(platform.store),
+      steady: () => platform.clock.steady,
+      logger: _journal,
+    )..start();
+    together.group.listen((now) => group.value = now);
+    return together;
+  }
+
+  /// Whether what somebody asked for is on its way through the group.
+  bool get isComingAlong => _together?.isComingAlong ?? false;
 
   /// Nothing is asked about other devices before somebody wants to play on one.
   RemoteDevices get devices => _devices ??= _findDevices();
@@ -502,7 +525,7 @@ class Session {
   /// any of that.
   bool callOff(ControlRequest request) {
     if (_player?.isIdle != true || request is! ControlPress || request.button != ControlButton.stop) return false;
-    final isComing = listening.isFetching.value || follower.isAsked;
+    final isComing = listening.isFetching.value || follower.isAsked || isComingAlong;
     unawaited(stop());
     return isComing;
   }
@@ -531,6 +554,7 @@ class Session {
     _keptRows.stop();
     home.shelves.dispose();
     _devices?.stop();
+    _together?.stop();
     await Future.wait([
       if (_player case final player?) endPlayer(player),
       ?_suspending,

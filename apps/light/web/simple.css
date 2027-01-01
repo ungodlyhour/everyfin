@@ -121,11 +121,8 @@
 .simple-rail .elapsed { border-radius: 0; }
 .simple-left { margin-top: var(--lineGap); }
 .simple-bar .large-row { margin-top: var(--playingButtons); }
-.simple-offers { position: absolute; right: var(--gutter); bottom: var(--titleTop); display: flex; }
-.simple-offers .offer { position: static; }
-.simple-offers .button + .button { margin-left: var(--buttonGap); }
-.simple-watch.has-bar .simple-offers, .simple-watch.has-bar .captions, .simple-watch.winding .captions { bottom: var(--playingHigh); }
-.simple-watch.has-offer .captions { bottom: calc(var(--titleTop) + var(--topBar)); }
-.simple-watch.has-bar.has-offer .captions { bottom: calc(var(--playingHigh) + var(--topBar)); }
+.simple-watch.has-bar .offer, .simple-watch.has-bar .captions { bottom: var(--playingHigh); }
+.simple-watch.has-bar.has-card .captions { bottom: calc(var(--playingHigh) + var(--offerCard)); }
+.simple-watch .between { background: var(--scrim); }
 
 .settings-title { position: absolute; left: var(--gutter); top: var(--aboveTop); }

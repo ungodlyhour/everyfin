@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../constants.dart';
-import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -230,10 +230,8 @@ class _SessionHostState extends State<SessionHost> {
   void _onOffer(Offer? offer) {
     final isWarning = offer is SleepOffer;
     if (isWarning && !_isWarned && !_player.isWatching && !(_listening?.isCurrent ?? false)) {
-      final time = formatClock(Duration(seconds: offer.secondsLeft));
-      _services.toasts.show(
-        Toast(t('sleep_ends', {'time': time}), title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout),
-      );
+      final text = describeSleepLeft(offer.secondsLeft);
+      _services.toasts.show(Toast(text, title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout));
     }
     _isWarned = isWarning;
   }

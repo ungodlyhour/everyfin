@@ -174,26 +174,19 @@ class _PlayingOptions extends _Options {
     player.setSpeed,
   );
 
-  /// Everything else about the video or the channel that plays. What is not beside this menu comes [first].
-  void more({List<_Option> first = const []}) {
+  /// Everything else about the video or the channel that plays.
+  void more() {
     final state = playback.state.value;
     final queue = player.queue.state.value;
     final versions = state.item?.mediaSources.where((v) => v.id != null).toList() ?? [];
     final capabilities = session.platform.playing.capabilities;
     final shift = playback.subtitleOffset.value;
-    String delivery(Delivery? way) => switch (way) {
-      null => t('automatic'),
-      Delivery.original => t('info_original'),
-      Delivery.repackaged => t('info_repackaged'),
-      Delivery.converted => t('music_converted'),
-    };
     String repeat(RepeatMode mode) => switch (mode) {
       RepeatMode.repeatOne => t('repeat_this'),
       RepeatMode.repeatAll => t('repeat_queue'),
       _ => t('off'),
     };
     menu(t('more'), [
-      ...first,
       if (state.item case final item? when item.overview?.isNotEmpty == true)
         _option(t('about_title'), () => story(item), icon: 'info'),
       if (!state.isLive && queue.entries.length > 1)
@@ -268,24 +261,30 @@ class _PlayingOptions extends _Options {
         ),
       sleep,
       _option(t('play_on'), () => unawaited(sendOn()), icon: 'cast'),
+      ?page.app._watchTogether(session),
       _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
       if (session.canGoUnnoted) wish(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
       if (player.deliveries.isNotEmpty)
-        _option(
-          t('how_played'),
-          () => choose<Delivery?>(
-            t('how_played'),
-            [null, ...player.deliveries],
-            playback.chosenDelivery,
-            delivery,
-            player.selectDelivery,
-          ),
-          detail: delivery(playback.chosenDelivery),
-          icon: 'server',
-        ),
+        _option(t('how_played'), deliveries, detail: _describeDelivery(playback.chosenDelivery), icon: 'server'),
       wish(t('playback_info'), person.isInfoShown, icon: 'statistics'),
     ]);
   }
+
+  /// How it is to get here.
+  void deliveries() => choose<Delivery?>(
+    t('how_played'),
+    [null, ...player.deliveries],
+    playback.chosenDelivery,
+    _describeDelivery,
+    player.selectDelivery,
+  );
+
+  static String _describeDelivery(Delivery? way) => switch (way) {
+    null => t('automatic'),
+    Delivery.original => t('info_original'),
+    Delivery.repackaged => t('info_repackaged'),
+    Delivery.converted => t('music_converted'),
+  };
 
   Future<void> sendOn() => page.app.othersFor(session).open();
 

@@ -23,6 +23,16 @@ String describeSleepEnd(BaseItemDto item) => switch (item.type) {
   _ => t('sleep_end_other'),
 };
 
+String describeSleepLeft(int seconds) => t('sleep_ends', {'time': formatClock(Duration(seconds: seconds))});
+
+/// What stands above the next one. Without the [seconds] until it starts it waits to be asked.
+String describeNext(int? seconds) =>
+    seconds == null ? t('next_episode') : t('up_next', {'time': formatClock(Duration(seconds: seconds))});
+
+/// The same between two videos, where somebody may have to say that they are still there.
+String describeUpNext(QueuePlayerState state) =>
+    state.isAskingToGoOn ? t('still_watching') : describeNext(state.secondsLeft);
+
 /// How far one press moves the subtitles in time, and how far while the key is held.
 const subtitleStep = Duration(milliseconds: 100);
 const heldSubtitleStep = Duration(milliseconds: 500);

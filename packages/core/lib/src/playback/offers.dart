@@ -20,6 +20,13 @@ class Segment {
 /// Something to say yes to at this moment.
 sealed class Offer {
   const Offer();
+
+  /// Whether both are about the same thing, however much time has gone by between them.
+  bool isLike(Offer? other) => switch ((this, other)) {
+    (NextOffer(:final item), NextOffer(item: final same)) => item.id == same.id,
+    (SleepOffer(), SleepOffer()) => true,
+    (final offer, final other) => offer == other,
+  };
 }
 
 class SkipOffer extends Offer {

@@ -100,11 +100,8 @@ class _ButtonLine implements _Row {
   /// The highlight is in the middle, as far as the row reaches.
   @override
   void scroll(int focus) {
-    final button = buttons[focus];
-    final room = extent - size('gutter');
-    final over = buttons.last.offsetLeft + buttons.last.offsetWidth - room;
-    final middle = button.offsetLeft - (room - button.offsetWidth) ~/ 2;
-    track.style.transform = 'translateX(-${middle.clamp(0, max(0, over))}px)';
+    final length = buttons.last.offsetLeft + buttons.last.offsetWidth;
+    _moveAlong(track, buttons[focus], room: extent - size('gutter'), length: length);
   }
 
   @override

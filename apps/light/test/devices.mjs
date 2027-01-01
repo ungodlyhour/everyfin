@@ -203,14 +203,14 @@ await walk('The keys for playing are for the other TV on every page here', async
 }, { reply: answerAsBedroom });
 
 await walk('The list of devices stays when what is below it changes', async app => {
-  const { all, choose, goTo, it, openMenu, press, rest, run, see, text, wait } = app;
+  const { all, choose, goTo, it, leaveVideo, openMenu, press, rest, run, see, text, wait } = app;
   await goTo('Continue watching');
   await press('MediaPlayPause');
   await see('.watch');
   await rest(1000);
   let answer;
   it.held = new Promise(done => { answer = done; });
-  await press('Escape');
+  await leaveVideo();
   await see('.home .card.selected');
   await openMenu();
   await choose('Play on another device');
@@ -236,7 +236,7 @@ await walk('The list of devices stays when what is below it changes', async app 
 });
 
 await walk('A channel of the six places goes to the other TV as well', async app => {
-  const { all, choose, down, find, gone, it, press, run, see, up, wait } = app;
+  const { leaveVideo, all, choose, down, find, gone, it, press, run, see, up, wait } = app;
   const told = words => wait(() => it.told.at(-1)?.startsWith(words));
   await press(0);
   await find('Down', 'Films');
@@ -266,7 +266,7 @@ await walk('A channel of the six places goes to the other TV as well', async app
   await told('Stop');
   await see('.simple-watch');
   await wait('tv.state === "playing"');
-  await press('Escape');
+  await leaveVideo();
   await see('.six-name');
   await gone('.watch');
 }, { on: true, onTv: true, start: '.six-name', reply: answerAsBedroom });

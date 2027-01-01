@@ -47,12 +47,28 @@ void main() {
     expect(window.visible([GuideCell(start: start, end: start.add(const Duration(seconds: 1)))]).single.width, 1);
   });
 
-  test('The first button tries again after a failure, and only a delayed picture offers Go to live', () {
-    List<LiveButton> buttons(bool failed) => liveButtons(failed: failed, previous: true, behind: true);
-    expect(buttons(true).first, LiveButton.retry);
-    expect(buttons(true), isNot(contains(LiveButton.live)));
-    expect(buttons(false).last, LiveButton.live);
-    expect(buttons(true), contains(LiveButton.last));
+  test('A channel has the buttons of the other apps, and after a failure the first one tries again', () {
+    List<LiveButton> buttons({required bool failed}) => liveButtons(
+      failed: failed,
+      previous: true,
+      behind: true,
+      isRecording: true,
+      record: true,
+      audio: true,
+      subtitles: true,
+      favorite: true,
+    );
+    expect(buttons(failed: false), [...LiveButton.values.skip(1)]);
+    expect(buttons(failed: true), [
+      LiveButton.retry,
+      LiveButton.channels,
+      LiveButton.number,
+      LiveButton.last,
+      LiveButton.fromStart,
+      LiveButton.record,
+      LiveButton.guide,
+      LiveButton.favorite,
+    ]);
     expect(liveButtons(failed: false, previous: false, behind: false), [
       LiveButton.pause,
       LiveButton.channels,

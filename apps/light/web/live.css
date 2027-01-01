@@ -21,7 +21,7 @@
 .live-tools, .live-scale, .live-info, .live-match, .live-buttons, .station, .live-until { display: flex; align-items: center; }
 .live-tools { align-self: flex-start; }
 .live-tools .button, .live-buttons .button {
-  display: flex; align-items: center; height: var(--navHeight); padding: 0 var(--buttonPad); flex: none;
+  display: flex; align-items: center; height: var(--navHeight); padding: calc(2 * var(--sink)) var(--buttonPad) 0; flex: none;
 }
 .live-tools .button + .button { margin-left: var(--buttonGap); }
 .tool-label { margin-left: var(--buttonIconGap); }
@@ -158,18 +158,13 @@
 .live-info .station-icon { width: var(--stripLogo-w); height: var(--stripLogo-h); margin-left: var(--buttonGap); }
 .live-strip .facts { margin-bottom: var(--lineInset); }
 .live-clock { position: absolute; bottom: calc(var(--transportBottom) + var(--options) + var(--radius) + var(--timeline) + var(--lineInset)); right: var(--gutter); }
-.live-strip .readout .rail { margin-left: var(--liveSpacing); height: var(--liveRail); background: var(--liveTrack); }
-.live-strip .state { font-size: var(--liveSign); margin-right: var(--liveSpacing); }
-.live-strip .readout .place { width: var(--liveStart); }
-.live-strip .readout .length { width: var(--liveEnd); margin-left: var(--liveSpacing); text-align: right; }
+.live-strip .readout .rail { background: var(--liveTrack); }
 .live-strip .readout.selected .rail { height: var(--liveRailFocus); }
-.live-strip .readout { font-variant-numeric: tabular-nums; }
 .live-strip .elapsed { border-radius: 0; }
 .live-strip .readout.selected .marker::after {
   content: ""; position: absolute; transform: translate(-50%,-50%); width: var(--icon); height: var(--icon); background: var(--focus); border-radius: 50%;
 }
-.live-buttons { margin-top: var(--radius); height: var(--options); }
-.live-buttons .button { flex-shrink: 1; }
+.live-buttons { position: relative; margin-top: var(--radius); height: var(--options); }
 .live-buttons .button + .button { margin-left: var(--quietGap); }
 .live-buttons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .live-buttons .button.live-favorite:not(.selected) { color: var(--accent); }

@@ -33,7 +33,7 @@ class _WhoElse extends _Drawer {
   ]);
 
   Action _next(Action open) => () {
-    if (isOver) app._below.add(_source);
+    if (isOver) app._stay(_source, _isAboutPeople);
     open();
   };
 }

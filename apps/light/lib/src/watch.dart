@@ -33,10 +33,13 @@ extension Watch on App {
       session.usesSimpleHome ? _SimpleWatch.open(this, session, back) : _Watch(open('watch', back), session);
 }
 
-class _Watch {
+class _Watch implements _Stage {
   _Watch(this.page, this.session);
 
+  @override
   final Page page;
+  @override
+  bool get isForChannels => false;
   final Session session;
   QueuePlayer get player => session.player;
   Playback get playback => session.playback;
@@ -44,15 +47,16 @@ class _Watch {
   late final controls = newBar();
   late final captions = _Captions(page.root, session.preferences);
   late final info = _Information(page.root, session);
-  late final prompt = add(page.root, 'button offer');
-  late final message = add(page.root, 'watch-message');
-  late final reason = add(message, 'name');
-  late final action = add(message, 'button');
+  late final offers = _Offers(page, session, onAge: _settle);
+  late final cover = _Cover(page, session);
   late final _fins = _waitingPicture(page);
+  late final _badge = _GroupBadge(page, session, hasControls: () => controls.visible, hasRoom: () => !info.isShown);
   final _remove = <Action>[];
-  Timer? _hide, _dismiss, _tick;
-  bool _leaving = false, _offered = false;
-  bool _showOnOpen = false;
+  Timer? _hide, _tick;
+  bool _leaving = false;
+
+  /// Whether the remote is on what is offered. Without the controls it always is, and with them for whoever went there.
+  bool _isOnOffer = false;
   String? _item, _source;
   bool get _active => !_leaving && page.active && !session.hidden;
   bool get _next => player.state.value.phase == QueuePhase.upNext;
@@ -62,6 +66,7 @@ class _Watch {
   _WatchBar newBar() => _Controls(page, session, mark);
 
   void start(Future<bool> Function(QueuePlayer) play) {
+    page.app._stage = this;
     page
       ..control = _media
       ..press = _press
@@ -95,14 +100,17 @@ class _Watch {
           captions.style(session.preferences);
           captions.show(playback.subtitle.value);
         }),
-      player.offer.listen(_offer),
+      player.offer.listen((offer) {
+        offers.hear(offer);
+        _settle();
+      }),
       if (const String.fromEnvironment('MEASURE') != '')
         playback.isSeeking.listen((seeking) => page.root.classList.toggle('seeking', seeking)),
       mark.target.listen((target) {
         if (const String.fromEnvironment('MEASURE') != '' && target != null) _mark('focus');
         page.root.classList.toggle('winding', target != null);
         if (target == null) _rest();
-        _showOffer();
+        _settle();
         controls.time();
       }),
       mark.sign.listen((_) => controls.time()),
@@ -114,6 +122,12 @@ class _Watch {
     _startClock();
     unawaited(play(player));
   }
+
+  @override
+  bool giveWay() => false;
+
+  @override
+  void checkWait() => _update();
 
   void _startClock() {
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
@@ -154,13 +168,15 @@ class _Watch {
   void _dispose() {
     _tick?.cancel();
     _hide?.cancel();
-    _dismiss?.cancel();
     for (final remove in _remove) {
       remove();
     }
     mark.cancel();
     controls.dispose();
+    offers.dispose();
+    _badge.dispose();
     info.hide();
+    if (page.app._stage == this) page.app._stage = null;
   }
 
   void _refreshButtons() {
@@ -169,11 +185,10 @@ class _Watch {
 
   void _update() {
     if (!_active) return;
-    if (player.isIdle) return unawaited(_stop());
+    if (player.isIdle) return session.isComingAlong ? null : unawaited(_stop());
     final queue = player.state.value;
     final state = playback.state.value;
     if (_item != queue.item?.id || _busy) {
-      _showOnOpen = false;
       _item = queue.item?.id;
       mark.cancel();
       controls.hide();
@@ -183,126 +198,140 @@ class _Watch {
       controls.closeMenu();
     }
     if (player.hasFailed) {
-      final device = session.platform.playing.player;
-      reason.textContent = switch (queue.failure) {
-        final Exception error => problem(error),
-        _ => _explainPlayer(
-          state.problem,
-          otherwise:
-              state.problem == PlaybackProblem.unplayable && device is AvPlayer && device.frozeAtStart(_item ?? '')
-              ? t('cast_refused', {'name': queue.item?.name ?? t('video')})
-              : _unplayable,
-        ),
-      };
-      action.textContent = t('try_again');
-    } else if (_next) {
-      reason.textContent = _following(player.queue.state.value.next?.item, queue.secondsLeft, queue.isAskingToGoOn);
-      action.textContent = t('play_now');
+      cover.fail(_reason, _ways);
+    } else if (player.queue.state.value.next?.item case final next? when _next) {
+      cover.announce(next, queue, onPlay: () => unawaited(player.next()), onBack: () => unawaited(_stop()));
     } else {
-      reason.textContent = '';
-      action.textContent = '';
+      cover.hide();
       if (player.canSelectTracks) {
         controls.update(state);
-        if (_showOnOpen || state.phase == PlaybackPhase.paused) controls.show();
-        _showOnOpen = false;
+        if (state.phase == PlaybackPhase.paused) controls.show();
         _rest();
+      } else if (queue.item case final item?) {
+        controls.introduce(item);
       }
     }
-    action.classList.toggle('selected', _busy);
     _fins.concealed =
         _busy || queue.phase != QueuePhase.loading && state.phase != PlaybackPhase.loading && !state.isStalled;
-    _showOffer();
+    _settle();
     info.update();
   }
 
   String get _unplayable => t('player_error_unplayable');
 
-  String _following(BaseItemDto? item, int? seconds, [bool asking = false]) => [
-    if (asking)
-      t('still_watching')
-    else if (seconds == null)
-      t('next_episode')
-    else
-      t('up_next', {'time': formatClock(Duration(seconds: seconds))}),
-    ?item?.episodeCode,
-    ?item?.name,
-  ].join('   ·   ');
-
-  void _offer(Offer? offer) {
-    _dismiss?.cancel();
-    _offered = offer != null;
-    prompt.textContent = switch (offer) {
-      SkipOffer(:final segment) => describeSkip(segment.type),
-      NextOffer(:final item, :final secondsLeft) => _following(item, secondsLeft),
-      SleepOffer(:final secondsLeft) => t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
-      null => '',
-    };
-    if (offer is SkipOffer) {
-      _dismiss = Timer(delay('offerTimeout'), () {
-        _offered = false;
-        _showOffer();
-      });
-    }
-    _showOffer();
+  String get _reason {
+    final failure = player.state.value.failure;
+    if (failure != null) return problem(failure);
+    final state = playback.state.value;
+    final device = session.platform.playing.player;
+    final isFrozen =
+        state.problem == PlaybackProblem.unplayable && device is AvPlayer && device.frozeAtStart(_item ?? '');
+    return _explainPlayer(
+      state.problem,
+      otherwise: isFrozen ? t('cast_refused', {'name': player.state.value.item?.name ?? t('video')}) : _unplayable,
+    );
   }
 
-  void _showOffer() {
-    prompt.concealed =
-        _busy || player.offer.value == null || controls.inMenu || _winding || !(_offered || controls.visible);
-    prompt.classList.toggle('selected', !prompt.concealed);
-    page.root.classList.toggle('has-offer', !prompt.concealed);
+  List<_Step> get _ways {
+    final isUnplayable =
+        player.state.value.failure == null && playback.state.value.problem == PlaybackProblem.unplayable;
+    return [
+      (label: t('try_again'), icon: null, choose: () => unawaited(player.unpause())),
+      if (isUnplayable && player.deliveries.isNotEmpty)
+        (label: t('play_another_way'), icon: null, choose: controls.panel.deliveries),
+      if (isUnplayable || _reason == t('error_unexpected'))
+        (label: t('report_send'), icon: null, choose: () => unawaited(page.app._report(page))),
+    ];
+  }
+
+  /// Whatever appears or goes, the remote always has something to hold on to.
+  void _settle() {
+    if (!_active) return;
+    offers.show(isWanted: !_busy && player.canSelectTracks && !_winding && (controls.visible || !offers.isOld));
+    _isOnOffer = offers.isShown && (_isOnOffer || !controls.visible);
+    final isOnLine = player.canSelectTracks && controls.visible && !_isOnOffer && !controls.inMenu;
+    page.root.classList.toggle('on-line', isOnLine);
+    _badge.draw();
+    if (controls.panel.open) return;
+    if (_busy) return cover.enter();
+    _isOnOffer && !controls.inMenu ? offers.enter() : offers.leave();
   }
 
   void _wake() {
     if (!_active || _busy) return;
     player.noteActivity();
-    if (!player.canSelectTracks) {
-      _showOnOpen = true;
-      return;
-    }
+    if (!player.canSelectTracks) return;
+    _isOnOffer = false;
     controls.show();
     _rest();
-    _showOffer();
+    _settle();
   }
 
   void _rest() {
     _hide?.cancel();
-    if (!controls.visible || controls.inMenu || _winding || playback.isPaused.value) return;
+    if (!controls.visible || controls.panel.open || _winding || playback.isPaused.value) return;
     _hide = Timer(delay('controlsTimeout'), () {
+      // Somebody comes back to what they left.
+      if (!page._isInFront) return page.whenInFront(_rest);
       controls.hide();
-      _showOffer();
+      _settle();
     });
   }
 
   void _press(Key key, {bool repeat = false}) {
     if (!_active) return;
     player.noteActivity();
-    if (_busy) {
-      if (key == Key.ok) player.unpause();
-      if (key == Key.back) _stop();
-      return;
-    }
-    if (controls.inMenu) {
+    if (controls.panel.open) {
       controls.press(key, repeat: repeat);
       info.update();
-    } else if (_winding && (key == Key.ok || key == Key.back)) {
-      key == Key.ok ? mark.confirm() : mark.cancel();
-    } else if (!prompt.concealed && (key == Key.ok || key == Key.back)) {
-      key == Key.ok ? player.acceptOffer() : player.dismissOffer();
-    } else if (key == Key.back) {
-      return unawaited(_stop());
-    } else if (key == Key.ok) {
-      player.togglePause();
-    } else if (key == Key.left || key == Key.right) {
-      final direction = key == Key.right ? 1 : -1;
-      repeat ? mark.repeat(direction) : mark.press(direction);
-    } else if (key == Key.down &&
-        !_winding &&
-        player.canSelectTracks &&
-        playback.state.value.phase != PlaybackPhase.loading) {
-      controls.openMenu();
+      _settle();
+      return _rest();
+    }
+    if (_busy) return key == Key.back ? unawaited(_stop()) : cover.press(key);
+    switch (key) {
+      case Key.back:
+        return _goBack();
+      case Key.ok when _winding:
+        mark.confirm();
+      case _ when _isOnOffer && offers.press(key):
+        return _rest();
+      case Key.up when offers.isShown && controls.visible && !controls.inMenu && !_isOnOffer:
+        _isOnOffer = true;
+        _settle();
+        return _rest();
+      case Key.up:
+        controls.closeMenu();
+      case Key.down when _isOnOffer && controls.visible:
+        break;
+      case Key.down when !controls.inMenu:
+        final isOpen = player.canSelectTracks && playback.state.value.phase != PlaybackPhase.loading;
+        if (isOpen && !_winding) controls.openMenu();
+      case _ when controls.inMenu:
+        controls.press(key, repeat: repeat);
+        info.update();
+      case Key.ok:
+        unawaited(player.togglePause());
+      case Key.left || Key.right:
+        final direction = key == Key.right ? 1 : -1;
+        repeat ? mark.repeat(direction) : mark.press(direction);
+      case Key.down:
+        break;
     }
     _wake();
+  }
+
+  /// Back first puts away what is over the video, and then leaves.
+  void _goBack() {
+    if (_winding) {
+      mark.cancel();
+      return _rest();
+    }
+    if (controls.visible && playback.state.value.phase == PlaybackPhase.playing) {
+      controls.hide();
+      return _settle();
+    }
+    if (_isOnOffer && !controls.visible) return player.dismissOffer();
+    unawaited(_stop());
   }
 
   void _media(ControlRequest request) {

@@ -15,6 +15,17 @@ const _next = NextOffer(BaseItemDto({'Id': 'e2'}), secondsLeft: 9);
 Duration _at(int minutes, [int seconds = 0]) => Duration(minutes: minutes, seconds: seconds);
 
 void main() {
+  test('the same offer with less time left is no other one', () {
+    NextOffer next(String id, int? seconds) => NextOffer(BaseItemDto({'Id': id}), secondsLeft: seconds);
+
+    expect(next('a', 20).isLike(next('a', 19)), isTrue);
+    expect(next('a', 20).isLike(next('b', 20)), isFalse);
+    expect(const SleepOffer(secondsLeft: 60).isLike(const SleepOffer(secondsLeft: 59)), isTrue);
+    expect(const SleepOffer(secondsLeft: 60).isLike(next('a', 20)), isFalse);
+    expect(const SkipOffer(_intro).isLike(const SkipOffer(_intro)), isTrue);
+    expect(const SkipOffer(_intro).isLike(null), isFalse);
+  });
+
   group('OfferWatch', () {
     late PersonPreferences person;
     late OfferWatch sut;

@@ -44,5 +44,5 @@
 .photo-lost { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .photo-lost > * + * { margin-top: var(--errorGap); }
 .photo-lost .glyph { width: auto; font-size: var(--error-fontSize); color: var(--error-color); }
-.photo-lost .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: 0 var(--buttonPad); }
+.photo-lost .button { position: static; height: var(--navHeight); margin: var(--errorGap) 0 0; padding: calc(2 * var(--sink)) var(--buttonPad) 0; }
 .photo-fact { padding: 0 var(--photoFactSide); margin-bottom: var(--photoFact); white-space: pre-wrap; overflow-wrap: break-word; }

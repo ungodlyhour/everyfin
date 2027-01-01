@@ -122,7 +122,7 @@ class _PicksPage {
     // The server can have given it up while something else was in front.
     if (_round.isClosed) return back();
     final page = _page = app.open('picks', back);
-    for (final below in app._below) {
+    for (final (page: below, holds: _) in app._below) {
       below.backdrop?.rest();
     }
     _backdrop = Backdrop(page, session);

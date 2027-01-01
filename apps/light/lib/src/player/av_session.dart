@@ -46,6 +46,10 @@ class AvSession implements PlayerSession {
   bool _moved = false;
   Duration _beganAt = Duration.zero;
   int? _preparedAt;
+
+  /// The last place it was sent to, and where that led. A picture cannot start anywhere, so every place in between leads
+  /// there as well.
+  ({int from, int to})? _reached;
   final _sinceOpen = Stopwatch()..start();
   Duration? _firstMovement;
   Timer? _watch;
@@ -426,13 +430,18 @@ class AvSession implements PlayerSession {
       final actual = _av.getCurrentTime();
       if (!_prepared && actual == 0 && target > 1) throw _still;
       // Core corrects the landing for a film it planned. A standalone seek or a live window
-      // still needs the requested latitude. No movement at all is a refusal in either case.
+      // still needs the requested latitude. No movement at all is a refusal in either case, unless this leads here.
       final canCorrect = !_prepared || (_offer != null && !growing);
-      if ((!canCorrect || actual == before) &&
+      final isHere = switch (_reached) {
+        (:final from, :final to) => actual == before && to == actual && (target - from) * (target - to) <= 0,
+        null => false,
+      };
+      if ((!canCorrect || actual == before && !isHere) &&
           (actual - target).abs() > 1 &&
           (actual < target - early.inMilliseconds || actual > target + late.inMilliseconds)) {
         throw const PlayerException('Missed seek');
       }
+      _reached = isHere ? _reached : (from: target, to: actual);
       _position = Duration(milliseconds: actual);
       _beganAt = _position;
       _words?.add([InnerJump(_position)]);

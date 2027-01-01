@@ -1050,6 +1050,18 @@ def light(data):
         ("control", "../screens/music/transport", r"usualSize = (\d+)"),
         ("preview", "../screens/player/seek_preview", r"const usualWidth = (\d+)"),
         ("transport", "../screens/player_controls", r"const height = (\d+)"),
+        ("clockFoot", "../screens/player_controls", r"only\(bottom: (\d+)\),\s+child: VideoClock"),
+        ("clockSpace", "../screens/player_controls", r"CrossAxisAlignment.end,\s+spacing: (\d+)"),
+        ("lineCut", "../screens/player/timeline", r"_cutWidth = (\d+)"),
+        ("groupTop", "../screens/remote/group_badge", r"usualTop = (\d+)"),
+        ("groupWidth", "../screens/remote/group_badge", r"_width = (\d+)"),
+        ("groupInset", "../screens/remote/group_badge", r"symmetric\(horizontal: (\d+)"),
+        ("groupSpace", "../screens/remote/group_badge", r"symmetric\(horizontal: \d+, vertical: (\d+)"),
+        ("groupGap", "../screens/remote/group_badge", r"spacing: (\d+)"),
+        ("groupSign", "../screens/remote/group_badge", r"AppIcons.group, size: (\d+)"),
+        ("groupWords", "../screens/remote/panel_page", r"spacing: (\d+)"),
+        ("groupFoot", "../screens/remote/panel_page", r"fromLTRB\(\d+, 0, \d+, (\d+)\)"),
+        ("offerCard", "../screens/player/offer_view", r"cardHeight = (\d+)"),
         ("transportBottom", "../screens/player_controls", r"marginsOf\(context, bottom: (\d+)"),
         ("timeline", "../screens/player_controls", r"_timelineRoom = (\d+)"),
         ("options", "../screens/player_controls", r"_buttonsRoom = (\d+)"),
@@ -1136,6 +1148,9 @@ def light(data):
     timeline = (CLIENT / "screens/player/timeline.dart").read_text()
     ink = re.search(r"drawRect\(line, Paint\(\)..color = const (Color\(0x\w+\))", timeline)
     data["palette"]["liveTrack"] = colour(ink[1], data["palette"])
+    there = re.search(r"between\(first, last\), Paint\(\)..color = const (Color\(0x\w+\))", timeline)
+    data["palette"]["lineThere"] = colour(there[1], data["palette"])
+    data["palette"]["lineSought"] = float(re.search(r"Palette.accent.withValues\(alpha: ([\d.]+)\)\)\s+..drawRect\(between\(first, min", timeline)[1])
     band = (tv / "programme_band.dart").read_text()
     for name, value in re.findall(r"_Ink\.(\w+): .*?color: const (Color\(0x\w+\))", painter):
         data["palette"]["guide-" + name] = colour(value, data["palette"])
@@ -1153,7 +1168,7 @@ def light(data):
     transport = (CLIENT / "screens/music/transport.dart").read_text()
     lyrics = (CLIENT / "screens/music/lyrics_panel.dart").read_text()
     data["palette"].update(
-        controlGround=colour(re.search(r"isMain \? const (Color\(0x\w+\))", transport)[1], data["palette"]),
+        controlGround=data["palette"].pop("songMain"),
         controlFaint=float(re.search(r"isFaint => color.withValues\(alpha: ([\d.]+)", transport)[1]),
         eyeLine=float(re.search(r"_eyeLine = ([\d.]+);", lyrics)[1]),
         quietVerse=float(re.search(r"\(([\d.]+) - distance.abs", lyrics)[1]),
@@ -1574,6 +1589,21 @@ def fins_picture(data):
             f"<mask id='m'><path fill='%23fff' d='M0 0H512V512H0Z'/><path d='{wave}'/></mask><g mask='url(%23m)'>{drawn}</g></svg>")
 
 
+def sinks(styles, face):
+    """How much lower the client writes a line than a browser does. What a line is higher than its letters, or lower, Flutter
+    shares in proportion to what is above and below their foot. A browser does it by halves and in whole pixels."""
+    font = (FONTS / f"{face}-400.ttf").read_bytes()
+    tables = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
+              for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
+    units = struct.unpack_from(">H", font, tables[b"head"] + 18)[0]
+    above, below = (abs(part) / units for part in struct.unpack_from(">hh", font, tables[b"hhea"] + 4))
+    for name in ("small", "label", "body", "heading", "title", "display"):
+        size = styles[name]["fontSize"]
+        line = size * styles[name]["height"]
+        top, foot = (math.floor(part * size + .5) for part in (above, below))
+        yield name, line * above / (above + below) - top - math.floor((line - top - foot) / 2)
+
+
 def css(data):
     def flatten(name, value, unit):
         if isinstance(value, (dict, list)):
@@ -1604,6 +1634,10 @@ def css(data):
     yield "@font-face {font-family:Icons;src:url(icons.otf)}"
     for key in data["icons"]:
         yield f".glyph.{key}::before {{content:var(--icon-{key})}}"
+    for root, face in ((":root", "figtree"), (":root.atkinson", "atkinson")):
+        yield root + " {" + "".join(f"--{name}-sink:{low:.2f}px;" for name, low in sinks(data["styles"], face)) + "}"
+    for name, _ in sinks(data["styles"], "figtree"):
+        yield f".type-{name} {{--sink:var(--{name}-sink)}}"
     for name in data["styles"]:
         yield (f".type-{name} {{font:var(--{name}-fontWeight) var(--{name}-fontSize)/var(--{name}-height) var(--typeface),sans-serif;"
                f"color:var(--{name}-color)}}")

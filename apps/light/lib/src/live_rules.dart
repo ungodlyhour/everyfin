@@ -41,22 +41,44 @@ class LiveWindow {
 
 String liveTime(DateTime time) => formatTime(time.toLocal());
 
-enum LiveButton { pause, channels, number, last, record, guide, favorite, more, live, retry }
+/// In the order in which they stand.
+enum LiveButton {
+  retry,
+  pause,
+  live,
+  channels,
+  number,
+  last,
+  fromStart,
+  record,
+  guide,
+  audio,
+  subtitles,
+  favorite,
+  more,
+}
 
+/// What a failure leaves is a way to try again and the ways to another channel.
 List<LiveButton> liveButtons({
   required bool failed,
   required bool previous,
   required bool behind,
+  bool isRecording = false,
   bool record = false,
+  bool audio = false,
+  bool subtitles = false,
   bool favorite = false,
 }) => [
   failed ? LiveButton.retry : LiveButton.pause,
+  if (!failed && behind) LiveButton.live,
   LiveButton.channels,
   LiveButton.number,
   if (previous) LiveButton.last,
+  if (isRecording) LiveButton.fromStart,
   if (record) LiveButton.record,
   LiveButton.guide,
+  if (!failed && audio) LiveButton.audio,
+  if (!failed && subtitles) LiveButton.subtitles,
   if (favorite) LiveButton.favorite,
   if (!failed) LiveButton.more,
-  if (!failed && behind) LiveButton.live,
 ];

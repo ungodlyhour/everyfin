@@ -14,23 +14,15 @@ void _ask(
   final panel = add(asking.root, 'question');
   add(panel, 'question-title type-title', title);
   if (detail != null) add(panel, 'question-detail type-body', detail);
-  final line = add(panel, 'question-answers');
-  final buttons = [for (final (name, _) in answers) add(line, 'button', name)];
-  var at = 0;
-  asking.select(buttons.first);
-  asking.press = (key) {
-    if (key == Key.back) {
-      asking.back();
-      return onBack?.call();
-    }
-    if (key == Key.ok) {
-      asking.back();
-      return answers[at].$2();
-    }
-    if (key != Key.left && key != Key.right) return;
-    at = (at + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1);
-    asking.select(buttons[at]);
-  };
+  void after(Action choose) {
+    asking.back();
+    choose();
+  }
+
+  final buttons = _Answers(asking, panel, [
+    for (final (name, choose) in answers) (label: name, icon: null, choose: () => after(choose)),
+  ])..enter();
+  asking.press = (key) => key == Key.back ? after(onBack ?? () {}) : buttons.press(key);
 }
 
 /// A question about requests, which goes away with them.
@@ -75,7 +67,8 @@ Future<T?> _hold<T extends Object>(
   final session = app.session;
   final answer = Completer<T?>();
   T? found;
-  final over = _overlay(page, text == null ? 'held' : 'held dimmed', onClose: () => answer.complete(found));
+  final over = _overlay(page, text == null ? 'held' : 'held dimmed', onClose: () => answer.complete(found))
+    ..isOnWay = true;
   waiting(over.root);
   if (text != null) add(over.root, 'looking type-heading', text);
   void say(String text) {

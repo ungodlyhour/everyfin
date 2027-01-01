@@ -11,6 +11,7 @@ import 'package:core/core.dart';
 import 'package:core/core.dart' as core show Place;
 import 'package:core/device_words.dart';
 import 'package:core/file_words.dart';
+import 'package:core/group_words.dart';
 import 'package:core/item_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
@@ -50,6 +51,7 @@ import 'words.dart';
 
 part 'accounts.dart';
 part 'album_page.dart';
+part 'answers.dart';
 part 'arrivals.dart';
 part 'artist.dart';
 part 'asking.dart';
@@ -96,11 +98,13 @@ part 'live_places.dart';
 part 'live_schedule.dart';
 part 'live_strip.dart';
 part 'live_tv.dart';
+part 'moving_line.dart';
 part 'music_library.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
 part 'narrowing.dart';
 part 'now_playing.dart';
+part 'offers.dart';
 part 'other_devices.dart';
 part 'outside_list.dart';
 part 'outside_load.dart';
@@ -152,6 +156,7 @@ part 'song_sign.dart';
 part 'songs.dart';
 part 'split_page.dart';
 part 'spotlight.dart';
+part 'stage.dart';
 part 'stand.dart';
 part 'story.dart';
 part 'time_over.dart';
@@ -160,6 +165,7 @@ part 'title_head.dart';
 part 'title_page.dart';
 part 'title_rows.dart';
 part 'toasts.dart';
+part 'together.dart';
 part 'typing.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
@@ -235,6 +241,10 @@ class App {
   final _news = <String>{};
   MusicStrip? music;
   _OtherDevices? _others;
+  _Together? _together;
+
+  /// Where what plays is to be seen.
+  _Stage? _stage;
   late final saver = _Saver(this);
   Places? places;
   _SimpleStart? simpleStart;
@@ -380,7 +390,7 @@ class App {
         accounts.leave(Absence.outOfSight);
         arrivals?.hide();
         current?.cancelHold();
-        final below = [..._below];
+        final below = [for (final (:page, holds: _) in _below) page];
         current?.onHide?.call();
         for (final page in below) {
           page.onHide?.call();
@@ -391,7 +401,7 @@ class App {
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
-        for (final page in [..._below]) {
+        for (final (:page, holds: _) in [..._below]) {
           page.onShow?.call();
         }
         _showNews();
@@ -421,48 +431,84 @@ class App {
   bool get _isOnBar =>
       (current?.bar?.focused ?? false) || current?.corner.isSelected == true || music?.selected == true;
 
-  /// The pages that somebody went to the people from, by the face in their corner. Each stays as it is below what came
-  /// next, until something takes the place of all of them.
-  final _below = <Page>[];
+  /// The pages that stay as they are below the ones that somebody went on to from there, as long as those [holds] them.
+  final _below = <({Page page, bool Function(String name) holds})>[];
+  final _aside = <web.Element>[];
 
-  /// What [name] is about concerns those who are here and not the page below.
+  bool _isBelow(Page page) => _below.any((one) => one.page == page);
+
+  /// What comes next lies over [page].
+  void _stay(Page page, bool Function(String name) holds) {
+    if (!_isBelow(page)) _below.add((page: page, holds: holds));
+  }
+
+  /// What is out of sight for as long as a picture is over this page. It is on the layer below the app, so whatever lies
+  /// under it would be seen.
+  final _concealed = <Page, List<web.HTMLElement>>{};
+
+  List<web.HTMLElement> _conceal() {
+    final layers = [
+      for (var layer = screen.firstElementChild; layer != null; layer = layer.nextElementSibling)
+        if (layer case final web.HTMLElement layer when !layer.concealed && layer != toasts.root) layer,
+    ];
+    for (final layer in layers) {
+      layer.concealed = true;
+    }
+    return layers;
+  }
+
   Page _openAside(Page below, String name, Action back) {
     if (current == below) {
       below.cover();
     } else {
       current!.leave();
-      below._aside!.remove();
+      _aside.removeLast().remove();
     }
-    final root = below._aside = add(screen, '$name covering');
+    final isStage = _isStage(name);
+    if (isStage) _concealed[below] ??= _conceal();
+    final root = add(screen, '$name covering');
+    _aside.add(root);
     toasts.over(screen);
-    return current = Page(this, root, back)..controlBelow = below.controlBelow;
+    final page = current = Page(this, root, back)..controlBelow = below.controlBelow;
+    if (isStage) music?.attach(page);
+    return page;
   }
 
-  /// Leads back to [page], with the remote on the face in its corner.
+  /// Leads back to [page], as it was. If it has made room for something else since, it opens once more as somebody left it.
   void _comeBack(Page page) {
-    // It can have made room for something that was opened from there.
-    if (_below.lastOrNull != page) return _show(page, page.resume);
-    _below.removeLast();
-    current!.leave();
-    page._aside!.remove();
+    if (!_isBelow(page)) return _show(page, page.resume);
+    var over = current!;
+    while (_isBelow(page)) {
+      if (over != page) {
+        over.leave();
+        _aside.removeLast().remove();
+      }
+      over = _below.removeLast().page;
+      for (final layer in _concealed.remove(over) ?? const <web.HTMLElement>[]) {
+        layer.concealed = false;
+      }
+    }
     _uncover(page);
   }
 
   /// Somebody else can be here next, or another page comes.
   void _letGoBelow() {
-    for (final page in _below) {
-      if (page != current) page.leave();
-    }
+    final below = [..._below.reversed];
     _below.clear();
+    _aside.clear();
+    _concealed.clear();
+    for (final (:page, holds: _) in below) {
+      if (page == current) continue;
+      page.bar?.dispose();
+      page.leave();
+    }
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
-    current?.bar?.dispose();
     saver.touch();
-    if (_below.lastOrNull case final below? when _withoutBar.contains(name) || _onTheWay.contains(name)) {
-      return _openAside(below, name, back);
-    }
+    if (_below.lastOrNull case (:final page, :final holds)? when holds(name)) return _openAside(page, name, back);
+    current?.bar?.dispose();
     _carried.take(screen);
     _letGoBelow();
     current?.leave();
@@ -571,12 +617,14 @@ class Page {
   /// Opens it once more as somebody has left it, when others were in its place.
   late Action resume = back;
 
-  /// What has come over it by the face in its corner.
-  web.Element? _aside;
   Backdrop? backdrop;
 
   /// The page that goes on with what it does as if this were not in front of it. It has no keys meanwhile.
   Page? behind;
+
+  /// What it lies over, for one that is no page of its own.
+  Page? source;
+  Page get ground => source?.ground ?? this;
   bool get active => app.current == this || app.current?.behind == this;
   bool isA(String name) => root.classList.contains(name);
   bool get isSeen => active && !app.away && !app.saver.idle.isIdle.value;
@@ -693,7 +741,13 @@ class Page {
     _covered = lit;
   }
 
-  void uncover() => highlight(_covered);
+  void uncover() => relight(_covered);
+
+  /// Gives the highlight back to what had it. On Home that has grown by then.
+  void relight(web.HTMLElement? lit) {
+    highlight(lit);
+    if (isA('home')) focus?.classList.add('enlarged');
+  }
 
   /// Whether what it is for has not come yet.
   bool isOnWay = false;

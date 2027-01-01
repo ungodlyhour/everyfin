@@ -17,6 +17,7 @@ class MusicStrip {
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
       session.listening.isFetching.listen((_) => changed()),
+      session.player.offer.listen(_onOffer),
     ];
   }
 
@@ -37,6 +38,7 @@ class MusicStrip {
   /// The request that the last song came with.
   int? _asked;
   bool _selected = false;
+  bool _isWarned = false;
 
   /// Whether it has the keys. What is opened from it is in front of it.
   bool get selected => _selected && app.current == page;
@@ -53,18 +55,42 @@ class MusicStrip {
 
   /// A video that was on has to be out of the way first: SessionHost in the client.
   void _onStart() {
-    if (!_isAtVideo) return;
-    page.back();
+    if (app._stage != null) bringUp();
+  }
+
+  /// What begins by itself is in front of whatever somebody has open.
+  void bringUp() {
+    app.saver.touch();
+    wake();
+    app._clearStage();
+    if (_playing != null) return app._uncoverAll(page);
+    if (page != app.current) attach(app.current!);
     open();
   }
 
-  /// A list can go on with a video, which has a page of its own. Whoever asks for one has brought the page for it.
+  /// A list can go on with a video, which has a page of its own. Whoever asks for one brings the page for it.
   void _onSong() {
     final player = session.player;
     final isSameList = _asked == player.asked.value;
     if (song != null) _asked = player.asked.value;
-    if (song != null || !isSameList || !player.hasVideo || _isAtVideo) return changed();
-    app._screen(session, app.startAgain).start((_) async => true);
+    if (song != null || !isSameList || !player.hasVideo) return changed();
+    app._bringUp(session);
+    changed();
+  }
+
+  /// The page of the song asks about the sleep timer itself. Anywhere else it is only said, once.
+  void _onOffer(Offer? offer) {
+    final isWarning = offer is SleepOffer;
+    if (isWarning && !_isWarned && visible && (_playing == null || !selected)) {
+      app.toasts.show(
+        describeSleepLeft(offer.secondsLeft),
+        title: t('sleep_timer'),
+        icon: 'sleep',
+        subject: 'sleep',
+        time: 'offerTimeout',
+      );
+    }
+    _isWarned = isWarning;
   }
 
   void attach(Page next) {
@@ -72,6 +98,8 @@ class MusicStrip {
     final isInFront = _playing != null && page.isOnWay;
     _opening = null;
     _playing?.dispose();
+    _corner?.remove();
+    _black?.remove();
     page = next;
     _saved = null;
     _selected = false;
@@ -87,7 +115,7 @@ class MusicStrip {
   }
 
   void _stand() {
-    final corner = page.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
+    final corner = page.ground.root.querySelector('.corner') ?? (_corner ??= add(app.screen, 'corner'));
     if (_sign.root.parentElement != corner) corner.insertBefore(_sign.root, corner.firstChild);
   }
 
@@ -227,7 +255,7 @@ class MusicStrip {
     _playing?.dispose();
     _playing = null;
     _selected = false;
-    page.highlight(_saved);
+    page.relight(_saved);
     _saved = null;
     page.goOn();
   }

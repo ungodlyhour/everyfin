@@ -2,7 +2,7 @@ part of 'pages.dart';
 
 enum _SongButton { lyrics, chapters, queue, shuffle, previous, playPause, next, repeat, speed, heart, more }
 
-enum _SongFocus { buttons, timeline, side }
+enum _SongFocus { buttons, timeline, offer, side }
 
 /// The listening page covers the current page. Back uncovers it in place.
 class NowPlaying {
@@ -25,8 +25,10 @@ class NowPlaying {
       session.playback.notices.listen((notice) {
         if (notice == PlaybackNotice.speedRefused) strip.app.toasts.show(t('player_notice_speed'), subject: 'player');
       }).cancel,
+      player.offer.listen(_hear),
     ];
     page.highlight(controls[button]);
+    _hear(player.offer.value);
   }
 
   final MusicStrip strip;
@@ -46,6 +48,7 @@ class NowPlaying {
   late final web.HTMLImageElement glow;
   late final List<Action> stops;
   late final mark = Scrubber(player: player, profile: session.profile, steady: () => strip.now);
+  late final _offers = _Offers(page, session, onAge: () {}, over: root, light: page.highlight);
   late final panel = _PlayingOptions(page, session, root, update);
   final controls = <_SongButton, web.HTMLElement>{};
   final rows = Window<web.HTMLElement>();
@@ -93,7 +96,19 @@ class NowPlaying {
       stop();
     }
     mark.cancel();
+    _offers.dispose();
     root.remove();
+  }
+
+  /// Only the end of the sleep timer is about music. Whoever is half asleep has one key to press.
+  void _hear(Offer? offer) {
+    final wasShown = _offers.isShown;
+    _offers
+      ..hear(offer is SleepOffer ? offer : null)
+      ..show(isWanted: true);
+    if (!_offers.isShown && focus == _SongFocus.offer) focus = _SongFocus.buttons;
+    if (_offers.isShown && !wasShown && strip.selected && !panel.open) focus = _SongFocus.offer;
+    if (_offers.isShown != wasShown) update();
   }
 
   void update() {
@@ -175,13 +190,14 @@ class NowPlaying {
     } else {
       _drawLyrics(lyrics);
     }
-    if (!panel.open) {
-      page.highlight(switch (focus) {
-        _SongFocus.buttons => controls[button],
-        _SongFocus.timeline => timeline,
-        _SongFocus.side => queue ? lines[at].root : side,
-      });
-    }
+    if (panel.open) return;
+    if (focus == _SongFocus.offer) return _offers.enter();
+    _offers.leave();
+    page.highlight(switch (focus) {
+      _SongFocus.buttons => controls[button],
+      _SongFocus.timeline || _SongFocus.offer => timeline,
+      _SongFocus.side => queue ? lines[at].root : side,
+    });
   }
 
   void time() {
@@ -381,8 +397,12 @@ class NowPlaying {
       }
     } else if (focus == _SongFocus.side) {
       _sideKey(key);
+    } else if (focus == _SongFocus.offer && _offers.press(key)) {
+      return;
     } else if (key == Key.down) {
-      focus = _SongFocus.buttons;
+      focus = focus == _SongFocus.offer ? _SongFocus.timeline : _SongFocus.buttons;
+    } else if (key == Key.up && focus == _SongFocus.timeline && _offers.isShown) {
+      focus = _SongFocus.offer;
     } else if (key == Key.up) {
       if (queue) {
         focus = _SongFocus.side;

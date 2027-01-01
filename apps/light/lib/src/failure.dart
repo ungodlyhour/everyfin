@@ -1,7 +1,5 @@
 part of 'pages.dart';
 
-typedef _Step = ({String label, String? icon, Action choose});
-
 /// How long to wait before something that failed with [error] is asked for once more. Null to leave that to whoever reads
 /// what is wrong.
 typedef _Again = Duration? Function(Object error);
@@ -15,26 +13,12 @@ class _Failure {
     final panel = add(page.root, 'panel');
     add(panel, 'glyph error');
     _words = add(panel, 'heading');
-    final line = add(panel, 'answers');
-    final buttons = [for (final (:label, :icon, choose: _) in steps) _signed(line, 'button', icon, label)];
-    var at = 0;
-    page
-      ..select(buttons.first)
-      ..press = (key) {
-        switch (key) {
-          case Key.back:
-            page.back();
-          case Key.ok:
-            steps[at].choose();
-          case Key.up:
-            page.upToMusic();
-          case Key.left || Key.right:
-            at = (at + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1);
-            page.select(buttons[at]);
-          case Key.down:
-            break;
-        }
-      };
+    final answers = _Answers(page, panel, steps)..enter();
+    page.press = (key) {
+      if (key == Key.back) page.back();
+      if (key == Key.up) page.upToMusic();
+      answers.press(key);
+    };
   }
 
   final Page page;

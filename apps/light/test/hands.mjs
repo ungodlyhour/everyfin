@@ -53,10 +53,18 @@ export function handsOn(page) {
     } while (Date.now() < end);
     throw new Error('Not seen: ' + condition + '\n' + (await run('document.body.innerText')).slice(0, 600));
   }
+  const isGone = selector => `document.querySelector(${JSON.stringify(selector)}) === null`;
   return {
     run,
     press,
     wait,
+    /** The first Back of a video that plays only puts its controls away. Otherwise it leaves, which takes a moment. */
+    async leaveVideo() {
+      const hadControls = await run(`!!document.querySelector('.watch.has-bar')`);
+      await press('Escape');
+      if (hadControls && await run(`!!document.querySelector('.watch:not(.has-bar)')`)) await press('Escape');
+      await wait(isGone('.watch'));
+    },
     down: name => send('keyDown', name),
     repeat: name => send('keyDown', name, { autoRepeat: true }),
     up: name => send('keyUp', name),
@@ -67,7 +75,7 @@ export function handsOn(page) {
       }
     },
     see: selector => wait(`document.querySelector(${JSON.stringify(selector)}) !== null`),
-    gone: selector => wait(`document.querySelector(${JSON.stringify(selector)}) === null`),
+    gone: selector => wait(isGone(selector)),
     text: selector => run(`(one => one && one.innerText.trim())(document.querySelector(${JSON.stringify(selector)}))`),
     all: selector => run(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}), one => one.innerText.trim())`),
     says: text => wait(`document.body.innerText.includes(${JSON.stringify(text)})`),

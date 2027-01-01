@@ -63,6 +63,7 @@ extension Layers on App {
     current = page;
     page.uncover();
     page.backdrop?.wake();
+    if (music case final strip? when !strip.page.root.isConnected) strip.attach(page);
     // Somebody may have chosen what comes over the page next, or still wait for an answer. Whatever would make the page
     // anew waits for that as well.
     web.window.requestAnimationFrame(
@@ -75,7 +76,8 @@ extension Layers on App {
 /// front of that as well.
 Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
   final app = source.app;
-  final song = source.isA('covering') ? null : app.music?._playing?.root;
+  final strip = app.music;
+  final song = source.isA('covering') && source != strip?.page ? null : strip?._playing?.root;
   final root = add(on ?? song ?? source.root, name);
   source.cover();
   final overlay = app.current = Page(app, root, () {
@@ -83,10 +85,10 @@ Page _overlay(Page source, String name, {Action? onClose, web.Element? on}) {
     root.remove();
     app._uncover(source);
     if (source.isA('live-tv')) source.onShow?.call();
-    if (source.isA('home')) source.focus?.classList.add('enlarged');
   });
   overlay.resume = () => source.resume();
   overlay.backdrop = source.backdrop;
+  overlay.source = source;
   overlay.controlBelow = source.controlBelow;
   overlay.onHide = () => source.onHide?.call();
   overlay.onShow = () => source.onShow?.call();

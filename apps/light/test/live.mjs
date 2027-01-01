@@ -10,7 +10,14 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
     await key('keyup');
   };
   const named = number => wait(`document.querySelector('.live-info .eyebrow').textContent.startsWith('${number}   ')`);
+  /** Down leads to the button that somebody was on before. */
+  const toChannels = () => press('Enter', 'Down', ...Array(8).fill('Left'));
   const moving = () => wait("document.querySelector('video') && document.querySelector('video').currentTime > 0");
+  /** The first Back from a picture that runs only puts away what is over it. */
+  const leave = async () => {
+    await press('Escape');
+    if (await run('!!document.querySelector(".live-strip")')) await press('Escape');
+  };
   const retry = async reason => {
     await see('.live-buttons .button.selected');
     assert.equal(await selected(), 'Try again');
@@ -250,7 +257,6 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('Up');
   await press('Enter');
   await wait("document.querySelector('video').paused");
-  await wait("document.querySelector('.live-buttons').innerText.includes('Go to live')");
   await press('Enter', 'Escape', 'Left');
   await wait("document.querySelector('.live-message').textContent.includes('wind')");
   await press('Up');
@@ -272,12 +278,14 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await wait(() => live.opens.length === 3);
   assert.equal(live.opens[2], '4');
   await moving();
-  await press('Enter', 'Down', 'Right', 'Right');
+  await toChannels();
+  await press('Right', 'Right');
   await see('.live-buttons .live-lastChannel.selected');
   await press('Enter');
   await named(3);
   await moving();
-  await press('Enter', 'Down', 'Right', 'Enter');
+  await toChannels();
+  await press('Right', 'Enter');
   await see('.live-pad .selected');
   await press('Enter', 'Down', 'Down', 'Down', 'Right', 'Enter', 'Right', 'Enter');
   await named(10);
@@ -286,7 +294,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await see('.live-dial');
   await press('Escape');
   await named(10);
-  await press('Enter', 'Down');
+  await toChannels();
   assert.equal(await selected(), 'Channels');
   await press('Enter');
   await on(10);
@@ -302,7 +310,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('Down', 'Enter');
   await named('10.1');
   await moving();
-  await press('Escape');
+  await leave();
   await on('10.1');
   await wait(() => live.returned.length === 6);
   assert.equal(new Set(live.returned).size, 6);
@@ -323,7 +331,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await press('PageUp');
   await named('10.2');
   await moving();
-  await press('Escape');
+  await leave();
   await on('10.2');
 
   live.hold = true;
@@ -350,7 +358,7 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   live.reply();
   await wait(() => live.returned.includes(superseded));
   await named('10.1');
-  await press('Escape');
+  await leave();
   await on('10.1');
   await press('Down');
   await on('10.2');

@@ -1,13 +1,11 @@
 import 'package:core/core.dart';
+import 'package:core/group_words.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/observe.dart';
 import '../../components/room.dart';
-import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
-import 'group_panel.dart';
 
 /// Says over the video why a group stands still, because it was not the viewer here who stopped it.
 /// Together with the controls it also tells who is watching.
@@ -25,7 +23,7 @@ class GroupBadge extends StatelessWidget {
   Widget build(BuildContext context) => Observe(
     group,
     builder: (context, group) {
-      final text = group == null ? '' : _describe(group);
+      final text = group == null ? '' : describeOverVideo(group, hasControls: hasControls);
       return text.isEmpty
           ? const SizedBox.shrink()
           : Align(
@@ -49,12 +47,4 @@ class GroupBadge extends StatelessWidget {
             );
     },
   );
-
-  String _describe(Group group) {
-    final isMoving = group.activity == GroupStateType.playing || group.activity == GroupStateType.idle;
-    return [
-      if (group.isLost) t('group_lost') else if (!isMoving) describeActivity(group.activity),
-      if (hasControls) group.members.join(', '),
-    ].join('  ·  ');
-  }
 }

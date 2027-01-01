@@ -58,7 +58,7 @@ export async function checkRecording({run, press, wait, see, advance, text, serv
   await press('Enter');
   await advance(500);
   await wait('tv.time > 95000');
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.grid .card.selected');
   live.holdOffer = true;
   await press('Escape', 'Escape');
@@ -103,7 +103,7 @@ export async function checkRecording({run, press, wait, see, advance, text, serv
   await press('Right', 'Enter');
   await wait("tv.state === 'playing'");
   assert.equal(await run('tv.time'), 0);
-  await press('Escape');
+  await press('Escape', 'Escape');
   await see('.guide .live-cell.selected');
   console.log('Passed start, winding, returning to live, stop confirmation and watching from the guide');
 }

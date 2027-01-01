@@ -6,7 +6,6 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/room.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
@@ -46,9 +45,7 @@ class OfferView extends StatelessWidget {
         width: _pictureWidth,
         child: ArtworkImage(artwork: item.wide, width: _pictureWidth, icon: AppIcons.movie),
       ),
-      line: secondsLeft == null
-          ? t('next_episode')
-          : t('up_next', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      line: describeNext(secondsLeft),
       title: captionInSeries(item).title,
       focusNode: focusNode,
       actions: [
@@ -65,7 +62,7 @@ class OfferView extends StatelessWidget {
         ),
       ),
       line: t('sleep_timer'),
-      title: t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      title: describeSleepLeft(secondsLeft),
       focusNode: focusNode,
       actions: [
         RowAction(label: t('sleep_more', {'count': sleepExtension.inMinutes}), onSelect: onAccept),

@@ -35,6 +35,11 @@ class Theme(unittest.TestCase):
         for name in re.findall(r"glyph (\w+)", code):
             self.assertIn(name, data["icons"])
 
+    def test_no_name_is_given_to_two_values(self):
+        root = "\n".join(look.css(look.light(look.read()))).partition("}")[0]
+        names = re.findall(r"^  (--[\w-]+):", root, re.MULTILINE)
+        self.assertEqual([name for name in set(names) if names.count(name) > 1], [])
+
     def test_every_style_sheet_of_the_light_app_is_in_its_build(self):
         build = (look.ROOT / "tool/build_light.sh").read_text()
         joined = re.search(r"cat web/\{(.+?)\}\.css", build)[1].split(",")

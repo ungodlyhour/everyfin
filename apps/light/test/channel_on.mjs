@@ -28,6 +28,19 @@ const sound = (Index, Language, LocalizedLanguage, Codec) =>
 const words = (Index, Language, LocalizedLanguage, Codec) =>
   ({ Type: 'Subtitle', Index, Language, LocalizedLanguage, Codec, IsTextSubtitleStream: true, IsExternal: true, SupportsExternalStream: true });
 
+/** What plays has the tracks of the test as well. */
+const withTracks = {
+  onTv: true,
+  reply({ method, path, search, headers, body, json, server, state }) {
+    if (!state.tracks || !path.endsWith('/PlaybackInfo')) return false;
+    server.answer({ method, path, search, body, headers: new Headers(headers) }).then(({ json: answer }) => {
+      answer.MediaSources[0].MediaStreams.push(...state.tracks);
+      json(answer);
+    });
+    return true;
+  },
+};
+
 await walk('The tracks of what plays begin with the languages of this person, and two of one name say how they differ', async app => {
   const { all, find, goTo, it, press, see, wait } = app;
   const source = Object.assign(it.titles('Spring').Source, { DefaultAudioStreamIndex: 2 });
@@ -150,6 +163,71 @@ await walk('A channel goes on below the options of a series, a description and t
 const setHidden = isHidden => `Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} });
   document.dispatchEvent(new Event('visibilitychange'));`;
 
+await walk('A channel goes on below the titles and the people that somebody looks at from a programme', async app => {
+  const { choose, find, openMenu, press, run, see, shot, wait } = app;
+  const isOn = async () => assert.equal(await run('tv.state'), 'playing');
+  const openDetails = async () => {
+    await openMenu();
+    await choose('Details');
+  };
+  await tuneIn(app);
+  await press('Up');
+  await see('.channel-list .selected');
+  await openMenu();
+  await choose("What's coming up");
+  await see('.channel-page .planned');
+  await press('Right', 'Down');
+  await openDetails();
+  await see('.programme .hero .button.selected');
+  await wait(async () => (await app.all('.programme .row-title')).includes('More like this'));
+  await find('Down', 'Spring');
+  await press('Enter');
+  await see('.detail:not(.programme) .play.selected');
+  await shot('title-over');
+  await isOn();
+  // The people lie over that again.
+  await press('Up');
+  for (let i = 0; i < 3 && !await run('!!document.querySelector(".detail:not(.programme) .corner.selected")'); i++) await press('Up');
+  await press('Enter');
+  await choose('Manage people');
+  await see('.people .selected');
+  await isOn();
+  await press('Escape');
+  await see('.detail:not(.programme) .corner.selected');
+  await press('Down', 'Escape');
+  await see('.programme .card.selected');
+  assert.equal(await run(`document.querySelectorAll('.programme').length`), 1);
+  await openMenu();
+  await choose('Mark as watched');
+  await see('.programme .card.selected .badge.watched');
+  await isOn();
+  await press('Escape');
+  await see('.channel-page .planned.selected');
+  await isOn();
+
+  // What plays itself takes the place of the channel, and the way back leads to the programme.
+  await openDetails();
+  await see('.programme .hero .button.selected');
+  await find('Down', 'Spring');
+  await openMenu();
+  await choose('Play');
+  await see('.watch');
+  await wait('tv.state === "playing"');
+  assert.equal(await run(`document.querySelectorAll('.live-tv, .programme').length`), 0);
+  await app.leaveVideo();
+  await see('.programme .card.selected');
+  await press('Escape');
+  await see('.channel-page .planned.selected');
+}, {
+  onTv: true,
+  reply({ path, search, headers, body, json, server, state }) {
+    if (!path.endsWith('/Similar')) return false;
+    server.answer({ method: 'GET', path: '/Items/' + state.titles('Spring').Id, search: '', body, headers: new Headers(headers) })
+      .then(({ json: film }) => json({ Items: [film], TotalRecordCount: 1, StartIndex: 0 }));
+    return true;
+  },
+});
+
 await walk('A channel below the people hears the keys for playing, and is given back when the TV shows something else', async app => {
   const { choose, find, openMenu, press, run, see, wait } = app;
   const isOn = state => wait(`tv.state === '${state}'`);
@@ -228,6 +306,115 @@ await walk('The keys for playing are for the channel, whatever lies over it', as
   await see('.home .card.selected');
 }, { onTv: true });
 
+await walk('A channel has the buttons of the other apps, and only those that lead somewhere', async app => {
+  const { find, isLit, it, press, run, see, wait } = app;
+  const names = () => run(`Array.from(document.querySelectorAll('.live-buttons .button'), button => button.title)`);
+  const plain = ['Channels', 'Channel number', 'Record', 'Guide', 'Add to favourites', 'More'];
+  const show = await tuneIn(app);
+  await press('Enter');
+  assert.deepEqual(await names(), plain);
+
+  it.tracks = [sound(2, 'fre', 'French', 'aac'), words(3, 'eng', 'English', 'srt')];
+  await press('PageUp');
+  await wait(async () => (await names()).includes('Audio'));
+  assert.deepEqual(await names(), ['Channels', 'Channel number', show.channel, 'Record', 'Guide', 'Audio', 'Subtitles', 'Add to favourites', 'More']);
+  await press('Enter', 'Down');
+  await isLit('Channels');
+  await find('Right', 'Subtitles');
+  await press('Enter');
+  await see('.drawer .selected');
+  await isLit('Off');
+  await press('Escape');
+  await isLit('Subtitles');
+
+  // So little behind that nobody would notice, there is nothing to go to.
+  await press('Up', 'Enter');
+  await wait('tv.state === "paused"');
+  assert.ok(!(await names()).includes('Go to live'));
+  await run('sleep(25000)');
+  await wait(async () => (await names())[0] === 'Go to live');
+  await press('Down');
+  await isLit('Subtitles');
+  await press(...Array(9).fill('Left'));
+  await isLit('Go to live');
+}, { ...withTracks, early: clock });
+
+/** Everything as large as it can be. */
+const large = `{ const read = Storage.prototype.getItem;
+Storage.prototype.getItem = function (key) { return key.endsWith('/display_size') ? 'largest' : read.call(this, key); }; }`;
+
+await walk('The buttons of a channel keep their names, and move along where there is no room for all', async app => {
+  const { it, lit, press, rest, run, shot, wait } = app;
+  const look = () => run(`Array.from(document.querySelectorAll('.live-buttons .button'), button => {
+    const { left, right } = button.getBoundingClientRect();
+    return { left, right, isLit: button.matches('.selected'), isCut: button.scrollWidth > button.clientWidth };
+  })`);
+  const width = await run('innerWidth');
+  it.tracks = [sound(2, 'fre', 'French', 'aac'), words(3, 'eng', 'English', 'srt')];
+  await tuneIn(app);
+  await press('PageUp');
+  await wait(`!!document.querySelector('.live-buttons .live-audio') && tv.state === 'playing'`);
+  await press('Enter', 'Down', 'Right');
+  await wait(`!!document.querySelector('.live-number.selected')`);
+  const [sign, button] = await run(`['.live-number .glyph', '.live-number'].map(one => getComputedStyle(document.querySelector(one)).color)`);
+  assert.equal(sign, button, 'The sign of the keypad is as dark as that of the others');
+  for (; await lit() !== 'More'; await press('Right'), await rest(300)) {
+    const all = await look();
+    assert.ok(!all.some(({ isCut }) => isCut), 'A name is cut off');
+    assert.ok(all.some(({ isLit, left, right }) => isLit && left > 0 && right < width), 'The remote is out of sight');
+  }
+  const all = await look();
+  assert.ok(all[0].left < 0 && all.at(-1).right < width, 'There is no room for all');
+  await shot('channel-buttons-large');
+  await press('Up', 'Down');
+  await app.isLit('More');
+  assert.deepEqual(await look(), all);
+}, { ...withTracks, early: large });
+
+await walk('Back puts away what is over a channel, and then ends it', async app => {
+  const { gone, isLit, press, run, see, wait } = app;
+  await tuneIn(app);
+  await see('.live-tv.has-bar');
+  await press('Escape');
+  await gone('.live-tv.has-bar');
+  assert.equal(await run('tv.state'), 'playing');
+  await press('Enter', 'Escape');
+  await gone('.live-tv.has-bar');
+  assert.equal(await run('tv.state'), 'playing');
+  await press('Escape');
+  await wait('tv.state === "none"');
+  await see('.guide .live-cell.selected');
+
+  // While it stands still its controls stay, so they are not in the way.
+  await press('Enter');
+  await see('.live-tv.tuned');
+  await wait('tv.state === "playing"');
+  await press('MediaPause');
+  await wait('tv.state === "paused"');
+  await press('Escape');
+  await wait('tv.state === "none"');
+
+  // The last minute before it goes to sleep has the remote as soon as they are gone.
+  await press('Enter');
+  await see('.live-tv.tuned');
+  await wait('tv.state === "playing"');
+  await press('Enter', 'Down');
+  await app.find('Right', 'More');
+  await press('Enter');
+  await see('.drawer .selected');
+  await app.choose('Sleep timer');
+  await app.choose('30 minutes');
+  await press('Escape');
+  await run('sleep(29.5 * 60000)');
+  await isLit('10 more minutes');
+  await press('PageUp');
+  await see('.live-tv.has-bar');
+  await wait('tv.state === "playing"');
+  await press('Escape');
+  await isLit('10 more minutes');
+  assert.equal(await run('tv.state'), 'playing');
+}, { onTv: true, early: clock });
+
 await walk('A channel has the same menu as a film, and goes to sleep in time', async app => {
   const { choices, choose, find, gone, press, run, see, shot, text, wait } = app;
   const openMore = async () => {
@@ -262,13 +449,13 @@ await walk('A channel has the same menu as a film, and goes to sleep in time', a
   assert.match(await detail('Sleep timer'), /^Stops in 30m/);
   await press('Escape');
   await run('sleep(29.5 * 60000)');
-  await see('.offer.selected:not([hidden])');
-  assert.match(await text('.offer'), /^Stops in 0:\d\d$/);
+  await see('.offer:not([hidden]) .selected');
+  assert.match(await text('.offer-title'), /^Stops in 0:\d\d$/);
   await shot('sleep-channel');
   await press('Enter');
   await wait(hasNoOffer);
   await run('sleep(10 * 60000)');
-  await see('.offer.selected:not([hidden])');
+  await see('.offer:not([hidden]) .selected');
   await press('Escape');
   await wait(hasNoOffer);
   assert.equal(await run('tv.state'), 'playing', 'Back is for the question and not for the channel');

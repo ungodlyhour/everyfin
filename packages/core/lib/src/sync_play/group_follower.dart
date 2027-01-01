@@ -122,6 +122,11 @@ class GroupFollower {
   Duration _seekTime = const Duration(seconds: 1);
   Duration _startTime = Duration.zero;
 
+  /// Where the player was last sent, and where it then was. A picture cannot start anywhere, so every place in between
+  /// leads there as well.
+  Duration? _sought;
+  Duration? _landed;
+
   /// The last start was on time, so being off right after it tells how long starting takes.
   bool _isStartTelling = false;
   DateTime? _nextLook;
@@ -344,12 +349,14 @@ class GroupFollower {
           entry = _player.queue.state.value.current!;
         }
         final tracks = _tracks?.$1 == entry.item.id ? _tracks!.$2 : const TrackChoice();
+        _send(_place);
         unawaited(_player.openPaused(from: _place, tracks: tracks));
       }
       if (isStale() || !await _whenSettled()) {
         return;
       }
 
+      _playback.takeStart();
       _openId = entry.id;
       _isLate = _isPastStart;
       // The group may have moved while this was loading.
@@ -372,13 +379,21 @@ class GroupFollower {
     final isLate = !timeline.when.isAfter(_clock.now);
     // Going on without a break is worth more than being exact, but only when it is playing already.
     final isPlaying = _playback.state.value.phase == PlaybackPhase.playing;
+    // Once it plays, nobody can tell any more where it landed.
+    if (_landed == null && !isPlaying && !_isLive) {
+      await _locate();
+      if (isStale()) {
+        return;
+      }
+    }
+
     final limit = isPlaying ? _catchUpAfter : groupTolerance;
     if (isLate && (_isLive || (_expect(timeline) - _playback.position.value).abs() < limit)) {
       return _playback.play();
     }
 
     await _playback.pause();
-    await _playback.locate();
+    await _locate();
     if (isStale()) {
       return;
     }
@@ -392,7 +407,7 @@ class GroupFollower {
         return;
       }
 
-      await _playback.locate();
+      await _locate();
     }
     // Seeking lands a little off, so this goes by where the player really is.
     final ahead = _isLive ? Duration.zero : _playback.position.value - timeline.position;
@@ -412,7 +427,7 @@ class GroupFollower {
     }
 
     await _playback.pause();
-    await _playback.locate();
+    await _locate();
     if (isStale()) {
       return;
     }
@@ -435,11 +450,12 @@ class GroupFollower {
 
   /// Returns false when something newer came in the meantime.
   Future<bool> _moveTo(Duration position) async {
-    if (_isLive || (_playback.position.value - position).abs() < _nearly) {
+    if (_isLive || (_playback.position.value - position).abs() < _nearly || _leadsHere(position)) {
       return _whenSettled();
     }
 
     final started = _clock.now;
+    _send(position);
     // Too far ahead only means waiting for the others. Too far back would mean another jump.
     unawaited(_playback.seekTo(position, canEndLater: true));
     final hasArrived = await _whenSettled();
@@ -448,6 +464,22 @@ class GroupFollower {
     }
     return hasArrived;
   }
+
+  void _send(Duration position) {
+    _sought = position;
+    _landed = null;
+  }
+
+  Future<void> _locate() async {
+    await _playback.locate();
+    _landed ??= _playback.position.value;
+  }
+
+  bool _leadsHere(Duration position) => switch ((_sought, _landed)) {
+    (final Duration sought, final Duration landed) =>
+      sought <= position && position < landed && (_playback.position.value - landed).abs() < _nearly,
+    _ => false,
+  };
 
   /// Arriving too early costs a moment of waiting. Too late costs being in step, so forget slow ones slowly.
   Duration _guessSeekTime(Duration took) {
@@ -566,6 +598,7 @@ class GroupFollower {
 
   void _forgetVideo() {
     _openId = null;
+    _sought = _landed = null;
     _hasFailed = false;
     _isBuffering = false;
     _isLeftBehind = false;

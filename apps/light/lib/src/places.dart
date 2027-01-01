@@ -55,8 +55,8 @@ class Places {
   bool preview = false;
   bool down = false;
 
-  /// Whether the remote is on the sofa. That stands between the face and the places, and is none of them.
-  bool onSofa = false;
+  /// Where the remote is while it is between the face and the places.
+  _Sign? sign;
 
   /// Whether these are from last time. The server also answers people about a library who may no longer see it, so none of
   /// them opens before it has named them again.
@@ -152,8 +152,7 @@ class _Bar {
     final line = add(page.root, 'navigation');
     _bar = add(line, 'bar');
     insert(0);
-    _sofa = add(_bar, 'button symbol');
-    add(_sofa, 'glyph sofa');
+    _signs = _Signs(this);
     _clip = add(_bar, 'places');
     _track = add(_clip, 'places-track');
     for (var i = 1; i < places.tabs.length; i++) {
@@ -184,24 +183,26 @@ class _Bar {
       places.session.isUnnoted.listen((_) => note()),
       page.app.accounts.all.listen((_) {
         _showFace();
-        _offerSofa();
+        _signs.update();
       }),
-      places.session.plugin.offer(PluginFeature.picks).listen((_) => _offerSofa()),
-      places.session.profile.user.listen((_) => _offerSofa()),
+      places.session.plugin.offer(PluginFeature.picks).listen((_) => _signs.update()),
+      places.session.profile.user.listen((_) => _signs.update()),
+      places.session.group.listen((_) => _signs.update()),
       // A TV that sleeps keeps its timers waiting.
       places.session.isHidden.listen((isHidden) => isHidden ? null : minute.run()),
     ];
     note();
     tick();
     focused = places.preview;
-    _offerSofa();
+    _signs.update();
     if (focused) _select();
   }
 
   final Places places;
   final Page page;
   final buttons = <web.HTMLElement>[];
-  late final web.HTMLElement _bar, _sofa, _clip, _track;
+  late final web.HTMLElement _bar, _clip, _track;
+  late final _Signs _signs;
   late final List<Action> _stops;
   Timer? _change;
   web.HTMLElement? under;
@@ -255,20 +256,7 @@ class _Bar {
     if (focused && page.bar == this && page.app.current == page) page.highlight(_chosen);
   }
 
-  web.HTMLElement get _chosen => places.onSofa ? _sofa : buttons[places.at];
-
-  bool get _hasSofa => _sofa.parentElement != null;
-
-  void _offerSofa() {
-    final isOffered = _offersPicks(places.session);
-    if (isOffered == _hasSofa) return;
-    isOffered ? _bar.insertBefore(_sofa, _clip) : _sofa.remove();
-    if (places.onSofa) {
-      places.onSofa = false;
-      if (focused) _select();
-    }
-    _reveal();
-  }
+  web.HTMLElement get _chosen => _signs.selected ?? buttons[places.at];
 
   void dispose() {
     places._mounted = null;
@@ -282,7 +270,7 @@ class _Bar {
     under = page.focus;
     focused = true;
     places
-      ..onSofa = false
+      ..sign = null
       ..at = places.current;
     _select();
   }
@@ -297,9 +285,7 @@ class _Bar {
   void _reveal() {
     if (focused && places.at == 0) return;
     final button = buttons[focused ? places.at : places.current];
-    final middle = button.offsetLeft + (button.offsetWidth - _clip.clientWidth) / 2;
-    final offset = middle.clamp(0, max(0, _track.offsetWidth - _clip.clientWidth)).round();
-    _track.style.transform = 'translateX(-${offset}px)';
+    _moveAlong(_track, button, room: _clip.clientWidth, length: _track.offsetWidth);
   }
 
   void _show({required bool preview}) {
@@ -333,33 +319,13 @@ class _Bar {
     if (!focused) page.select(under);
   }
 
-  /// Returns whether the key was for the sofa alone. From there everything else is as it is from the face.
-  bool _pressSofa(Key key) {
-    if (places.onSofa) {
-      if (key == Key.ok) {
-        page.app.pick(places.session, places.returnToFace);
-        return true;
-      }
-      places.onSofa = false;
-      if (key == Key.left) _select();
-      return key == Key.left;
-    }
-    final leadsThere = key == Key.right && places.at == 0 || key == Key.left && places.at == 1;
-    if (!leadsThere || !_hasSofa) return false;
-    places
-      ..onSofa = true
-      ..at = 0;
-    _select();
-    return true;
-  }
-
   /// The song stands after the last place. Whoever holds the key to get to that wants to stop there.
   bool get _leadsToSong => places.at == buttons.length - 1 && page.song != null && !page.app.isKeyHeld;
 
   bool press(Key key) {
     if (!focused) return false;
     _change?.cancel();
-    if (_pressSofa(key)) return true;
+    if (_signs.press(key)) return true;
     if (key == Key.back) {
       if (places.current == Places.home) {
         page.back();
@@ -380,6 +346,78 @@ class _Bar {
         _change = Timer(delay('backdropDelay'), () => _show(preview: true));
       }
     }
+    return true;
+  }
+}
+
+/// Each opens something of its own, and none is a place: the menus of HomeShell in the client, in their order.
+enum _Sign { sofa, group }
+
+/// What stands between the face and the places.
+class _Signs {
+  _Signs(this._bar);
+
+  final _Bar _bar;
+  final _there = <_Sign, web.HTMLElement>{};
+  Places get _places => _bar.places;
+  App get _app => _bar.page.app;
+  web.HTMLElement? get selected => _there[_places.sign];
+
+  bool _isOffered(_Sign sign) => switch (sign) {
+    _Sign.sofa => _offersPicks(_places.session),
+    _Sign.group => _places.session.group.value != null,
+  };
+
+  void _open(_Sign sign) => switch (sign) {
+    _Sign.sofa => _app.pick(_places.session, _places.returnToFace),
+    _Sign.group => _app.togetherFor(_places.session).open(),
+  };
+
+  void update() {
+    for (final sign in _Sign.values) {
+      final isOffered = _isOffered(sign);
+      if (isOffered == _there.containsKey(sign)) continue;
+      if (isOffered) {
+        final button = _there[sign] = add(_bar._bar, 'button symbol to-${sign.name}');
+        add(button, 'glyph ${sign.name}');
+        final next = _Sign.values.skip(sign.index + 1).map((sign) => _there[sign]).nonNulls.firstOrNull;
+        _bar._bar.insertBefore(button, next ?? _bar._clip);
+        continue;
+      }
+
+      _there.remove(sign)!.remove();
+      if (_places.sign != sign) continue;
+      _places.sign = null;
+      if (_bar.focused) _bar._select();
+    }
+    _bar._reveal();
+  }
+
+  /// Returns whether nothing else is to be done for this key. From here everything else is as it is from the face.
+  bool press(Key key) {
+    final stops = [null, ..._Sign.values.where(_there.containsKey)];
+    final isComingBack = _places.at == 1 && key == Key.left;
+    if (_places.at != 0 && !isComingBack) return false;
+    final at = isComingBack ? stops.length : stops.indexOf(_places.sign);
+    if (_places.sign case final sign? when key == Key.ok) {
+      _open(sign);
+      return true;
+    }
+
+    final next = switch (key) {
+      Key.left => at - 1,
+      Key.right => at + 1,
+      _ => -1,
+    };
+    if (next < 0 || next >= stops.length) {
+      _places.sign = null;
+      return false;
+    }
+
+    _places
+      ..sign = stops[next]
+      ..at = 0;
+    _bar._select();
     return true;
   }
 }

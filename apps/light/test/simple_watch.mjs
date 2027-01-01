@@ -99,14 +99,14 @@ async function checkOffer() {
   // Right after a jump the app would take this for a miss.
   await rest(2500);
   await run('tv.move(640000)');
-  await see('.offer.selected');
+  await see('.offer .selected');
   assert.equal(await text('.offer'), 'Skip intro');
   await press('Down');
   await see('.simple-watch.has-bar');
   assert.equal(await run('tv.state'), 'playing', 'Going there stops nothing');
   assert.equal(await chosen(), 'Carry on');
   await press('Up');
-  await see('.offer.selected');
+  await see('.offer .selected');
   assert.equal(await run("document.querySelectorAll('.simple-watch .selected').length"), 1);
   await press('Enter');
   await wait('tv.time >= 720000');
@@ -132,14 +132,15 @@ async function checkEpisodes() {
   await run('tv.getDuration = () => 1800000');
   await rest(2500);
   await run('tv.move(1775000)');
-  await see('.simple-offers .button:not(.offer):not([hidden])');
+  await see('.offer-card .selected');
   assert.match(await text('.offer'), /Llamigos/);
   await press('Right');
   assert.equal(await chosen(), 'Hide');
   await press('Enter');
   await wait("document.querySelector('.offer').hidden");
   await run('tv.end()');
-  await says('Play now');
+  await see('.between .play');
+  assert.equal(await chosen(), 'Play');
   await press('Enter');
   await wait('tv.opens.length === 3');
   await state('playing');
