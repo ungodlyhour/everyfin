@@ -66,8 +66,8 @@ async function checkStart() {
   await see('.failure .selected');
   assert.equal(await text('.failure .heading'), "Can't reach your server");
   assert.deepEqual(await all('.failure .button'), ['Try again', 'Find the server', 'Switch person']);
-  const edges = await run("Array.from(document.querySelectorAll('.failure .button'), one => one.getBoundingClientRect()).map(({ top, left }) => [top, left])");
-  assert.ok(edges.every(([top]) => top === edges[0][0]) && edges[0][1] < edges[1][1], 'beside each other');
+  const edges = await run("Array.from(document.querySelectorAll('.failure .button'), one => one.getBoundingClientRect()).map(({ top, height, left }) => [Math.round(top + height / 2), left])");
+  assert.ok(edges.every(([middle]) => middle === edges[0][0]) && edges[0][1] < edges[1][1], 'beside each other');
   await press('Right', 'Right', 'Right', 'Enter');
   await see('.who .selected');
   await press('Escape');

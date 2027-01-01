@@ -55,8 +55,8 @@ html, body {
 .failure .panel { display: flex; flex-direction: column; align-items: center; width: calc(var(--canvas-w) - 2 * var(--gutter)); }
 .failure .heading { margin: var(--errorGap) 0; font: var(--heading-fontWeight) var(--heading-fontSize)/var(--heading-height) var(--typeface), sans-serif; text-align: center; }
 .failure .glyph.error { font-size: var(--errorSign); color: var(--textMuted); }
-.failure .answers { display: flex; }
-.failure .button { margin-top: 0; }
+.failure .answers { display: flex; align-items: center; }
+.failure .button { display: flex; align-items: center; margin-top: 0; }
 .failure .button + .button { margin-left: var(--buttonGap); }
 .button.selected { background: var(--focus); color: var(--onFocus); }
 .field.selected { background: var(--surfaceRaised); box-shadow: 0 0 0 var(--overlap) var(--accent); }
