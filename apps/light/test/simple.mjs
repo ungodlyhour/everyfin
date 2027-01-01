@@ -114,6 +114,7 @@ async function checkFailure() {
   assert.match(await text('.question-detail'), /belongs to Elsewhere now, not to Home/);
   await press('Right', 'Enter');
   await gone('.question');
+  await see('.large-failure .selected');
   stranger = 'nobody';
   await press('Right', 'Enter');
   await says("Home doesn't answer");
@@ -129,6 +130,9 @@ async function checkFailure() {
   await see('.people.side');
   await press('Escape');
   await gone('.people');
+  await see('.large-failure .selected');
+  // The page looks by itself on coming back, and would have the places before anybody presses.
+  await rest(500);
   it.isAway = false;
   await press('Left', 'Left', 'Enter');
   await see('.six-place.selected');
@@ -156,7 +160,7 @@ async function checkEverything() {
   await wait(async () => (await text('.large-title')) === 'Channels');
   await see('.large-card .large-frame.whole');
   await press(...Array(14).fill('Right'), 'Enter');
-  await see('.settings .above');
+  await see('.settings .settings-title');
   await press('Escape');
   await see('.large-list');
   assert.ok(await run("document.querySelector('.large-button.quiet').classList.contains('selected')"), 'Back leads to where Settings are');
