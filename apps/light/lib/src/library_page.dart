@@ -241,18 +241,33 @@ class _LibraryList with _Narrowing {
       draw();
     }
 
+    void renew() {
+      final latest = (session.played, session.library.revision.value);
+      if (shown == latest) return;
+      shown = latest;
+      list.refresh(firstOnly: true);
+    }
+
     here.hold = () {
       final item = list[grid.index];
       if (item != null) app.itemMenu(session, item, show);
     };
-    final stop = list.revision.listen((_) {
-      if (cards.values.any((card) => !identical(list[card.index], card.item))) {
-        cards.clear((card) => card.remove());
-      }
-      draw();
-    });
+    final stops = [
+      list.revision.listen((_) {
+        if (cards.values.any((card) => !identical(list[card.index], card.item))) {
+          cards.clear((card) => card.remove());
+        }
+        draw();
+      }),
+      session.library.revision.listen((_) {
+        renew();
+        visit();
+      }),
+    ];
     here.leave = () {
-      stop();
+      for (final stop in stops) {
+        stop();
+      }
       rest?.cancel();
       cards.clear((card) => card.remove());
     };
@@ -336,11 +351,7 @@ class _LibraryList with _Narrowing {
       grid.part = GridPart.covers;
       draw();
     });
-    final latest = (session.played, session.library.revision.value);
-    if (shown != latest) {
-      shown = latest;
-      list.refresh(firstOnly: true);
-    }
+    renew();
     waitForRest();
     visit();
   }

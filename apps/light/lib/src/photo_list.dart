@@ -87,17 +87,22 @@ class _PhotoList {
     _step = room / _columns;
     _area.style.setProperty('--tiles', '$_columns');
 
-    final stop = _items.revision.listen((_) {
-      _tiles.drop((tile) => !identical(_items[tile.index], tile.item), (tile) => tile.remove());
-      _draw();
-    });
+    final stops = [
+      _items.revision.listen((_) {
+        _tiles.drop((tile) => !identical(_items[tile.index], tile.item), (tile) => tile.remove());
+        _draw();
+      }),
+      session.library.revision.listen((_) => _renew()),
+    ];
     page
       ..press = _press
       ..isBegun = (() => _menu.open)
       ..repeat = ((key) => tabs?.above == true ? page.press(key) : _press(key, isRepeat: true))
       ..hold = (() => _item == null ? null : app.itemMenu(session, _item!, show))
       ..leave = () {
-        stop();
+        for (final stop in stops) {
+          stop();
+        }
         _rest?.cancel();
         _tiles.clear((tile) => tile.remove());
       };
@@ -105,13 +110,17 @@ class _PhotoList {
       _isAbove = _items.total == 0;
       _draw();
     });
+    _renew();
+    _draw();
+  }
+
+  void _renew() {
     final latest = session.library.revision.value;
     if (_shown != latest) {
       _shown = latest;
       _items.refresh(firstOnly: true);
     }
     unawaited(_items.visit(_index));
-    _draw();
   }
 
   BaseItemDto? get _item => _items[_index];

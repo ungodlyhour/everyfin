@@ -172,7 +172,11 @@ class _SongList with _Narrowing {
     _track = add(_area, 'track');
     _note = add(_area, 'empty');
     _tools.clear();
-    final stops = [_songs.revision.listen((_) => _draw()), session.listening.song.listen((_) => _draw())];
+    final stops = [
+      _songs.revision.listen((_) => _draw()),
+      session.listening.song.listen((_) => _draw()),
+      session.library.revision.listen((_) => _renew()),
+    ];
     page
       ..press = _press
       ..repeat = ((key) => _press(key, isRepeat: true))
@@ -188,13 +192,17 @@ class _SongList with _Narrowing {
         }
         _lines.clear((line) => line.remove());
       };
+    _renew();
+    _draw();
+  }
+
+  void _renew() {
     if (_revision != session.library.revision.value) {
       _revision = session.library.revision.value;
       // The server would mix them once more.
       if (_query.sort != MusicSort.random) _songs.refresh(firstOnly: true);
     }
     unawaited(_songs.visit(_index));
-    _draw();
   }
 
   void _addTools() {

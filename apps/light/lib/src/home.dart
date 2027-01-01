@@ -6,8 +6,8 @@ extension HomePage on App {
     (_) {
       _Home(this, session).start();
       // Give the rows and their covers the first connections. The person's last choices are already here while we check
-      // for newer ones.
-      unawaited(session.syncSettings());
+      // for newer ones, and what changes elsewhere only matters from then on.
+      unawaited(session.syncSettings().whenComplete(session.hear));
     },
     () => people(askExit),
     describe: _explainStart,

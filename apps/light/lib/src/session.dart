@@ -69,7 +69,7 @@ class Session {
     player: player,
     music: music,
     library: library,
-    events: const Stream.empty(),
+    events: events.all,
     logger: _journal,
   );
 
@@ -162,6 +162,33 @@ class Session {
   bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
   late final events = ServerEvents(client: client, connector: const WebSocketConnector(), logger: _journal);
+
+  /// Behind a video nobody sees what is new, so it waits until the video is over.
+  late final _news = LibraryNews(
+    events: events,
+    library: library,
+    isBusy: () => hasVideo,
+    isOwnEcho: (event) => hasPlayer && listening.isOwnEcho(event),
+    onContent: names.noteChange,
+  );
+
+  bool _hadVideo = false;
+
+  void _noteVideo() {
+    if (_hadVideo && !hasVideo) _news.tellSoon();
+    _hadVideo = hasVideo;
+  }
+
+  void Function()? _stopHearing;
+
+  /// Keeps a line open to the server while somebody sees the app, and with it what other devices change.
+  void hear() {
+    if (_ending != null || _stopHearing != null) return;
+    _news.start();
+    _stopHearing = isHidden.listen((isHidden) => isHidden ? unawaited(events.close()) : events.open());
+    if (!hidden) events.open();
+  }
+
   late final liveTv = LiveTv(
     client: client,
     userId: account.userId,
@@ -297,7 +324,8 @@ class Session {
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
   bool get isAnythingOn => _player?.isIdle == false;
-  QueuePlayer get player => _player ??= QueuePlayer(
+  QueuePlayer get player => _player ??= _newPlayer()..state.listen((_) => _noteVideo());
+  QueuePlayer _newPlayer() => QueuePlayer(
     playback: playback,
     queue: _queue,
     library: library,
@@ -367,6 +395,8 @@ class Session {
 
   Future<void> _close() async {
     _stopViews?.call();
+    _stopHearing?.call();
+    _news.stop();
     follower.stop();
     board.close();
     debugInformation.close();
