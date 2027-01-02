@@ -26,7 +26,8 @@ class AndroidFacts {
         final String state => CarState.values.byName(state),
         _ => null,
       },
-      isComingBack = description['isComingBack']! as bool;
+      isComingBack = description['isComingBack']! as bool,
+      missed = description['missed'] as String?;
 
   /// As its owner calls it, or else its maker does. Some makers have themselves in the name of the model.
   final String name;
@@ -62,6 +63,10 @@ class AndroidFacts {
 
   /// Whether Android ended the app behind the back of whoever opens it now.
   final bool isComingBack;
+
+  /// What the app was waiting for when nothing came on the screen for somebody who came back, so that it began anew. Null
+  /// when that is not why it starts.
+  final String? missed;
 
   static String _choose({required String? given, required String maker, required String model}) {
     if (given != null && given.trim().isNotEmpty) {

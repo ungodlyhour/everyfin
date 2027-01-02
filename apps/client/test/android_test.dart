@@ -9,6 +9,7 @@ import 'package:client/platform/android/android_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/system_cast_search.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -261,6 +262,69 @@ void main() {
       expect((await load()).isComingBack, isComingBack);
     });
   }
+
+  group('when nothing came on the screen', () {
+    test('writes down why it had to begin anew', () async {
+      description['missed'] = 'resumed, may draw, has asked, last 4312 ms ago';
+      final logger = MemoryLogger();
+      await AndroidPlatform.load(logger, http: HttpClient(), kind: DeviceKind.tv);
+
+      expect(logger.errors, contains(allOf(contains('began anew'), contains('has asked, last 4312 ms ago'))));
+    });
+
+    test('writes down nothing at any other start', () async {
+      final logger = MemoryLogger();
+      await AndroidPlatform.load(logger, http: HttpClient(), kind: DeviceKind.tv);
+
+      expect(logger.errors, isNot(contains(contains('began anew'))));
+    });
+
+    Future<String?> ask(String what) async {
+      const codec = StandardMethodCodec();
+      late final ByteData answer;
+      await messenger.handlePlatformMessage(
+        'client/sight',
+        codec.encodeMethodCall(MethodCall(what)),
+        (data) => answer = data!,
+      );
+      return codec.decodeEnvelope(answer) as String?;
+    }
+
+    testWidgets('has what is on put away, and says at once what it was waiting for', (tester) async {
+      final sut = (await tester.runAsync(load))!;
+      final isAway = Completer<void>();
+      sut.sleep.listen(onSleep: () => isAway.future, onWake: () {});
+      var hasAnswered = false;
+      final answer = ask('putAway').whenComplete(() => hasAnswered = true);
+      expect(await ask('explain'), contains('draw'));
+      await tester.pump();
+      expect(hasAnswered, isFalse);
+
+      isAway.complete();
+      await answer;
+    });
+
+    testWidgets('wakes up what was put away when the app goes on after all', (tester) async {
+      final sut = (await tester.runAsync(load))!;
+      final heard = <String>[];
+      final stop = sut.sleep.listen(onSleep: () async => heard.add('sleep'), onWake: () => heard.add('wake'));
+      await ask('putAway');
+      await ask('goOn');
+      stop();
+      await ask('goOn');
+
+      expect(heard, ['sleep', 'wake']);
+    });
+
+    testWidgets('says what it was waiting for', (tester) async {
+      await tester.runAsync(load);
+      await tester.pumpWidget(const SizedBox());
+      expect(await ask('explain'), contains('may draw, has not asked'));
+
+      tester.binding.scheduleFrame();
+      expect(await ask('explain'), allOf(contains('may draw, has asked'), matches(r'last -?\d+ ms ago')));
+    });
+  });
 
   test('asks a TV for nothing that only a device in a hand has', () async {
     final sut = await load();

@@ -289,7 +289,10 @@ class SessionKeeper {
 
     _isWaking = true;
     _resume();
-    unawaited(_session.comeback?.forget());
+    // What waits out of sight may still have to come back at the next start.
+    if (_isSeen()) {
+      unawaited(_session.comeback?.forget());
+    }
   }
 
   void _onConnected() {

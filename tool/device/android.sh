@@ -2,8 +2,9 @@
 # Does things to an Android device from this PC, and only to the one whose address comes first. Needs adb.
 #   android.sh <address> connect              asks to be let in. Someone has to allow that on its screen, once
 #   android.sh <address> install [package]    the build for development, or the package named
-#   android.sh <address> start [texture] [old]  starts it anew, and says how many milliseconds that took. As a texture, Flutter
-#                                             is drawn into the window. Old is how it drew before Impeller
+#   android.sh <address> start [texture] [old] [stuck]  starts it anew, and says how many milliseconds that took. As a texture,
+#                                             Flutter is drawn into the window. Old is how it drew before Impeller. Stuck shows
+#                                             nothing to whoever comes back, until the app notices
 #   android.sh <address> stop
 #   android.sh <address> remove               takes it off the device, with everything it keeps there
 #   android.sh <address> key down ok home     keys as from its remote: up down left right ok back home menu play pause
@@ -78,7 +79,7 @@ case $what in
     how=()
     for word; do
       case $word in
-        texture | old) how+=(--ez "$word" true) ;;
+        texture | old | stuck) how+=(--ez "$word" true) ;;
         *) usage ;;
       esac
     done

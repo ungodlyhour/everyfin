@@ -12,6 +12,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'episodes.dart';
 import 'harness.dart';
+import 'music_server.dart';
 
 const _length = Duration(minutes: 5);
 const _place = Duration(minutes: 2);
@@ -81,7 +82,7 @@ void main() {
   }
 
   group('with the screen off', () {
-    Future<TestContext> watch(WidgetTester tester, {bool? isComingBack, Size? phone}) async {
+    Future<TestContext> watch(WidgetTester tester, {bool? isComingBack, FakeSleep? sleep, Size? phone}) async {
       final ctx = TestContext(tester, {
         ...newSeriesAnswers(),
         for (final episode in [1, 2])
@@ -97,6 +98,7 @@ void main() {
       });
       ctx.platform
         ..isComingBack = isComingBack
+        ..sleep = sleep
         ..smallWindow = FakeSmallWindow()
         ..whileHidden = WhileHidden.sound;
       await ctx.start(phone: phone);
@@ -114,6 +116,27 @@ void main() {
     }
 
     PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
+
+    testWidgets('a video that waits out there is kept for the next start, also when the app had nearly given up', (
+      tester,
+    ) async {
+      final sleep = FakeSleep();
+      final ctx = await watch(tester, isComingBack: false, sleep: sleep);
+      hideApp(tester);
+      await playOn(tester, ctx, 5);
+      await ctx.session.player.pause();
+      await ctx.settle();
+
+      final isAway = sleep.fallAsleep();
+      await ctx.settle();
+      await isAway;
+      sleep.wakeUp();
+      await ctx.settle();
+
+      expect(ctx.platform.store.values, contains('left_halfway'));
+      showApp(tester);
+      await ctx.finish();
+    });
 
     testWidgets('a video is only heard, and has the same page with its picture for whoever looks again', (
       tester,
@@ -393,6 +416,56 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('a film is kept for the next start when the app has to give up right after somebody came back', (
+    tester,
+  ) async {
+    final sleep = FakeSleep();
+    final ctx = TestContext(tester, const {})
+      ..platform.isComingBack = false
+      ..platform.sleep = sleep;
+    await ctx.start();
+    await ctx.play(newFilm(1), from: _place);
+    hideApp(tester);
+    await ctx.settle();
+    showApp(tester);
+    await ctx.settle();
+    expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+
+    final isAway = sleep.fallAsleep();
+    await ctx.settle();
+    await isAway;
+
+    expect(ctx.platform.store.values, contains('left_halfway'));
+    await ctx.finish();
+  });
+
+  testWidgets('music goes on as ever for somebody who leaves while the app is about to give up', (tester) async {
+    final sleep = FakeSleep();
+    final ctx = TestContext(tester, MusicServer(songs: 1).all())
+      ..platform.whileHidden = WhileHidden.sound
+      ..platform.sleep = sleep;
+    ctx.server.answers['GET /Items/${newSong(1)['Id']}'] = newSong(1);
+    await ctx.start();
+    unawaited(ctx.session.player.playAll([BaseItemDto(newSong(1))]));
+    await ctx.settle();
+    final isAway = sleep.fallAsleep();
+    hideApp(tester);
+    await ctx.settle();
+    await isAway;
+    sleep.wakeUp();
+
+    await ctx.session.goOn();
+    await ctx.settle();
+    final before = ctx.session.player.playback.position.value;
+    ctx.platform.player.sessions.last.position += const Duration(seconds: 1);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(ctx.session.player.playback.position.value, greaterThan(before));
+    expect(ctx.socket.isOpen, isTrue);
+    showApp(tester);
+    await ctx.finish();
+  });
 
   for (final (isComingBack, what) in [(null, 'nothing'), (false, 'the film')]) {
     testWidgets('$what is kept where the device says $isComingBack', (tester) async {

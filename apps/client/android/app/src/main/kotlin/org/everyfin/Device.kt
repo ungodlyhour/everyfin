@@ -21,6 +21,7 @@ class Device(
     private val icons: AppIcons,
     private val car: CarNews?,
     private val isComingBack: Boolean,
+    private val missed: String?,
 ) {
     fun answerOn(messenger: BinaryMessenger) =
         MethodChannel(messenger, "client/device").setMethodCallHandler { call, result ->
@@ -57,6 +58,7 @@ class Device(
         "hasGoogleCast" to hasGoogleCast(app),
         "car" to car?.state?.word,
         "isComingBack" to isComingBack,
+        "missed" to missed,
     )
 
     private fun findYouTube() = YOUTUBE.firstOrNull(::isThere)

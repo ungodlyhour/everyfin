@@ -13,6 +13,9 @@ import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 /** Where the app has always kept which decoders show nothing. It was the page that did so. */
 private const val PREFERENCES = "MainActivity"
 
+/** Why the process before this one gave up, see [Program.beginAnew]. */
+private const val MISSED = "missed"
+
 /**
  * Everything that needs no page: the app itself in its engine, the players, the sound, and what others are told about them. There
  * is one per process. A page borrows the engine and brings the window.
@@ -34,6 +37,9 @@ class Program private constructor(
                 .setDartEntrypoint(findStart(work)),
         )
     private val messenger = engine.dartExecutor.binaryMessenger
+
+    /** Every page borrows the same engine, and whether that has ever drawn belongs to it. */
+    val sight = SightWatch(messenger).also(engine.renderer::addIsDisplayingFlutterUiListener)
     val gamepads = Gamepads(app, messenger)
     private val sound = Sound(app, messenger)
     private val controls = if (isInHand) null else Controls(app, messenger)
@@ -46,7 +52,8 @@ class Program private constructor(
 
     /** Null on everything but a TV, and on one without a start page that apps have something on. */
     private val startPage = if (!isInHand && hasStartPage(app)) StartPage.of(app) else null
-    private val blind = BlindDecoders(app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
+    private val notes = findNotes(app)
+    private val blind = BlindDecoders(notes)
     private val receiver = findReceiver(app)
     private val abilities = Abilities(app, front, messenger, blind, receiver, isInHand)
     private val screen = DeviceScreen(app, front, isInHand)
@@ -69,8 +76,15 @@ class Program private constructor(
     /** Null on a TV. */
     val hand = if (isInHand) Hand(app, front, picture, engine.renderer, messenger) else null
 
+    private var isInFront = false
+
+    /** Whether Dart is putting away what is on, see [beginAnew]. */
+    private var isEnding = false
+    private var isBackAgain = false
+
     init {
-        Device(app, front, AppIcons(app, front), car, isComingBack).answerOn(messenger)
+        val missed = if (work == null) takeMissed() else null
+        Device(app, front, AppIcons(app, front), car, isComingBack || missed != null, missed).answerOn(messenger)
         if (!isInHand) {
             // Not every box at a TV says that it is one, and those that do not have their theme from a tablet.
             front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
@@ -101,10 +115,41 @@ class Program private constructor(
         }
         sibling?.open(intent)
         titles?.open(intent)
+        sight.open(intent)
     }
+
+    /**
+     * Nothing comes on the screen any more, see [FirstSight]. What was on is there once more, as after Android has ended the app. For
+     * somebody who has left meanwhile that waits until they are back: what an app opens from behind comes seconds later, over what they
+     * have gone to, or never, and Android says neither.
+     */
+    fun beginAnew() {
+        if (isEnding) {
+            isBackAgain = true
+            return
+        }
+
+        isEnding = true
+        sight.putAway { why ->
+            isEnding = false
+            // To Dart somebody has come back meanwhile, so nothing is put away any more.
+            if (isBackAgain) {
+                isBackAgain = false
+                return@putAway beginAnew()
+            }
+
+            val isLeft = isInFront && sight.isLost && front.open(Again.of(app, why, sight.opened))
+            if (!isLeft) {
+                sight.goOn()
+            }
+        }
+    }
+
+    private fun takeMissed() = notes.getString(MISSED, null)?.also { notes.edit().remove(MISSED).apply() }
 
     /** Something is about to cover the page, or it already does. In a car, Dart has to know of that before it hears it from Flutter. */
     fun onCover() {
+        isInFront = false
         car?.onSight(isSeen = false)
     }
 
@@ -118,6 +163,10 @@ class Program private constructor(
     fun onStart() = videos.onPage()
 
     fun onResume() {
+        isInFront = true
+        if (sight.isLost) {
+            beginAnew()
+        }
         titles?.onSight(isSeen = true)
         car?.onSight(isSeen = true)
         hand?.onResume()
@@ -201,6 +250,11 @@ class Program private constructor(
         fun endUnseen() {
             now?.takeIf { it.work != null }?.end()
         }
+
+        /** Tells the next process why the one before it gave up. Only for when neither runs. */
+        fun noteMissed(app: Context, why: String) = findNotes(app).edit().putString(MISSED, why).commit()
+
+        private fun findNotes(app: Context) = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
         private fun findStart(work: String?) = when (work) {
             null -> DartEntrypoint.createDefault()

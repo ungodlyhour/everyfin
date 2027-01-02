@@ -35,6 +35,7 @@ import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
 import 'android_sibling.dart';
+import 'android_sight.dart';
 import 'android_start_page.dart';
 import 'android_titles.dart';
 import 'host_google_cast.dart';
@@ -81,6 +82,9 @@ class AndroidPlatform implements ClientPlatform, WithGamepads {
     final asked = AndroidAbilities.ask(logger);
     final hand = kind == DeviceKind.tv ? null : AndroidHand.look();
     final facts = await _device.describe();
+    if (facts.missed case final String missed) {
+      logger.error('Nothing came on the screen for somebody who came back, so the app began anew', missed);
+    }
     final store = await FileStore.open(Directory(facts.data));
     return AndroidPlatform._(
       logger,
@@ -140,7 +144,7 @@ class AndroidPlatform implements ClientPlatform, WithGamepads {
   Observable<bool>? get hasWindow => _hand?.surroundings.hasPage;
 
   @override
-  SleepWatch? get sleep => null;
+  final SleepWatch sleep = AndroidSight();
 
   @override
   bool get isNear => _hand != null;

@@ -44,11 +44,17 @@ class MainActivity : FlutterActivity() {
         super.getFlutterEngineFlags() + if (isAskedTo("old")) listOf(WITH_SKIA) else emptyList()
 
     /** Only a build for development. tool/device/android.sh asks. */
-    private fun isAskedTo(draw: String) = isForDevelopment && intent.hasExtra(draw)
+    private fun isAskedTo(what: String) = isForDevelopment && intent.hasExtra(what)
 
     override fun getTransparencyMode() = TransparencyMode.transparent
 
-    override fun onFlutterSurfaceViewCreated(view: FlutterSurfaceView) = view.leavesNoLayer()
+    override fun onFlutterSurfaceViewCreated(view: FlutterSurfaceView) {
+        view.leavesNoLayer()
+        program.sight.follow(view, program::beginAnew)
+        if (isAskedTo("stuck")) {
+            view.holder.addCallback(OneSightOnly(view))
+        }
+    }
 
     /** Android keeps a state of what it ends out of sight, and of nothing that somebody closed. */
     override fun onCreate(savedInstanceState: Bundle?) {
