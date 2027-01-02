@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -12,6 +11,7 @@ import '../library/library.dart';
 import '../library/name_groups.dart';
 import '../playback/chapters.dart';
 import '../playback/comeback.dart';
+import '../playback/elsewhere.dart';
 import '../playback/play_queue.dart';
 import '../playback/video_extras.dart';
 import '../ports.dart';
@@ -711,10 +711,10 @@ class MediaTree {
       return MediaPlay(items, start: start, from: items[start].resumePosition);
     }
 
-    final next = _findNext([for (final file in all) file.item], left, isBegun: position > Duration.zero);
+    final next = findNextUnseen([for (final file in all) file.item], left, isBegun: position > Duration.zero);
     final (:item, :place, :part) = all[next];
     // Of a place close to the beginning the server says nothing.
-    final isSame = next == left && item.resumePosition == Duration.zero && !_isOver(item);
+    final isSame = next == left && item.resumePosition == Duration.zero && !isSeenToEnd(item);
     return MediaPlay(
       items,
       start: place,
@@ -722,27 +722,6 @@ class MediaTree {
       from: isSame ? position : item.resumePosition,
     );
   }
-
-  /// Where to go on in [items], of which the one at [left] was on last here. Someone may have finished that elsewhere, and
-  /// some of those after it. Once there is nothing left, all of them begin anew.
-  static int _findNext(List<BaseItemDto> items, int left, {required bool isBegun}) {
-    final last = isBegun ? left : left - 1;
-    if (last < 0 || (isBegun && !_isOver(items[last]))) {
-      return left;
-    }
-
-    final heardAt = items[last].userData?.lastPlayedDate;
-    bool isSince(DateTime? other) => heardAt != null && other != null && other.isAfter(heardAt);
-    // What they knew before that comes once more.
-    return max(0, items.indexWhere((item) => !_isOver(item) || !isSince(item.userData?.lastPlayedDate), last + 1));
-  }
-
-  /// Whether someone saw or heard this video to its end. While they are in it, the server has it as not played.
-  static bool _isOver(BaseItemDto item) =>
-      !item.isSong &&
-      item.isPlayed &&
-      item.resumePosition == Duration.zero &&
-      (item.runtime ?? Duration.zero) >= minimumResumeRuntime;
 
   /// The one with this file. The server knows best where someone is in it. One that is on this device does not wait long
   /// for that.
