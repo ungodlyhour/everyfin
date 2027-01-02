@@ -40,6 +40,21 @@ class PackageLists(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(f'-A: name="{name}"', list_)
 
+    def test_find_in_the_app_for_such_a_screen_what_both_have_in_the_same_order(self):
+        """Android's tools begin with what its own manifest names. What moves with that would count as another one."""
+        usual, car = (
+            re.findall(
+                r'<(?:activity|service|provider|receiver)\s+android:name="([^"]+)"([^>]*)>',
+                (CLIENT / f"android/app/src/{of}/AndroidManifest.xml").read_text(),
+            )
+            for of in ("main", "carApp")
+        )
+        gone = {name for name, rest in car if 'tools:node="remove"' in rest}
+        kept = [name for name, _ in usual if name not in gone]
+        named = [name for name, _ in car if name in kept]
+        self.assertTrue(named)
+        self.assertEqual(named + [name for name in kept if name not in named], kept)
+
     def test_know_what_the_copy_for_old_ones_with_such_a_screen_has(self):
         manifest = (CLIENT / "android/app/src/formerCar/AndroidManifest.xml").read_text()
         [name] = re.findall(r'android:name="([^"]+)"', manifest)

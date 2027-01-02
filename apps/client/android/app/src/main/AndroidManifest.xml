@@ -98,8 +98,6 @@
             <!-- Links.kt sees to it. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
-        <!-- Opens the app once more when it can draw nothing any more. -->
-        <activity android:name=".Again" android:process=":again" android:exported="false" android:configChanges="allKnown"/>
         <!-- What is on the home screen: one door to the same page for each icon, of which AppIcons.kt has one open. Android
              remembers by its name which one that is, also through an update. So none of them may ever go or be renamed, or
              whoever chose it would find no app at all. -->
@@ -201,6 +199,8 @@
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
+        <!-- Opens the app once more when it can draw nothing any more. -->
+        <activity android:name=".Again" android:process=":again" android:exported="false" android:configChanges="allKnown"/>
         <!-- The pictures of its lists, off like the service. Pictures.kt says who gets any. -->
         <provider
             android:name=".Pictures"
