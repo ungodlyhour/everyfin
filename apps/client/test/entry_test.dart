@@ -90,6 +90,9 @@ Future<void> _tapTwice(GuestContext ctx, String text, {required Duration gap}) a
   await ctx.settle();
 }
 
+/// Not one that is like it, such as the year of a film behind it.
+Finder _findNumber(String number) => find.descendant(of: find.byType(PairNumber), matching: find.text(number));
+
 /// Over how many lines the number goes that is on screen.
 int _linesOfNumber(WidgetTester tester) {
   final words = find.descendant(of: find.byType(PairNumber), matching: find.byType(RichText));
@@ -110,7 +113,7 @@ void main() {
       ctx.platform.links.open!(await tv.show());
       await ctx.settle();
       expect(find.text(_question), findsOneWidget);
-      expect(find.text(tv.visitor!.number), findsOneWidget);
+      expect(_findNumber(tv.visitor!.number), findsOneWidget);
       await ctx.shoot('entry_number');
 
       await ctx.tap('Yes');
@@ -206,7 +209,7 @@ void main() {
         expect(find.text(_question), findsOneWidget);
         expect(tv.visitor!.number, isNot(before));
         expect(tv.code, code, reason: 'It stays good for another phone');
-        expect(find.text(tv.visitor!.number), findsOneWidget);
+        expect(_findNumber(tv.visitor!.number), findsOneWidget);
         await ctx.tap('Yes');
         await ctx.tap('Sign in as Amy');
         expect(tv.answers, hasLength(1));
@@ -485,7 +488,7 @@ void main() {
       await ctx.shoot('entry_number_large');
 
       expect(_linesOfNumber(tester), 1);
-      expect(tester.getRect(find.text(tv.visitor!.number)).bottom, lessThan(tester.getRect(find.text('Yes')).top));
+      expect(tester.getRect(_findNumber(tv.visitor!.number)).bottom, lessThan(tester.getRect(find.text('Yes')).top));
       tv.leave();
       await ctx.finish();
     });
@@ -567,7 +570,7 @@ void main() {
 
       final phone = (await EntryVisit.begin(_codeOn(tester), boxes: boxes))!;
       await ctx.settle();
-      expect(find.text(phone.number), findsOneWidget);
+      expect(_findNumber(phone.number), findsOneWidget);
       expect(find.byType(QrView), findsOneWidget);
       await ctx.shoot('connect_with_number');
       await phone.tell(const EntryMatch(isSame: true));
@@ -611,7 +614,7 @@ void main() {
       await phone.tell(const EntryMatch(isSame: false));
       await ctx.settle();
 
-      expect(find.text(phone.number), findsNothing);
+      expect(_findNumber(phone.number), findsNothing);
       expect(_codeOn(tester).key.name, isNot(before.key.name));
       await ctx.finish();
     });
@@ -659,7 +662,7 @@ void main() {
       final phone = (await EntryVisit.begin(_codeOn(tester), boxes: boxes))!;
       await ctx.settle(const Duration(minutes: 1));
 
-      expect(find.text(phone.number), findsOneWidget);
+      expect(_findNumber(phone.number), findsOneWidget);
       await ctx.finish();
     });
 
