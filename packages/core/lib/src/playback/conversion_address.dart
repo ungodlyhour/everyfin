@@ -24,7 +24,9 @@ class ConversionAddress {
 
   int? _readNumber(String name) => int.tryParse(_facts[name] ?? '');
 
-  bool get _isDrawnInto => _facts['subtitlemethod'] == SubtitleDeliveryMethod.encode.value;
+  /// With subtitles off, servers write the same method, and no number (10.11 and 12.4).
+  bool get _isDrawnInto =>
+      _facts.containsKey('subtitlestreamindex') && _facts['subtitlemethod'] == SubtitleDeliveryMethod.encode.value;
 
   /// Whether the server takes over the picture of [file] as it is, where nobody has ruled that out. It makes a new one when
   /// it does not know the bitrate, unless that is a channel, and when there are more bits than it hands out to someone who

@@ -141,6 +141,11 @@ void main() {
     });
   });
 
+  test('a picture stays as it is with subtitles off, which servers write as if they drew some', () async {
+    final uri = await watch(_file(codec: 'h264'), address: '$_made&SubtitleMethod=Encode');
+    expect(_sizeIn(uri), ('4096', '4096'));
+  });
+
   group('a picture that could stay as it is gets smaller all the same', () {
     for (final (name, file, delivery, address) in [
       ('when it is to be converted', _file(codec: 'h264'), Delivery.converted, _made),

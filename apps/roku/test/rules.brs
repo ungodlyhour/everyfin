@@ -3294,7 +3294,8 @@ sub deliveryChecks()
     file = {mediaStreams:[{type:"Audio",index:1,codec:"dts",channels:6},picture]}
     address = "/videos/a/master.m3u8?VideoCodec=h264,hevc&VideoBitrate=39000000&AudioCodec=ac3"
     check(keepsPicture(address,file,facts),"only the sound of this one is converted")
-    check(not keepsPicture(address+"&SubtitleMethod=Encode",file,facts),"with words drawn into it the picture is a new one")
+    check(not keepsPicture(address+"&SubtitleStreamIndex=2&SubtitleMethod=Encode",file,facts),"with words drawn into it the picture is a new one")
+    check(keepsPicture(address+"&SubtitleMethod=Encode",file,facts),"which a server also writes when there are none")
     check(not keepsPicture(address.replace("39000000","8000000"),file,facts),"with fewer bits as well")
     check(not keepsPicture(address,file,old),"and where HEVC does not play")
     check(not keepsPicture(address+"&MaxWidth=1920",file,facts) and not keepsPicture(address+"&MaxHeight=1080",file,facts) and keepsPicture(address+"&MaxWidth=3840&MaxHeight=2160",file,facts),"and where it may not be as large")

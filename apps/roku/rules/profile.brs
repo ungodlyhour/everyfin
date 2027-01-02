@@ -210,7 +210,9 @@ function keepsPicture(address as string, file as object, facts as object) as boo
             if sides.count() = 2 then asked[lcase(sides[0])] = sides[1]
         end for
     end if
-    if asked.subtitleMethod = "Encode" or asked.allowVideoStreamCopy = "false" then return false
+    ' With subtitles off, servers write the same method, and no number.
+    if asked.subtitleMethod = "Encode" and asked.subtitleStreamIndex <> invalid then return false
+    if asked.allowVideoStreamCopy = "false" then return false
     if asked.videoCodec <> invalid and instr(1, asked.videoCodec, codec) = 0 then return false
     for each limit in [{has:video.bitRate, most:asked.videoBitrate}, {has:video.width, most:asked.maxWidth}, {has:video.height, most:asked.maxHeight}]
         if limit.has <> invalid and limit.most <> invalid and limit.has > val(limit.most, 10) then return false
