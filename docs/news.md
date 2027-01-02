@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.17.0
+
+When nothing comes from a TV channel, Everyfin says so, tries again and tells you sooner when to give up. On a computer two fingers move the guide in all directions, like a map. With subtitles off, a picture stays as it is where it can. On Arch Linux, pacman brings new versions.
+
 ## 0.16.1
 
 On Android, a screen that stays black when you come back to the app no longer needs your help: Everyfin notices, starts again by itself within seconds, and your film waits where you left it.
