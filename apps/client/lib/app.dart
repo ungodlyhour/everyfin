@@ -278,7 +278,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             observers: [
               if (devBridgeUrl.isNotEmpty) PageObserver(),
               if (_services.hands case final Hands hands) HandsOnPages(hands),
-              _TopPage(_services.platform.wayOut == null ? null : _setWayBack),
+              _TopPage(_services, _services.platform.wayOut == null ? null : _setWayBack),
               ?_services.pages?.observe(),
             ],
             // What the first page has at its lower edge, it puts there itself.
@@ -291,15 +291,17 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 }
 
 /// Hears whether a page has a use for Back as soon as it is in front. [NavigationNotification] waits until it is drawn, and
-/// someone may press Back before that.
+/// someone may press Back before that. Nothing comes by itself any more over a page that somebody has opened.
 class _TopPage extends NavigatorObserver {
-  _TopPage(this._onChange);
+  _TopPage(this._services, this._onChange);
 
+  final Services _services;
   final ValueChanged<bool>? _onChange;
 
   @override
   void didChangeTop(Route<Object?> top, Route<Object?>? previous) {
     FrontScreen.pageChanged(navigator!.context);
+    top.isFirst ? null : _services.findSession()?.comeback?.letGo();
     _onChange?.call(top.popDisposition != RoutePopDisposition.bubble);
   }
 }

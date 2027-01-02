@@ -119,7 +119,7 @@ class SessionKeeper {
       _session.memory.follow(_player);
     }
     if (_session.comeback case final Comeback comeback) {
-      unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
+      unawaited(_platform.isComingBack! ? _startAgain(comeback) : comeback.forget());
     }
     _session.notices.start();
     _session.commands.start();
@@ -129,6 +129,14 @@ class SessionKeeper {
     _session.names.start(isBusy: () => _player.isWatching || !_isSeen());
     _session.keptRows.start(isBusy: () => _player.isWatching);
     _comeBackToCast();
+  }
+
+  /// The server may have come while it was still missed.
+  Future<void> _startAgain(Comeback comeback) async {
+    await comeback.startAgain();
+    if (_session.events.isConnected.value) {
+      await comeback.tryAgain();
+    }
   }
 
   /// To what this person left playing on a Chromecast. It costs nothing when there is none.
@@ -297,6 +305,7 @@ class SessionKeeper {
 
   void _onConnected() {
     _player.playback.returnLeft();
+    unawaited(_session.comeback?.tryAgain());
     if (_isWaking) {
       _isWaking = false;
       unawaited(_player.showAgain());

@@ -809,7 +809,13 @@ class Session {
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null
       ? null
-      : Comeback(store: _services.platform.store, accountId: account.id, player: player, logger: _journal);
+      : Comeback(
+          store: _services.platform.store,
+          accountId: account.id,
+          player: player,
+          logger: _journal,
+          now: _services.now,
+        );
 
   /// A picture in the size that is shown outside of this app.
   Future<Uint8List> loadControlsPicture(Artwork artwork) =>

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -10,7 +12,11 @@ const _place = Duration(minutes: 5);
 
 void main() {
   late MemoryStore store;
-  setUp(() => store = MemoryStore());
+  late DateTime now;
+  setUp(() {
+    store = MemoryStore();
+    now = DateTime(2027);
+  });
 
   (TestContext, Comeback) start({String accountId = 'p'}) {
     final ctx = TestContext();
@@ -19,7 +25,7 @@ void main() {
         for (final id in ['e3', 'e1', 'e2']) newItem(id),
       ],
     };
-    return (ctx, Comeback(store: store, accountId: accountId, player: ctx.sut, logger: ctx.logger));
+    return (ctx, Comeback(store: store, accountId: accountId, player: ctx.sut, logger: ctx.logger, now: () => now));
   }
 
   Future<(TestContext, Comeback)> watch() async {
@@ -258,6 +264,181 @@ void main() {
       expect(store.values, isEmpty);
     });
   }
+
+  for (final (what, answer, isKept) in [
+    ('the server cannot be reached', const ServerUnreachable('no route'), true),
+    ('nobody may play it any more', const RequestRejected(403, ''), false),
+  ]) {
+    test('${isKept ? 'keeps' : 'does not keep'} what somebody has come back to while $what', () async {
+      final (ctx, sut) = await watch();
+      await ctx.sut.suspend();
+      await sut.leave();
+      ctx.server.answers['POST /Items/e2/PlaybackInfo'] = answer;
+      ctx.sut.resume();
+      await sut.comeBack();
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.failed);
+
+      await ctx.sut.suspend();
+      await sut.leave();
+
+      expect(store.values, isKept ? isNotEmpty : isEmpty);
+      if (isKept) {
+        final (next, again) = start();
+        await again.startAgain();
+        expect((next.queued, next.playing), ('e1 e2 e3', 'e2'));
+        expect(next.sut.playback.position.value, _place);
+      }
+    });
+  }
+
+  test('keeps the one that could not be opened because the server had gone', () async {
+    final (ctx, sut) = await watch();
+    ctx.server.answers['GET /Items/e3'] = const ServerUnreachable('no route');
+    await ctx.sut.next();
+    await pumpEventQueue();
+    expect(ctx.phase, QueuePhase.failed);
+
+    await ctx.sut.suspend();
+    await sut.leave();
+    final (next, again) = start();
+    await again.startAgain();
+
+    expect((next.queued, next.playing), ('e1 e2 e3', 'e3'));
+    expect(next.sut.playback.position.value, Duration.zero);
+  });
+
+  group('when the server is not there at the next start', () {
+    /// The film was left, and the device has ended the app. Whoever comes back does so before the network.
+    Future<(TestContext, Comeback)> startWithoutServer() async {
+      final (_, away) = await watch();
+      await away.leave();
+      final (ctx, sut) = start();
+      ctx.server.answers['GET /Items/e2'] = const ServerUnreachable('no route');
+      await sut.startAgain();
+      expect(ctx.phase, QueuePhase.idle);
+      return (ctx, sut);
+    }
+
+    void bringServer(TestContext ctx) => ctx.server.answers['GET /Items/e2'] = newItem('e2');
+
+    test('comes back as soon as it is', () async {
+      final (ctx, sut) = await startWithoutServer();
+      await sut.tryAgain();
+      expect(ctx.phase, QueuePhase.idle);
+      bringServer(ctx);
+
+      await sut.tryAgain();
+
+      expect((ctx.queued, ctx.playing), ('e1 e2 e3', 'e2'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+      expect(ctx.sut.playback.position.value, _place);
+      expect(store.values, isEmpty);
+    });
+
+    test('comes back at the start after that when the app was left before', () async {
+      final (_, sut) = await startWithoutServer();
+      await sut.leave();
+      await sut.comeBack();
+      await sut.leave();
+
+      final (ctx, again) = start();
+      await again.startAgain();
+
+      expect(ctx.playing, 'e2');
+    });
+
+    test('stays away when nobody can still be waiting for it', () async {
+      final (ctx, sut) = await startWithoutServer();
+      bringServer(ctx);
+      now = now.add(comebackPatience + const Duration(seconds: 1));
+
+      await sut.tryAgain();
+
+      expect(ctx.phase, QueuePhase.idle);
+      expect(store.values, isEmpty);
+    });
+
+    test('is gone at the next start when it was left without the server for long', () async {
+      final (_, sut) = await startWithoutServer();
+      now = now.add(comebackPatience + const Duration(seconds: 1));
+
+      await sut.leave();
+
+      expect(store.values, isEmpty);
+    });
+
+    test('stays away once somebody has gone on to another page', () async {
+      final (ctx, sut) = await startWithoutServer();
+      bringServer(ctx);
+      sut.letGo();
+
+      await sut.tryAgain();
+
+      expect(ctx.phase, QueuePhase.idle);
+      expect(store.values, isEmpty);
+    });
+
+    test('leaves what was begun since as it was, also what the server makes of that', () async {
+      Future<Object?> leaveWith({required bool isLate}) async {
+        store = MemoryStore();
+        final (ctx, sut) = isLate ? await startWithoutServer() : start();
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+        await ctx.playUpTo(ctx.sut.playback.state.value.duration * 0.85);
+        final seen = {'Played': true, 'PlaybackPositionTicks': 0, 'PlayCount': 1, 'ItemId': 'e1', 'Key': 'e1'};
+        ctx.server.answers['GET /UserItems/e1/UserData'] = seen;
+        await ctx.sut.suspend();
+        await sut.leave();
+        return jsonDecode(store.values['left_halfway']!);
+      }
+
+      expect(await leaveWith(isLate: true), await leaveWith(isLate: false));
+    });
+
+    test('stays away when something else was begun, also at the next start', () async {
+      final (ctx, sut) = await startWithoutServer();
+      bringServer(ctx);
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.stop();
+
+      await sut.leave();
+      expect(store.values, isEmpty);
+      await sut.tryAgain();
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+
+    test('is asked for once it is there, and not before', () async {
+      final (ctx, sut) = start();
+      await sut.startAgain();
+      await sut.tryAgain();
+
+      expect(ctx.server.to('/Items/e2'), isEmpty);
+    });
+  });
+
+  test('takes an episode for over that was cut off near its end, and seen elsewhere since', () async {
+    final (ctx, sut) = await watch();
+    final length = ctx.sut.playback.state.value.duration;
+    await ctx.playUpTo(length * 0.85);
+    ctx.server.answers['POST /Sessions/Playing/Progress'] = const ServerUnreachable('no route');
+    ctx.server.answers['POST /Sessions/Playing/Stopped'] = const ServerUnreachable('no route');
+    ctx.server.answers['POST /Items/e2/PlaybackInfo'] = const ServerUnreachable('no route');
+    await ctx.playUpTo(length * 0.95);
+    ctx.player.current.emit(const PlayerFailed('gone'));
+    await pumpEventQueue();
+    expect(ctx.sut.playback.state.value.problem, PlaybackProblem.serverUnreachable);
+    await ctx.sut.suspend();
+    await sut.leave();
+    expect(store.values, isNotEmpty);
+
+    final (next, again) = start();
+    final seen = {'Played': true, 'PlaybackPositionTicks': 0, 'PlayCount': 2, 'ItemId': 'e2', 'Key': 'e2'};
+    next.server.answers['GET /Items/e2'] = {...newItem('e2'), 'UserData': seen};
+    next.server.answers['GET /UserItems/e2/UserData'] = seen;
+    await again.startAgain();
+
+    expect(next.playing, isNot('e2'));
+  });
 
   test('keeps no channel, which goes on without anyone, and opens it only when asked', () async {
     final (ctx, sut) = start();

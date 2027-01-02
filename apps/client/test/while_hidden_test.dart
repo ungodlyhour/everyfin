@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:client/constants.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/screens/books/book_screen.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -413,6 +415,45 @@ void main() {
         expect(ctx.session.player.playback.position.value, _place);
       }
       expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+      await ctx.finish();
+    });
+  }
+
+  for (final isReading in [false, true]) {
+    final what = isReading ? 'does not cover a book that was opened before' : 'is back';
+    testWidgets('a film $what once the server is there, when the device ended the app and the network came late', (
+      tester,
+    ) async {
+      final kept = await leaveFilm(tester, isComingBack: false);
+      final path = 'GET /Items/${newFilm(1)['Id']}';
+      final ctx = TestContext(tester, {
+        'GET /Items': {
+          'Items': [newFilm(1)],
+        },
+        path: const ServerUnreachable('no route'),
+      })..platform.isComingBack = true;
+      ctx.platform.store.values.addAll(kept);
+      await ctx.start();
+      await ctx.settle();
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(ctx.platform.store.values, contains('left_halfway'));
+      if (isReading) {
+        openBook(
+          tester.element(find.byType(HomeShell)),
+          BaseItemDto(const {'Id': 'book', 'Name': 'Tides', 'Type': 'Book'}),
+        );
+        await ctx.settle();
+      }
+
+      ctx.server.answers[path] = newFilm(1);
+      ctx.socket.hangUp();
+      await ctx.settle(const Duration(seconds: 20));
+
+      expect(find.byType(PlayerScreen), isReading ? findsNothing : findsOneWidget);
+      if (!isReading) {
+        expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+        expect(ctx.session.player.playback.position.value, _place);
+      }
       await ctx.finish();
     });
   }

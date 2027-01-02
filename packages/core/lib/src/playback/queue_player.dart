@@ -209,6 +209,9 @@ class QueuePlayer {
   /// Which of the [_wishes] has waited for that in vain. Nobody waits twice for one press.
   int? _waited;
 
+  /// How the last one was asked for.
+  ({Duration? from, TrackChoice tracks}) _wanted = (from: null, tracks: const TrackChoice());
+
   /// What the server had of the title that is on, or announced, when it was last asked [at], and the place it had been told
   /// by then. What it has later is compared with that. Until it was asked, this is what the queue knew. The [count] says how
   /// often it was begun without the starts that it was told from here.
@@ -509,8 +512,12 @@ class QueuePlayer {
   Halfway? get halfway {
     final PlaybackState(:phase, :isLive) = playback.state.value;
     final QueueState(:entries, :current) = queue.state.value;
-    final isOn = state.value.phase == QueuePhase.open && phase != PlaybackPhase.ended && phase != PlaybackPhase.failed;
-    if (current == null || !isOn || isLive || director != null || isUnnoted.value || _isIntro(current)) {
+    final isOpen = state.value.phase == QueuePhase.open;
+    final isOver = phase == PlaybackPhase.ended || phase == PlaybackPhase.failed;
+    final isMoving = isOpen ? isLive : current?.item.isTvChannel ?? false;
+    // What the server was only away for goes on once that is back.
+    final canWait = _isCutOff || (isOpen && !isOver);
+    if (current == null || !canWait || isMoving || director != null || isUnnoted.value || _isIntro(current)) {
       return null;
     }
 
@@ -522,11 +529,12 @@ class QueuePlayer {
       itemIds: [for (final film in films) film.item.id!],
       index: films.indexOf(film),
       partId: current == film ? null : current.item.id,
-      position: playback.position.value,
-      tracks: _tracksOn,
+      position: isOpen ? playback.position.value : _wanted.from ?? current.item.resumePosition,
+      tracks: isOpen ? _tracksOn : _wanted.tracks,
+      // The server has not heard of where that was cut off.
       trace: current.item.isSong || playback.isUntold(current.item.id!)
           ? null
-          : _trace(current, playback.position.value),
+          : _trace(current, _isCutOff ? _toldPlace : playback.position.value),
     );
   }
 
@@ -547,13 +555,16 @@ class QueuePlayer {
     final request = ask();
     final Halfway(:itemIds, :index, :partId, :position, :tracks) = left;
     final id = itemIds[index];
-    final (item, others, parts, found) = await (
+    // All at once, and the first that fails is what whoever asks wants to know.
+    final coming = (
       // By itself, because the server lists no second version of a film.
       _titles.ask(_describe(id), () => _library.getItem(id)),
       _library.getItems([...itemIds.where((other) => other != id)]),
       partId == null ? Future.value(const <BaseItemDto>[]) : _extras.getParts(id),
       _findLeft(left),
-    ).wait;
+    );
+    await Future.wait([coming.$1, coming.$2, coming.$3, coming.$4]);
+    final (item, others, parts, found) = await coming.wait;
     final isGone = partId != null && !parts.any((part) => part.id == partId);
     final news = found?.news ?? Elsewhere.unchanged;
     if (request != asked.value || isGone || news == Elsewhere.over) {
@@ -1875,6 +1886,7 @@ class QueuePlayer {
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
     final chosen = _dress(entry.item);
+    _wanted = (from: from, tracks: tracks);
     _openAgain = ({required isPaused}) =>
         _openOnceMore(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _extrasFor = null;

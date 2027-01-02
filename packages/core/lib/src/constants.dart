@@ -367,6 +367,10 @@ const pieceListRest = Duration(seconds: 10);
 const outageCheckInterval = Duration(seconds: 5);
 const outageLimit = Duration(minutes: 10);
 
+/// For how long after its start the app still goes back to what was on once the server is there. Later than that, whoever
+/// started it is somewhere else in it.
+const comebackPatience = Duration(minutes: 1);
+
 /// With more than this left, a video that ends was cut off. Two places this close together are the same one.
 const cutShortLimit = Duration(minutes: 2);
 const samePlace = Duration(seconds: 5);
