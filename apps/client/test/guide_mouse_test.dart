@@ -39,6 +39,20 @@ class _Guide {
     return _Guide(server, await server.open(window: window));
   }
 
+  /// Where two fingers move it one way at a time.
+  static Future<_Guide> openStraight(WidgetTester tester, {int channels = 200, Pad kind = Pad.native}) async {
+    final guide = await open(tester, channels: channels, kind: kind);
+    await guide.choose('One direction');
+    return guide;
+  }
+
+  Future<void> choose(String way) async {
+    await mouse.click(find.bySemanticsLabel('Guide settings'));
+    await mouse.click(find.text('Trackpad in the guide'));
+    await mouse.click(find.text(way));
+    await ctx.back();
+  }
+
   Finder get _finder => find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter);
 
   GuidePainter get _painter => ctx.tester.widget<CustomPaint>(_finder).painter! as GuidePainter;
@@ -313,7 +327,7 @@ void main() {
 
   for (final kind in Pad.values) {
     testWidgets('the guide follows two fingers through a turn on ${kind.name}', (tester) async {
-      final guide = await _Guide.open(tester, kind: kind, channels: 300);
+      final guide = await _Guide.openStraight(tester, kind: kind, channels: 300);
       final pad = TestPad(guide.ctx, guide.grid.center, kind);
       final start = guide.view;
       double across() => (guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds;
@@ -348,7 +362,7 @@ void main() {
     });
 
     testWidgets('the guide only takes a turn where there is more, and back on ${kind.name}', (tester) async {
-      final guide = await _Guide.open(tester, kind: kind);
+      final guide = await _Guide.openStraight(tester, kind: kind);
       final start = guide.view;
       final pad = TestPad(guide.ctx, guide.grid.center, kind);
       await pad.start();
@@ -368,14 +382,8 @@ void main() {
       await guide.ctx.finish();
     });
 
-    testWidgets('the open guide can follow two fingers in all directions on ${kind.name}', (tester) async {
+    testWidgets('the guide follows two fingers in all directions on ${kind.name}', (tester) async {
       final guide = await _Guide.open(tester, kind: kind);
-      await guide.mouse.click(find.bySemanticsLabel('Guide settings'));
-      expect(find.text('One direction'), findsOneWidget);
-      await guide.mouse.click(find.text('Trackpad in the guide'));
-      await guide.mouse.click(find.text('All directions'));
-      await guide.ctx.back();
-      expect(DevicePreferences(guide.ctx.platform.store).isGuideFree.value, isTrue);
       final pad = TestPad(guide.ctx, guide.grid.center, kind);
       final start = guide.view;
       await pad.start();
@@ -403,6 +411,18 @@ void main() {
       await guide.ctx.finish();
     });
   }
+
+  testWidgets('the way two fingers move the guide can be chosen, and the choice stays', (tester) async {
+    final guide = await _Guide.open(tester);
+    await guide.mouse.click(find.bySemanticsLabel('Guide settings'));
+    expect(find.text('All directions'), findsOneWidget);
+    await guide.ctx.back();
+    for (final (way, isFree) in [('One direction', false), ('All directions', true)]) {
+      await guide.choose(way);
+      expect(DevicePreferences(guide.ctx.platform.store).isGuideFree.value, isFree);
+    }
+    await guide.ctx.finish();
+  });
 
   for (final phone in [null, const Size(390, 844)]) {
     testWidgets('the trackpad setting stays away on a ${phone == null ? 'TV' : 'phone without a pointer'}', (
@@ -442,7 +462,7 @@ void main() {
 
   for (final kind in [Pad.chromium, Pad.firefox]) {
     testWidgets('a quick throw on ${kind.name} takes only the momentum sent by the browser', (tester) async {
-      final guide = await _Guide.open(tester, kind: kind);
+      final guide = await _Guide.openStraight(tester, kind: kind);
       final pad = TestPad(guide.ctx, guide.grid.center, kind);
       final start = guide.view;
       await pad.move(0, 32, times: 10);
@@ -471,7 +491,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('slowing sharply into the channels never throws the guide backwards', (tester) async {
-    final guide = await _Guide.open(tester);
+    final guide = await _Guide.openStraight(tester);
     final pad = TestPad(guide.ctx, guide.grid.center);
     await pad.start();
     await pad.move(8, 0, times: 4);

@@ -2434,8 +2434,8 @@ Everyfin on Roku looks and behaves like the other clients. The TV uses the same 
 - Pointing at a programme or a channel moves the highlight there, and says above the guide what it is. Nothing else moves. A click does what OK does, and the other button what holding OK does.
 - The wheel goes through the channels, one for each notch. With Shift, or turned sideways, it goes through time in half hours. It does so from everywhere on the page, and what comes under the mouse is highlighted.
 - Dragging moves the guide both ways, together with the mouse. Let go on the way, it goes on a little. It comes to rest at a whole channel and a half hour.
-- With a pointer near, "Trackpad in the guide" in the guide settings starts at "One direction". Two fingers move through channels or through time as in DSK-4. On a turn they leave the other way at a whole channel or half hour.
-- Choose "All directions" and a slant moves both ways at once. A nearly straight scroll stays straight. The choice takes effect at once and stays on this device.
+- With a pointer near, "Trackpad in the guide" in the guide settings starts at "All directions". A slant of two fingers moves both ways at once. A nearly straight scroll stays straight.
+- Choose "One direction" and two fingers move through channels or through time as in DSK-4. On a turn they leave the other way at a whole channel or half hour. The choice takes effect at once and stays on this device.
 - In either case a throw goes on as in a list, slows down and rests at a whole channel and half hour. Resting two fingers on the trackpad stops it. What the mouse or a key picked while it kept going stays picked when it stops.
 - An arrow at each end of the times goes on by what is on the screen, less half an hour. They stay where they are, and are faint where the guide ends. A click on a time puts that at the beginning.
 - The arrows of the keyboard go on from the highlight that is on the screen then.
