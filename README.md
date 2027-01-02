@@ -191,6 +191,8 @@ This is a test version. It has run on one TV so far, The Frame of 2021, and is m
 
 Install the next version the same way, over the old one, and everybody stays signed in. Beside the version, the settings say when a new one is out.
 
+**On a TV of 2021 or 2022**, Apps2Samsung may say that the Tizen certificate has ended. Choose "Try anyway": The Frame still takes it. A Samsung certificate would be another signature, and with that the TV wants Everyfin removed first.
+
 **TVs from 2023 on** want to know who installs an app. Nobody has tried Everyfin on one of them yet. This is what others say about their apps:
 
 - The first time, Apps2Samsung opens a page in the browser of the computer or phone, where you sign in with a Samsung account. Any account will do. Nobody signs in on the TV.
