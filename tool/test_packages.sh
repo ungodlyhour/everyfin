@@ -34,7 +34,7 @@ try_linux() (
 )
 # Use separate containers so a failure on one distribution still leaves results for the others.
 declare -A jobs
-for system in debian:bookworm-slim ubuntu:22.04 fedora:latest opensuse/leap:16.0; do
+for system in debian:bookworm-slim ubuntu:22.04 fedora:latest opensuse/leap:16.0 archlinux:latest; do
   name=${system%%[:/]*}
   try_linux "$system" >"$work/$name.log" 2>&1 &
   jobs[$name]=$!

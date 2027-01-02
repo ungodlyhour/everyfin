@@ -1,3 +1,5 @@
 /apk https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk 302
 /linux/apt/pool/* https://github.com/ungodlyhour/everyfin/releases/download/:splat 302
 /linux/rpm/v* https://github.com/ungodlyhour/everyfin/releases/download/v:splat 302
+/linux/arch/everyfin-:version-1-x86_64.pkg.tar.zst https://github.com/ungodlyhour/everyfin/releases/download/v:version/everyfin-:version-1-x86_64.pkg.tar.zst 302
+/linux/arch/everyfin-:version-1-x86_64.pkg.tar.zst.sig https://github.com/ungodlyhour/everyfin/releases/download/v:version/everyfin-:version-1-x86_64.pkg.tar.zst.sig 302

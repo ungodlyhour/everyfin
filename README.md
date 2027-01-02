@@ -161,6 +161,15 @@ sudo zypper install everyfin
 
 dnf and zypper ask whether to trust our key. Its fingerprint is `F910 C5CF 797C F5CB 469C F1D5 1CE4 0AD9 9E4C C3A8`.
 
+Arch and what is built on it, such as CachyOS, EndeavourOS and Manjaro. The first two lines tell pacman to trust that key, and the third adds the repository, so run that one only once:
+
+```sh
+curl -fsSL https://everyfin.org/linux/everyfin.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key F910C5CF797CF5CB469CF1D51CE40AD99E4CC3A8
+printf '\n[everyfin]\nServer = https://everyfin.org/linux/arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu everyfin
+```
+
 **As one file**, for every other system and for the Steam Deck:
 
 1. Download [`everyfin-x86_64.AppImage`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-x86_64.AppImage).

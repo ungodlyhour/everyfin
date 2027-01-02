@@ -108,6 +108,17 @@ def rpm(tree, version, release, key):
     shutil.copyfile(package, release / package.name)
 
 
+def arch(version, out, release, key):
+    # The recipe of the AUR, which finds here what it would have fetched and unpacked.
+    work = Path("arch")
+    (work / "src").mkdir(parents=True)
+    Path("squashfs-root").rename(work / "src/squashfs-root")
+    recipe = (out / "aur/PKGBUILD").read_text()
+    (work / "PKGBUILD").write_text(f"{recipe}\npkgname=everyfin\nprovides=()\nconflicts=()\nsource=()\nnoextract=()\nsha256sums=()\n")
+    run("makepkg", "--noextract", "--nodeps", "--sign", "--key", key, cwd=work,
+        env=dict(os.environ, CARCH="x86_64", PACKAGER="Everyfin <hello@everyfin.org>", PKGDEST=str(release), PKGEXT=".pkg.tar.zst"))
+
+
 def sign(file, key, output):
     run("gpg", "--batch", "--local-user", key, "--digest-algo", "SHA256", "--armor", "--output", output,
         "--clearsign" if output.name == "InRelease" else "--detach-sign", file)
@@ -142,6 +153,15 @@ def indexes(site, release, version, deb_name, key, github, origin):
     (site / "everyfin.repo").write_text(
         f"[everyfin]\nname=Everyfin\nbaseurl={origin}/linux/rpm/\nenabled=1\nautorefresh=1\n"
         f"gpgcheck=1\nrepo_gpgcheck=1\ngpgkey={origin}/linux/rpm/repodata/repomd.xml.key\n")
+
+    arch = site / "arch"
+    arch.mkdir()
+    package, = release.glob("*.pkg.tar.zst")
+    run("repo-add", "--quiet", "--sign", "--key", key, arch / "everyfin.db.tar.gz", package)
+    # pacman asks for the short names, which are links here. The site only has files.
+    for file in arch.glob("*.tar.gz*"):
+        file.replace(arch / file.name.replace(".tar.gz", ""))
+    (site / "everyfin.asc").write_text(public)
     if any(file.stat().st_size >= 25_000_000 for file in site.rglob("*")):
         raise ValueError("Only indexes and public keys belong on the site")
 
@@ -152,6 +172,7 @@ def build(folder, version, out, key, github, origin):
     release.mkdir()
     tree = unpack(image, out)
     rpm(tree, version, release, key)
+    arch(version, out, release, key)
     package = deb(tree, version, release)
     indexes(out / "site/public/linux", release, version, package, key, github, origin)
 
@@ -163,7 +184,7 @@ def inside(versions, test):
         run("gpg", "--batch", "--import")
     keys = read("gpg", "--with-colons", "--list-secret-keys")
     if keys.count("sec:") != 1:
-        raise ValueError("Use one signing key for both repositories")
+        raise ValueError("Use one signing key for all repositories")
     key = next(line.split(":")[9] for line in keys.splitlines() if line.startswith("fpr:"))
     for version in versions:
         with tempfile.TemporaryDirectory(dir=WORK) as work, tempfile.TemporaryDirectory(dir="/out") as staging:
