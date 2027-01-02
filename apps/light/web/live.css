@@ -168,7 +168,7 @@
 .live-buttons .button + .button { margin-left: var(--quietGap); }
 .live-buttons .button:not(.selected) { background: var(--clear); color: var(--textMuted); }
 .live-buttons .button.live-favorite:not(.selected) { color: var(--accent); }
-.live-message:not(:empty) { position: absolute; bottom: var(--transport); padding: var(--gap); background: var(--surface); border-radius: var(--radius); }
+.live-message:not(:empty) { order: -1; align-self: flex-start; margin-bottom: var(--gap); padding: var(--gap); background: var(--surface); border-radius: var(--radius); }
 .channel-page .channel-picture { position: relative; display: flex; align-items: center; width: var(--channelWide); height: var(--channelHigh); }
 .channel-picture .art { object-fit: contain; object-position: left; }
 .channel-page .agenda, .channel-page .beside { left: calc(var(--gutter) + var(--albumSide) + var(--splitLeft)); right: var(--gutter); top: calc(var(--topBar) - var(--gap)); }

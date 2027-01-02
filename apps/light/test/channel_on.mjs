@@ -185,6 +185,8 @@ await walk('A channel that nothing comes from says so while it is asked again, a
   await wait(async () => (await text('.live-tv'))?.includes('Nothing is coming from this channel right now. It may be back later.'));
   assert.ok(!(await all('.recording-notice .toast-words')).some(words => words === SILENT || words.includes('convert')));
   assert.notEqual(await run('tv.state'), 'playing');
+  const edge = (where, side) => run(`document.querySelector('.live-strip ${where}').getBoundingClientRect().${side}`);
+  assert.ok(await edge('.live-message', 'bottom') < await edge('.live-info', 'top'));
   await shot('silent-in-the-end');
 
   it.silent = null;
