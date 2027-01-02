@@ -9,7 +9,7 @@ const list = Items => ({ Items, TotalRecordCount: Items.length });
 
 /** The sample library with titles of which a lot is known, and others of which nothing is. Home has nothing but what [show]
  * puts there, and what matches [away] has only a [refusal], usually that the server is out of reach. Nobody may see the title [unseen] any more. */
-export async function serveTitles(folder) {
+export async function serveTitles(folder, adapt) {
   const state = { shown: [], asked: [], unseen: null, isGone: true, plays: [], starts: [], hold: null, away: null, refusal: 503, alike: null, library: null, lacks: null };
   let named;
   const server = await serve(folder, 0, {
@@ -36,6 +36,7 @@ export async function serveTitles(folder) {
       recorded.items.push({ ...named('Short Films for Tonight'), Id: 'nothing', Name: 'Later', Holds: [], ChildCount: 0 });
       recorded.views = recorded.views.filter(view => view.CollectionType === 'movies' || view.CollectionType === 'livetv');
       Object.assign(recorded.display.CustomPrefs, { homesection0: 'latestmedia', homesection1: 'livetv', ...Object.fromEntries([2, 3, 4, 5, 6, 7, 8, 9].map(i => ['homesection' + i, 'none'])) });
+      adapt?.(recorded);
     },
     reply({ path, search, json, send, server, method, body, headers }) {
       state.library ??= server.library;
@@ -110,6 +111,18 @@ export async function serveTitles(folder) {
       const id = named(title)?.Id ?? title;
       await fetch(`${server.origin}/${act}/${id}`, { method: 'POST', headers: { Authorization: `MediaBrowser Token="${viewer.token}"` } });
       for (const line of lines) line.say({ MessageType: 'UserDataChanged', Data: { UserId: viewer.Id, UserDataList: [{ ItemId: id, Key: id }] } });
+    },
+    /** Another device of the same person stops the title with this [name] at [minute]. */
+    async stopElsewhere(name, minute) {
+      const id = named(name).Id;
+      await fetch(`${server.origin}/Sessions/Playing/Stopped`, { method: 'POST', body: JSON.stringify({ ItemId: id, PositionTicks: minutes(minute) }),
+        headers: { Authorization: `MediaBrowser Token="${viewer.token}"`, 'Content-Type': 'application/json' } });
+      for (const line of lines) line.say({ MessageType: 'UserDataChanged', Data: { UserId: viewer.Id, UserDataList: [{ ItemId: id, Key: id }] } });
+    },
+    /** Where the server has this person in the title with this [name]. */
+    noteOf(name) {
+      const { Played, PlaybackPositionTicks } = state.library.dataOf(named(name), viewer);
+      return { isPlayed: Played, minute: Math.round(PlaybackPositionTicks / minutes(1)) };
     },
     /** Keeps back every answer from here on that [pattern] is about, until what this returns is called. */
     keepBack(pattern) {

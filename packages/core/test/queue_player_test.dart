@@ -34,6 +34,7 @@ class TestContext {
     DevicePreferences? device,
     ServerRoute? route,
     PlaybackCapabilities capabilities = testCapabilities,
+    TitlesHere? here,
   }) : personStore = personStore ?? MemoryStore(),
        device = device ?? DevicePreferences(MemoryStore()) {
     for (final id in ['e1', 'e2', 'e3']) {
@@ -64,8 +65,9 @@ class TestContext {
           findCapabilities: () => capabilities,
           findPolicy: () => profile.policy,
           now: () => now,
+          here: here,
         ),
-        reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
+        reporter: PlaybackReporter(client: client, logger: logger, queue: queue, now: () => now),
         files: FakeFiles(const {}),
         logger: logger,
         now: () => now,

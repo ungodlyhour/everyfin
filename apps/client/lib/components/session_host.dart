@@ -68,6 +68,7 @@ class _SessionHostState extends State<SessionHost> {
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
+      _player.playback.notices.listen(_onPlayback).cancel,
     ];
     _session.follower.start(
       ({required onShow, required onHide}) => SimpleScreen(
@@ -115,6 +116,13 @@ class _SessionHostState extends State<SessionHost> {
     // The page itself only goes once somebody sees the app again.
     if (_platform.smallWindow case final SmallWindow window when window.isOn.value && !window.takesApp) {
       unawaited(window.leave());
+    }
+  }
+
+  /// A book goes on from any page, and its own may never have been open. A video says this itself.
+  void _onPlayback(PlaybackNotice notice) {
+    if (notice == PlaybackNotice.watchedElsewhere && !_player.hasVideo) {
+      _services.toasts.show(Toast(t('player_notice_elsewhere'), subject: 'player'));
     }
   }
 

@@ -307,6 +307,9 @@ class PlaybackPlanner {
   /// one does, as the server has it now.
   bool isHere(String itemId, {MediaSourceInfo? version}) => findFileHere(itemId, version: version) != null;
 
+  /// See [TitlesHere.isUntold].
+  bool isUntold(String itemId) => _here?.isUntold(itemId) ?? false;
+
   /// What this device plays of a title without the server, or of a [version] of it as the server has that now. A copy with
   /// the sound of the track with [audioIndex] goes before others. Null when there is nothing.
   MediaSourceInfo? findFileHere(String itemId, {MediaSourceInfo? version, int? audioIndex}) =>

@@ -562,6 +562,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.speedRefused => t('player_notice_speed'),
     PlaybackNotice.startMissed => t('player_notice_start'),
     PlaybackNotice.pressMissing => t('player_notice_press'),
+    PlaybackNotice.watchedElsewhere => t('player_notice_elsewhere'),
   });
 
   String _withWayOut(String notice) =>

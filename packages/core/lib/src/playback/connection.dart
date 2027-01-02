@@ -77,6 +77,21 @@ class Connection {
 
   Future<bool> isReady() => isServerReady(_client, _logger);
 
+  bool? _isCounting;
+
+  /// Whether the server takes what plays for further and further by itself, see [firstVersionWithoutCounting]. It does as long
+  /// as nobody knows better.
+  Future<bool> isCounting() async {
+    try {
+      final version = _isCounting == null ? (await _client.system.getPublicSystemInfo()).version : null;
+      final major = int.tryParse(version?.split('.').first ?? '');
+      _isCounting ??= major == null ? null : major < firstVersionWithoutCounting;
+    } on ApiException catch (error) {
+      _logger.debug('The server does not say what it is: $error');
+    }
+    return _isCounting ?? true;
+  }
+
   /// Calls [onMove] when the device goes out another way than before. Returns the function that stops that.
   void Function() listen(void Function() onMove) =>
       _network?.way.listen((way) => way.kind == NetworkKind.none ? null : onMove()) ?? () {};

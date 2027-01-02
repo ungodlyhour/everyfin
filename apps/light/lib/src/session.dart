@@ -419,23 +419,28 @@ class Session {
   );
   late final _queue = PlayQueue();
   QueuePlayer? _player;
+  ElsewhereWatch? _elsewhere;
   bool get hasPlayer => _player != null;
   bool get hasVideo => _player?.hasVideo ?? false;
   bool get isMoving => _player?.isMoving ?? false;
   bool get isAnythingOn => _player?.isIdle == false;
   QueuePlayer get player => _player ??= _newPlayer()..state.listen(_onPlayer);
-  QueuePlayer _newPlayer() => QueuePlayer(
-    playback: playback,
-    queue: _queue,
-    library: library,
-    extras: VideoExtras(client: client, logger: _journal),
-    profile: profile,
-    connection: connection,
-    device: platform.device,
-    person: preferences,
-    logger: _journal,
-    now: platform.clock.steadyNow,
-  )..isUnnoted.listen((value) => isUnnoted.value = value);
+  QueuePlayer _newPlayer() {
+    final player = QueuePlayer(
+      playback: playback,
+      queue: _queue,
+      library: library,
+      extras: VideoExtras(client: client, logger: _journal),
+      profile: profile,
+      connection: connection,
+      device: platform.device,
+      person: preferences,
+      logger: _journal,
+      now: platform.clock.steadyNow,
+    )..isUnnoted.listen((value) => isUnnoted.value = value);
+    _elsewhere = ElsewhereWatch(events: events, player: player)..start();
+    return player;
+  }
 
   /// Whether nothing is noted of what somebody watches. Nobody needs a player to know.
   final isUnnoted = Observable(false);
@@ -545,6 +550,7 @@ class Session {
   Future<void> _close() async {
     _stopViews?.call();
     _stopHearing?.call();
+    _elsewhere?.stop();
     time.stop();
     // Before the line goes, or the next person reads that the group was lost.
     _together?.stop();

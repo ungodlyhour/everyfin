@@ -207,6 +207,34 @@ const minimumResumePosition = Duration(seconds: 10);
 
 /// Of anything shorter the server keeps no place. It calls it seen as soon as someone leaves it.
 const minimumResumeRuntime = Duration(minutes: 5);
+
+/// The server notes no place before this much of a video, and none after [watchedShare].
+const begunShare = 0.05;
+
+/// The same for an audiobook, from either end.
+const leastHeardOfBook = Duration(minutes: 5);
+
+/// A place that is this close to the one where a title waits says nothing new. The server may not have heard the last report.
+const leastElsewhere = Duration(seconds: 15);
+
+/// The first version whose servers leave a title where they last heard of it. Those before count on by themselves while it
+/// plays.
+const firstVersionWithoutCounting = 12;
+
+/// How long a server waits at the most for a device that plays and says nothing more, and counts on.
+const silentSessionLimit = Duration(minutes: 10);
+
+/// How long somebody who plays elsewhere may say nothing before they are taken for gone.
+const silentElsewhereLimit = Duration(minutes: 1);
+
+/// How long someone who comes back waits at the most to hear whether they have watched on elsewhere.
+const elsewhereLimit = Duration(seconds: 5);
+
+/// How long something rests before the server is asked what it has made of its place.
+const restBeforeLook = Duration(seconds: 1);
+
+/// How many of those that follow are looked at for the one to go on with.
+const elsewhereAhead = 50;
 const progressReportInterval = Duration(seconds: 10);
 
 /// The server shows within a moment that a conversion has ended, and within a few seconds that one has begun.

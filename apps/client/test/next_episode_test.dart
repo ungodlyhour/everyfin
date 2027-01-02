@@ -226,6 +226,48 @@ void main() {
       await ctx.finish();
     });
 
+    for (final isOff in [true, false]) {
+      testWidgets('stands on it once what was ${isOff ? 'left on a TV that was off' : 'paused'} is over elsewhere', (
+        tester,
+      ) async {
+        final series = _Series();
+        final ctx = await open(tester, series);
+        await ctx.press([select]);
+        await ctx.press([select]);
+        await watch(ctx, const Duration(minutes: 8));
+        if (isOff) {
+          hideApp(tester);
+        } else {
+          await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+        }
+        await ctx.settle(const Duration(minutes: 1));
+        final starts = ctx.server.to('/Sessions/Playing').length;
+
+        series._watched.add('e11');
+        ctx.server.answers.addAll({
+          'GET /UserItems/e11/UserData': {'ItemId': 'e11', 'Played': true, 'PlaybackPositionTicks': 0},
+          'GET /Items': (ApiRequest request) =>
+              newPage([for (final id in request.uri.queryParametersAll['ids'] ?? const <String>[]) series.episode(id)]),
+        });
+        if (isOff) {
+          showApp(tester);
+        } else {
+          ctx.socket.emit(SessionMessageType.userDataChanged, {
+            'UserDataList': [
+              {'ItemId': 'e11', 'Key': 'e11'},
+            ],
+          });
+        }
+        await ctx.settle();
+        await ctx.back();
+
+        expect(find.byType(SeasonScreen), findsOneWidget);
+        expect(highlightedRow(tester), 1);
+        expect(ctx.server.to('/Sessions/Playing'), hasLength(starts));
+        await ctx.finish();
+      });
+    }
+
     testWidgets('stays on the last one when the season is over', (tester) async {
       final ctx = await open(tester, _Series().._watched.addAll(['e11', 'e12']));
       expect(highlightedRow(tester), 2);

@@ -222,6 +222,29 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says on any page that it goes on where somebody has got to on another device', (tester) async {
+      final ctx = await listen(tester, phone: _phone, songs: 1, answers: {'GET /Items/s1': newBook()});
+      await ctx.session.player.playAll([BaseItemDto(newBook())]);
+      await ctx.settle();
+      await ctx.playUntil(const Duration(minutes: 10));
+      await ctx.session.player.pause();
+      await ctx.settle(const Duration(minutes: 1));
+      final note = {'ItemId': 's1', 'PlaybackPositionTicks': const Duration(minutes: 75).inTicks, 'Played': false};
+      ctx.server.answers['GET /UserItems/s1/UserData'] = note;
+
+      ctx.socket.emit(SessionMessageType.userDataChanged, {
+        'UserDataList': [note],
+      });
+      await ctx.settle();
+      expect(find.text(t('player_notice_elsewhere')), findsNothing);
+      await ctx.session.player.unpause();
+      await ctx.settle();
+
+      expect(ctx.session.player.playback.position.value, const Duration(minutes: 75));
+      expect(find.text(t('player_notice_elsewhere')), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('goes back and on by its chapters, and never to its start by mistake', (tester) async {
       final ctx = await listen(
         tester,

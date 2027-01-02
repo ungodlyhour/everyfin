@@ -56,6 +56,8 @@ extension ItemFacts on BaseItemDto {
     return position < minimumResumePosition ? Duration.zero : position;
   }
 
+  BaseItemDto withNote(UserItemDataDto note) => BaseItemDto({...json, 'UserData': note.json});
+
   /// The same title once somebody has watched it to the end.
   BaseItemDto get asWatched => BaseItemDto({
     ...json,

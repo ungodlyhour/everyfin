@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../ports.dart';
+import 'elsewhere.dart';
 import 'playback.dart';
 import 'queue_player.dart';
 
@@ -12,6 +13,7 @@ class Halfway {
     this.partId,
     required this.position,
     this.tracks = const TrackChoice(),
+    this.trace,
   });
 
   factory Halfway.fromJson(Map<String, Object?> json) => Halfway(
@@ -25,6 +27,10 @@ class Halfway {
       subtitleIndex: json['subtitle'] as int?,
       secondSubtitleIndex: json['secondSubtitle'] as int?,
     ),
+    trace: switch (json['trace']) {
+      final Map<String, Object?> trace => TitleTrace.fromJson(trace),
+      _ => null,
+    },
   );
 
   /// A film in several files counts once.
@@ -38,6 +44,9 @@ class Halfway {
   final Duration position;
   final TrackChoice tracks;
 
+  /// What the server was to have of it once it had heard of the end. Null where it keeps no place, or did not know better.
+  final TitleTrace? trace;
+
   Map<String, Object?> toJson() => {
     'items': itemIds,
     'index': index,
@@ -47,6 +56,7 @@ class Halfway {
     'audio': ?tracks.audioIndex,
     'subtitle': ?tracks.subtitleIndex,
     'secondSubtitle': ?tracks.secondSubtitleIndex,
+    'trace': ?trace?.toJson(),
   };
 }
 
@@ -71,8 +81,21 @@ class Comeback {
   final QueuePlayer _player;
   final Logger _logger;
 
+  /// Goes up whenever the app goes out of sight or is back.
+  int _turns = 0;
+
   /// The app is out of sight from now on.
   Future<void> leave() async {
+    final turn = ++_turns;
+    await _keep();
+    // By then the server has heard of the end, and has said what it makes of that.
+    await _player.followElsewhere();
+    if (turn == _turns) {
+      await _keep();
+    }
+  }
+
+  Future<void> _keep() async {
     if (_player.halfway case final Halfway halfway) {
       await _store.write(_key, jsonEncode({'account': _accountId, ...halfway.toJson()}));
     }
@@ -83,6 +106,7 @@ class Comeback {
 
   /// Someone starts the app who had closed it.
   Future<void> forget() async {
+    _turns++;
     if (_store.read(_key) != null) {
       await _store.write(_key, null);
     }

@@ -30,6 +30,7 @@ String? _describeNotice(PlaybackNotice event) => switch (event) {
   PlaybackNotice.pressMissing => t('player_notice_press'),
   PlaybackNotice.qualityLowered => t('player_notice_quality'),
   PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
+  PlaybackNotice.watchedElsewhere => t('player_notice_elsewhere'),
   _ => null,
 };
 

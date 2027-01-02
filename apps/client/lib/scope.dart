@@ -898,6 +898,8 @@ class Session {
   );
 
   /// Watching together with others.
+  late final elsewhere = ElsewhereWatch(events: events, player: player);
+
   late final syncPlay = SyncPlay(
     client: client,
     events: events,

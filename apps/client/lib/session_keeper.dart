@@ -124,6 +124,7 @@ class SessionKeeper {
     _session.notices.start();
     _session.commands.start();
     _session.syncPlay.start();
+    _session.elsewhere.start();
     _session.devices.start();
     _session.names.start(isBusy: () => _player.isWatching || !_isSeen());
     _session.keptRows.start(isBusy: () => _player.isWatching);
@@ -142,6 +143,7 @@ class SessionKeeper {
     _session.names.stop();
     _session.keptRows.stop();
     _session.devices.stop();
+    _session.elsewhere.stop();
     _session.syncPlay.stop();
     _session.commands.stop();
     _session.notices.stop();

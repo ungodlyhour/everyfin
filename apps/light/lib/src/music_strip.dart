@@ -14,6 +14,7 @@ class MusicStrip {
       session.listening.song.listen((_) => _onSong()),
       session.listening.starts.listen((_) => _onStart()),
       session.listening.notices.listen(_tell).cancel,
+      session.playback.notices.listen(_onPlayback).cancel,
       session.playback.state.listen((_) => update()),
       session.listening.lyrics.listen((_) => update()),
       session.listening.isFetching.listen((_) => changed()),
@@ -76,6 +77,13 @@ class MusicStrip {
     if (song != null || !isSameList || !player.hasVideo) return changed();
     app._bringUp(session);
     changed();
+  }
+
+  /// A book goes on from any page, and its own may never have been open. A video says this itself.
+  void _onPlayback(PlaybackNotice notice) {
+    if (notice == PlaybackNotice.watchedElsewhere && !session.player.hasVideo) {
+      app.toasts.show(t('player_notice_elsewhere'), subject: 'player');
+    }
   }
 
   /// The page of the song asks about the sleep timer itself. Anywhere else it is only said, once.

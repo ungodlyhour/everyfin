@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
+import '../open_question.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../report.dart';
@@ -14,6 +15,7 @@ import 'anew_session.dart';
 import 'connection.dart';
 import 'custom_quality.dart';
 import 'device_profile.dart';
+import 'elsewhere.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'inner_subtitles.dart';
@@ -54,7 +56,13 @@ enum PlaybackNotice {
 
   /// See [PlayerInterrupted.needsPress].
   pressMissing,
+
+  /// See [Playback.followTo].
+  watchedElsewhere,
 }
+
+/// When somebody hears that it waits at another place than they have left it here.
+enum _PlaceNews { withPicture, withPlay }
 
 /// What is known about a video in HDR on this screen.
 enum _HdrLook {
@@ -402,6 +410,12 @@ class Playback {
   /// Where the part begins that was watched in one go up to here. Null after a jump, until the picture moves there.
   Duration? _watchedFrom;
 
+  /// That it waits at a place that nobody has seen here. Null where there is nothing to say, see [followTo].
+  _PlaceNews? _placeNews;
+
+  /// See [leaveOver].
+  bool _isOverElsewhere = false;
+
   /// See [returnTo]. What was asked for, and what came of it. With [isThere] the player waits at that place already. A null
   /// [to] says that nothing is found yet for what was asked for last.
   _WayBack? _wayBack;
@@ -565,7 +579,8 @@ class Playback {
 
   /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one, and [automaticBitrate]
   /// see [BitrateLimit.automatic]. For a title that is on this device there is [findLimit] instead, which is only asked
-  /// when the server has to help after all. With [areTracksChosen], someone picked [tracks] by hand.
+  /// when the server has to help after all. With [areTracksChosen], someone picked [tracks] by hand. The [news]
+  /// of it is what became of it on other devices, where [from] may be from as well.
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
@@ -577,6 +592,7 @@ class Playback {
     Future<BitrateLimit> Function()? findLimit,
     String? entryId,
     bool areTracksChosen = false,
+    Elsewhere news = Elsewhere.unchanged,
   }) async {
     final attempt = ++_attempt;
     // Closed first, so that the last report still describes the previous item.
@@ -601,6 +617,11 @@ class Playback {
     _marks = item.mediaSources.length > 1 ? null : item.userData;
     position.value = reach.value = from;
     _watchedFrom = null;
+    _placeNews = news == Elsewhere.moved ? _PlaceNews.withPicture : null;
+    if (news == Elsewhere.forgotten) {
+      unawaited(_reporter.forget(item.id!));
+    }
+    _isOverElsewhere = false;
     _forgetReturn();
     subtitleOffset.value = Duration.zero;
     _areSubtitlesDrawnIn = false;
@@ -1002,6 +1023,7 @@ class Playback {
 
     _movedAt = _seenAt = _now();
     _set(phase: PlaybackPhase.playing);
+    _tellPlaceNews();
     _showSubtitle();
     if (_wayBack != null || _returning != null) {
       await _goBack(session);
@@ -1149,6 +1171,24 @@ class Playback {
         _ => false,
       };
       await _jumpTo(isLiveFound ? target : landing);
+    }
+  }
+
+  /// Waits at [place] from now on, because someone has gone on to there on another device. They are told so once they are
+  /// back, which is when it is shown again or goes on.
+  Future<void> followTo(Duration place) {
+    _placeNews = _PlaceNews.withPlay;
+    _reporter.takePlace(place);
+    return seekTo(place);
+  }
+
+  /// Whoever chooses a place by hand knows where that is.
+  void dropPlaceNews() => _placeNews = null;
+
+  void _tellPlaceNews() {
+    if (_placeNews != null) {
+      _placeNews = null;
+      _notices.add(PlaybackNotice.watchedElsewhere);
     }
   }
 
@@ -1933,6 +1973,7 @@ class Playback {
   /// Shows the picture again that [suspend] took away, and leaves it to [play] to carry on.
   Future<void> showAgain() async {
     if (state.value.phase == PlaybackPhase.paused && _session == null) {
+      _placeNews = _placeNews == null ? null : _PlaceNews.withPicture;
       await _open();
     }
   }
@@ -2014,6 +2055,9 @@ class Playback {
     }
   }
 
+  /// What is on was watched to its end on another device, and [stop] is next. The server is not told where it was left here.
+  void leaveOver() => _isOverElsewhere = true;
+
   /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
@@ -2021,7 +2065,7 @@ class Playback {
     isPaused.value = false;
     _restsSince = _watchedFrom = null;
     _forgetReturn();
-    final place = _untoldPlace;
+    final place = _isOverElsewhere ? null : _untoldPlace;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
     unawaited(_reporter.end(place: place));
@@ -2033,6 +2077,39 @@ class Playback {
 
   /// Completes when the player of whatever was on is closed, which can take longer than [stop] waits.
   Future<void> get closed => _turns.take(() async {});
+
+  /// See [PlaybackReporter.toldPlace].
+  Duration? get toldPlace => _reporter.toldPlace;
+
+  /// See [PlaybackReporter.furthestTold].
+  Duration get furthestTold => _reporter.furthestTold;
+
+  /// See [PlaybackReporter.leftPlaying].
+  LeftPlaying? get leftPlaying => _reporter.leftPlaying;
+
+  /// See [PlaybackReporter.starts].
+  int get startsTold => _reporter.starts;
+
+  /// See [PlaybackReporter.elsewhere].
+  set elsewhere(OpenQuestion question) => _reporter.elsewhere = question;
+
+  /// See [PlaybackReporter.giveWay]. Returns whether it has.
+  Future<bool> giveWay() async {
+    await _reporter.giveWay(state.value.item!.id!, isPaused: isPaused.value);
+    return _reporter.isAside;
+  }
+
+  /// See [PlaybackReporter.forget].
+  Future<void> forget() => _reporter.forget(state.value.item!.id!);
+
+  /// See [PlaybackReporter.isForgotten].
+  bool get isForgotten => _reporter.isForgotten;
+
+  /// See [PlaybackReporter.isAside].
+  bool get isAside => _reporter.isAside;
+
+  /// See [TitlesHere.isUntold].
+  bool isUntold(String itemId) => _planner.isUntold(itemId);
 
   /// Completes when the server knows all there is to tell so far.
   Future<void> get reported => _reporter.isDone;
@@ -2754,6 +2831,9 @@ class Playback {
     unawaited(_applySpeed());
     if (_session case GrowingSession(hasMissedStart: true)) {
       _notices.add(PlaybackNotice.startMissed);
+    }
+    if (_placeNews == _PlaceNews.withPicture || !isPaused.value) {
+      _tellPlaceNews();
     }
     // A seek made while loading moved the position after it was used.
     if ((aim ?? position.value) != _openedAt) {
@@ -3998,7 +4078,7 @@ class Playback {
 
   void _reportProgress() {
     final plan = _plan;
-    if (plan == null || !_isStarted) {
+    if (plan == null || !_isStarted || _isOverElsewhere) {
       return;
     }
 
@@ -4025,6 +4105,7 @@ class Playback {
     canSeek: canSeek,
     isAtEnd: isAtEnd,
     isLeftEarly: isLeftEarly,
+    isOverElsewhere: _isOverElsewhere,
     volume: volume.value,
   );
 

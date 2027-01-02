@@ -9,13 +9,16 @@ import '../constants.dart';
 import '../library/item_abilities.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
+import '../library/library_change.dart';
 import '../music/loudness.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
+import '../open_question.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'chapters.dart';
 import 'comeback.dart';
+import 'elsewhere.dart';
 import 'connection.dart';
 import 'custom_quality.dart';
 import 'language_wishes.dart';
@@ -91,6 +94,11 @@ enum PictureHiding {
   unseen,
 }
 
+/// What the server says became of a title on other devices, and what it has noted of that now.
+typedef _Found = ({Elsewhere news, UserItemDataDto? note});
+
+const _Found _nothingFound = (news: Elsewhere.unchanged, note: null);
+
 /// Plays a queue on the device's one player: opens each item, moves on at its end,
 /// and is what every remote controls, whether in the hand or on a phone.
 ///
@@ -115,6 +123,7 @@ class QueuePlayer {
        _person = person,
        _logger = logger,
        _now = now ?? DateTime.now {
+    playback.elsewhere = _elsewhere;
     playback.state.listen(_onPlayback);
     playback.releases.listen((_) => director == null && playback.isInterrupted ? unawaited(_carryOn()) : null);
     queue.state.listen(_onQueue);
@@ -192,6 +201,27 @@ class QueuePlayer {
 
   /// Goes up whenever somebody says whether it plays. What was to decide that later on then does so no more.
   int _wishes = 0;
+
+  /// Whether what is on here was watched on another device. What waits goes by the answer.
+  late final _elsewhere = OpenQuestion(_lookElsewhere, limit: elsewhereLimit);
+  DateTime? _lookedElsewhereAt;
+
+  /// Which of the [_wishes] has waited for that in vain. Nobody waits twice for one press.
+  int? _waited;
+
+  /// What the server had of the title that is on, or announced, when it was last asked [at], and the place it had been told
+  /// by then. What it has later is compared with that. Until it was asked, this is what the queue knew. The [count] says how
+  /// often it was begun without the starts that it was told from here.
+  ({String entryId, Duration? told, TitleNote note, int? count, bool isAsked, DateTime at})? _known;
+
+  /// The place that the server had of that title when it was opened, or when this last went to one from elsewhere.
+  Duration? _openedFrom;
+
+  /// When the clock last ran for what is on. It stands still while a computer sleeps, which not every one tells.
+  DateTime? _tickedAt;
+
+  /// Goes up with every place that someone chooses by hand.
+  int _places = 0;
 
   /// Goes up with everything someone asks to play, and when they stop. Whoever has to look something up first takes a
   /// number with [ask], and plays only while nobody has asked for anything since.
@@ -494,6 +524,9 @@ class QueuePlayer {
       partId: current == film ? null : current.item.id,
       position: playback.position.value,
       tracks: _tracksOn,
+      trace: current.item.isSong || playback.isUntold(current.item.id!)
+          ? null
+          : _trace(current, playback.position.value),
     );
   }
 
@@ -508,19 +541,22 @@ class QueuePlayer {
     );
   }
 
-  /// Lines up again what was left, and waits for someone to go on. Nothing when it is gone from the server.
+  /// Lines up again what was left, and waits for someone to go on. Nothing when it is gone from the server, or when it was
+  /// watched to its end elsewhere.
   Future<void> bringBack(Halfway left) async {
     final request = ask();
     final Halfway(:itemIds, :index, :partId, :position, :tracks) = left;
     final id = itemIds[index];
-    final (item, others, parts) = await (
+    final (item, others, parts, found) = await (
       // By itself, because the server lists no second version of a film.
       _titles.ask(_describe(id), () => _library.getItem(id)),
       _library.getItems([...itemIds.where((other) => other != id)]),
       partId == null ? Future.value(const <BaseItemDto>[]) : _extras.getParts(id),
+      _findLeft(left),
     ).wait;
     final isGone = partId != null && !parts.any((part) => part.id == partId);
-    if (request != asked.value || isGone) {
+    final news = found?.news ?? Elsewhere.unchanged;
+    if (request != asked.value || isGone || news == Elsewhere.over) {
       return;
     }
 
@@ -531,16 +567,374 @@ class QueuePlayer {
     if (partId != null) {
       _goToPart((files: parts, start: parts.indexWhere((part) => part.id == partId)));
     }
-    await openPaused(from: position, tracks: tracks);
+    final opened = _open(
+      from: news == Elsewhere.moved ? readNote(found!.note).place : position,
+      tracks: tracks,
+      isPaused: true,
+      news: news,
+    );
+    if (found == null) {
+      final TitleTrace(:note, :count) = left.trace!;
+      _know(queue.state.value.current!, note, count: count);
+      _elsewhere.raise();
+      // They have waited for that once.
+      _waited = _wishes;
+    }
+    await opened;
+  }
+
+  /// What became of what was [left] when the device ended the app. Null where nobody says so.
+  Future<_Found?> _findLeft(Halfway left) async {
+    final Halfway(:partId, :position, :trace) = left;
+    final itemId = partId ?? left.itemIds[left.index];
+    // A song has no place on the server, and of what was watched without the server that does not know yet.
+    if (trace == null) {
+      return _nothingFound;
+    }
+
+    try {
+      final found = await _judge(trace, itemId, versionId: left.tracks.sourceId).timeout(elsewhereLimit);
+      final (:news, :note) = found;
+      if (note == null) {
+        return found;
+      }
+
+      _clearOver(itemId, news: news, note: note);
+      final isOwnLater =
+          news == Elsewhere.moved && _isOwnLater(position, told: trace.told, there: readNote(note).place);
+      return (news: isOwnLater ? Elsewhere.unchanged : news, note: note);
+    } on Exception catch (error) {
+      // What is on this device comes back without the server, which is asked again while that waits.
+      _logger.debug('Nobody said what was watched elsewhere: $error');
+      return null;
+    }
   }
 
   /// Whoever comes back to a film sees where they left it, rather than black. A [director] and a channel start by
-  /// themselves where the others are.
+  /// themselves where the others are. Where they have watched on elsewhere meanwhile, they see that place, or nothing of
+  /// what is over.
   Future<void> showAgain() async {
-    if (hasVideo && director == null && !playback.state.value.isLive) {
+    await (_isElsewhereFirst ? followElsewhere() : null);
+    if (_hidden == null && hasVideo && director == null && !playback.state.value.isLive) {
       _lookBack();
       await playback.showAgain();
     }
+  }
+
+  /// Something was watched or marked, here or on another device. What waits here follows that, now or once it has the
+  /// player back, and what plays once it waits.
+  void hearOfElsewhere(LibraryChange change) {
+    final versionId = state.value.phase == QueuePhase.open ? playback.state.value.source?.id : null;
+    final item = _shared?.item;
+    // While something opens the server is asked for it anyway, and what it says now is of the last time it was on here.
+    if (item != null &&
+        state.value.phase != QueuePhase.loading &&
+        change.isAbout([
+          item,
+          BaseItemDto({'Id': versionId}),
+        ])) {
+      _elsewhere.raise();
+      if (_isWaiting && _hidden == null) {
+        unawaited(_elsewhere.ask());
+      }
+    }
+  }
+
+  /// What is on, or announced, if someone can go on with it elsewhere: it is theirs alone, and the server keeps their place.
+  QueueEntry? get _shared {
+    final isAnnounced = state.value.phase == QueuePhase.upNext;
+    final QueueState(:current, :after) = queue.state.value;
+    final entry = isAnnounced ? after : current;
+    final PlaybackState(:isLive, :isGrowing) = playback.state.value;
+    final isMoving = state.value.phase == QueuePhase.open && (isLive || isGrowing);
+    final isKept = entry != null && !entry.item.isSong && !entry.item.isTvChannel && !_isIntro(entry) && !isMoving;
+    return isKept && !isIdle && director == null && !isUnnoted.value ? entry : null;
+  }
+
+  /// Whether that waits for someone. What could not be opened is looked at when it is opened again.
+  bool get _isWaiting => switch (state.value.phase) {
+    QueuePhase.upNext => true,
+    QueuePhase.open => playback.isPaused.value || playback.state.value.phase == PlaybackPhase.failed,
+    _ => false,
+  };
+
+  /// For how long nobody has asked what became of it, or has seen it move.
+  Duration get _unasked {
+    final since = _known == null ? elsewhereLimit + leastElsewhere : _now().difference(_known!.at);
+    final isPaused = state.value.phase == QueuePhase.open && playback.state.value.phase == PlaybackPhase.paused;
+    final rested = isPaused ? playback.rested : since;
+    return rested < since ? rested : since;
+  }
+
+  /// Whether somebody may have gone on with it elsewhere. Within a moment nobody has got anywhere.
+  bool get _mayBeElsewhere => _elsewhere.isOpen && _shared != null && _unasked >= leastElsewhere;
+
+  /// Whether somebody who wants to go on waits for that first. What is opened again waits for it there.
+  bool get _isElsewhereFirst => _isWaiting && _mayBeElsewhere && _waited != _wishes;
+
+  /// Asks the server what has become of what waits here, where that is not known, and goes by it: what is over elsewhere is
+  /// over here too. Otherwise the server would take the old place for the newest, and what is over for begun.
+  ///
+  /// Nobody waits for that longer than [elsewhereLimit]. Where the answer comes later, and nobody has gone on by then, it
+  /// still counts.
+  Future<void> followElsewhere() async => _elsewhere.isOpen ? await _elsewhere.ask() : null;
+
+  /// While that is not known, it is asked again and again, and once soon after someone has paused. The server says then
+  /// what it makes of the place here, and its owner may have chosen how much of a title it takes for seen.
+  void _lookElsewhereWhenDue() {
+    final entry = _shared;
+    if (entry == null) {
+      // Nobody can be in this elsewhere, so the server goes on hearing of it.
+      return _elsewhere.settle(_elsewhere.number);
+    }
+    if (!_isWaiting || _hidden != null || playback.isAside) {
+      return;
+    }
+
+    final isNew = !_isKnown(entry) && (state.value.phase == QueuePhase.upNext || _unasked >= restBeforeLook);
+    final last = _lookedElsewhereAt;
+    final isDue = last == null || _now().difference(last) >= progressReportInterval || _known?.entryId != entry.id;
+    if ((_elsewhere.isOpen || isNew) && isDue) {
+      unawaited(_elsewhere.ask());
+    }
+  }
+
+  /// Nothing of an announced one was told.
+  Duration? get _toldPlace => state.value.phase == QueuePhase.open ? playback.toldPlace : null;
+
+  bool _isKnown(QueueEntry entry) => switch (_known) {
+    (:final entryId, :final told, :final isAsked, note: _, count: _, at: _) =>
+      isAsked && entryId == entry.id && told == _toldPlace,
+    null => false,
+  };
+
+  void _know(QueueEntry entry, TitleNote note, {required int? count, bool isAsked = true}) => _known = (
+    entryId: entry.id,
+    told: _toldPlace,
+    note: note,
+    count: count == null ? null : count - playback.startsTold,
+    isAsked: isAsked,
+    at: _now(),
+  );
+
+  /// What [item] says of itself. That is the note of a film, which does not tell whether another version was seen.
+  static TitleNote _readNote(BaseItemDto item, {String? versionId}) =>
+      (place: item.resumePosition, isPlayed: item.isPlayed || (versionId != null && versionId != item.id));
+
+  /// What the server makes of the [place] where this waits, as far as anybody knows. Null for one that it was not told.
+  TitleNote _expectNote(QueueEntry entry, Duration? place) {
+    final known = _known?.entryId == entry.id ? _known : null;
+    final PlaybackState(:source, :duration) = playback.state.value;
+    final (place: last, :isPlayed) = known?.note ?? _readNote(entry.item, versionId: source?.id);
+    // It calls a title seen once somebody here was close to the end, and that stays when they go back.
+    final wasPlayed =
+        isPlayed ||
+        (_toldPlace != null &&
+            expectNote(entry.item, playback.furthestTold, length: duration, isPlayed: false).isPlayed);
+    final isExact = place == null || (known != null && known.isAsked && known.told == place);
+    return isExact
+        ? (place: last, isPlayed: wasPlayed)
+        : expectNote(entry.item, place, length: duration, isPlayed: wasPlayed);
+  }
+
+  /// What to compare with later, for something that waits at [place].
+  TitleTrace _trace(QueueEntry entry, Duration? place) {
+    final isOpen = state.value.phase == QueuePhase.open;
+    final known = _known?.entryId == entry.id ? _known : null;
+    final had = _expectNote(entry, _toldPlace);
+    return TitleTrace(
+      note: _expectNote(entry, place),
+      length: isOpen ? playback.state.value.duration : entry.item.runtime ?? Duration.zero,
+      told: _toldPlace ?? had.place,
+      isKept: had.place > Duration.zero,
+      isForgotten: isOpen && playback.isForgotten,
+      opened: isOpen ? _openedFrom : null,
+      count: switch (known?.count) {
+        final int count => count + playback.startsTold,
+        null => null,
+      },
+      leftPlaying: isOpen ? _findLeftPlaying(since: known?.at) : null,
+    );
+  }
+
+  /// Once the server was asked after its patience was at an end, it does nothing more by itself.
+  LeftPlaying? _findLeftPlaying({required DateTime? since}) {
+    final left = playback.leftPlaying;
+    final isOver = left != null && since != null && since.difference(left.at) > silentSessionLimit;
+    return isOver ? null : left;
+  }
+
+  Future<UserItemDataDto?> _getNote(String itemId, {String? versionId}) async =>
+      pickNote(await _library.getNotes({?versionId, itemId}), itemId: itemId, versionId: versionId);
+
+  /// Whether someone has got further here than they had [there], which the server was not told. Nobody knows then which of
+  /// the two was later.
+  static bool _isOwnLater(Duration position, {required Duration? told, required Duration there}) =>
+      told != null && (position - told).abs() >= leastElsewhere && there < position;
+
+  Future<_Found> _findElsewhere(QueueEntry entry, {String? versionId}) async {
+    if (playback.isUntold(entry.item.id!)) {
+      return _nothingFound;
+    }
+
+    return _judge(_trace(entry, _toldPlace), entry.item.id!, versionId: versionId);
+  }
+
+  Future<_Found> _judge(TitleTrace trace, String itemId, {String? versionId}) async {
+    final counting = trace.leftPlaying == null ? Future.value(false) : _connection.isCounting();
+    final note = await _getNote(itemId, versionId: versionId);
+    return note == null ? _nothingFound : (news: trace.judge(note, at: _now(), isCounting: await counting), note: note);
+  }
+
+  Future<void> _lookElsewhere() async {
+    do {
+      final entry = _shared;
+      final number = _elsewhere.number;
+      if (entry == null) {
+        return _elsewhere.settle(number);
+      }
+      if (!_isWaiting) {
+        return;
+      }
+
+      _lookedElsewhereAt = _now();
+      final (hidden, places, phase) = (_hidden, _places, state.value.phase);
+      bool isOld() =>
+          entry != _shared || phase != state.value.phase || hidden != _hidden || places != _places || !_isWaiting;
+      // What an outage has cut off goes on by itself for whoever sits in front of it. Somebody who has turned to it
+      // elsewhere does not.
+      Future<void> leaveToSomebody() async => _isCutOff && !isOld() ? await playback.pause() : null;
+      try {
+        // The server has to hear first where it was left here.
+        await playback.reported.timeout(lastReportLimit, onTimeout: () {});
+        final told = _toldPlace;
+        // Right after that, a mark is what it makes of this place.
+        final isFirst = !_isKnown(entry) && _unasked < leastElsewhere;
+        final versionId = phase == QueuePhase.open ? playback.state.value.source?.id : null;
+        final found = await _findElsewhere(entry, versionId: versionId);
+        if (hidden != _hidden) {
+          return;
+        }
+        if (isOld() || told != _toldPlace) {
+          continue;
+        }
+
+        // What the queue knows of an announced one may be old.
+        final isNews = !isFirst || (phase == QueuePhase.open && found.news == Elsewhere.moved);
+        final from = playback.position.value;
+        if (isNews && await _follow(entry, found, isOld: isOld)) {
+          return;
+        }
+
+        // What the server had taken from here without an answer leads nowhere else.
+        final isTurnedTo =
+            found.news == Elsewhere.forgotten || (playback.position.value - from).abs() >= leastElsewhere;
+        await (isNews && isTurnedTo ? leaveToSomebody() : null);
+
+        _know(
+          entry,
+          found.note == null ? _expectNote(entry, told) : readNote(found.note),
+          count: found.note?.playCount,
+        );
+        if (hidden != null) {
+          // Whatever happens while nobody is here comes after this.
+          return;
+        }
+
+        // Nothing goes on by itself before this is known too.
+        if (phase == QueuePhase.open &&
+            await playback.giveWay().timeout(lastReportLimit, onTimeout: () => playback.isAside)) {
+          await leaveToSomebody();
+          // They are in it elsewhere, and may be anywhere by the time that this goes on.
+          return _elsewhere.raise();
+        }
+
+        _elsewhere.settle(number);
+        phase == QueuePhase.open ? playback.report() : null;
+      } on Exception catch (error) {
+        // It is asked again before this goes on.
+        _logger.debug('Nobody said what was watched elsewhere: $error');
+        return;
+      }
+    } while (_elsewhere.isOpen);
+  }
+
+  /// Goes by what was [found] of what waits here. Returns whether that is no longer there, or was old by then.
+  Future<bool> _follow(QueueEntry entry, _Found found, {required bool Function() isOld}) async {
+    final isAnnounced = state.value.phase == QueuePhase.upNext;
+    final (:place, isPlayed: _) = readNote(found.note);
+    switch (found.news) {
+      case Elsewhere.over:
+        final next = await _findUnseen(entry, since: found.note!.lastPlayedDate);
+        if (!isOld()) {
+          _clearOver(entry.item.id!, news: found.news, note: found.note!);
+          await _leaveOver(next);
+        }
+        return true;
+      case Elsewhere.moved when isAnnounced:
+        await _leaveOver(entry.item.withNote(found.note!));
+        return true;
+      case Elsewhere.moved when !_isOwnLater(playback.position.value, told: _toldPlace, there: place):
+        _offers.jump(from: playback.position.value, to: place);
+        _openedFrom = place;
+        await playback.followTo(place);
+        return isOld();
+      case Elsewhere.forgotten when !isAnnounced:
+        await playback.forget();
+        return isOld();
+      case _:
+        return false;
+    }
+  }
+
+  /// A report from here may have come after someone had seen it to its end, and then the server has a place of it again.
+  void _clearOver(String itemId, {required Elsewhere news, required UserItemDataDto note}) {
+    if (news == Elsewhere.over && readNote(note).place > Duration.zero) {
+      _library.setPlayed(note.itemId ?? itemId, isPlayed: true).ignore();
+    }
+  }
+
+  /// What is left to see after [seen] in the queue, which was at [since]. Null where that is nothing.
+  Future<BaseItemDto?> _findUnseen(QueueEntry seen, {required DateTime? since}) async {
+    final QueueState(:entries, :repeat) = queue.state.value;
+    final behind = [...entries.skip(entries.indexOf(seen) + 1).take(elsewhereAhead)];
+    final again = repeat == RepeatMode.repeatAll ? entries.first.item : null;
+    try {
+      // The rest of the same film, which the server lists nowhere.
+      final film = _films[seen.id];
+      for (final part in behind.takeWhile((entry) => film != null && _films[entry.id] == film)) {
+        final note = await _getNote(part.item.id!);
+        if (note == null || !(note.played ?? false)) {
+          return note == null ? part.item : part.item.withNote(note);
+        }
+      }
+
+      final others = [...behind.where((entry) => film == null || _films[entry.id] != film)];
+      final items = others.isEmpty
+          ? const <BaseItemDto>[]
+          : await _library.getItems([for (final entry in others) entry.item.id!]);
+      final next = findUnseen(items, since: since);
+      return next < 0 ? again : items[next];
+    } on Exception catch (error) {
+      _logger.debug('What comes next was not looked at: $error');
+      return behind.firstOrNull?.item ?? again;
+    }
+  }
+
+  /// Gives up what waits here as if it had ended here, for the pages behind it to stand on what comes [next].
+  Future<void> _leaveOver(BaseItemDto? next) {
+    final QueueState(:current, :entries, :index) = queue.state.value;
+    final upTo = entries.indexWhere((entry) => entry.item.id == next?.id, index + 1);
+    final last = LastPlayed(
+      item: current!.item,
+      versionId: playback.state.value.source?.id,
+      upNext: next,
+      position: next?.resumePosition ?? Duration.zero,
+      played: {for (final entry in entries.take(upTo < 0 ? index + 1 : upTo)) entry.item.id!},
+    );
+    // First, because whoever hears that nothing is on may stop it once more.
+    playback.leaveOver();
+    return _end(last: last);
   }
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
@@ -548,16 +942,26 @@ class QueuePlayer {
 
   /// Goes on with whatever waits: a video that is paused, the next episode, or what failed.
   Future<void> unpause() async {
-    _wishes++;
+    final wish = ++_wishes;
+    _doubtWhatWasCutOff();
+    if (_isElsewhereFirst) {
+      await followElsewhere();
+      if (wish != _wishes || isIdle) {
+        return;
+      }
+
+      _waited = _elsewhere.isOpen ? wish : null;
+    }
+
     if (state.value.phase == QueuePhase.upNext) {
-      return next();
+      return _next();
     }
 
     if (hasFailed) {
       _lookBack();
       // It would open paused after a press on pause since.
       await playback.play();
-      return retry();
+      return _retry();
     }
 
     await (director?.unpause() ?? _carryOn());
@@ -644,6 +1048,10 @@ class QueuePlayer {
   bool get canSeek => playback.canSeek && !(director != null && playback.state.value.isLive);
 
   Future<void> seekTo(Duration position) {
+    // Whoever chooses a place wants to be there, wherever else they have been.
+    _places++;
+    _elsewhere.settle(_elsewhere.number);
+    playback.dropPlaceNews();
     _offers.jump(from: playback.position.value, to: position);
     return director?.seekTo(position) ?? playback.seekTo(position);
   }
@@ -679,6 +1087,11 @@ class QueuePlayer {
   }
 
   Future<void> next() {
+    _waited = null;
+    return _next();
+  }
+
+  Future<void> _next() {
     if (state.value.isAskingToGoOn) {
       _stillWatching.touch();
     }
@@ -701,6 +1114,8 @@ class QueuePlayer {
     }
 
     final isAfterIntros = _isIntro(queue.state.value.current) && !_isIntro(entry);
+    final isAnnounced = state.value.phase == QueuePhase.upNext && entry == queue.state.value.after;
+    final isElsewhereFirst = isAnnounced && _mayBeElsewhere;
     if (!queue.goTo(entry)) {
       return;
     }
@@ -711,6 +1126,10 @@ class QueuePlayer {
       _introIds = const {};
     }
     unawaited(_addEpisodeBefore(entry!));
+    if (isElsewhereFirst) {
+      return _openOnceMore(from: null, previous: playback.state.value);
+    }
+
     await (isAfterIntros ? _open(tracks: _tracksAfterIntros) : _open(from: null, previous: playback.state.value));
   }
 
@@ -948,11 +1367,30 @@ class QueuePlayer {
   /// Tells that someone is there. Call it for every key they press, here or on a phone.
   void noteActivity() => _stillWatching.touch();
 
-  Future<void> retry() async {
+  Future<void> retry() {
+    _waited = null;
+    return _retry();
+  }
+
+  Future<void> _retry() async {
     final canGoOn = state.value.phase == QueuePhase.open && playback.state.value.source != null;
     if (!canGoOn) {
       // A group says when to go on.
       return _openAgain(isPaused: director != null || playback.isPaused.value);
+    }
+
+    _doubtWhatWasCutOff();
+    if (_isElsewhereFirst) {
+      final (attempt, wishes, isPaused) = (_attempt, _wishes, playback.isPaused.value);
+      await followElsewhere();
+      if (attempt != _attempt || _hidden != null) {
+        return;
+      }
+
+      if (!isPaused && wishes == _wishes) {
+        // Whoever asked for it is here, also where somebody was in it elsewhere.
+        await playback.play();
+      }
     }
 
     _lookBack();
@@ -963,6 +1401,9 @@ class QueuePlayer {
       state.value.failure is ServerUnreachable ||
       (state.value.phase == QueuePhase.open && playback.state.value.problem == PlaybackProblem.serverUnreachable);
 
+  /// The server has ended its session by then, and says nothing of somebody who only goes on elsewhere.
+  void _doubtWhatWasCutOff() => _isCutOff && _unasked >= leastElsewhere ? _elsewhere.raise() : null;
+
   void _noteOutage() {
     final entry = queue.state.value.current;
     if (entry == null || !_isCutOff) {
@@ -971,6 +1412,9 @@ class QueuePlayer {
     }
 
     final now = _now();
+    if (_outage?.entry != entry) {
+      _elsewhere.raise();
+    }
     final outage = _outage?.entry == entry ? _outage! : (entry: entry, since: now);
     _outage = outage;
     awaitsServer.value = now.difference(outage.since) <= outageLimit;
@@ -993,7 +1437,16 @@ class QueuePlayer {
     _askedAt = now;
     final isBack = await _connection.isReady();
     _isAsking = false;
-    if (isBack && _isCutOff && _hidden == null && entry == queue.state.value.current) {
+    bool isCutOff() => _isCutOff && _hidden == null && entry == queue.state.value.current;
+    if (isBack && isCutOff() && _isWaiting && (_mayBeElsewhere || _elsewhere.isAwaited)) {
+      await followElsewhere();
+    }
+    if (_isWaiting && (_mayBeElsewhere || (playback.isAside && !playback.isPaused.value))) {
+      // Nobody has asked for it, so it goes on neither without an answer nor while somebody is in it elsewhere. Where it
+      // only waits, its picture comes back.
+      return;
+    }
+    if (isBack && isCutOff()) {
       await retry();
     }
   }
@@ -1024,10 +1477,10 @@ class QueuePlayer {
     });
   }
 
-  Future<void> _end() async {
+  Future<void> _end({LastPlayed? last}) async {
     _volumeRest?.cancel();
     _device.volume.value = _ownLevel;
-    lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
+    lastPlayed.value = last ?? _findLastPlayed() ?? lastPlayed.value;
     sleep.forgetPast();
     _attempt++;
     offer.value = null;
@@ -1054,7 +1507,16 @@ class QueuePlayer {
     final tracks = _tracksOn;
     lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
     _attempt++;
-    _openAgain = ({required isPaused}) => _open(from: from, tracks: tracks, isPaused: isPaused);
+    final current = queue.state.value.current!;
+    _known = (
+      entryId: current.id,
+      told: null,
+      note: _expectNote(current, from),
+      count: _known?.entryId == current.id ? _known!.count : null,
+      isAsked: true,
+      at: _now(),
+    );
+    _openAgain = ({required isPaused}) => _openOnceMore(from: from, tracks: tracks, isPaused: isPaused);
     offer.value = null;
     state.value = QueuePlayerState(phase: QueuePhase.failed, item: state.value.item, failure: const TimeIsOver());
     await playback.stop();
@@ -1129,7 +1591,13 @@ class QueuePlayer {
       // The queue is still fetching the film. Pause the pending start as well.
       await playback.pause();
     }
-    await playback.suspend();
+    final suspended = playback.suspend();
+    // Only now, for the server to hear where it was left.
+    _elsewhere
+      ..raise()
+      ..drop();
+    unawaited(_elsewhere.ask());
+    await suspended;
     if (_hidden != null) {
       playback.rest();
     }
@@ -1146,10 +1614,21 @@ class QueuePlayer {
     if (_hidden case final Completer<bool> hidden) {
       final isSoon = _now().difference(_hiddenAt!) < musicReturnLimit;
       _hidden = null;
+      _tickedAt = null;
+      _elsewhere.drop();
       hidden.complete(isSoon);
       if (_isMusicCut && isSoon) {
-        unawaited(_carryOn());
+        unawaited(_carryOnAfterCut());
       }
+    }
+  }
+
+  /// A book may have been listened to elsewhere since.
+  Future<void> _carryOnAfterCut() async {
+    final wishes = _wishes;
+    await (_isElsewhereFirst ? followElsewhere() : null);
+    if (wishes == _wishes && !isIdle) {
+      await _carryOn();
     }
   }
 
@@ -1207,6 +1686,14 @@ class QueuePlayer {
   }
 
   Future<void> _turnInto(BaseItemDto item) async {
+    if (_isWaiting && _isElsewhereFirst) {
+      final attempt = _attempt;
+      await followElsewhere();
+      if (attempt != _attempt) {
+        return;
+      }
+    }
+
     final hasOpened = await playback.turnInto(
       item,
       findLimit: () => _getLimit(isMusic: item.isHeard),
@@ -1307,6 +1794,12 @@ class QueuePlayer {
     }
 
     _count();
+    final now = _now();
+    if (_isWaiting && _tickedAt != null && now.difference(_tickedAt!) >= leastElsewhere) {
+      _elsewhere.raise();
+    }
+    _tickedAt = now;
+    _lookElsewhereWhenDue();
     if (playback.state.value.phase == PlaybackPhase.paused) {
       _lookBack();
     }
@@ -1373,6 +1866,7 @@ class QueuePlayer {
     PlaybackState? previous,
     bool isFirst = false,
     bool isPaused = false,
+    Elsewhere news = Elsewhere.unchanged,
   }) async {
     if (_isClosed) {
       return;
@@ -1382,9 +1876,11 @@ class QueuePlayer {
     final entry = queue.state.value.current!;
     final chosen = _dress(entry.item);
     _openAgain = ({required isPaused}) =>
-        _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
+        _openOnceMore(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _extrasFor = null;
     _isNextChosen = false;
+    _tickedAt = null;
+    _elsewhere.settle(_elsewhere.number);
     _instead = null;
     _expected = null;
     _offers.begin();
@@ -1392,6 +1888,13 @@ class QueuePlayer {
     chapters.value = const [];
     parts.value = const [];
     state.value = QueuePlayerState(phase: QueuePhase.loading, item: chosen);
+    _know(
+      entry,
+      _readNote(entry.item, versionId: tracks.sourceId),
+      count: entry.item.userData?.playCount,
+      isAsked: false,
+    );
+    _openedFrom = entry.item.resumePosition;
     // The previous item must not run on, or even end, while the next one loads.
     final stopped = playback.stop();
     if (isPaused) {
@@ -1433,6 +1936,10 @@ class QueuePlayer {
       final known = await _titles.take(_describe(chosen.id!), () => _library.getItem(chosen.id!));
       // Whoever chose a track chose it among those that the server has.
       final found = tracks.hasTrack ? known : playback.describeHere(known);
+      if (attempt == _attempt && !_elsewhere.isOpen) {
+        _know(entry, _readNote(known, versionId: tracks.sourceId), count: known.userData?.playCount);
+        _openedFrom = known.resumePosition;
+      }
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
       final named = found.type == BaseItemKind.recording ? BaseItemDto({...found.json, 'Name': ?chosen.name}) : found;
       final item = _likewise(chosen, [named]).single;
@@ -1449,10 +1956,23 @@ class QueuePlayer {
         return await _playIntros(leadingUp, tracks: tracks);
       }
 
+      final meanwhile = await _findBeforeOpening(entry, versionId: tracks.sourceId);
+      if (attempt != _attempt) {
+        return;
+      }
+
+      final Elsewhere since = meanwhile.news == Elsewhere.unchanged ? news : meanwhile.news;
+      if (since == Elsewhere.over) {
+        final next = await _findUnseen(entry, since: meanwhile.note!.lastPlayedDate);
+        _clearOver(item.id!, news: since, note: meanwhile.note!);
+        return attempt == _attempt ? await _leaveOver(next) : null;
+      }
+
       state.value = QueuePlayerState(phase: QueuePhase.open, item: item);
       unawaited(_addParts(entry, item));
       final isAgain = previous?.phase == PlaybackPhase.ended && previous?.item?.id == item.id;
       final wasLeft = item.type == BaseItemKind.audioBook && !isAgain;
+      final there = meanwhile.news == Elsewhere.moved ? readNote(meanwhile.note).place : null;
       await _applyLoudness();
       if (attempt != _attempt) {
         return;
@@ -1465,7 +1985,7 @@ class QueuePlayer {
       playback.setPictureShape(_device.pictureShape.value);
       await playback.start(
         item,
-        from: from ?? (wasLeft ? item.resumePosition : Duration.zero),
+        from: there ?? from ?? (wasLeft ? item.resumePosition : Duration.zero),
         tracks: _findTracks(item, picked: tracks, previous: previous),
         maxBitrate: limit?.chosen,
         measuredBitrate: limit?.measured,
@@ -1474,6 +1994,7 @@ class QueuePlayer {
         findLimit: limits == null || place != _connection.place ? () => _getLimit(isMusic: item.isHeard) : null,
         entryId: entry.id,
         areTracksChosen: tracks.isAny,
+        news: since,
       );
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
@@ -1490,6 +2011,42 @@ class QueuePlayer {
       }
 
       state.value = QueuePlayerState(phase: QueuePhase.failed, item: chosen, failure: error);
+    }
+  }
+
+  /// What failed, was held back or was announced opens as it was asked for. Whatever may have happened to it meanwhile is still to be found
+  /// out.
+  Future<void> _openOnceMore({
+    required Duration? from,
+    TrackChoice tracks = const TrackChoice(),
+    PlaybackState? previous,
+    bool isFirst = false,
+    bool isPaused = false,
+  }) {
+    final (isOpen, known) = (_elsewhere.isOpen, _known);
+    final opened = _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
+    if (isOpen) {
+      _elsewhere.raise();
+      _known = known;
+    }
+    return opened;
+  }
+
+  /// What became of a title while it could not be opened, or while nobody saw the app.
+  Future<_Found> _findBeforeOpening(QueueEntry entry, {String? versionId}) async {
+    if (!_elsewhere.isOpen || entry != _shared || _waited == _wishes) {
+      return _nothingFound;
+    }
+
+    final number = _elsewhere.number;
+    try {
+      final found = await _findElsewhere(entry, versionId: versionId).timeout(elsewhereLimit);
+      _elsewhere.settle(number);
+      return found;
+    } on Exception catch (error) {
+      // It is asked again while it waits.
+      _logger.debug('Nobody said what was watched elsewhere: $error');
+      return _nothingFound;
     }
   }
 
@@ -1829,6 +2386,7 @@ class QueuePlayer {
     }
 
     _ended = queue.state.value.current;
+    _elsewhere.settle(_elsewhere.number);
     _countdown = upNextCountdown;
     _countedAt = _now();
     state.value = QueuePlayerState(
@@ -1837,6 +2395,7 @@ class QueuePlayer {
       secondsLeft: isAutomatic ? _countdown.inSeconds : null,
       isAskingToGoOn: _profile.isAutoplayOn.value && !isAutomatic,
     );
+    _know(next, _readNote(next.item), count: next.item.userData?.playCount, isAsked: false);
     _prepareNext();
   }
 
@@ -1850,7 +2409,7 @@ class QueuePlayer {
     }
 
     final now = _now();
-    if (_hidden == null) {
+    if (_hidden == null && !(_mayBeElsewhere && _elsewhere.isAwaited)) {
       _countdown -= now.difference(_countedAt!);
     }
     _countedAt = now;

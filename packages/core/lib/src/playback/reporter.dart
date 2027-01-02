@@ -6,8 +6,10 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library_change.dart';
 import '../observable.dart';
+import '../open_question.dart';
 import '../ports.dart';
 import 'channel_seats.dart';
+import 'elsewhere.dart';
 import 'kept_channel.dart';
 import 'open_streams.dart';
 import 'planner.dart';
@@ -49,6 +51,7 @@ class PlaybackSnapshot {
     this.canSeek = true,
     this.isAtEnd = false,
     this.isLeftEarly = false,
+    this.isOverElsewhere = false,
     this.volume = const PlaybackVolume(),
   });
 
@@ -72,6 +75,9 @@ class PlaybackSnapshot {
 
   /// Stopped before the end of a video whose length the server does not know yet.
   final bool isLeftEarly;
+
+  /// Watched to the end on another device. The server knows better than this one where that left it.
+  final bool isOverElsewhere;
 }
 
 /// Tells the server what is playing. Reports go out in order, and a failed one
@@ -127,6 +133,59 @@ class PlaybackReporter {
 
   /// The last it noted of the title that is on, also while the stream of that is closed for a while.
   PlaybackSnapshot? _noted;
+
+  /// The last place in this title that the server took. When it begins the server takes none.
+  Duration? _told;
+
+  /// Where the server knows somebody to be in the title that is on. Null as long as it has heard of no place.
+  Duration? get toldPlace => _told;
+
+  /// The furthest that it took of this title from here. From some place on it calls a title seen, and that stays so for
+  /// somebody who goes back from there.
+  Duration get furthestTold => _furthest;
+  Duration _furthest = Duration.zero;
+
+  /// Goes up with every start that the server took, which counts each of them.
+  int get starts => _starts;
+  int _starts = 0;
+
+  void _noteTold(Duration place) {
+    _told = place;
+    _furthest = place > _furthest ? place : _furthest;
+  }
+
+  /// The server has [place] from another device, and it waits here from now on as well.
+  void takePlace(Duration place) {
+    _told = place;
+    _isForgotten = false;
+  }
+
+  /// What may have been watched on another device without anybody here knowing. Null where nobody finds that out.
+  ///
+  /// The server takes every place that it hears of for the newest. So while this is open, it hears nothing of a title that
+  /// only waits here, except what keeps its conversion going.
+  OpenQuestion? elsewhere;
+
+  /// Whether the server hears nothing of what waits here until that goes on, see [giveWay] and [forget].
+  bool get isAside => _isOnElsewhere || _isForgotten;
+  bool get isForgotten => _isForgotten;
+  bool _isOnElsewhere = false;
+  bool _isForgotten = false;
+
+  /// Goes up with every report of something that plays, and [_restedAt] is how far that was when the server last heard that
+  /// it waits.
+  int _moves = 0;
+  int _restedAt = 0;
+
+  /// Goes up with every stop that is asked for.
+  int _stops = 0;
+
+  /// The last that the server took, where that was of something that plays and has a place. Where nothing more comes, it notes
+  /// that place again after a while, or one that it has counted on to since.
+  LeftPlaying? get leftPlaying => _leftPlaying;
+  LeftPlaying? _leftPlaying;
+  bool get _isResting => _moves == _restedAt;
+  bool get _isHeld => _isResting && (isAside || (elsewhere?.isOpen ?? false));
 
   /// The channel that the server knows to be open here.
   PlaybackPlan? _claimed;
@@ -365,18 +424,42 @@ class PlaybackReporter {
   Future<void> progress(PlaybackSnapshot snapshot) => _tell(snapshot);
 
   Future<void> _tell(PlaybackSnapshot snapshot) {
+    final moves = snapshot.isPaused ? _moves : ++_moves;
+    final (stops, since) = (_stops, _now());
     unawaited(_add(() => _catchUp(snapshot.plan)));
     return _enqueue(
       noted: () async {
+        if (stops != _stops && _isLate(since)) {
+          // The stop behind it says more, or knows that somebody may have gone on elsewhere since.
+          return;
+        }
+        if (snapshot.isPaused && _isHeld) {
+          return _keepGoing(snapshot.plan);
+        }
+
+        _isOnElsewhere = _isForgotten = false;
         _noted = snapshot;
+        _restedAt = snapshot.isPaused ? moves : _restedAt;
         final facts = _mapProgress(snapshot);
         final isFirst = !_isTold;
         _isTold = true;
-        await _keepAlive(
-          () => isFirst
-              ? _client.session.reportPlaybackStart(body: PlaybackStartInfo(facts.json))
-              : _client.session.reportPlaybackProgress(body: facts),
-        );
+        try {
+          await _keepAlive(
+            () => isFirst
+                ? _client.session.reportPlaybackStart(body: PlaybackStartInfo(facts.json))
+                : _client.session.reportPlaybackProgress(body: facts),
+          );
+        } on ServerUnreachable {
+          snapshot.isPaused ? elsewhere?.raise() : null;
+          rethrow;
+        }
+        final isLeftPlaying = !snapshot.isPaused && !snapshot.plan.isChannel;
+        _leftPlaying = isLeftPlaying ? (place: snapshot.position, at: _now()) : null;
+        if (isFirst) {
+          _starts++;
+        } else {
+          _noteTold(snapshot.position);
+        }
       },
       unnoted: () async {
         await _withdraw();
@@ -385,70 +468,154 @@ class PlaybackReporter {
     );
   }
 
-  /// A film's conversion ends once it is [closed], because the player would only ask for more of it. After a goodbye the app
-  /// may end at any moment. So a channel then goes back with this report alone, which takes the server longer.
-  Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed, bool isGoodbye = false}) => _enqueue(
+  /// The server has one place for each title, and would take the one where it waits here for the newest every few seconds,
+  /// while the same person watches it on another device. So it hears nothing more of this one until that goes on, or until
+  /// nobody is in it elsewhere when this is asked again.
+  Future<void> giveWay(String itemId, {required bool isPaused}) => _enqueue(
     noted: () async {
-      _isTold = false;
-      final PlaybackSnapshot(:plan) = snapshot;
-      final way = _drop(plan, isGoodbye: isGoodbye);
-      if (way.isLeftToServer) {
-        await _kept?.leave(plan.channel!);
-      }
-      // While there is something to end, a report that names it is only answered after the files are deleted.
-      if (plan.isShared) {
-        await _endBefore(plan, way);
-      }
-      try {
-        final stop = _mapStop(snapshot, way);
-        try {
-          await (plan.isChannel ? _reportStopped(stop) : _reportPlace(stop));
-        } finally {
-          // That report does not name it then, so this is its only way back, whether or not the server heard of the stop.
-          if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
-            await _closeUnclaimed(channel);
-          } else if (plan.channel case final OpenChannel channel when _isSeated && way.isByReport) {
-            await _reportEnd(channel, playSessionId: plan.playSessionId);
-          }
-        }
-        _strike(plan, way);
-        if (snapshot.isLeftEarly) {
-          await _undoPlayed(snapshot.itemId);
-        }
-        if (snapshot.isAtEnd) {
-          await _markVersion(snapshot);
-        }
-        _onStopped?.call(_describe(snapshot));
-      } finally {
-        // The place in a film goes first, because the app may be about to disappear.
-        if (!plan.isChannel) {
-          await closed;
-          await _endConversion(plan);
-        }
+      final isOnElsewhere = await _findElsewhere(itemId, isPaused: isPaused);
+      if (_isResting) {
+        _isOnElsewhere = isOnElsewhere;
+        await (isAside ? _leaveUnsaid(itemId) : null);
       }
     },
-    unnoted: () async {
-      try {
-        await _withdraw();
-      } finally {
-        await closed;
-        await _giveBack(snapshot.plan, isGoodbye: isGoodbye);
-      }
-    },
+    unnoted: () async {},
   );
 
-  Future<void> _reportStopped(PlaybackStopInfo stop) => _client.session.reportPlaybackStopped(body: stop);
+  /// Someone wants to go on with it no more, so the server hears nothing of its place until it goes on here after all.
+  Future<void> forget(String itemId) => _enqueue(
+    noted: () async {
+      if (_isResting) {
+        _isForgotten = true;
+        await _leaveUnsaid(itemId);
+      }
+    },
+    unnoted: () async {},
+  );
+
+  /// Out of what plays on the server as well. Of something that says no more it would note the last place after a while, also
+  /// where it has not heard of the stop.
+  Future<void> _leaveUnsaid(String itemId) async {
+    if (_isTold || _leftPlaying != null) {
+      _isTold = false;
+      await _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(itemId: itemId, failed: true));
+      _leftPlaying = null;
+    }
+  }
+
+  Future<bool> _findElsewhere(String itemId, {required bool isPaused}) async {
+    final sessions = await _client.session.getSessions();
+    final own = sessions.where((session) => session.deviceId == _client.identity.deviceId).firstOrNull;
+    // A device that went without a word still plays for the server, whose clock may be another one than this.
+    bool isSilent(SessionInfoDto other) => switch ((own?.lastActivityDate, other.lastPlaybackCheckIn)) {
+      (final DateTime now, final DateTime heard) => now.difference(heard) > silentElsewhereLimit,
+      _ => false,
+    };
+    // Where it only waits there too, whoever turned to it last is there.
+    bool isNewer(SessionInfoDto other) => switch ((own?.lastPausedDate, other.lastPausedDate)) {
+      // The server does not have it here any more. What an outage has cut off may be about to go on all the same.
+      _ when isAside || (isPaused && own?.nowPlayingItem?.id != itemId) => true,
+      (null, _) => false,
+      (_, null) => true,
+      (final DateTime here, final DateTime there) => there.isAfter(here),
+    };
+    return sessions.any(
+      (session) =>
+          session.userId == own?.userId &&
+          session.deviceId != own?.deviceId &&
+          session.nowPlayingItem?.id == itemId &&
+          (session.playState?.isPaused == true ? isNewer(session) : !isSilent(session)),
+    );
+  }
+
+  /// A film's conversion ends once it is [closed], because the player would only ask for more of it. After a goodbye the app
+  /// may end at any moment. So a channel then goes back with this report alone, which takes the server longer.
+  Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed, bool isGoodbye = false}) {
+    final (wasHeld, moves, since, number) = (_isHeld, _moves, _now(), elsewhere?.number ?? 0);
+    _stops++;
+    return _enqueue(
+      noted: () async {
+        _isTold = false;
+        _restedAt = moves;
+        final PlaybackSnapshot(:plan, :position) = snapshot;
+        // What is far from there was never told.
+        final isHeld = wasHeld && (isAside || (position - (_told ?? position)).abs() < leastElsewhere);
+        // By the time that a device wakes up again, somebody may have gone on elsewhere. Here it still has its place.
+        bool isKnownBetter() => snapshot.isOverElsewhere || isHeld || (_isDoubtedSince(number) && _isLate(since));
+        final way = _drop(plan, isGoodbye: isGoodbye);
+        if (way.isLeftToServer) {
+          await _kept?.leave(plan.channel!);
+        }
+        // While there is something to end, a report that names it is only answered after the files are deleted.
+        if (plan.isShared) {
+          await _endBefore(plan, way);
+        }
+        try {
+          PlaybackStopInfo map() => _mapStop(snapshot, way, isKnownBetter: isKnownBetter());
+          try {
+            final stop = plan.isChannel ? await _reportStopped(map()) : await _reportPlace(map);
+            _leftPlaying = null;
+            if (!(stop.failed ?? false)) {
+              _noteTold(position);
+            }
+          } finally {
+            // That report does not name it then, so this is its only way back, whether or not the server heard of the stop.
+            if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
+              await _closeUnclaimed(channel);
+            } else if (plan.channel case final OpenChannel channel when _isSeated && way.isByReport) {
+              await _reportEnd(channel, playSessionId: plan.playSessionId);
+            }
+          }
+          _strike(plan, way);
+          if (snapshot.isLeftEarly) {
+            await _undoPlayed(snapshot.itemId);
+          }
+          if (snapshot.isAtEnd) {
+            await _markVersion(snapshot);
+          }
+          _onStopped?.call(_describe(snapshot));
+        } finally {
+          // The place in a film goes first, because the app may be about to disappear.
+          if (!plan.isChannel) {
+            await closed;
+            await _endConversion(plan);
+          }
+        }
+      },
+      unnoted: () async {
+        try {
+          await _withdraw();
+        } finally {
+          await closed;
+          await _giveBack(snapshot.plan, isGoodbye: isGoodbye);
+        }
+      },
+    );
+  }
+
+  bool _isLate(DateTime since) => _now().difference(since) > stopRetryLimit;
+
+  bool _isDoubtedSince(int number) => switch (elsewhere) {
+    final OpenQuestion question => question.isOpen && question.number > number,
+    null => false,
+  };
+
+  Future<PlaybackStopInfo> _reportStopped(PlaybackStopInfo stop) async {
+    await _client.session.reportPlaybackStopped(body: stop);
+    return stop;
+  }
 
   /// Without this the server keeps the place of the last progress report, also of what was watched to the end. To say it
-  /// twice changes nothing, which is not so for a channel. Much later somebody may have gone on with it elsewhere.
-  Future<void> _reportPlace(PlaybackStopInfo stop) async {
-    final since = Stopwatch()..start();
+  /// twice changes nothing, which is not so for a channel. Much later somebody may have gone on with it elsewhere. Returns
+  /// what the server took of what [map] says of it by then.
+  Future<PlaybackStopInfo> _reportPlace(PlaybackStopInfo Function() map) async {
+    final since = _now();
     for (final delay in stopRetryDelays) {
       try {
-        return await _reportStopped(stop);
+        return await _reportStopped(map());
       } on ApiException catch (error) {
         final isRefused = error is RequestRejected && !error.isServerError;
-        if (isRefused || since.elapsed > stopRetryLimit) {
+        if (isRefused || _isLate(since)) {
           rethrow;
         }
 
@@ -456,7 +623,7 @@ class PlaybackReporter {
         await Future<void>.delayed(delay);
       }
     }
-    await _reportStopped(stop);
+    return _reportStopped(map());
   }
 
   /// For when nobody is to know any more what is on, and nothing is open that is reported anyway.
@@ -466,20 +633,24 @@ class PlaybackReporter {
   Future<void> end({Duration? place, bool isAtEnd = false}) => _enqueue(
     noted: () async {
       final noted = _noted;
-      _noted = null;
+      _noted = _told = null;
+      _furthest = Duration.zero;
+      _isOnElsewhere = _isForgotten = false;
+      _restedAt = _moves;
       if (noted == null || place == null) {
+        await (noted != null && _leftPlaying != null ? _leaveUnsaid(noted.itemId) : null);
         return;
       }
 
+      _leftPlaying = null;
       final PlaybackSnapshot(:itemId, :entryId, :plan) = noted;
-      await _reportPlace(
-        PlaybackStopInfo.of(
-          itemId: itemId,
-          playlistItemId: entryId,
-          mediaSourceId: plan.source.id,
-          positionTicks: place.inTicks,
-        ),
+      final stop = PlaybackStopInfo.of(
+        itemId: itemId,
+        playlistItemId: entryId,
+        mediaSourceId: plan.source.id,
+        positionTicks: place.inTicks,
       );
+      await _reportPlace(() => stop);
       if (isAtEnd) {
         await _markVersion(noted);
       }
@@ -558,7 +729,7 @@ class PlaybackReporter {
     if (noted.marks case final UserItemDataDto marks) {
       await _putBack(noted.itemId, marks);
     }
-    _noted = null;
+    _noted = _told = null;
     _onStopped?.call(_describe(noted));
   }
 
@@ -722,7 +893,7 @@ class PlaybackReporter {
     _kept?.strike(channel);
   }
 
-  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way) {
+  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way, {required bool isKnownBetter}) {
     final isGivenBack = way.isByReport && !_isSeated;
     return PlaybackStopInfo.of(
       itemId: snapshot.itemId,
@@ -733,7 +904,9 @@ class PlaybackReporter {
       playSessionId: snapshot.plan.isChannel && (isGivenBack || way == _WayBack.number)
           ? snapshot.plan.playSessionId
           : null,
-      positionTicks: snapshot.position.inTicks,
+      positionTicks: isKnownBetter ? null : snapshot.position.inTicks,
+      // Of one that failed the server notes nothing.
+      failed: isKnownBetter ? true : null,
     );
   }
 

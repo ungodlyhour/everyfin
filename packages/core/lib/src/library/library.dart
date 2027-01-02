@@ -114,6 +114,24 @@ class Library {
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
 
+  /// What is noted of these, by their ids and without those that the server has nothing of.
+  Future<Map<String, UserItemDataDto>> getNotes(Set<String> ids) async {
+    final notes = await Future.wait(ids.map(_getNote));
+    return {for (final (index, id) in ids.indexed) id: ?notes[index]};
+  }
+
+  Future<UserItemDataDto?> _getNote(String id) async {
+    try {
+      return await _client.userData.getItemUserData(itemId: id);
+    } on RequestRejected catch (error) {
+      if (error.isServerError) {
+        rethrow;
+      }
+
+      return null;
+    }
+  }
+
   /// Any video with its files, for what is the same for all of them. Null where this person sees none.
   Future<BaseItemDto?> findVideo() async {
     const query = ItemQuery(
