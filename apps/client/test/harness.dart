@@ -251,6 +251,9 @@ class FakePlayer implements VideoPlayer {
   int rests = 0;
   PlayerMissing? missing;
 
+  /// How many more times the server has nothing at the address it gave.
+  int refusals = 0;
+
   /// The subtitles that it finds in every file.
   List<InnerTrack> inside = const [];
 
@@ -273,6 +276,11 @@ class FakePlayer implements VideoPlayer {
   }) async {
     if (missing case final missing?) {
       throw missing;
+    }
+
+    if (refusals > 0) {
+      refusals--;
+      throw const StreamRefused('500');
     }
 
     sessions.add(FakeSession(uri)..inside = inside);

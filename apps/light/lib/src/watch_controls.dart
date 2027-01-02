@@ -34,6 +34,26 @@ String? _describeNotice(PlaybackNotice event) => switch (event) {
   _ => null,
 };
 
+/// Says that nothing comes from a channel while it is asked again, and no longer: "this channel" would be the next one. Returns
+/// what ends that.
+Action _tellSilence(App app, Playback playback) {
+  const subject = 'silence';
+  String? channel;
+  final heard = playback.notices.listen((notice) {
+    if (notice != PlaybackNotice.channelSilent) return;
+    channel = playback.state.value.item?.id;
+    app.toasts.show(t('player_notice_channel_silent'), subject: subject);
+  });
+  final seen = playback.state.listen((state) {
+    if (state.phase != PlaybackPhase.loading || state.item?.id != channel) app.toasts.remove(subject);
+  });
+  return () {
+    unawaited(heard.cancel());
+    seen();
+    app.toasts.remove(subject);
+  };
+}
+
 class _Controls implements _WatchBar {
   _Controls(this.page, this.session, this.mark) {
     bar = add(page.root, 'transport')..concealed = true;

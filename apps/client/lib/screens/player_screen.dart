@@ -164,6 +164,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final _lock = GlobalKey<VideoLockState>();
   late final List<void Function()> _stops;
   late final StreamSubscription<PlaybackNotice> _notices;
+
+  /// What says that nothing comes from a channel. It goes as soon as that is over: "this channel" would be the next one.
+  ({String? channel, Toast toast})? _silence;
   Timer? _hide;
   Timer? _offerEnd;
   Timer? _dimming;
@@ -363,6 +366,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    _endSilence();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
     FocusManager.instance.removeListener(_onFocus);
     _surface?.use = SurfaceUse.arrows;
@@ -454,6 +458,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onPlayback(PlaybackState state) {
+    if (state.phase != PlaybackPhase.loading || state.item?.id != _silence?.channel) {
+      _endSilence();
+    }
     // Paused from elsewhere, or by leaving the app, which takes the picture away as well.
     _areControlsWanted = _areControlsWanted || state.phase == PlaybackPhase.paused;
     _isDim = _isDim && state.phase == PlaybackPhase.playing;
@@ -552,7 +559,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void _onNotice(PlaybackNotice notice) => _say(switch (notice) {
+  void _onNotice(PlaybackNotice notice) {
+    final toast = Toast(_word(notice), subject: 'player');
+    if (notice == PlaybackNotice.channelSilent) {
+      _silence = (channel: _playback.state.value.item?.id, toast: toast);
+    }
+    _services.toasts.show(toast);
+  }
+
+  String _word(PlaybackNotice notice) => switch (notice) {
     PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
     PlaybackNotice.qualityLowered => t('player_notice_quality'),
     PlaybackNotice.codecTooSlow => t('player_notice_codec', {
@@ -563,7 +578,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.startMissed => t('player_notice_start'),
     PlaybackNotice.pressMissing => t('player_notice_press'),
     PlaybackNotice.watchedElsewhere => t('player_notice_elsewhere'),
-  });
+    PlaybackNotice.channelSilent => t('player_notice_channel_silent'),
+  };
+
+  void _endSilence() {
+    if (_silence case (channel: _, :final toast)) {
+      _silence = null;
+      _services.toasts.remove(toast);
+    }
+  }
 
   String _withWayOut(String notice) =>
       _menu.canDrawInSubtitles ? '$notice. ${t('player_notice_draw_in_subtitles')}' : notice;
@@ -1754,6 +1777,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _describe(PlaybackProblem? problem) => switch (problem) {
     PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
     PlaybackProblem.notAllowed => t('player_error_not_allowed'),
+    PlaybackProblem.channelSilent => t('player_error_channel_silent'),
     PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
     PlaybackProblem.systemTooOld => t('player_error_system_too_old', {'app': appName}),
     _ => _live.isOn ? t('player_error_channel') : t('player_error_unplayable'),

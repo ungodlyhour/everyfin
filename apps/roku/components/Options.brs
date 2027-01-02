@@ -225,4 +225,5 @@ sub endNotice()
     if m.notice = invalid then return
     m.top.removeChild(m.notice)
     m.notice = invalid
+    m.noticeAbout = invalid
 end sub

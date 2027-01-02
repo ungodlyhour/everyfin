@@ -7145,11 +7145,11 @@ sub wordTimeChecks()
 end sub
 
 ' The channel that is asked for does not come, however often. Without a list the server has opened it.
-sub failsToCome(status as integer, kind = "liveOpen" as string)
+sub failsToCome(status as integer, kind = "liveOpen" as string, codec = "h264" as string)
     p = m.tv.player
     for i = 0 to 3
         if p.failure <> invalid then return
-        if kind = "liveList" then channelOpens("empty")
+        if kind = "liveList" then channelOpens("empty",codec)
         m.top.reply = {kind:kind,turn:m.turn,status:status,index:p.ticket,data:invalid}
         onReply()
         if p.retry <> invalid
@@ -7243,6 +7243,35 @@ sub unopenedChecks()
     tuneAgain()
     failsToCome(0,"liveList")
     check(p.failure.message = m.words.player_error_channel and failureNames() = "again way report","one that has opened it is there, though nothing comes")
+    tuneAgain()
+    failsToCome(500,"liveList")
+    check(p.failure.message = m.words.player_error_channel_silent and failureNames() = "again","and when the server gets nothing from it, no other way of playing it helps")
+    check(m.notice = invalid,"which is all that is said then")
+    tuneAgain()
+    failsToCome(500,"liveList","mpeg2video")
+    check(p.failure.message = m.words.player_error_channel and failureNames() = "again way report","where the server has to convert it, that may be what fails")
+    tuneAgain()
+    failsToCome(500,"liveList","")
+    check(p.failure.message = m.words.player_error_channel_silent,"which nobody knows of a channel before its picture is known")
+    tuneAgain()
+    told = ""
+    for i = 1 to 3
+        channelOpens("empty")
+        m.top.reply = {kind:"liveList",turn:m.turn,status:500,index:p.ticket,data:invalid}
+        onReply()
+        if m.notice = invalid then told += "-" else told += "+"
+        m.tv.watch.now = p.retry
+        watchTick(p.retry)
+    end for
+    check(told = "-++","that nothing comes yet is said once the first wait was not enough")
+    watchKey("down")
+    check(m.notice = invalid,"and not over the next channel")
+    watchKey("up")
+    watchTick(m.tv.watch.now+1000)
+    p.way = "converted"
+    failsToCome(500,"liveList")
+    check(p.failure.message = m.words.player_error_channel and failureNames() = "again way report","who chose to have it converted is offered the other way")
+    p.way = invalid
     m.converts = false
     tuneAgain()
     failsToCome(500)
@@ -7289,9 +7318,9 @@ function channelOn() as object
     return m.tv.player
 end function
 
-sub channelOpens(session as string)
+sub channelOpens(session as string, codec = "h264" as string)
     p = m.tv.player
-    streams = [{type:"Video",index:0,codec:"h264",width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo",language:"eng"}]
+    streams = [{type:"Video",index:0,codec:codec,width:1920,height:1080},{type:"Audio",index:1,codec:"mp2",channelLayout:"stereo",language:"eng"}]
     streams.append(itemsOf(m.moreStreams))
     onReplyOf("liveOpen",{playSessionId:session,mediaSources:[{id:"source",liveStreamId:"tuner",container:"ts",bitrate:20000000,defaultAudioStreamIndex:1,transcodingUrl:"/live.m3u8",mediaStreams:streams}]},p.ticket)
     onReplyOf("liveStart",{},p.ticket)

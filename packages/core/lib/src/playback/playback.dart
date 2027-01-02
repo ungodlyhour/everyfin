@@ -59,6 +59,9 @@ enum PlaybackNotice {
 
   /// See [Playback.followTo].
   watchedElsewhere,
+
+  /// The server still gets nothing from the channel, and is asked again.
+  channelSilent,
 }
 
 /// When somebody hears that it waits at another place than they have left it here.
@@ -92,6 +95,9 @@ enum PlaybackProblem {
   serverUnreachable,
   notAllowed,
   unplayable,
+
+  /// The server gets nothing from the channel, in whichever way it is asked.
+  channelSilent,
   noPlayer,
   systemTooOld;
 
@@ -471,6 +477,12 @@ class Playback {
 
   /// How many times in a row a channel did not open.
   int _refusals = 0;
+
+  /// Whether the server said no to the channel as it is sent. Saying no to what it has to convert can be its own trouble.
+  bool _isRefusedAsSent = false;
+
+  /// See [_isCustomTried].
+  bool _isBegunAnew = false;
   DateTime? _reportedAt;
 
   /// Whether someone chose tracks that the server has not heard of yet in a way that makes it keep them.
@@ -747,10 +759,12 @@ class Playback {
     _forgetLine();
     _isCustomGivenUp = isCustomGivenUp;
     _delivery = _firstDelivery(item, source);
+    _isBegunAnew = _isMadeAnew;
     _indexHelp = _IndexHelp.unused;
     _apart = Duration.zero;
     _isCutListRefused = false;
     _refusals = 0;
+    _isRefusedAsSent = false;
     _refusedTo = null;
     _decoderLosses = 0;
     _givenToDecoder = null;
@@ -801,6 +815,10 @@ class Playback {
     final isFromHere = !_isServerWanted && item != null && _planner.isHere(item.id!, version: source);
     return !isFromHere && source != null && !(_custom?.isMetBy(source, mostNow: _bitrateLimit) ?? true);
   }
+
+  /// Whether the server is asked for what somebody put together. Its answer may be the first to say that the channel is like
+  /// that already, so it also counts how this began.
+  bool get _isCustomTried => _delivery == Delivery.converted && (_isBegunAnew || _isMadeAnew);
 
   /// Whether someone chose a codec that was too slow for the server the last time.
   bool get isCodecSkipped {
@@ -1315,6 +1333,16 @@ class Playback {
   /// What is tried next. Of a file that plays after all, the server's version has failed before.
   Delivery? get _nextDelivery =>
       _indexHelp == _IndexHelp.failed && _delivery == Delivery.original ? Delivery.converted : _delivery.next;
+
+  /// Whether nothing else can be tried for a channel: see [_recover].
+  bool get _isLastWay =>
+      _nextDelivery == null && _look != _HdrLook.converted && _givenToDecoder == null && !_isCustomTried;
+
+  /// Whether the server takes over the picture of the channel. What it does not know yet counts as that.
+  bool get _isAsSent {
+    final isPictureKept = _plan?.conversion?.isPictureKept ?? true;
+    return _delivery != Delivery.converted && (isPictureKept || _plan?.source.videoStream?.codec == null);
+  }
 
   /// Goes back to the file when what the server made of it does not play.
   bool _dropIndexHelp() {
@@ -3224,15 +3252,28 @@ class Playback {
     final attempt = _attempt;
     await _client.route.confirm();
     final isChannel = !_isStarted && (_plan?.isChannel ?? false);
+    final isSilent = isChannel && isServers;
+    if (isChannel && _isAsSent) {
+      _isRefusedAsSent = isServers;
+    }
     // Giving back a channel that is not shared takes long enough by itself, unless the server had nothing for it.
     if (isChannel && (isServers || _plan!.isShared)) {
-      await Future<void>.delayed(refusedChannelRest * ++_refusals);
+      _refusals++;
+      final isOver = isSilent && _refusals >= refusedChannelTries && _isLastWay;
+      final isToldOf = isSilent && !isOver && (_isRefusedAsSent || _isCustomTried);
+      // A line that was only busy is free after the first rest, which needs no word.
+      if (isToldOf && _refusals > 1 && attempt == _attempt && !_isServerElsewhere) {
+        _notices.add(PlaybackNotice.channelSilent);
+      }
+      if (!isOver) {
+        await Future<void>.delayed(refusedChannelRest * min(_refusals, refusedChannelTries));
+      }
     }
     if (attempt != _attempt) {
       return;
     }
 
-    if (_isServerElsewhere || (isChannel && isServers && _refusals < refusedChannelTries)) {
+    if (_isServerElsewhere || (isSilent && _refusals < refusedChannelTries)) {
       return _open();
     }
 
@@ -3261,13 +3302,20 @@ class Playback {
     }
 
     if (_watched < provenAfter && _giveUpCustom()) {
+      if (isSilent) {
+        // Nothing came, whoever asked. So each way that is left is tried once.
+        _refusals = refusedChannelTries;
+        return _open();
+      }
       return _open(notice: PlaybackNotice.deliveryChanged);
     }
 
     if (_watched < provenAfter) {
       final next = _nextDelivery;
       if (next == null) {
-        return _acceptLook() || _goBackToDecoder() ? _open() : _fail(PlayerException(reason));
+        return _acceptLook() || _goBackToDecoder()
+            ? _open()
+            : _fail(isSilent && _isRefusedAsSent ? StreamRefused(reason) : PlayerException(reason));
       }
 
       final PlaybackState(:item, :source, :isGrowing) = state.value;
@@ -3275,7 +3323,7 @@ class Playback {
       final isOfFile = !isGrowing && !_isSoundAlone && _plan?.copy == null;
       _refusedTo = isRefusal && wasBest && isOfFile && _wanted == null ? next : null;
       _delivery = next;
-      _notices.add(PlaybackNotice.deliveryChanged);
+      if (!isSilent) _notices.add(PlaybackNotice.deliveryChanged);
     }
     await _open();
   }
@@ -3304,7 +3352,7 @@ class Playback {
 
   /// Any picture is better than none. Returns false when nobody put together what does not come.
   bool _giveUpCustom() {
-    if (_delivery != Delivery.converted || !_isMadeAnew) {
+    if (!_isCustomTried) {
       return false;
     }
 
@@ -3355,6 +3403,7 @@ class Playback {
         RequestRejected(statusCode: 401 || 403) => PlaybackProblem.notAllowed,
         SystemTooOld() => PlaybackProblem.systemTooOld,
         PlayerMissing() => PlaybackProblem.noPlayer,
+        StreamRefused() => PlaybackProblem.channelSilent,
         _ => PlaybackProblem.unplayable,
       },
     );

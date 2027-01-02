@@ -55,6 +55,7 @@ end sub
 sub tuneAgain()
     p = m.tv.player
     settleStation()
+    p.refusedAsSent = false
     p.sleeping = false
     p.attempt = 0
     p.changed = m.tv.watch.totalMilliseconds()

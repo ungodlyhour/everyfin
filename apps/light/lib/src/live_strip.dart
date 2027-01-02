@@ -33,6 +33,7 @@ class _LiveStrip {
       player.state.listen((_) => draw()),
       playback.state.listen((_) => draw()),
       _timeOver.dispose,
+      _tellSilence(live.page.app, playback),
     ];
     tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       unawaited(player.tick());

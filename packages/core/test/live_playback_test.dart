@@ -22,7 +22,7 @@ final _opened = _open('http://10.0.0.5:8096/LiveTv/LiveStreamFiles/abc/stream.ts
 /// The converter of the server fetches this one itself.
 final _openedAlone = _open('http://10.0.0.9/channel/1.m3u8');
 
-Map<String, Object?> _open(String path) => {
+Map<String, Object?> _open(String path, {Map<String, Object?>? picture}) => {
   'PlaySessionId': 'session1',
   'MediaSources': [
     {
@@ -32,10 +32,19 @@ Map<String, Object?> _open(String path) => {
       'IsInfiniteStream': true,
       'Container': 'ts',
       'SupportsDirectPlay': true,
-      'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
+      // With subtitles off, servers write it like this.
+      'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token&VideoCodec=h264&SubtitleMethod=Encode',
+      if (picture != null)
+        'MediaStreams': [
+          {'Type': 'Video', 'Index': 0, ...picture},
+        ],
     },
   ],
 };
+
+/// The server remembers this much of a channel from the last time.
+Map<String, Object?> _openedWith(Map<String, Object?> picture) =>
+    _open('http://10.0.0.5:8096/LiveTv/LiveStreamFiles/abc/stream.ts', picture: picture);
 
 class _RefusingPlayer extends FakePlayer {
   int refusals = 1;
@@ -227,11 +236,71 @@ void main() {
         expect(isConverted(), isTrue);
       });
 
+      test('says that nothing comes once the first wait was not enough, and never that it is converted', () async {
+        await start(refusals: 4);
+        final said = <PlaybackNotice>[];
+        ctx.sut.notices.listen(said.add);
+
+        await timers.elapse(refusedChannelRest - const Duration(milliseconds: 1));
+        expect(said, isEmpty);
+        await timers.elapse(const Duration(milliseconds: 1));
+        expect(said, [PlaybackNotice.channelSilent]);
+        await timers.elapse(refusedChannelRest * 2);
+        await timers.elapse(refusedChannelRest * 3);
+
+        expect(ctx.phase, PlaybackPhase.failed, reason: 'there is nothing left to wait for');
+        expect(said, [PlaybackNotice.channelSilent, PlaybackNotice.channelSilent], reason: 'the end is told by itself');
+      });
+
+      test('is not said to send nothing when the server only cannot convert it, which was chosen', () async {
+        await start(refusals: 0);
+        ctx.player.serverRefusals = 3;
+
+        unawaited(timers.run(() => ctx.sut.selectDelivery(Delivery.converted)));
+        await passTries(2);
+
+        expect(ctx.phase, PlaybackPhase.failed, reason: 'the third no is the last, with nothing left to wait for');
+        expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable, reason: 'so that another way is offered');
+      });
+
+      test(
+        'ends the same way with a quality that somebody put together, and never says that it is converted',
+        () async {
+          timers = HeldTimers();
+          ctx = TestContext(playbackInfo: answer)..player.serverRefusals = 9;
+          final said = <PlaybackNotice>[];
+          ctx.sut.notices.listen(said.add);
+          const custom = CustomQuality(codec: 'hevc', lines: 720, most: 3000000);
+          unawaited(timers.run(() => ctx.sut.start(_channel, maxBitrate: custom.most, custom: custom)));
+          await ctx.settle();
+
+          await passTries(3);
+          expect(ctx.phase, PlaybackPhase.loading, reason: 'the channel as it is sent has its turn');
+          await timers.elapse(refusedChannelRest * refusedChannelTries);
+
+          expect(ctx.phase, PlaybackPhase.failed);
+          expect(ctx.sut.state.value.problem, PlaybackProblem.channelSilent);
+          expect(said.toSet(), {PlaybackNotice.channelSilent});
+        },
+      );
+
+      test('is not spoken of any more once someone has left', () async {
+        await start(refusals: 4);
+        final said = <PlaybackNotice>[];
+        ctx.sut.notices.listen(said.add);
+
+        await ctx.sut.stop();
+        await passTries(3);
+
+        expect(said, isEmpty);
+        expect(ctx.phase, PlaybackPhase.stopped);
+      });
+
       test('ends with a word when nothing helps, and has as many tries when someone asks again', () async {
         await start(refusals: 4 + 2);
-        await passTries(4);
+        await passTries(3);
         expect(ctx.phase, PlaybackPhase.failed);
-        expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+        expect(ctx.sut.state.value.problem, PlaybackProblem.channelSilent);
 
         unawaited(timers.run(ctx.sut.retry));
         await passTries(2);
@@ -241,6 +310,71 @@ void main() {
       });
     });
   }
+
+  group('a channel of which the server remembers something', () {
+    late HeldTimers timers;
+    late TestContext ctx;
+    late List<PlaybackNotice> said;
+
+    /// Goes to a channel from which nothing comes, and waits for the end.
+    Future<void> watch(Map<String, Object?> picture, {CustomQuality? custom}) async {
+      timers = HeldTimers();
+      ctx = TestContext(playbackInfo: _openedWith(picture))..player.serverRefusals = 9;
+      said = [];
+      ctx.sut.notices.listen(said.add);
+      unawaited(timers.run(() => ctx.sut.start(_channel, custom: custom)));
+      await ctx.settle();
+      for (var i = 0; i < 9 && ctx.phase != PlaybackPhase.failed; i++) {
+        await timers.elapse(refusedChannelRest * refusedChannelTries);
+      }
+      expect(ctx.phase, PlaybackPhase.failed);
+    }
+
+    test('sends nothing when this device could take it as it is sent', () async {
+      await watch({'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'Level': 40, 'BitRate': 20000000});
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.channelSilent);
+      expect(said.toSet(), {PlaybackNotice.channelSilent});
+    });
+
+    test('sends nothing also for someone whose own quality it has already', () async {
+      await watch({'Codec': 'h264', 'Width': 1280, 'Height': 720}, custom: const CustomQuality(lines: 1080));
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.channelSilent);
+      expect(said.toSet(), {PlaybackNotice.channelSilent});
+    });
+
+    test('is not said to send nothing when this device needs it converted, which may be what fails', () async {
+      await watch({'Codec': 'mpeg2video', 'Width': 720, 'Height': 576});
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+      expect(said, isNot(contains(PlaybackNotice.channelSilent)));
+    });
+
+    test('sends nothing when that is only that it has a picture', () async {
+      await watch(const {});
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.channelSilent);
+      expect(said.toSet(), {PlaybackNotice.channelSilent});
+    });
+  });
+
+  test('a channel that comes as it is sent is not said to send nothing when the server cannot convert it', () async {
+    final timers = HeldTimers();
+    final ctx = TestContext(playbackInfo: _opened)..player.failures.add('no picture');
+    final said = <PlaybackNotice>[];
+    ctx.sut.notices.listen(said.add);
+    unawaited(timers.run(() => ctx.sut.start(_channel)));
+    await ctx.settle();
+    ctx.player.serverRefusals = 2;
+
+    await timers.elapse(refusedChannelRest);
+    await timers.elapse(refusedChannelRest * 2);
+
+    expect(ctx.phase, PlaybackPhase.failed);
+    expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+    expect(said, [PlaybackNotice.deliveryChanged]);
+  });
 
   test('ends what the server only began after someone had left, and gives the channel back once', () async {
     final relay = FakeRelay()..holdPieces = Completer();

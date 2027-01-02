@@ -107,11 +107,12 @@ function liveAddress(path as string, convert as boolean) as string
 end function
 
 ' What is wrong with a channel or a running recording that does not come, from what the server answers. Without a status it is the
-' picture itself.
-function channelProblem(status as dynamic) as string
+' picture itself. One that [isOpen], and has nothing in it, comes from nobody: PlaybackProblem.channelSilent.
+function channelProblem(status as dynamic, isOpen = false as boolean) as string
     if status = invalid then return "unplayable"
     if status = 401 or status = 403 then return "refused"
     if status <= 0 then return "away"
+    if isOpen and status >= 400 then return "silent"
     return "unplayable"
 end function
 
@@ -121,6 +122,7 @@ function channelMessage(problem as string, about as object, words as object) as 
     if about.growing = true then said.text = words.player_error_unplayable
     if problem = "refused" then said.text = words.player_error_not_allowed
     if problem = "away" then said.text = words.error_server_unreachable
+    if problem = "silent" then said.text = words.player_error_channel_silent
     if problem <> "unplayable" then return said
     if about.converts <> false then said.actions.push({key:"way",label:words.play_another_way})
     said.actions.push({key:"report",label:words.report_send})

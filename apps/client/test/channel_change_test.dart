@@ -1,4 +1,5 @@
 import 'package:client/constants.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -7,6 +8,7 @@ import 'harness.dart';
 import 'live_tv_server.dart';
 
 const channelUp = LogicalKeyboardKey.channelUp;
+const _notYet = 'Nothing is coming from this channel yet. Trying again';
 
 void main() {
   /// A server that has the channel watched last in the first place.
@@ -44,6 +46,47 @@ void main() {
     expect(ctx.server.to('/LiveTv/Channels'), hasLength(loads));
     await ctx.finish();
   });
+
+  testWidgets('a channel from which nothing comes says so while it is asked again, and at the end', (tester) async {
+    final ctx = LiveTvServer(tester).context;
+    ctx.platform.player.refusals = 4;
+    await ctx.start();
+    await ctx.play(newChannel(2));
+    await ctx.settle(refusedChannelRest);
+    expect(find.text(_notYet), findsOneWidget);
+    for (var seconds = 0; seconds < 8; seconds++) {
+      expect(find.text('Your server is converting this video'), findsNothing);
+      await ctx.settle(const Duration(seconds: 1));
+    }
+
+    expect(find.text('Nothing is coming from this channel right now. It may be back later.'), findsOneWidget);
+    expect(find.text(_notYet), findsNothing);
+    expect(find.text('Play it another way'), findsNothing);
+    expect(find.text('Send a report'), findsNothing);
+    await ctx.press([select]);
+    await ctx.settle(const Duration(seconds: 2));
+    expect(ctx.platform.player.sessions, hasLength(1), reason: 'Try again is what the highlight is on');
+    await ctx.finish();
+  });
+
+  for (final (way, leave) in [
+    ('the next channel', (TestContext ctx) => ctx.press([channelUp])),
+    ('the page before', (TestContext ctx) => ctx.back()),
+  ]) {
+    testWidgets('that nothing comes from a channel is not said over $way', (tester) async {
+      final ctx = await LiveTvServer(tester).open();
+      ctx.platform.player.refusals = 2;
+      await ctx.press([select]);
+      await ctx.settle(refusedChannelRest + const Duration(milliseconds: 200));
+      expect(find.text(_notYet), findsOneWidget);
+
+      await leave(ctx);
+      await ctx.settle(const Duration(milliseconds: 800));
+
+      expect(find.text(_notYet), findsNothing);
+      await ctx.finish();
+    });
+  }
 
   testWidgets('the list has the last one on top after leaving the video', (tester) async {
     final server = newRecentServer(tester);

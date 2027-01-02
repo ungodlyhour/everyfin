@@ -160,6 +160,55 @@ await walk('A channel goes on below the options of a series, a description and t
   },
 });
 
+const SILENT = 'Nothing is coming from this channel yet. Trying again';
+
+/** Channels whose streams the server refuses with an error of its own, for as long as the test says so. */
+const withSilence = {
+  onTv: true,
+  reply({ path, state, send }) {
+    if (!state.silent || !path.endsWith('.m3u8')) return false;
+    send(state.silent);
+    return true;
+  },
+};
+
+await walk('A channel that nothing comes from says so while it is asked again, and what to expect in the end', async app => {
+  const { all, find, goToPlace, it, press, run, see, shot, text, toast, wait } = app;
+  const show = ordinary(it);
+  it.silent = 500;
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await find('Down', show.now);
+  await press('Enter');
+  await toast(SILENT);
+  await shot('silent-asked-again');
+  await wait(async () => (await text('.live-tv'))?.includes('Nothing is coming from this channel right now. It may be back later.'));
+  assert.ok(!(await all('.recording-notice .toast-words')).some(words => words === SILENT || words.includes('convert')));
+  assert.notEqual(await run('tv.state'), 'playing');
+  await shot('silent-in-the-end');
+
+  it.silent = null;
+  await press('Enter');
+  await wait('tv.state === "playing"');
+  assert.ok(!(await text('.live-tv')).includes('Nothing is coming'));
+}, withSilence);
+
+await walk('What is said of a channel that nothing comes from is not over the next one', async app => {
+  const { all, find, goToPlace, it, press, see, text, toast, wait } = app;
+  it.silent = 500;
+  await goToPlace('Live TV');
+  await see('.guide .live-cell.selected');
+  await find('Down', ordinary(it).now);
+  await press('Enter');
+  await toast(SILENT);
+  const before = await text('.live-strip .eyebrow');
+  it.silent = null;
+  await press('PageUp');
+  await wait('tv.state === "playing"');
+  assert.notEqual(await text('.live-strip .eyebrow'), before);
+  assert.ok(!(await all('.recording-notice .toast-words')).includes(SILENT));
+}, withSilence);
+
 const setHidden = isHidden => `Object.defineProperty(document, 'hidden', { configurable: true, value: ${isHidden} });
   document.dispatchEvent(new Event('visibilitychange'));`;
 

@@ -38,6 +38,7 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
     p.subtitles = []
     p.station = station
     p.fresh = true
+    p.refusedAsSent = false
     p.button = -1
     settleStation()
     p.attempt = 0
@@ -98,6 +99,7 @@ sub leaveWatch()
     closeNumber()
     tv.arrival = invalid
     m.finding = invalid
+    endSilence()
     detachStation()
     hideListing()
     tv.player.bar.offer = invalid
@@ -165,7 +167,7 @@ sub tuneStation()
     showStrip()
 end sub
 
-sub tuneFailed(status = invalid as dynamic)
+sub tuneFailed(status = invalid as dynamic, isOpen = false as boolean)
     tv = m.tv
     p = tv.player
     jot("Tuning in failed after " + int((tv.watch.totalMilliseconds()-p.changed)/1000).toStr() + " s")
@@ -175,13 +177,19 @@ sub tuneFailed(status = invalid as dynamic)
     end if
     ' It may be the language, which the channel need not have any more.
     if not p.played then p.picked = {}
+    isMade = isRemade(p) or (p.plan <> invalid and p.plan.isMade = true)
     detachStation()
     if p.pending then return
-    problem = channelProblem(status)
+    problem = channelProblem(status, isOpen and p.recording = invalid)
+    ' Saying no to what it has to convert can be the server's own trouble.
+    if not isMade then p.refusedAsSent = (problem = "silent")
+    if problem = "silent" and p.refusedAsSent <> true then problem = "unplayable"
     if problem = "refused" or p.attempt >= 3 or tv.watch.totalMilliseconds()-p.changed >= 180000
         stationFailed(problem)
         return
     end if
+    ' A line that was only busy is free after the first rest, which needs no word.
+    if problem = "silent" and p.attempt > 0 then tellSilence()
     p.attempt++
     p.retry = tv.watch.totalMilliseconds()+1500*p.attempt
     showStrip()
@@ -244,7 +252,11 @@ sub watchReply(reply as object, ok as boolean)
         if p.recording <> invalid then source = recordingSource(info) else source = playableLiveSource(info)
         if ok and source <> invalid
             p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,isRemade(p)),file:source}
-            if not keepsPicture(p.plan.url,source,tv.codecs) then p.plan.url = withinWidth(p.plan.url,source,tv.codecs.choices)
+            if not keepsPicture(p.plan.url,source,tv.codecs)
+                ' What the server does not know yet counts as kept.
+                p.plan.isMade = ownPicture(source) <> invalid
+                p.plan.url = withinWidth(p.plan.url,source,tv.codecs.choices)
+            end if
             keepTracks(source)
             liveReport(true)
             return
@@ -261,8 +273,8 @@ sub watchReply(reply as object, ok as boolean)
         info = reply.data
         if not ok or info = invalid
             if p.video = invalid
-                ' The server has just opened it, so it is there.
-                tuneFailed()
+                ' The server has just opened it, so it is there. When it has no list, nothing comes from the channel.
+                if reply.status <> invalid and reply.status >= 404 then tuneFailed(reply.status, true) else tuneFailed()
             else if p.wantLive = true
                 goLive()
             end if
@@ -347,6 +359,7 @@ sub stationState(event as object)
             if p.recording = invalid then p.attempt = 0
             p.changed = m.tv.watch.totalMilliseconds()
             p.firstPlay = p.changed
+            endSilence()
             if p.recording <> invalid
                 p.seek = p.resumeAt
                 p.seekAt = p.changed

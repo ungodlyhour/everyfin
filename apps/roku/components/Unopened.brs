@@ -23,10 +23,21 @@ end sub
 ' Something else comes, or the same once more.
 sub settleStation()
     p = m.tv.player
+    endSilence()
     if p.failure <> invalid then p.bar.root.removeChild(p.failure.root)
     p.failure = invalid
     p.error = false
     p.message = ""
+end sub
+
+' That nothing comes yet, while the server is asked again: _onNotice in player_screen.dart. It goes as soon as that is over.
+sub tellSilence()
+    notify(m.words.player_notice_channel_silent)
+    m.noticeAbout = "silence"
+end sub
+
+sub endSilence()
+    if m.noticeAbout = "silence" then endNotice()
 end sub
 
 ' Whether it used the key. Those that lead to another channel or away from this one do so here as well.

@@ -223,6 +223,7 @@ String _explainStart(Object error) =>
 /// What keeps the player from playing. [otherwise] is for what it gives no reason for.
 String _explainPlayer(PlaybackProblem? problem, {required String otherwise}) => switch (problem) {
   PlaybackProblem.notAllowed => t('player_error_not_allowed'),
+  PlaybackProblem.channelSilent => t('player_error_channel_silent'),
   PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
   PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
   _ => otherwise,

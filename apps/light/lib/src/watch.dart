@@ -85,6 +85,7 @@ class _Watch implements _Stage {
     final notices = playback.notices.listen(controls.notice);
     _remove.addAll([
       notices.cancel,
+      _tellSilence(page.app, playback),
       player.state.listen((_) => _update()),
       playback.state.listen((_) => _update()),
       playback.subtitle.listen(captions.show),
