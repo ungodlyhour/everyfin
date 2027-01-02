@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.16.1
+
+On Android, a screen that stays black when you come back to the app no longer needs your help: Everyfin notices, starts again by itself within seconds, and your film waits where you left it.
+
 ## 0.16.0
 
 What was finished in another room stays finished when the first TV is switched on again, and what was watched further waits at the newest place. In a group, each press goes further back while the film is paused. The next episode plays at once when a child gets more time.
